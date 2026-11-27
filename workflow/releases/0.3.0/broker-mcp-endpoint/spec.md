@@ -1,7 +1,7 @@
 # Spec: broker-mcp-endpoint
 
 Consumes: [intent.md](intent.md)
-Status: draft
+Status: **approved** (2026-11-27)
 
 **Behavior.** The broker gains an optional MCP mode, switched on by a new option,
 `--mcp-gateway-ca`. Without the option the broker behaves exactly as it does today.
@@ -98,6 +98,9 @@ existing broker tests pass unchanged.
       Claude Code reporting `lab_echo` and not `lab_add`. Recorded in the task
       folder.
 - [ ] A diagram shows the whole path from Claude Code to the tool server.
+- [ ] `docs/concepts/mcp-request.md` shows a complete request, headers and body,
+      and states that the method is in the JSON-RPC body, that the headers are a
+      copy added in this revision, and which component compares them.
 
 **Open questions.** None. Decided by the owner on 2026-11-27:
 
@@ -109,4 +112,6 @@ existing broker tests pass unchanged.
 3. The instructions go in the MCP gateway's README; the quickstart stays the
    model-only path and points to it.
 
-Awaiting approval of the spec as a whole.
+Approved as a whole on 2026-11-27, with one addition asked for by the owner: the
+documentation must show a complete request with its headers and body, and say
+plainly that the method stays in the JSON-RPC body and the headers are a copy.
