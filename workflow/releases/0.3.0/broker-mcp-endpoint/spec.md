@@ -60,6 +60,8 @@ request walkthrough or a new diagram under `docs/concepts/`; the glossary.
 - No token refresh. The session still ends within five minutes.
 - Not with the Bedrock backend or `--text-only`: that adapter rejects requests
   that offer tools. The broker refuses the combination at startup.
+- Not with the Secure Enclave signer, which signs only for a fixed list of
+  addresses that does not include the MCP gateway. Refused at startup; filed.
 - No MCP features beyond what the gateway allows: tools only.
 - The broker does not cache tool lists or answer any MCP request itself.
 
@@ -88,7 +90,8 @@ existing broker tests pass unchanged.
 - [ ] Claude Code's arguments and environment contain no token, and the
       configuration file is readable only by the owner and removed when the
       session ends.
-- [ ] `--mcp-gateway-ca` with `--text-only` is refused at startup.
+- [ ] `--mcp-gateway-ca` with `--text-only`, or with `--secure-signer`, is refused
+      at startup.
 - [ ] Each security check is shown to be tested by breaking it; the list is in the
       outcome.
 - [ ] A live run: one Keycloak sign-in, the broker in MCP mode, and the real
@@ -96,12 +99,14 @@ existing broker tests pass unchanged.
       folder.
 - [ ] A diagram shows the whole path from Claude Code to the tool server.
 
-**Open questions.** Three decisions for the owner:
+**Open questions.** None. Decided by the owner on 2026-11-27:
 
-1. The Secure Enclave signer only signs for two fixed addresses, and the MCP
-   gateway is not one of them. Either MCP mode works with the software key only in
-   this task, or the signer's list gains the address now.
-2. Decision 0003 says the broker "gains a second local listener". One listener
-   with a second path is simpler and no less safe, since Claude Code holds the one
-   session secret either way.
-3. Where the instructions go: the quickstart, or the MCP gateway's README.
+1. MCP mode works with the software DPoP key only in this task. `--mcp-gateway-ca`
+   together with `--secure-signer` is refused at startup, and adding the MCP
+   gateway's address to the signer is filed in the backlog.
+2. One local listener with a second path, `/mcp`, behind the same checks and the
+   same session secret. Decision 0003 gets a note.
+3. The instructions go in the MCP gateway's README; the quickstart stays the
+   model-only path and points to it.
+
+Awaiting approval of the spec as a whole.
