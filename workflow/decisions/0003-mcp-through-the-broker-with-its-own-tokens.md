@@ -131,7 +131,10 @@ strategies".
 
 **Consequences.**
 
-- The broker stops being model-only and gains a second local listener. It also has
+- The broker stops being model-only and gains a second local listener. (Changed
+  on 2026-11-27 by the owner: one listener with a second path, `/mcp`, behind the
+  same checks and session secret. A second listener would add no protection,
+  since Claude Code holds the one secret either way.) It also has
   to launch Claude Code with tools enabled and an MCP configuration, where today it
   disables both.
 - The authorization server must issue tokens for a second audience and scope. That

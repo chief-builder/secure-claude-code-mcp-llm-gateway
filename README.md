@@ -10,9 +10,12 @@ client's private key, and AWS credentials never reach the developer laptop.
 > for that lab only. Read [Known limitations](#known-limitations) before
 > borrowing any part of it.
 
-The MCP side is being built. An [MCP gateway](components/gateway/README-mcp.md)
+The MCP side works for listing tools. An [MCP gateway](components/gateway/README-mcp.md)
 checks DPoP-bound tokens and applies per-tool rules in front of a mock tool server,
-and is exercised by a test client. Claude Code is not yet connected to it.
+and the broker connects Claude Code to it, so Claude Code sees only the tools the
+signed-in user is allowed. [From Claude Code to a tool server](docs/concepts/claude-code-to-tool-server.md)
+shows the path. Claude Code does not yet call a tool: the lab has no model that
+asks for one.
 
 ## What it demonstrates
 
@@ -159,9 +162,12 @@ and a secret scan.
 - **Matched stop sequences are untested against live Bedrock.** The adapter
   asks Converse for the matched sequence and returns it, but only offline
   tests cover this.
-- **MCP is not connected to Claude Code yet.** The MCP gateway is reached only by
-  the lab's test client, offers tools only from one mock tool server, and cannot
-  be used by an ordinary MCP client, which has no DPoP key.
+- **MCP stops at listing tools.** Claude Code, through the broker, lists the tools
+  a user is allowed but does not call one, because no model in the lab asks for a
+  tool; only the lab's test client calls one. The MCP gateway offers tools only,
+  from one mock tool server, and MCP mode in the broker works with the software
+  DPoP key only. An ordinary MCP client cannot use the gateway directly, having no
+  DPoP key.
 - **No mutual TLS.** The live Bedrock run reached the gateway through SSH
   forwarding with server-verified HTTPS inside it.
 - **Addresses and ports are fixed** to loopback: 8080 (Keycloak), 8081

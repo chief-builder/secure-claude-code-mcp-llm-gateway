@@ -10,8 +10,10 @@ that gateway's token and proof checks, but runs as a separate process with
 separate credentials. [The MCP gateway, step by step](../../docs/concepts/mcp-gateway.md)
 shows the path of a call in diagrams.
 
-Claude Code is not connected to it yet; that needs the broker, which is the next
-piece of work. Today it is exercised by the lab's test client.
+Claude Code reaches it through the [broker](../broker/README.md), which holds the
+token and key that Claude Code cannot.
+[From Claude Code to a tool server](../../docs/concepts/claude-code-to-tool-server.md)
+shows that whole path.
 
 ## Run it
 
@@ -113,6 +115,31 @@ discovered the gateway, was shown `lab_echo` and not `lab_add`, called `lab_echo
 and got its text back, and was refused `lab_add` as an unknown tool. The gateway's
 terminal shows a line for each, naming the user and, for the allowed call, the tool.
 
+Now run Claude Code itself through the broker. This is the quickstart's last
+command with one more option. Sign in again when the browser opens.
+
+```sh
+cd "$repo/components/broker"
+uv run python broker.py "$as_work/exchanger" \
+  --keycloak-ca "$LAB_TLS_DIR/ca.pem" \
+  --as-ca "$as_work/tls/ca.pem" \
+  --gateway-ca "$gateway_work/tls/ca.pem" \
+  --mcp-gateway-ca "$mcp_work/tls/ca.pem"
+```
+
+After the broker's log lines, it ends with:
+
+```text
+MCP tools: mcp__lab__lab_echo
+MOCK_OK — Local inference working
+```
+
+The first line is the list of MCP tools Claude Code itself reported: `lab_echo`,
+which the policy allows, and not `lab_add`, which the tool server also has. Claude
+Code lists the tool but does not call it, because the mock model never asks for
+one. The MCP gateway's terminal shows `discovered` and `tools_listed` for the
+synthetic user.
+
 To stop, press Ctrl-C in both terminals. To delete what the first block created,
 in a terminal with the paths loaded:
 
@@ -129,6 +156,21 @@ uv run python -m pytest -q tests/test_mcp_gateway.py
 Expect 63 passed. All tests run offline, against the SDK-built
 [mock tool server](../mock-mcp/README.md) in the same process and against
 hand-made stand-ins for malformed replies.
+
+### The real Claude Code CLI, offline
+
+With the lab services stopped, this runs the installed Claude Code through the
+broker's MCP mode, both gateways, the mock model and the mock tool server, all in
+one process. It needs no Keycloak, no browser and no certificates, and takes a few
+seconds. Run it after a Claude Code update to see whether anything the lab relies
+on has changed:
+
+```sh
+uv run python manual_claude_check.py --mcp
+```
+
+It ends with `MCP tools: mcp__lab__lab_echo`, the model's reply, and
+`Offline Claude Code MCP check passed`.
 
 ## How it works
 
@@ -152,7 +194,8 @@ hand-made stand-ins for malformed replies.
 
 - Tools only, and one tool server. Prompts, resources, subscriptions, tasks,
   streamed replies and requests for user input are refused.
-- An ordinary MCP client cannot use it. It requires a DPoP-bound token and proof,
+- An ordinary MCP client cannot use it directly; Claude Code reaches it through the
+  broker. It requires a DPoP-bound token and proof,
   where the MCP specification's own model is a bearer token, and the lab's
   authorization server has no sign-in page for such a client. The metadata is
   published because the specification requires it.
