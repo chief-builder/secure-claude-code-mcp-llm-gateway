@@ -13,6 +13,7 @@ import signal
 import socket
 import ssl
 import stat
+import sys
 import tempfile
 import time
 import uuid
@@ -33,12 +34,18 @@ from gateway import (
     BODY_LIMIT, Failure, Invocation, Trust, access_credential, enforce_policy, error_response,
     read_messages, strict_json, validate_access_token,
 )
+from foundation import MCP_RESOURCE, MCP_SCOPE
 from lab_invoke import GATEWAY, ExchangeLogin, LoginError, ProofClient, exchange_token, login, tls_client
 
 REPO = Path(__file__).resolve().parents[2]
 LOG = logging.getLogger("uvicorn.error")
 PROMPT = "Reply with the synthetic lab response."
 CHILD_ENV = ("HOME", "PATH", "USER", "LOGNAME", "SHELL", "TERM", "LANG", "LC_ALL", "TMPDIR")
+# The three headers MCP copies from the request body. The broker passes them on with
+# the body and reads neither: comparing them is the MCP gateway's job.
+MCP_HEADERS = ("mcp-protocol-version", "mcp-method", "mcp-name")
+MCP_DEADLINE = 35
+REPORT_LIMIT = 4 * 1024 * 1024
 
 
 def audit(event, request_id, gateway_id=None):
@@ -87,7 +94,11 @@ def acquire(args, proof=None):
     del identity
     proof = proof if proof is not None else ProofClient()
     token = exchange_token(args, subject, proof, signing_key=signing)
-    return token, proof
+    mcp_token = None
+    if getattr(args, "mcp_gateway_ca", None) is not None:
+        # One sign-in yields one token per target, and only while the sign-in is fresh.
+        mcp_token = exchange_token(args, subject, proof, signing_key=signing, mcp=True)
+    return token, mcp_token, proof
 
 
 def https_client(ca):
@@ -104,6 +115,7 @@ class Session:
     expiry: int
     secret: str = field(default_factory=lambda: secrets.token_urlsafe(32), repr=False)
     active: bool = True
+    mcp_token: str | None = field(default=None, repr=False)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
 
     def check_active(self):
@@ -198,7 +210,78 @@ def check_local_request(request, session, host):
     session.check_active()
 
 
-def create_app(session, gateway, host):
+async def read_mcp(request):
+    """The body, unparsed, and the MCP headers to pass on with it."""
+    content_types = request.headers.getlist("content-type")
+    encodings = request.headers.getlist("content-encoding")
+    if (len(content_types) != 1 or content_types[0].split(";", 1)[0].strip().lower() != "application/json"
+            or (encodings and [value.lower() for value in encodings] != ["identity"])):
+        raise Failure(415, "unsupported_media")
+    if request.url.query:
+        raise Failure(400, "invalid_query")
+    passed = {}
+    for name in MCP_HEADERS:
+        values = request.headers.getlist(name)
+        if len(values) > 1 or (values and not re.fullmatch(r"[\x20-\x7e]{1,1024}", values[0])):
+            raise Failure(400, "local_boundary_rejected")
+        if values:
+            passed[name] = values[0]
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > BODY_LIMIT:
+            raise Failure(413, "body_too_large")
+        body.extend(chunk)
+    return bytes(body), passed
+
+
+async def forward_mcp(client, session, body, passed, request_id):
+    """Send one MCP request to the gateway with the MCP token and a fresh proof."""
+    async with session.lock:
+        for attempt in range(2):
+            session.check_active()
+            headers = {
+                "authorization": f"DPoP {session.mcp_token}",
+                "dpop": session.proof.sign(MCP_RESOURCE, session.mcp_token),
+                "content-type": "application/json", "accept": "application/json",
+                "accept-encoding": "identity", **passed,
+            }
+            response = await client.send(httpx.Request("POST", MCP_RESOURCE, headers=headers,
+                                                       content=body), stream=True)
+            try:
+                ids = response.headers.get_list("request-id")
+                valid_id = ids[0] if len(ids) == 1 and re.fullmatch(r"[0-9a-f]{32}", ids[0]) else None
+                challenges = response.headers.get_list("www-authenticate")
+                challenge = (response.status_code == 401 and len(challenges) == 1 and re.fullmatch(
+                    r'DPoP error="use_dpop_nonce"(, [a-z_]+="[^"]*")*', challenges[0]) is not None)
+                audit("mcp_gateway_nonce_required" if challenge else "mcp_gateway_response",
+                      request_id, valid_id)
+                if attempt == 0 and challenge:
+                    try:
+                        nonce, = response.headers.get_list("dpop-nonce")
+                        if not re.fullmatch(r"[A-Za-z0-9_-]{75}", nonce):
+                            raise ValueError
+                        session.proof.remember_nonce(MCP_RESOURCE, response)
+                    except ValueError:
+                        raise Failure(502, "invalid_mcp_gateway_nonce") from None
+                    continue
+                # A refusal of the broker's own credential is not something Claude Code can fix.
+                if response.status_code in (401, 403):
+                    raise Failure(502, "mcp_gateway_refused_credential")
+                reply = bytearray()
+                async for chunk in response.aiter_raw():
+                    if len(reply) + len(chunk) > BODY_LIMIT:
+                        raise Failure(502, "invalid_mcp_gateway_response")
+                    reply.extend(chunk)
+                media = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+                if reply and (media != "application/json"
+                              or response.headers.get("content-encoding", "identity").lower() != "identity"):
+                    raise Failure(502, "invalid_mcp_gateway_response")
+                return response.status_code, bytes(reply)
+            finally:
+                await response.aclose()
+
+
+def create_app(session, gateway, host, mcp_gateway=None):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
 
     @app.post("/v1/messages")
@@ -220,6 +303,38 @@ def create_app(session, gateway, host):
             audit("client_disconnected", request_id)
             return Response(status_code=400)
         return BrokerInvocation(gateway, session, body, stream, request.url.query, request_id)
+
+    if mcp_gateway is None:
+        return app
+
+    @app.post("/mcp")
+    async def mcp(request: Request):
+        request_id = uuid.uuid4().hex
+        try:
+            check_local_request(request, session, host)
+            try:
+                async with asyncio.timeout(15):
+                    body, passed = await read_mcp(request)
+            except TimeoutError:
+                raise Failure(400, "local_body_timeout") from None
+            try:
+                async with asyncio.timeout(MCP_DEADLINE):
+                    status, reply = await forward_mcp(mcp_gateway, session, body, passed, request_id)
+            except (TimeoutError, httpx.TimeoutException):
+                raise Failure(504, "mcp_gateway_timeout") from None
+            except httpx.HTTPError:
+                raise Failure(502, "mcp_gateway_failed") from None
+        except Failure as failure:
+            audit(failure.event, request_id)
+            return error_response(failure, request_id)
+        except ClientDisconnect:
+            audit("client_disconnected", request_id)
+            return Response(status_code=400)
+        audit("mcp_request_relayed", request_id)
+        # None of the gateway's headers is passed on: its challenges describe a
+        # credential Claude Code does not hold.
+        headers = {"request-id": request_id, "cache-control": "no-store"}
+        return Response(reply, status, headers, "application/json" if reply else None)
 
     return app
 
@@ -243,14 +358,51 @@ class BrokerServer(uvicorn.Server):
         return nullcontext()
 
 
-async def launch(claude, model, session, gateway, *, text_only=False):
+def write_mcp_config(work, host, secret):
+    """Tell Claude Code where its one MCP server is: this broker, and the session secret.
+
+    A file, not an argument: other processes can read a program's arguments.
+    """
+    path = work / "mcp.json"
+    content = json.dumps({"mcpServers": {"lab": {
+        "type": "http", "url": f"http://{host}/mcp", "headers": {"Authorization": f"Bearer {secret}"}}}})
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "w") as file:
+        file.write(content)
+    return path
+
+
+async def read_report(stream):
+    """From Claude Code's own account of its session: the MCP tools it listed, and its reply."""
+    tools = reply = None
+    try:
+        while line := await stream.readline():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(event, dict):
+                continue
+            if event.get("type") == "system" and event.get("subtype") == "init" and isinstance(event.get("tools"), list):
+                tools = sorted(name for name in event["tools"] if isinstance(name, str)
+                               and re.fullmatch(r"mcp__[A-Za-z0-9_.-]{1,200}", name))
+            elif event.get("type") == "result" and isinstance(event.get("result"), str):
+                reply = event["result"]
+    except ValueError:
+        # A line longer than the limit. Keep reading so the child is not blocked.
+        while await stream.read(65536):
+            pass
+        return None
+    return None if tools is None or reply is None else (tools, reply)
+
+
+async def launch(claude, model, session, gateway, *, text_only=False, mcp_gateway=None):
     with tempfile.TemporaryDirectory(prefix="llm-broker-") as directory, socket.socket() as listener:
         work = Path(directory)
         config = work / "config"
         config.mkdir(mode=0o700)
         listener.bind(("127.0.0.1", 0))
         host = f"127.0.0.1:{listener.getsockname()[1]}"
-        server = BrokerServer(uvicorn.Config(create_app(session, gateway, host),
+        server = BrokerServer(uvicorn.Config(create_app(session, gateway, host, mcp_gateway),
                                              proxy_headers=False, access_log=False, log_config=None,
                                              timeout_graceful_shutdown=2))
         server_task = asyncio.create_task(server.serve(sockets=[listener]))
@@ -263,20 +415,41 @@ async def launch(claude, model, session, gateway, *, text_only=False):
                         raise OSError("Local listener failed to start")
                     await asyncio.sleep(0.01)
             session.check_active()
+            mcp_options, output = [], {}
+            if mcp_gateway is not None:
+                # Built-in tools stay off; MCP tools are still listed. The report
+                # format lets the broker say which tools Claude Code was shown.
+                mcp_options = ["--mcp-config", str(write_mcp_config(work, host, session.secret)),
+                               "--output-format", "stream-json", "--verbose"]
+                output = {"stdout": asyncio.subprocess.PIPE, "limit": REPORT_LIMIT}
             process = await asyncio.create_subprocess_exec(
                 claude, "--print", "--no-session-persistence", "--tools", "",
                 "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
-                "--settings", '{"disableAllHooks":true}',
+                "--settings", '{"disableAllHooks":true}', *mcp_options,
                 "--model", model, "--", PROMPT, cwd=work,
                 env=child_env(f"http://{host}", session.secret, config, text_only=text_only),
-                start_new_session=True,
+                start_new_session=True, **output,
             )
+            report_task = asyncio.create_task(read_report(process.stdout)) if mcp_gateway is not None else None
             child_task = asyncio.create_task(process.wait())
-            async with asyncio.timeout(max(1, session.expiry - time.time()) + 60):
-                done, _ = await asyncio.wait({child_task, server_task}, return_when=asyncio.FIRST_COMPLETED)
-            if child_task in done:
+            try:
+                async with asyncio.timeout(max(1, session.expiry - time.time()) + 60):
+                    done, _ = await asyncio.wait({child_task, server_task}, return_when=asyncio.FIRST_COMPLETED)
+                if child_task not in done:
+                    raise OSError("Local listener stopped unexpectedly")
+                if report_task is None:
+                    return child_task.result()
+                report = await asyncio.wait_for(report_task, timeout=5)
+                if report is None:
+                    print("Claude Code's session report could not be read", file=sys.stderr)
+                    return child_task.result() or 1
+                print("MCP tools:", ", ".join(report[0]) or "none")
+                print(report[1])
                 return child_task.result()
-            raise OSError("Local listener stopped unexpectedly")
+            finally:
+                if report_task is not None:
+                    report_task.cancel()
+                    await asyncio.gather(report_task, return_exceptions=True)
         finally:
             session.active = False
             server.should_exit = True
@@ -302,7 +475,7 @@ async def supervise_signer(proof, owner):
     owner.cancel()
 
 
-async def run(args, claude, token, proof):
+async def run(args, claude, token, proof, mcp_token=None):
     loop = asyncio.get_running_loop()
     task = asyncio.current_task()
     loop.add_signal_handler(signal.SIGTERM, task.cancel)
@@ -310,15 +483,26 @@ async def run(args, claude, token, proof):
     if hasattr(proof, "process"):
         monitor = asyncio.create_task(supervise_signer(proof, task))
     try:
-        async with https_client(args.as_ca) as authority, https_client(args.gateway_ca) as gateway:
-            claims = await validate_access_token(token, Trust(authority, dpop=True), "DPoP")
+        async with (https_client(args.as_ca) as authority, https_client(args.gateway_ca) as gateway,
+                    (https_client(args.mcp_gateway_ca) if mcp_token is not None else nullcontext()) as mcp_gateway):
+            trust = Trust(authority, dpop=True)
+            claims = await validate_access_token(token, trust, "DPoP")
             enforce_policy(claims, "DPoP")
             if not hmac.compare_digest(claims["cnf"]["jkt"], proof.jkt):
                 raise ValueError("Gateway token has wrong key binding")
             (await gateway.get(GATEWAY.removesuffix("/v1/messages") + "/health")).raise_for_status()
+            expiry = claims["exp"]
+            if mcp_token is not None:
+                # The same checks as the model token, for the MCP gateway's audience and scope.
+                mcp_claims = await validate_access_token(mcp_token, trust, "DPoP", MCP_RESOURCE)
+                enforce_policy(mcp_claims, "DPoP", MCP_SCOPE)
+                if not hmac.compare_digest(mcp_claims["cnf"]["jkt"], proof.jkt):
+                    raise ValueError("MCP token has wrong key binding")
+                (await mcp_gateway.get(MCP_RESOURCE.removesuffix("/mcp") + "/health")).raise_for_status()
+                expiry = min(expiry, mcp_claims["exp"])
             audit("exchange_verified", uuid.uuid4().hex)
-            return await launch(claude, args.model, Session(token, proof, claims["exp"]), gateway,
-                                text_only=getattr(args, "text_only", False))
+            return await launch(claude, args.model, Session(token, proof, expiry, mcp_token=mcp_token),
+                                gateway, text_only=getattr(args, "text_only", False), mcp_gateway=mcp_gateway)
     finally:
         if monitor is not None:
             monitor.cancel()
@@ -336,7 +520,14 @@ def main():
     parser.add_argument("--model", default="sonnet")
     parser.add_argument("--secure-signer", type=Path)
     parser.add_argument("--text-only", action="store_true", help="Use the bounded 8A text CLI profile")
+    parser.add_argument("--mcp-gateway-ca",
+                        help="Also give Claude Code the MCP gateway's tools, through this broker")
     args = parser.parse_args()
+    if args.mcp_gateway_ca is not None and args.text_only:
+        parser.error("--mcp-gateway-ca cannot be used with --text-only: that profile rejects tools")
+    if args.mcp_gateway_ca is not None and args.secure_signer is not None:
+        parser.error("--mcp-gateway-ca cannot be used with --secure-signer: "
+                     "the signer does not sign for the MCP gateway's address")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     for logger in ("httpx", "httpcore"):
         logging.getLogger(logger).setLevel(logging.WARNING)
@@ -349,8 +540,8 @@ def main():
         claude = shutil.which(args.claude)
         if claude is None:
             raise OSError("Claude Code executable unavailable")
-        token, proof = acquire(args, proof)
-        return asyncio.run(run(args, str(Path(claude).absolute()), token, proof))
+        token, mcp_token, proof = acquire(args, proof)
+        return asyncio.run(run(args, str(Path(claude).absolute()), token, proof, mcp_token))
     except (KeyboardInterrupt, asyncio.CancelledError):
         audit("session_cancelled", uuid.uuid4().hex)
         return 130

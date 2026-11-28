@@ -1,0 +1,512 @@
+"""The broker's MCP mode: a second local path that relays to the MCP gateway."""
+
+import argparse
+import asyncio
+import json
+import logging
+import os
+import secrets
+import shlex
+import stat
+import sys
+import time
+from pathlib import Path
+
+import certifi
+import httpx
+import jwt
+import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+import broker
+import gateway
+import mcp_gateway
+import mock_mcp
+from dpop import token_hash
+from foundation import MCP_RESOURCE, MCP_SCOPE, public_jwk
+from lab_fixtures import Bytes, reply
+
+HOST = "127.0.0.1:54321"
+MODEL_TOKEN, MCP_TOKEN = "model-token-canary", "mcp-token-canary"
+VERSION = "2026-07-28"
+META = {"io.modelcontextprotocol/protocolVersion": VERSION, "io.modelcontextprotocol/clientCapabilities": {}}
+LIST = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {"_meta": META}}
+MCP = {"MCP-Protocol-Version": VERSION, "Mcp-Method": "tools/list"}
+NONCE = "N" * 75
+CHALLENGE = 'DPoP error="use_dpop_nonce", scope="mcp:invoke", resource_metadata="' + mcp_gateway.METADATA + '"'
+
+
+def json_reply(data, status=200, **headers):
+    return raw_reply(status, json.dumps(data).encode(), "application/json", **headers)
+
+
+def raw_reply(status, body, media, **headers):
+    # A stream, as a live reply is.
+    return httpx.Response(status, stream=Bytes(body), headers={"content-type": media, **headers})
+
+
+def run_app(check, mcp_upstream, model_upstream=None, *, mcp=True):
+    """A broker app whose two gateways are stand-ins; `check` gets a local client."""
+    async def run():
+        session = broker.Session(MODEL_TOKEN, broker.ProofClient(), int(time.time()) + 120,
+                                 mcp_token=MCP_TOKEN if mcp else None)
+        model = model_upstream or (lambda request: json_reply({"ok": True}))
+        async with (httpx.AsyncClient(transport=httpx.MockTransport(model)) as llm,
+                    httpx.AsyncClient(transport=httpx.MockTransport(mcp_upstream)) as tools):
+            app = broker.create_app(session, llm, HOST, tools if mcp else None)
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                         base_url=f"http://{HOST}") as client:
+                await check(client, session)
+    asyncio.run(run())
+
+
+def local(session, **extra):
+    return {"authorization": f"Bearer {session.secret}", **MCP, **extra}
+
+
+def test_relays_to_the_mcp_gateway_with_the_mcp_token_and_a_fresh_proof(caplog):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    seen = []
+    raw = json.dumps({**LIST, "params": {**LIST["params"], "note": "body-canary"}}, indent=3).encode()
+
+    def upstream(request):
+        claims = jwt.decode(request.headers["dpop"], options={"verify_signature": False})
+        seen.append((request, claims))
+        if len(seen) == 1:
+            return httpx.Response(401, headers={"www-authenticate": CHALLENGE, "dpop-nonce": NONCE,
+                                                "request-id": "1" * 32})
+        return json_reply({"jsonrpc": "2.0", "id": 1, "result": {"tools": []}}, 200, **{
+            "request-id": "2" * 32, "www-authenticate": "DPoP", "dpop-nonce": NONCE, "set-cookie": "a=b",
+            "x-upstream": "detail"})
+
+    async def check(client, session):
+        response = await client.post("/mcp", content=raw, headers={
+            **local(session), "content-type": "application/json", "mcp-name": "lab_echo",
+            "x-extra": "caller-header-canary", "user-agent": "caller-agent-canary", "accept": "text/event-stream"})
+        assert response.status_code == 200
+        assert response.json() == {"jsonrpc": "2.0", "id": 1, "result": {"tools": []}}
+        # Only the broker's own headers come back: no challenge, nonce, cookie or upstream detail.
+        assert set(response.headers) == {"request-id", "cache-control", "content-type", "content-length"}
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["request-id"] not in ("1" * 32, "2" * 32)
+        for request, claims in seen:
+            assert str(request.url) == MCP_RESOURCE and request.method == "POST"
+            assert request.headers["authorization"] == f"DPoP {MCP_TOKEN}"
+            assert claims["htu"] == MCP_RESOURCE and claims["ath"] == token_hash(MCP_TOKEN)
+            # The body as received, the three MCP headers, and nothing else of the caller's.
+            assert request.content == raw
+            assert set(request.headers) == {
+                "host", "authorization", "dpop", "content-type", "accept", "accept-encoding",
+                "content-length", "mcp-protocol-version", "mcp-method", "mcp-name"}
+            assert (request.headers["mcp-method"], request.headers["mcp-name"]) == ("tools/list", "lab_echo")
+            assert request.headers["accept"] == "application/json"
+            for canary in (session.secret, MODEL_TOKEN, "caller-header-canary", "caller-agent-canary"):
+                assert canary not in str(request.headers)
+        assert "nonce" not in seen[0][1] and seen[1][1]["nonce"] == NONCE
+        assert seen[0][1]["jti"] != seen[1][1]["jti"]
+
+    run_app(check, upstream)
+    assert len(seen) == 2
+    assert "event=mcp_gateway_nonce_required" in caplog.text and "gateway_request_id=" + "2" * 32 in caplog.text
+    assert "event=mcp_request_relayed" in caplog.text
+    for canary in (MCP_TOKEN, MODEL_TOKEN, "body-canary", "tools/list", "lab_echo", NONCE):
+        assert canary not in caplog.text
+
+
+def test_each_gateway_gets_only_its_own_token():
+    sent = {"model": [], "mcp": []}
+
+    def model(request):
+        sent["model"].append(request)
+        return json_reply({"ok": True})
+
+    def tools(request):
+        sent["mcp"].append(request)
+        return json_reply({"jsonrpc": "2.0", "id": 1, "result": {}})
+
+    async def check(client, session):
+        assert (await client.post("/mcp", json=LIST, headers=local(session))).status_code == 200
+        assert (await client.post("/v1/messages", headers={"authorization": f"Bearer {session.secret}"}, json={
+            "model": "lab", "messages": [{"role": "user", "content": "x"}]})).status_code == 200
+
+    run_app(check, tools, model)
+    (model_request,), (mcp_request,) = sent["model"], sent["mcp"]
+    assert model_request.headers["authorization"] == f"DPoP {MODEL_TOKEN}" and MCP_TOKEN not in str(model_request.headers)
+    assert mcp_request.headers["authorization"] == f"DPoP {MCP_TOKEN}" and MODEL_TOKEN not in str(mcp_request.headers)
+    assert jwt.decode(model_request.headers["dpop"], options={"verify_signature": False})["htu"] == broker.GATEWAY
+    assert jwt.decode(mcp_request.headers["dpop"], options={"verify_signature": False})["htu"] == MCP_RESOURCE
+
+
+@pytest.mark.parametrize("change", [
+    {"authorization": None}, {"authorization": "Bearer wrong-secret-wrong-secret-wrong"},
+    {"authorization": "DPoP {secret}"}, {"host": "127.0.0.1:1"}, {"host": "localhost:54321"},
+    {"origin": "http://127.0.0.1:54321"}, {"forwarded": "for=1.2.3.4"}, {"x-forwarded-for": "1.2.3.4"},
+    {"x-forwarded-host": "elsewhere"}, {"dpop": "proof"}, {"cookie": "a=b"}, {"x-api-key": "k"},
+    {"content-type": "text/plain"}, {"content-encoding": "gzip"}, {"mcp-method": "tools/list\x7f"},
+    {"mcp-name": "x" * 1025}, {"mcp-method": ""},
+])
+def test_refuses_locally_and_sends_nothing(change):
+    sent = []
+
+    async def check(client, session):
+        headers = {**local(session), "content-type": "application/json"}
+        for name, value in change.items():
+            headers.pop(name, None)
+            headers = {key: value_ for key, value_ in headers.items() if key.lower() != name}
+            if value is not None:
+                headers[name] = value.replace("{secret}", session.secret)
+        response = await client.post("/mcp", content=json.dumps(LIST).encode(), headers=headers)
+        assert response.status_code in (400, 401, 415)
+        assert "dpop" not in response.headers.get("www-authenticate", "").lower()
+
+    run_app(check, lambda request: sent.append(request) or json_reply({}))
+    assert not sent
+
+
+def test_refuses_other_local_requests_and_sends_nothing():
+    sent = []
+
+    async def check(client, session):
+        headers = {**local(session), "content-type": "application/json"}
+        body = json.dumps(LIST).encode()
+        duplicate = [*headers.items(), ("mcp-method", "tools/call")]
+        assert (await client.post("/mcp", content=body, headers=duplicate)).status_code == 400
+        assert (await client.post("/mcp?x=1", content=body, headers=headers)).status_code == 400
+        assert (await client.post("/mcp", content=b"x" * (broker.BODY_LIMIT + 1), headers=headers)).status_code == 413
+        for method in ("GET", "DELETE", "PUT"):
+            assert (await client.request(method, "/mcp", headers=headers)).status_code == 405
+        assert (await client.post("/mcp/", content=body, headers=headers)).status_code == 404
+        session.expiry = int(time.time()) - 1
+        assert (await client.post("/mcp", content=body, headers=headers)).status_code == 401
+        session.expiry = int(time.time()) + 120
+        session.active = False
+        assert (await client.post("/mcp", content=body, headers=headers)).status_code == 401
+
+    run_app(check, lambda request: sent.append(request) or json_reply({}))
+    assert not sent
+
+
+def test_without_mcp_mode_the_path_does_not_exist():
+    sent = []
+
+    async def check(client, session):
+        assert (await client.post("/mcp", json=LIST, headers=local(session))).status_code == 404
+        assert session.mcp_token is None
+
+    run_app(check, lambda request: sent.append(request) or json_reply({}), mcp=False)
+    assert not sent
+
+
+def nonce_challenge(**headers):
+    return httpx.Response(401, headers={"www-authenticate": CHALLENGE, "dpop-nonce": NONCE, **headers})
+
+
+@pytest.mark.parametrize(("respond", "status", "calls"), [
+    # A refusal of the broker's own credential is not passed on as one.
+    (lambda n: httpx.Response(401, headers={"www-authenticate": 'DPoP error="invalid_token"'}), 502, 1),
+    (lambda n: httpx.Response(403, headers={"www-authenticate": 'DPoP error="insufficient_scope"'}), 502, 1),
+    (lambda n: nonce_challenge(), 502, 2),
+    # Only a well-formed nonce challenge is retried.
+    (lambda n: nonce_challenge(**{"dpop-nonce": "short"}), 502, 1),
+    (lambda n: httpx.Response(401, headers={"www-authenticate": CHALLENGE}), 502, 1),
+    (lambda n: httpx.Response(401, headers={"www-authenticate": 'Bearer error="use_dpop_nonce"', "dpop-nonce": NONCE}), 502, 1),
+    (lambda n: raw_reply(200, b"<html>", "text/html"), 502, 1),
+    (lambda n: raw_reply(200, b"x" * (broker.BODY_LIMIT + 1), "application/json"), 502, 1),
+    (lambda n: raw_reply(200, b"{}", "application/json", **{"content-encoding": "gzip"}), 502, 1),
+    (lambda n: (_ for _ in ()).throw(httpx.ConnectError("refused")), 502, 1),
+    (lambda n: (_ for _ in ()).throw(httpx.ReadTimeout("slow")), 504, 1),
+    # The gateway's own answers to the request are passed on as they are.
+    (lambda n: json_reply({"jsonrpc": "2.0", "id": 1, "error": {"code": -32601, "message": "Method not found"}}, 404), 404, 1),
+    (lambda n: json_reply({"jsonrpc": "2.0", "id": 1, "error": {"code": -32020, "message": "mismatch"}}, 400), 400, 1),
+    (lambda n: httpx.Response(413, stream=Bytes()), 413, 1),
+    (lambda n: httpx.Response(502, stream=Bytes()), 502, 1),
+])
+def test_gateway_replies(respond, status, calls):
+    sent = []
+
+    def upstream(request):
+        sent.append(request)
+        return respond(len(sent))
+
+    async def check(client, session):
+        response = await client.post("/mcp", json=LIST, headers=local(session))
+        assert response.status_code == status
+        assert "www-authenticate" not in response.headers and "dpop-nonce" not in response.headers
+        if status in (404, 400):
+            assert response.json()["jsonrpc"] == "2.0"
+
+    run_app(check, upstream)
+    assert len(sent) == calls
+
+
+def test_the_deadline_bounds_a_slow_gateway(monkeypatch):
+    monkeypatch.setattr(broker, "MCP_DEADLINE", 0.05)
+
+    async def slow(request):
+        await asyncio.sleep(5)
+        return json_reply({})
+
+    async def check(client, session):
+        assert (await client.post("/mcp", json=LIST, headers=local(session))).status_code == 504
+
+    run_app(check, slow)
+
+
+# --- the whole MCP path, with the real MCP gateway and the SDK-built mock tool server ---
+
+SUBJECT = "synthetic-gateway-subject-01"
+UPSTREAM_SECRET = "synthetic_tool_server_secret_canary"
+KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+JWK = public_jwk(KEY.public_key())
+
+
+def signed(proof, audience, scope, **claims):
+    now = int(time.time())
+    return jwt.encode({"iss": gateway.ISSUER, "aud": audience, "sub": SUBJECT, "jti": secrets.token_urlsafe(16),
+                       "iat": now, "exp": now + 120, "client_id": gateway.CLIENT, "scope": scope,
+                       "cnf": {"jkt": proof.jkt}, **claims},
+                      KEY, algorithm="RS256", headers={"typ": "at+jwt", "kid": JWK["kid"]})
+
+
+def trust(request):
+    if str(request.url) == gateway.DISCOVERY:
+        return reply({"issuer": gateway.ISSUER, "jwks_uri": gateway.JWKS,
+                      "dpop_signing_alg_values_supported": ["ES256"]})
+    return reply({"keys": [JWK]})
+
+
+def test_through_the_real_mcp_gateway_claude_code_would_see_only_its_allowed_tool(tmp_path):
+    tmp_path.chmod(0o700)
+    nonce = tmp_path / "nonce.key"
+    nonce.write_bytes(secrets.token_bytes(32))
+    nonce.chmod(0o600)
+    tool_server = mock_mcp.create_app(UPSTREAM_SECRET)
+    gateway_app = mcp_gateway.create_app(
+        certifi.where(), UPSTREAM_SECRET, {SUBJECT: frozenset({"lab_echo"})}, dpop_nonce_key=nonce,
+        dpop_replay_dir=tmp_path, trust_transport=httpx.MockTransport(trust),
+        upstream_transport=httpx.ASGITransport(app=tool_server))
+
+    async def check():
+        proof = broker.ProofClient()
+        session = broker.Session(MODEL_TOKEN, proof, int(time.time()) + 120,
+                                 mcp_token=signed(proof, MCP_RESOURCE, MCP_SCOPE))
+        async with (tool_server.router.lifespan_context(tool_server), gateway_app.router.lifespan_context(gateway_app),
+                    httpx.AsyncClient(transport=httpx.MockTransport(lambda request: json_reply({}))) as llm,
+                    httpx.AsyncClient(transport=httpx.ASGITransport(app=gateway_app)) as tools):
+            app = broker.create_app(session, llm, HOST, tools)
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=f"http://{HOST}") as client:
+                # What Claude Code sends: its capabilities, and headers that mirror the body.
+                meta = {**META, "io.modelcontextprotocol/clientCapabilities": {"elicitation": {"form": {}}, "roots": {}}}
+                def request(method, params=None, name=None):
+                    return {"json": {"jsonrpc": "2.0", "id": 4, "method": method, "params": {**(params or {}), "_meta": meta}},
+                            "headers": {"authorization": f"Bearer {session.secret}", "MCP-Protocol-Version": VERSION,
+                                        "Mcp-Method": method, **({"Mcp-Name": name} if name else {})}}
+                discovered = (await client.post("/mcp", **request("server/discover"))).json()["result"]
+                assert discovered["capabilities"] == {"tools": {"listChanged": False}}
+                listed = (await client.post("/mcp", **request("tools/list"))).json()["result"]
+                assert [tool["name"] for tool in listed["tools"]] == ["lab_echo"]
+                called = await client.post("/mcp", **request("tools/call", {"name": "lab_echo", "arguments": {"text": "hi"}}, "lab_echo"))
+                assert called.json()["result"]["content"] == [{"type": "text", "text": "hi"}]
+                hidden = await client.post("/mcp", **request("tools/call", {"name": "lab_add", "arguments": {"a": 1, "b": 2}}, "lab_add"))
+                assert hidden.json()["error"] == {"code": -32602, "message": "Unknown tool"}
+                # Headers that disagree with the body are passed on and refused by the gateway, not the broker.
+                mismatch = request("tools/call", {"name": "lab_add", "arguments": {"a": 1, "b": 2}}, "lab_echo")
+                refused = await client.post("/mcp", **mismatch)
+                assert (refused.status_code, refused.json()["error"]["code"]) == (400, -32020)
+
+    asyncio.run(check())
+
+
+# --- tokens at startup ---
+
+def arguments(**values):
+    return argparse.Namespace(as_ca="as", gateway_ca="gw", mcp_gateway_ca="mcp", model="sonnet", text_only=False, **values)
+
+
+def start(monkeypatch, tokens, *, health=200):
+    """Run `broker.run` with stand-in services; return the session `launch` was given, or raise."""
+    launched = {}
+
+    def service(request):
+        if request.url.path == "/health":
+            return httpx.Response(health if request.url.port == 8083 else 200, json={"status": "ok"})
+        return trust(request)
+
+    async def fake_launch(claude, model, session, llm, *, text_only=False, mcp_gateway=None):
+        launched.update(session=session, mcp_gateway=mcp_gateway)
+        return 0
+
+    monkeypatch.setattr(broker, "https_client", lambda ca: httpx.AsyncClient(transport=httpx.MockTransport(service)))
+    monkeypatch.setattr(broker, "launch", fake_launch)
+    proof = broker.ProofClient()
+    model, mcp = tokens(proof)
+    assert asyncio.run(broker.run(arguments(), "claude", model, proof, mcp)) == 0
+    return launched
+
+
+def test_verifies_both_tokens_before_starting_claude_code(monkeypatch):
+    now = int(time.time())
+    launched = start(monkeypatch, lambda proof: (
+        signed(proof, gateway.TARGET, gateway.SCOPE, exp=now + 200),
+        signed(proof, MCP_RESOURCE, MCP_SCOPE, exp=now + 90)))
+    # The session ends when the first of the two tokens does.
+    assert launched["session"].expiry == now + 90 and launched["mcp_gateway"] is not None
+    launched = start(monkeypatch, lambda proof: (
+        signed(proof, gateway.TARGET, gateway.SCOPE, exp=now + 80), signed(proof, MCP_RESOURCE, MCP_SCOPE, exp=now + 90)))
+    assert launched["session"].expiry == now + 80
+    launched = start(monkeypatch, lambda proof: (signed(proof, gateway.TARGET, gateway.SCOPE), None))
+    assert launched["session"].mcp_token is None and launched["mcp_gateway"] is None
+
+
+@pytest.mark.parametrize(("mcp_token", "health"), [
+    (lambda proof: signed(proof, gateway.TARGET, gateway.SCOPE), 200),
+    (lambda proof: signed(proof, MCP_RESOURCE, gateway.SCOPE), 200),
+    (lambda proof: signed(proof, MCP_RESOURCE, MCP_SCOPE, client_id="another"), 200),
+    (lambda proof: signed(broker.ProofClient(), MCP_RESOURCE, MCP_SCOPE), 200),
+    (lambda proof: signed(proof, MCP_RESOURCE, MCP_SCOPE, iat=int(time.time()) - 400, exp=int(time.time()) - 100), 200),
+    (lambda proof: "not-a-token", 200),
+    (lambda proof: signed(proof, MCP_RESOURCE, MCP_SCOPE), 503),
+])
+def test_a_bad_mcp_token_or_a_gateway_that_is_down_stops_the_session(monkeypatch, mcp_token, health):
+    with pytest.raises((broker.Failure, ValueError, httpx.HTTPError, jwt.PyJWTError)):
+        start(monkeypatch, lambda proof: (signed(proof, gateway.TARGET, gateway.SCOPE), mcp_token(proof)), health=health)
+
+
+def test_one_sign_in_is_exchanged_for_both_tokens(monkeypatch, tmp_path):
+    exchanges = []
+
+    class Login:
+        subject_token = "id-token-canary"
+
+        def __init__(self, client):
+            pass
+
+    def exchange(args, subject, proof, *, signing_key=None, mcp=False):
+        exchanges.append((subject, mcp, proof))
+        return "mcp" if mcp else "model"
+
+    monkeypatch.setattr(broker, "read_exchange_key", lambda directory: "key")
+    monkeypatch.setattr(broker, "ExchangeLogin", Login)
+    monkeypatch.setattr(broker, "login", lambda identity: None)
+    monkeypatch.setattr(broker, "exchange_token", exchange)
+    args = argparse.Namespace(client_dir=tmp_path, keycloak_ca=certifi.where(), mcp_gateway_ca="ca")
+    token, mcp_token, proof = broker.acquire(args)
+    assert (token, mcp_token) == ("model", "mcp")
+    # The model token first, then the MCP token, from the same sign-in and for the same key.
+    assert exchanges == [("id-token-canary", False, proof), ("id-token-canary", True, proof)]
+    exchanges.clear()
+    args.mcp_gateway_ca = None
+    assert broker.acquire(args)[:2] == ("model", None) and len(exchanges) == 1
+
+
+@pytest.mark.parametrize("extra", [["--text-only"], ["--secure-signer", "/nonexistent"]])
+def test_mcp_mode_is_refused_with_the_text_profile_or_the_hardware_signer(monkeypatch, capsys, extra):
+    monkeypatch.setattr(broker, "acquire", lambda *a: pytest.fail("signed in before refusing"))
+    monkeypatch.setattr("sys.argv", ["broker.py", "dir", "--keycloak-ca", "a", "--as-ca", "b", "--gateway-ca", "c",
+                                     "--mcp-gateway-ca", "d", *extra])
+    with pytest.raises(SystemExit) as stopped:
+        broker.main()
+    assert stopped.value.code == 2 and "--mcp-gateway-ca cannot be used with" in capsys.readouterr().err
+
+
+# --- launching Claude Code ---
+
+def stand_in(tmp_path, body):
+    """A program in place of `claude` that records how it was started."""
+    script = tmp_path / "client"
+    script.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} - \"$@\" <<'PYTHON'\n{body}\nPYTHON\n")
+    script.chmod(0o700)
+    return str(script)
+
+
+RECORD = """
+import json, os, stat, sys, urllib.request
+from pathlib import Path
+arguments = sys.argv[1:]
+path = Path(arguments[arguments.index("--mcp-config") + 1])
+config = json.loads(path.read_text())
+server = config["mcpServers"]["lab"]
+request = urllib.request.Request(server["url"], data=b'{}', headers={
+    **server["headers"], "Content-Type": "application/json", "Mcp-Method": "tools/list"})
+listed = json.load(urllib.request.urlopen(request, timeout=3))
+Path(%(record)r).write_text(json.dumps({
+    "arguments": arguments, "environment": dict(os.environ), "config": config, "path": str(path),
+    "mode": stat.S_IMODE(path.stat().st_mode), "folder_mode": stat.S_IMODE(path.parent.stat().st_mode),
+    "listed": listed}))
+print("not json")
+print(json.dumps(["not", "an", "event"]))
+print(json.dumps({"type": "system", "subtype": "init", "tools": [
+    "mcp__lab__lab_echo", "Bash", "mcp__lab__second", "mcp__bad name", 5], "mcp_servers": []}))
+print(json.dumps({"type": "assistant", "message": {"content": "x" * 200000}}))
+print(json.dumps({"type": "result", "result": "MOCK_OK", "is_error": False}))
+"""
+
+
+def test_claude_code_is_given_a_private_configuration_file_and_no_token(tmp_path, capsys):
+    record = tmp_path / "record.json"
+    claude = stand_in(tmp_path, RECORD % {"record": str(record)})
+
+    async def check():
+        session = broker.Session(MODEL_TOKEN, broker.ProofClient(), int(time.time()) + 120, mcp_token=MCP_TOKEN)
+        tools = lambda request: json_reply({"jsonrpc": "2.0", "id": 1, "result": {"tools": []}})  # noqa: E731
+        async with (httpx.AsyncClient(transport=httpx.MockTransport(lambda request: json_reply({}))) as llm,
+                    httpx.AsyncClient(transport=httpx.MockTransport(tools)) as mcp):
+            assert await broker.launch(claude, "sonnet", session, llm, mcp_gateway=mcp) == 0
+        return session
+
+    session = asyncio.run(check())
+    seen = json.loads(record.read_text())
+    assert capsys.readouterr().out == "MCP tools: mcp__lab__lab_echo, mcp__lab__second\nMOCK_OK\n"
+    assert seen["listed"]["result"] == {"tools": []}
+    # One server, this broker, with the session secret and nothing else.
+    base = seen["environment"]["ANTHROPIC_BASE_URL"]
+    assert seen["config"] == {"mcpServers": {"lab": {
+        "type": "http", "url": base + "/mcp", "headers": {"Authorization": f"Bearer {session.secret}"}}}}
+    assert base.startswith("http://127.0.0.1:")
+    assert seen["mode"] == 0o600 and seen["folder_mode"] == 0o700
+    assert not Path(seen["path"]).exists() and not Path(seen["path"]).parent.exists()
+    arguments = seen["arguments"]
+    assert arguments[arguments.index("--tools") + 1] == "" and "--strict-mcp-config" in arguments
+    assert arguments[arguments.index("--output-format") + 1] == "stream-json"
+    everything = json.dumps([arguments, seen["environment"], seen["config"]])
+    for canary in (MODEL_TOKEN, MCP_TOKEN, "DPoP", "8083", "8082"):
+        assert canary not in everything
+    # The secret is in the environment and the file, as before, but not on the command line.
+    assert session.secret not in json.dumps(arguments)
+
+
+@pytest.mark.parametrize(("output", "code"), [
+    ('print("plain text, no report")', 1),
+    ('import json; print(json.dumps({"type": "result", "result": "MOCK_OK"}))', 1),
+    ('import json; print(json.dumps({"type": "system", "subtype": "init", "tools": []}))', 1),
+    ('import json, sys; print(json.dumps({"type": "system", "subtype": "init", "tools": []})); '
+     'print(json.dumps({"type": "result", "result": "ok"})); sys.exit(3)', 3),
+    ('print("x" * (5 * 1024 * 1024))', 1),
+])
+def test_an_unreadable_report_is_a_failure(tmp_path, capsys, output, code):
+    claude = stand_in(tmp_path, output)
+
+    async def check():
+        session = broker.Session(MODEL_TOKEN, broker.ProofClient(), int(time.time()) + 120, mcp_token=MCP_TOKEN)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: json_reply({}))) as client:
+            return await broker.launch(claude, "sonnet", session, client, mcp_gateway=client)
+
+    assert asyncio.run(check()) == code
+    printed = capsys.readouterr()
+    assert ("could not be read" in printed.err) == (code == 1)
+
+
+def test_without_mcp_mode_claude_code_is_started_as_before(tmp_path):
+    record = tmp_path / "arguments.json"
+    claude = stand_in(tmp_path, f"import json, sys\nopen({str(record)!r}, 'w').write(json.dumps(sys.argv[1:]))")
+
+    async def check():
+        session = broker.Session(MODEL_TOKEN, broker.ProofClient(), int(time.time()) + 120)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: json_reply({}))) as llm:
+            assert await broker.launch(claude, "sonnet", session, llm) == 0
+
+    asyncio.run(check())
+    assert json.loads(record.read_text()) == [
+        "--print", "--no-session-persistence", "--tools", "", "--setting-sources", "", "--strict-mcp-config",
+        "--disable-slash-commands", "--settings", '{"disableAllHooks":true}', "--model", "sonnet", "--", broker.PROMPT]
+    assert stat.S_IMODE(os.stat(tmp_path).st_mode) & 0o700
