@@ -57,15 +57,15 @@ then. The MCP gateway and the authorization server are not changed.
 
 | # | Unit | Check | Status |
 |---|------|-------|--------|
-| 1 | Move the local checks into one function | The 13 existing tests pass unmodified | todo |
-| 2 | Two tokens: `Session`, `acquire`, verification in `run`, the startup refusals | Tests with a stand-in authorization server and gateways | todo |
-| 3 | The `/mcp` path and `forward_mcp` | Tests for every refusal and for what reaches the gateway, run against the real MCP gateway and SDK mock in-process | todo |
-| 4 | Configuration file, launch arguments, reading the report | Tests with a stand-in for the `claude` program | todo |
-| 4a | A request that offers tools, as Claude Code sends when it has MCP tools, through the broker and LLM gateway to the real mock model | An automated test, run in CI |  todo |
-| 4b | An `--mcp` mode for `components/gateway/manual_claude_check.py`: the real `claude` program through the broker's MCP mode, the MCP gateway and the mock tool server, no Keycloak | The check passes and reports the tool list | todo |
-| 5 | Each security check broken in turn | A test fails for each; list in the outcome | todo |
-| 6 | Broker README, MCP gateway README, a diagram of the whole path, decision 0003 note, root README | Documentation check; commands pasted into an interactive shell | todo |
-| 7 | Live run with the owner signing in | The real Claude Code reports `lab_echo` and not `lab_add` | todo |
+| 1 | Move the local checks into one function | The 13 existing tests pass unmodified | **done** |
+| 2 | Two tokens: `Session`, `acquire`, verification in `run`, the startup refusals | Tests with a stand-in authorization server and gateways | **done** |
+| 3 | The `/mcp` path and `forward_mcp` | Tests for every refusal and for what reaches the gateway, run against the real MCP gateway and SDK mock in-process | **done** |
+| 4 | Configuration file, launch arguments, reading the report | Tests with a stand-in for the `claude` program | **done** |
+| 4a | A request that offers tools, as Claude Code sends when it has MCP tools, through the broker and LLM gateway to the real mock model | An automated test, run in CI | **done** |
+| 4b | An `--mcp` mode for `components/gateway/manual_claude_check.py`: the real `claude` program through the broker's MCP mode, the MCP gateway and the mock tool server, no Keycloak | The check passes and reports the tool list | **done** |
+| 5 | Each security check broken in turn | A test fails for each; list in the outcome | **done** |
+| 6 | Broker README, MCP gateway README, a diagram of the whole path, decision 0003 note, root README | Documentation check; commands pasted into an interactive shell | **done** |
+| 7 | Live run with the owner signing in | The real Claude Code reports `lab_echo` and not `lab_add` | **done** |
 | 8 | Verifier agent, then pull request | Acceptance criteria met | todo |
 
 **Risks.**
