@@ -186,6 +186,18 @@ def mock_compatible_body(body):
     return adapted
 
 
+def check_local_request(request, session, host):
+    """The local boundary: the checks every request from Claude Code passes, on any path."""
+    if (request.headers.getlist("host") != [host] or any(
+        name in request.headers for name in ("origin", "forwarded", "dpop")
+    ) or any(name.startswith("x-forwarded-") for name in request.headers)):
+        raise Failure(400, "local_boundary_rejected")
+    supplied = access_credential(request, "Bearer")
+    if not hmac.compare_digest(supplied, session.secret):
+        raise Failure(401, "local_authentication_failed", "Bearer")
+    session.check_active()
+
+
 def create_app(session, gateway, host):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
 
@@ -193,14 +205,7 @@ def create_app(session, gateway, host):
     async def messages(request: Request):
         request_id = uuid.uuid4().hex
         try:
-            if (request.headers.getlist("host") != [host] or any(
-                name in request.headers for name in ("origin", "forwarded", "dpop")
-            ) or any(name.startswith("x-forwarded-") for name in request.headers)):
-                raise Failure(400, "local_boundary_rejected")
-            supplied = access_credential(request, "Bearer")
-            if not hmac.compare_digest(supplied, session.secret):
-                raise Failure(401, "local_authentication_failed", "Bearer")
-            session.check_active()
+            check_local_request(request, session, host)
             async with asyncio.timeout(15):
                 body, stream = await read_messages(request)
                 body = mock_compatible_body(body)
