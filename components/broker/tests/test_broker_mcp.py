@@ -186,6 +186,35 @@ def test_refuses_other_local_requests_and_sends_nothing():
     assert not sent
 
 
+def test_an_ended_session_is_refused_at_the_door_and_again_before_signing(monkeypatch):
+    """Two separate checks: one when the request arrives, one each time a proof is about to be made."""
+    forwarded = []
+
+    async def recorded(*arguments):
+        forwarded.append(arguments)
+        return 200, b"{}"
+
+    async def at_the_door(client, session):
+        monkeypatch.setattr(broker, "forward_mcp", recorded)
+        session.active = False
+        assert (await client.post("/mcp", json=LIST, headers=local(session))).status_code == 401
+
+    run_app(at_the_door, lambda request: pytest.fail("reached the gateway"))
+    assert not forwarded
+    monkeypatch.undo()
+
+    async def before_signing():
+        session = broker.Session(MODEL_TOKEN, broker.ProofClient(), int(time.time()) + 120, mcp_token=MCP_TOKEN)
+        session.active = False
+        async with httpx.AsyncClient(transport=httpx.MockTransport(
+                lambda request: pytest.fail("reached the gateway"))) as client:
+            with pytest.raises(broker.Failure) as refused:
+                await broker.forward_mcp(client, session, b"{}", {}, "0" * 32)
+        assert refused.value.status == 401
+
+    asyncio.run(before_signing())
+
+
 def test_without_mcp_mode_the_path_does_not_exist():
     sent = []
 
@@ -454,7 +483,12 @@ def test_claude_code_is_given_a_private_configuration_file_and_no_token(tmp_path
             assert await broker.launch(claude, "sonnet", session, llm, mcp_gateway=mcp) == 0
         return session
 
-    session = asyncio.run(check())
+    # With a permissive umask, so the file's own mode is what protects it.
+    previous = os.umask(0)
+    try:
+        session = asyncio.run(check())
+    finally:
+        os.umask(previous)
     seen = json.loads(record.read_text())
     assert capsys.readouterr().out == "MCP tools: mcp__lab__lab_echo, mcp__lab__second\nMOCK_OK\n"
     assert seen["listed"]["result"] == {"tools": []}
