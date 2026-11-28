@@ -1,7 +1,7 @@
 # Plan: broker-mcp-endpoint
 
 Consumes: [spec.md](spec.md)
-Status: draft — needs the owner's approval, because it changes the broker's local boundary
+Status: **approved** (2026-11-27), with the two additions below asked for by the owner
 
 **Design summary.** All the code is in `components/broker/broker.py`. MCP mode is
 off unless `--mcp-gateway-ca` is given, and every new code path is reached only
@@ -61,6 +61,8 @@ then. The MCP gateway and the authorization server are not changed.
 | 2 | Two tokens: `Session`, `acquire`, verification in `run`, the startup refusals | Tests with a stand-in authorization server and gateways | todo |
 | 3 | The `/mcp` path and `forward_mcp` | Tests for every refusal and for what reaches the gateway, run against the real MCP gateway and SDK mock in-process | todo |
 | 4 | Configuration file, launch arguments, reading the report | Tests with a stand-in for the `claude` program | todo |
+| 4a | A request that offers tools, as Claude Code sends when it has MCP tools, through the broker and LLM gateway to the real mock model | An automated test, run in CI |  todo |
+| 4b | An `--mcp` mode for `components/gateway/manual_claude_check.py`: the real `claude` program through the broker's MCP mode, the MCP gateway and the mock tool server, no Keycloak | The check passes and reports the tool list | todo |
 | 5 | Each security check broken in turn | A test fails for each; list in the outcome | todo |
 | 6 | Broker README, MCP gateway README, a diagram of the whole path, decision 0003 note, root README | Documentation check; commands pasted into an interactive shell | todo |
 | 7 | Live run with the owner signing in | The real Claude Code reports `lab_echo` and not `lab_add` | todo |
@@ -70,9 +72,15 @@ then. The MCP gateway and the authorization server are not changed.
 
 - Claude Code's report format is not a contract. A probe confirmed it today; a
   later version could change it, and the broker would then fail to print the
-  summary. The tests use a stand-in, so only a live run would notice.
-- Offering tools changes what Claude Code sends to the model. A probe showed the
-  mock model answers as before; the LLM gateway in mock mode passes the body
-  through. This is confirmed end to end only by the live run.
+  summary. The automated tests use a stand-in. Unit 4b makes this cheap to
+  check with the real program, without building the lab.
+- Offering tools changes what Claude Code sends to the model. Settled by a probe
+  on 2026-11-27: the real Claude Code 2.1.331, offered the mock tool server's
+  tools, got its answer through the real broker, LLM gateway (DPoP mode) and mock
+  model in one process. The request gained a `tools` field with three entries, the
+  two MCP tools and a placeholder Claude Code adds, and was still one user
+  message. Units 4a and 4b keep this proven: 4a in CI, 4b as a one-command check
+  to rerun when Claude Code updates. The tool server's descriptions and schemas
+  travel in that request through the LLM gateway, which does not inspect them.
 - Unit 1 moves accepted security code. The move is mechanical, and the unmodified
   tests are the proof.
