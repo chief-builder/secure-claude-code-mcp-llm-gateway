@@ -510,3 +510,47 @@ def test_without_mcp_mode_claude_code_is_started_as_before(tmp_path):
         "--print", "--no-session-persistence", "--tools", "", "--setting-sources", "", "--strict-mcp-config",
         "--disable-slash-commands", "--settings", '{"disableAllHooks":true}', "--model", "sonnet", "--", broker.PROMPT]
     assert stat.S_IMODE(os.stat(tmp_path).st_mode) & 0o700
+
+
+# --- what offering tools does to the model call ---
+
+def test_a_model_request_that_offers_tools_still_reaches_the_mock_model(tmp_path, monkeypatch):
+    """Shaped like the request Claude Code 2.1.331 sent when it had MCP tools (probe, 2026-11-27)."""
+    import importlib
+
+    secret = "synthetic_mock_model_secret_canary"
+    monkeypatch.setenv("MOCK_LLM_TOKEN", secret)
+    monkeypatch.syspath_prepend(str(broker.REPO / "components" / "mock-llm"))
+    for name in ("app", "app.main"):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    mock_model = importlib.import_module("app.main").app
+    tmp_path.chmod(0o700)
+    nonce = tmp_path / "nonce.key"
+    nonce.write_bytes(secrets.token_bytes(32))
+    nonce.chmod(0o600)
+    llm_gateway = gateway.create_app(
+        certifi.where(), secret, trust_transport=httpx.MockTransport(trust),
+        mock_transport=httpx.ASGITransport(app=mock_model), dpop_nonce_key=nonce, dpop_replay_dir=tmp_path)
+    tool = {"description": "Return the text it is given.",
+            "input_schema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}}
+    body = {"model": "sonnet", "max_tokens": 1024, "stream": True,
+            "system": [{"type": "text", "text": "synthetic system"}],
+            "messages": [{"role": "user", "content": [{"type": "text", "text": broker.PROMPT}]}],
+            "metadata": {"user_id": "synthetic"}, "thinking": {"type": "disabled"},
+            "tools": [{"name": "mcp__lab__lab_add", **tool}, {"name": "DeferredToolPlaceholder", **tool},
+                      {"name": "mcp__lab__lab_echo", **tool}]}
+
+    async def check():
+        proof = broker.ProofClient()
+        session = broker.Session(signed(proof, gateway.TARGET, gateway.SCOPE), proof, int(time.time()) + 120)
+        async with (llm_gateway.router.lifespan_context(llm_gateway),
+                    httpx.AsyncClient(transport=httpx.ASGITransport(app=llm_gateway)) as upstream):
+            app = broker.create_app(session, upstream, HOST)
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=f"http://{HOST}") as client:
+                headers = {"authorization": f"Bearer {session.secret}"}
+                streamed = await client.post("/v1/messages?beta=true", json=body, headers=headers)
+                assert streamed.status_code == 200 and "MOCK_OK" in streamed.text and "message_stop" in streamed.text
+                plain = await client.post("/v1/messages", json={**body, "stream": False}, headers=headers)
+                assert plain.status_code == 200 and "MOCK_OK" in plain.text
+
+    asyncio.run(check())

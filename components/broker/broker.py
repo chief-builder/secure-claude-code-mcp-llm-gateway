@@ -421,7 +421,8 @@ async def launch(claude, model, session, gateway, *, text_only=False, mcp_gatewa
                 # format lets the broker say which tools Claude Code was shown.
                 mcp_options = ["--mcp-config", str(write_mcp_config(work, host, session.secret)),
                                "--output-format", "stream-json", "--verbose"]
-                output = {"stdout": asyncio.subprocess.PIPE, "limit": REPORT_LIMIT}
+                output = {"stdout": asyncio.subprocess.PIPE, "stdin": asyncio.subprocess.DEVNULL,
+                          "limit": REPORT_LIMIT}
             process = await asyncio.create_subprocess_exec(
                 claude, "--print", "--no-session-persistence", "--tools", "",
                 "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
