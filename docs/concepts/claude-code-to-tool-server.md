@@ -101,7 +101,7 @@ alive. These are the same checks, in the same function, that every model call
 passes.
 
 It does not read the MCP request. It passes on the body unopened and the three
-headers that mirror it, adds the MCP token and a fresh proof, and returns the
+standard headers that mirror it (and no others), adds the MCP token and a fresh proof, and returns the
 gateway's status and body. Whether the headers agree with the body, which method
 is allowed and which tool this user may call are all decided by the gateway.
 [The shape of an MCP request](mcp-request.md#the-same-facts-twice) explains why

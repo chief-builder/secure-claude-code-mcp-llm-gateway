@@ -36,7 +36,7 @@ Offline:
 
 | Check | Result |
 |---|---|
-| `broker` suite | 71 passed, 6 skipped (need the hardware signer). The 13 existing tests are unmodified |
+| `broker` suite | 82 passed, 6 skipped (need the hardware signer). The 13 existing tests are unmodified |
 | `gateway`, `oauth-as`, `mock-mcp`, `mock-llm` suites | 160, 88, 28 and 8 passed |
 | `oauth-lab` suite | 34 passed, 11 skipped (need Keycloak) |
 | `tools` suite, lint, documentation check | 28 passed; no problems |
@@ -88,9 +88,13 @@ call through the broker to the real MCP gateway and mock tool server.
 ## Checks shown to be tested
 
 Each change was made on its own, the `broker` suite run, and the file restored.
-All 37 are caught. Three were missed on the first pass: the two session checks
-masked each other, and the configuration file's mode was hidden by the test
-machine's own restrictive default. Tests were added for each.
+The final list has 52 changes and all are caught. Of the first 37, three were
+missed on the first pass: the two session checks masked each other, and the
+configuration file's mode was hidden by the test machine's own restrictive
+default. Verification then found ten more that no test caught. Tests were added
+for all of them, and the changes that came with the fixes joined the list. One
+check added during the fixes turned out to be redundant when its removal changed
+nothing; it was deleted instead of being tested.
 
 - *Local boundary.* The local checks skipped on the MCP path; `Host` not checked;
   `Origin` and forwarding headers allowed; `x-forwarded` headers allowed; the
@@ -99,19 +103,59 @@ machine's own restrictive default. Tests were added for each.
 - *What is sent on.* The model token sent to the MCP gateway; the proof made for
   the LLM gateway's address; an extra header passed on; duplicate MCP headers
   allowed; MCP header values unchecked; request size unlimited; content type
-  unchecked; a query string allowed.
+  unchecked; several content types allowed; a query string allowed; more of the
+  caller's headers passed on; no time limit on the local body; the session lock
+  not taken; the session checked once and not before each proof.
 - *Gateway replies.* Any 401 retried as a nonce challenge; the nonce's format
   unchecked; a nonce challenge retried without limit; the gateway's 401 and 403
   passed to Claude Code; reply size unlimited; reply type unchecked; a gateway
-  header passed to Claude Code.
+  header passed to Claude Code; several challenges accepted as a nonce challenge;
+  the gateway's request ID logged unchecked.
 - *Tokens at startup.* The MCP token's audience, scope or key binding not
   verified; the MCP gateway's health not checked; the session outliving the MCP
   token; the MCP token not requested.
 - *Launching Claude Code.* The configuration file readable by others; the secret
   on the command line; something extra written into the file; built-in tools
-  enabled; report tool names unchecked; an unreadable report treated as success;
-  MCP mode allowed with the text profile; MCP mode allowed with the hardware
-  signer.
+  enabled; report tool names unchecked; an unreadable report treated as success,
+  or always as exit code 1; a reply marked as an error treated as success; a
+  later tool list replacing the first; deep nesting stopping the report reader;
+  the broker waiting for the output to close; the configuration file replacing an
+  existing one; Claude Code's input left open; MCP mode allowed with the text
+  profile; MCP mode allowed with the hardware signer.
 
 ## Verification
 
+An independent verifier agent tried to get past the broker's local boundary and
+to mix up the two tokens, and could not. It sent 65 hand-written requests to a
+running broker, ran ten misbehaving stand-ins for Claude Code, and made 30
+changes of its own to the code. It did find the following, all acted on:
+
+1. *The documentation said two things about MCP that were wrong as worded,* and
+   the owner had been told the same in conversation. "The arguments are not
+   copied" is true of the lab's tools only: a tool can mark an argument to be
+   copied into an `Mcp-Param` header. And the revision header was not new in
+   2026-07-28; it dates from 2025-06-18, and what is new is the method and name
+   headers and the requirement that all three match the body. `mcp-request.md`
+   now says both correctly, and says the lab does not pass `Mcp-Param` headers on.
+2. *Deeply nested output from Claude Code stopped the report reader,* leaving the
+   child blocked on a full pipe until the session timed out, about six minutes in
+   a real session. The reader now skips what it cannot parse.
+3. *A process started by Claude Code that kept its output open lost a complete
+   report.* The broker now uses what has been read after five seconds.
+4. *Ten checks could be removed with every test still passing.* Tests added,
+   including that a gateway's request ID reaches the log only in the expected
+   form.
+5. *A reply Claude Code marks as an error was printed as a success.* It is now a
+   failure. The first tool list reported is the one printed.
+
+Left as they are, and documented: MCP requests wait behind a streaming model
+reply, because one signer makes one proof at a time; and the offline check with
+the real Claude Code starts at `launch`, so it does not cover the token checks at
+startup, which have their own tests and were covered by the live run.
+
+The fixes above were made after the live run. They change how the broker reads
+Claude Code's output, not what it sends or accepts, and were rechecked with the
+real Claude Code through `manual_claude_check.py --mcp`, not with a second
+Keycloak sign-in.
+
+Not verified by anyone: that the Mermaid diagrams render on GitHub.

@@ -68,7 +68,7 @@ Enclave for the session and cannot be exported.
 uv run python -m pytest -q
 ```
 
-Expect 71 passed and 6 skipped. The 6 are hardware tests that run only when
+Expect 82 passed and 6 skipped. The 6 are hardware tests that run only when
 `SECURE_SIGNER_TEST_BINARY` points at the built helper on a Mac with a Secure
 Enclave; the [signer README](native/README.md) gives the command.
 
@@ -99,7 +99,11 @@ system message from the CLI into the request's top-level `system` field.
 - In MCP mode Claude Code lists the user's tools but does not call one: the lab has
   no model that asks for a tool. MCP mode uses the software key only, and the
   broker relays MCP requests without reading them; the MCP gateway does the
-  checking.
+  checking. Of Claude Code's headers it passes on only `MCP-Protocol-Version`,
+  `Mcp-Method` and `Mcp-Name`, so a tool that needs an `Mcp-Param` header is not
+  supported.
+- While a model reply is streaming, an MCP request waits for it, up to 35 seconds:
+  the broker makes one proof at a time.
 - In MCP mode the broker reads Claude Code's machine-readable session report to
   print the tool list. That format is not a contract and may change with a Claude
   Code update; `manual_claude_check.py --mcp` in the gateway folder checks it in

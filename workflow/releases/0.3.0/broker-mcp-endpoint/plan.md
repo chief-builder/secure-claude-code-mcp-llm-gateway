@@ -66,7 +66,7 @@ then. The MCP gateway and the authorization server are not changed.
 | 5 | Each security check broken in turn | A test fails for each; list in the outcome | **done** |
 | 6 | Broker README, MCP gateway README, a diagram of the whole path, decision 0003 note, root README | Documentation check; commands pasted into an interactive shell | **done** |
 | 7 | Live run with the owner signing in | The real Claude Code reports `lab_echo` and not `lab_add` | **done** |
-| 8 | Verifier agent, then pull request | Acceptance criteria met | todo |
+| 8 | Verifier agent, then pull request | Acceptance criteria met | **done** (merge awaits the owner) |
 
 **Risks.**
 

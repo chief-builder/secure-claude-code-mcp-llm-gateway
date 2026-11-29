@@ -30,9 +30,9 @@ lab's mock server: `server/discover`, then `tools/list`.
 ## The same facts, twice
 
 An MCP request is a JSON-RPC message, and JSON-RPC has always put the method in
-the body. That has not changed. What this revision adds is a copy of three of the
-body's fields in HTTP headers. Here is a complete tool call, headers first, then
-the body:
+the body. That has not changed. What this revision does is require a copy of some
+of the body's fields in HTTP headers. Here is a complete tool call, headers first,
+then the body:
 
 ```http
 POST /mcp HTTP/1.1
@@ -48,21 +48,26 @@ Mcp-Name: lab_echo
                       "io.modelcontextprotocol/clientCapabilities": {}}}}
 ```
 
-| Fact | In the body | Copied into the header |
-|---|---|---|
-| Which revision of MCP this is | `params._meta` → `io.modelcontextprotocol/protocolVersion` | `MCP-Protocol-Version` |
-| The method | `method` | `Mcp-Method` |
-| The tool being called (tool calls only) | `params.name` | `Mcp-Name` |
+| Fact | In the body | Copied into the header | Since |
+|---|---|---|---|
+| Which revision of MCP this is | `params._meta` → `io.modelcontextprotocol/protocolVersion` | `MCP-Protocol-Version` | The header exists since revision 2025-06-18. Carrying the revision in the body of every request, and requiring the two to match, is new in 2026-07-28 |
+| The method | `method` | `Mcp-Method` | New in 2026-07-28 |
+| The thing being asked for by name | `params.name` for a tool call or a prompt, `params.uri` for a resource | `Mcp-Name` | New in 2026-07-28 |
 
-- **The body is the request.** The server acts on the body. A request with no
-  headers at all was a complete request in every earlier revision.
-- **The headers are a mirror, new in revision 2026-07-28.** In the specification's
-  words, the transport "mirrors selected JSON-RPC body fields into HTTP headers so
-  that intermediaries (load balancers, gateways, observability tooling) can route
-  and inspect requests without parsing the body."
+- **The body is the request.** The server acts on the body. Before revision
+  2026-07-28 the method and the name appeared nowhere else.
+- **The headers are a mirror.** In the specification's words, the transport
+  "mirrors selected JSON-RPC body fields into HTTP headers so that intermediaries
+  (load balancers, gateways, observability tooling) can route and inspect requests
+  without parsing the body."
 - **Both are required now.** A client must send the headers, and they must say
   what the body says.
-- **The arguments are not copied.** Only the three fields above are.
+- **Arguments are copied only when a tool asks for it.** A tool can mark one of
+  its arguments, in its schema, to be copied into a header named `Mcp-Param-`
+  followed by the argument's name, and a client must then do so. The lab's two
+  tools mark none, so in the lab only the three headers above appear. The lab's
+  broker and gateway do not pass `Mcp-Param` headers on, so a tool that relied on
+  one would not work through them.
 
 The installed Claude Code does this: pointed at a test server, it sent
 `Mcp-Method: server/discover` and then `Mcp-Method: tools/list`, each with the
