@@ -346,7 +346,9 @@ def test_refuses_everything_else(lab):
             assert error_of(await lab.post(client, *rpc(method))) == (404, -32601)
         for meta in (None, {mcp_gateway.PROTOCOL_VERSION: VERSION}, "text"):
             assert error_of(await lab.post(client, *rpc("tools/list", meta=meta))) == (400, -32602)
-        assert error_of(await lab.post(client, *rpc("tools/list", {"cursor": 5}))) == (400, -32602)
+        for cursor in ("page-2", "", 5, None):
+            assert error_of(await lab.post(client, *rpc("tools/list", {"cursor": cursor}))) == (400, -32602)
+        assert lab.sent == []
         body, headers = call("lab_echo", {"text": "x"})
         body["params"]["arguments"] = ["not", "an", "object"]
         assert error_of(await lab.post(client, body, headers)) == (400, -32602)
@@ -457,18 +459,28 @@ def test_refuses_tool_server_replies_it_cannot_vouch_for(lab, respond, status):
     lab.run(check)
 
 
-def test_a_tool_list_keeps_only_allowed_tools_and_the_page_marker(lab):
+def pages(*lists, last=None):
+    """A tool server that sends these lists of tool names as pages, ending with the marker `last`."""
+    def respond(request):
+        cursor = json.loads(request.content)["params"].get("cursor")
+        index = 0 if cursor is None else int(cursor.removeprefix("page-"))
+        more = f"page-{index + 1}" if index + 1 < len(lists) else last
+        return fake({"tools": [{"name": name} for name in lists[index]], "nextCursor": more})(request)
+    return respond
+
+
+def test_a_tool_list_keeps_only_allowed_tools_and_drops_everything_else(lab):
     lab.fake = fake({"tools": [{"name": "lab_add"}, {"name": "lab_echo", "description": "kept"},
-                               {"name": "another"}], "nextCursor": "page-2", "cacheScope": "public",
+                               {"name": "another"}], "cacheScope": "public",
                      "ttlMs": 60000, "_meta": {"upstream": "detail"}})
 
     async def check(client):
-        listed = await lab.post(client, *rpc("tools/list", {"cursor": "page-1", "unexpected": "dropped"}))
+        listed = await lab.post(client, *rpc("tools/list", {"unexpected": "dropped"}))
         assert listed.json()["result"] == {
             "resultType": "complete", "tools": [{"name": "lab_echo", "description": "kept"}],
-            "nextCursor": "page-2", "ttlMs": 0, "cacheScope": "private"}
+            "ttlMs": 0, "cacheScope": "private"}
         assert json.loads(lab.sent[0].content)["params"] == {
-            "cursor": "page-1", "_meta": {mcp_gateway.PROTOCOL_VERSION: VERSION, mcp_gateway.CAPABILITIES: {}}}
+            "_meta": {mcp_gateway.PROTOCOL_VERSION: VERSION, mcp_gateway.CAPABILITIES: {}}}
         lab.fake = fake({"tools": [{"name": 5}]})
         assert (await lab.post(client, *rpc("tools/list"))).status_code == 502
         lab.fake = fake({"tools": [{"name": "lab_echo"}, {"name": "lab_echo"}]})
@@ -483,6 +495,90 @@ def test_a_tool_list_keeps_only_allowed_tools_and_the_page_marker(lab):
             "_meta": {mcp_gateway.PROTOCOL_VERSION: VERSION, mcp_gateway.CAPABILITIES: {}}}
         lab.fake = fake({"tools": [], "nextCursor": 5})
         assert (await lab.post(client, *rpc("tools/list"))).status_code == 502
+
+    lab.run(check)
+
+
+def test_a_paged_tool_list_becomes_one_list_that_does_not_show_what_was_hidden(tmp_path):
+    paged = pages(["lab_add", "lab_echo"], ["hidden_1", "hidden_2"], ["another", "lab_last"])
+    replies = {}
+    for folder, allowed, respond in (
+            ("some", {"lab_echo", "lab_last"}, paged), ("none", set(), paged), ("empty", set(), pages([]))):
+        (tmp_path / folder).mkdir()
+        lab = Lab(tmp_path / folder, {SUBJECT: frozenset(allowed)})
+        lab.fake = respond
+
+        async def check(client):
+            replies[folder] = (await lab.post(client, *rpc("tools/list"))).json()["result"]
+
+        lab.run(check)
+        if respond is paged:
+            assert [json.loads(sent.content)["params"].get("cursor") for sent in lab.sent] == [None, "page-1", "page-2"]
+    assert replies["some"] == {"resultType": "complete", "tools": [{"name": "lab_echo"}, {"name": "lab_last"}],
+                               "ttlMs": 0, "cacheScope": "private"}
+    # Three pages of hidden tools look exactly like a tool server with no tools.
+    assert replies["none"] == replies["empty"] == {
+        "resultType": "complete", "tools": [], "ttlMs": 0, "cacheScope": "private"}
+
+
+def test_refuses_a_paged_tool_list_it_cannot_vouch_for(lab, monkeypatch):
+    def bad_second_page(respond):
+        return lambda request: (respond if b"cursor" in request.content else pages(["lab_echo"], []))(request)
+
+    async def check(client):
+        async def refused(respond, requests):
+            lab.fake, before = respond, len(lab.sent)
+            listed = await lab.post(client, *rpc("tools/list"))
+            assert listed.status_code == 502 and listed.content == b""
+            assert len(lab.sent) - before == requests
+
+        # A tool server that never stops paging, and one that repeats a marker.
+        await refused(pages(*[[f"tool_{number}"] for number in range(21)]), 20)
+        await refused(fake({"tools": [], "nextCursor": "again"}), 20)
+        await refused(fake({"tools": [], "nextCursor": ""}), 20)
+        # Twenty pages are allowed.
+        lab.fake = pages(*[[f"tool_{number}"] for number in range(19)], ["lab_echo"])
+        assert (await lab.post(client, *rpc("tools/list"))).json()["result"]["tools"] == [{"name": "lab_echo"}]
+        # The same name on two pages, including a hidden one.
+        await refused(pages(["lab_echo"], ["lab_echo"]), 2)
+        await refused(pages(["hidden"], ["lab_echo"], ["hidden"]), 3)
+        # A second page that would be refused on its own.
+        await refused(bad_second_page(stream), 2)
+        await refused(bad_second_page(fake({"tools": "text"})), 2)
+        await refused(bad_second_page(fake(result=None, error={"code": -32603, "message": "Internal error"})), 2)
+        # Pages that each fit the size limit but together do not.
+        monkeypatch.setattr(mcp_gateway, "REPLY_LIMIT", 600)
+        lab.fake = pages(["a" * 100], ["b" * 100])
+        assert (await lab.post(client, *rpc("tools/list"))).status_code == 200
+        await refused(pages(["a" * 100], ["b" * 100], ["c" * 100]), 3)
+
+    lab.run(check)
+
+
+def test_the_deadline_covers_all_pages_of_a_tool_list(lab, monkeypatch):
+    monkeypatch.setattr(mcp_gateway, "DEADLINE", 0.3)
+
+    class Delayed(httpx.AsyncByteStream):
+        def __init__(self, body):
+            self.body = body
+
+        async def __aiter__(self):
+            await asyncio.sleep(0.05)
+            yield self.body
+
+    def respond(request):
+        number = int(json.loads(request.content)["params"].get("cursor", 0))
+        page = {"resultType": "complete", "tools": [{"name": f"tool_{number}"}], "nextCursor": str(number + 1)}
+        return httpx.Response(200, stream=Delayed(json.dumps({**GOOD, "result": page}).encode()),
+                              headers={"content-type": "application/json"})
+
+    # Each page arrives well inside the deadline; twenty of them do not.
+    lab.fake = respond
+
+    async def check(client):
+        listed = await lab.post(client, *rpc("tools/list"))
+        assert listed.status_code == 504 and listed.content == b""
+        assert 1 < len(lab.sent) < 20
 
     lab.run(check)
 

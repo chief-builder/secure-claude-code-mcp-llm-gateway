@@ -1,7 +1,7 @@
 # Spec: tool-list-paging
 
 Consumes: [intent.md](intent.md)
-Status: draft
+Status: **approved** (2026-11-29)
 
 **Behavior.** Only `tools/list` at the MCP gateway changes. The checks before it
 (credential, token, proof, headers, replay) and the other two methods stay as they
@@ -91,15 +91,13 @@ the record lists which were tried.
 - [ ] `README-mcp.md` and the concept page describe the new behavior, with a
       Mermaid diagram that renders.
 
-**Open questions.**
+**Decisions.** The owner approved these on 2026-11-29, each as recommended.
 
-1. *A marker from the caller: refuse or ignore?* Recommended: refuse. It is what
-   the MCP specification says to do with a marker the server did not issue, and it
-   keeps a caller's value from ever reaching the tool server.
-2. *Too many pages: refuse or cut short?* Recommended: refuse. A list cut at page 20
-   would silently lack tools the user is allowed.
-3. *A live lab run?* The project rule asks for one after a change to accepted
-   protocol behavior. Recommended: none of its own for this task. The lab's tool
-   server sends one page, so a live run would pass through the new loop once and
+1. A marker from the caller is refused, not ignored. The MCP specification says to
+   refuse a marker the server did not issue, and a caller's value then never
+   reaches the tool server.
+2. Too many pages is refused, not cut short. A list cut at page 20 would silently
+   lack tools the user is allowed.
+3. No live lab run of its own. The lab's tool server sends one page, so a live run
    could not show paging; the tests do. The next task, `scripted-mock-model`, ends
-   with a live run that lists tools through this code. The owner decides.
+   with a live run that lists tools through this code.

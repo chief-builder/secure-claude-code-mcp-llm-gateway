@@ -35,6 +35,7 @@ METADATA_PATH = "/.well-known/oauth-protected-resource/mcp"
 METADATA = MCP_RESOURCE.removesuffix("/mcp") + METADATA_PATH
 BODY_LIMIT = REPLY_LIMIT = 1024 * 1024
 DEADLINE = 30
+MAX_PAGES = 20
 REPLAY_DATABASE = "mcp-gateway-request-proof-replay.sqlite3"
 PROTOCOL_VERSION = "io.modelcontextprotocol/protocolVersion"
 CAPABILITIES = "io.modelcontextprotocol/clientCapabilities"
@@ -161,11 +162,12 @@ async def read_request(request):
     return call_id, method, params
 
 
-def upstream_request(credential, method, params):
+def upstream_request(credential, method, params, cursor=None):
     """Build the tool server's request from named fields only.
 
     Nothing of the caller's request is passed on as received: not its token or
     proof, and not its capabilities, so a tool server cannot ask the user for input.
+    The cursor is the tool server's own marker for the next page of its tool list.
     """
     sent = {"_meta": {PROTOCOL_VERSION: VERSION, CAPABILITIES: {}}}
     headers = {"authorization": f"Bearer {credential}", "content-type": "application/json",
@@ -174,32 +176,35 @@ def upstream_request(credential, method, params):
     if method == "tools/call":
         sent["name"], sent["arguments"] = params["name"], params.get("arguments", {})
         headers["mcp-name"] = params["name"]
-    elif "cursor" in params:
-        sent["cursor"] = params["cursor"]
+    elif cursor is not None:
+        sent["cursor"] = cursor
     return httpx.Request("POST", UPSTREAM, headers=headers,
                          json={"jsonrpc": "2.0", "id": 1, "method": method, "params": sent})
 
 
-def checked_result(method, reply, allowed):
-    """Accept only a complete result, and keep only the fields the caller may see."""
+def complete_result(reply):
     result = reply.get("result")
     if (set(reply) != {"jsonrpc", "id", "result"} or reply["jsonrpc"] != "2.0" or reply["id"] != 1
             or type(reply["id"]) is not int or not isinstance(result, dict)
             or result.get("resultType") != "complete"):
         # Includes a request for user input and a task handle.
         raise ValueError
-    if method == "tools/list":
-        tools, cursor = result.get("tools"), result.get("nextCursor")
-        if (not isinstance(tools, list) or not isinstance(cursor, (str, type(None)))
-                or not all(isinstance(tool, dict) and isinstance(tool.get("name"), str) for tool in tools)
-                or len({tool["name"] for tool in tools}) != len(tools)):
-            raise ValueError
-        # Private and uncached: the list differs per user, whatever the tool server says.
-        kept = {"resultType": "complete", "tools": [tool for tool in tools if tool["name"] in allowed],
-                "ttlMs": 0, "cacheScope": "private"}
-        if cursor is not None:
-            kept["nextCursor"] = cursor
-        return kept
+    return result
+
+
+def tool_page(reply):
+    """One page of a tool list: its tools, and the marker for the next page if there is one."""
+    result = complete_result(reply)
+    tools, cursor = result.get("tools"), result.get("nextCursor")
+    if (not isinstance(tools, list) or not isinstance(cursor, (str, type(None)))
+            or not all(isinstance(tool, dict) and isinstance(tool.get("name"), str) for tool in tools)):
+        raise ValueError
+    return tools, cursor
+
+
+def call_result(reply):
+    """Keep only the fields of a tool's result that the caller may see."""
+    result = complete_result(reply)
     content, structured = result.get("content"), result.get("structuredContent")
     if (not isinstance(content, list) or not all(isinstance(item, dict) for item in content)
             or type(result.get("isError", False)) is not bool
@@ -211,31 +216,53 @@ def checked_result(method, reply, allowed):
     return kept
 
 
+async def fetch(client, request, limit):
+    """Send one request to the tool server. Return its JSON reply and the reply's size."""
+    upstream = await client.send(request, stream=True)
+    try:
+        if (upstream.status_code != 200
+                or upstream.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json"
+                or upstream.headers.get("content-encoding", "identity").lower() != "identity"):
+            raise ValueError
+        body = bytearray()
+        async for chunk in upstream.aiter_raw():
+            if len(body) + len(chunk) > limit:
+                raise ValueError
+            body.extend(chunk)
+    finally:
+        await upstream.aclose()
+    return sendable_json(body), len(body)
+
+
 async def forward(client, credential, method, params, allowed):
-    invalid = Failure(502, "invalid_upstream_response")
-    request = upstream_request(credential, method, params)
     try:
         async with asyncio.timeout(DEADLINE):
-            upstream = await client.send(request, stream=True)
-            try:
-                if (upstream.status_code != 200
-                        or upstream.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json"
-                        or upstream.headers.get("content-encoding", "identity").lower() != "identity"):
-                    raise invalid
-                body = bytearray()
-                async for chunk in upstream.aiter_raw():
-                    if len(body) + len(chunk) > REPLY_LIMIT:
-                        raise invalid
-                    body.extend(chunk)
-            finally:
-                await upstream.aclose()
-        return checked_result(method, sendable_json(body), allowed)
+            if method == "tools/call":
+                reply, _ = await fetch(client, upstream_request(credential, method, params), REPLY_LIMIT)
+                return call_result(reply)
+            # Every page is fetched here and the caller gets one list. Filtering page
+            # by page would show, through empty pages and markers, that tools are hidden.
+            tools, cursor, room = [], None, REPLY_LIMIT
+            for _ in range(MAX_PAGES):
+                reply, size = await fetch(client, upstream_request(credential, method, params, cursor), room)
+                page, cursor = tool_page(reply)
+                tools += page
+                room -= size
+                if cursor is None:
+                    break
+            else:
+                raise ValueError
+        if len({tool["name"] for tool in tools}) != len(tools):
+            raise ValueError
+        # Private and uncached: the list differs per user, whatever the tool server says.
+        return {"resultType": "complete", "tools": [tool for tool in tools if tool["name"] in allowed],
+                "ttlMs": 0, "cacheScope": "private"}
     except (TimeoutError, httpx.TimeoutException):
         raise Failure(504, "upstream_timeout") from None
     except httpx.HTTPError:
         raise Failure(502, "upstream_failed") from None
     except (FoundationError, ValueError, RecursionError):
-        raise invalid from None
+        raise Failure(502, "invalid_upstream_response") from None
 
 
 async def until_finished_or_disconnected(request, work):
@@ -344,7 +371,8 @@ def create_app(as_ca, upstream_credential, policy, *, dpop_nonce_key, dpop_repla
                     tool = params["name"]
                     valid = isinstance(params.get("arguments", {}), dict)
                 else:
-                    valid = isinstance(params.get("cursor", ""), str)
+                    # This gateway never hands out a page marker, so none is valid.
+                    valid = "cursor" not in params
                 if not valid:
                     raise RpcError(400, INVALID_PARAMS, "Invalid params", "invalid_params", call_id)
                 result = await until_finished_or_disconnected(
