@@ -47,9 +47,10 @@ component directories that are importable.
   (`mcp_gateway.py`), a separate process that imports the same token and proof
   checks and applies per-tool rules in front of the mock MCP server.
 - `components/broker` — Components 6 and 7: the local broker that launches Claude
-  Code, and the Swift Secure Enclave signer under `native/`.
-- Boundaries that must hold: Claude Code never receives the gateway token or any AWS
-  credential; only the gateway host holds AWS credentials; every listener binds to
+  Code, and the Swift Secure Enclave signer under `native/`. In MCP mode the broker
+  is also Claude Code's MCP server on loopback and relays to the MCP gateway.
+- Boundaries that must hold: Claude Code never receives a gateway token (model or
+  MCP), a key or any AWS credential; only the gateway host holds AWS credentials; every listener binds to
   IPv4 loopback.
 - The API is Anthropic Messages-compatible, not the Bedrock wire protocol, and
   text-only. Claude Code is pointed at it with `ANTHROPIC_BASE_URL` and a disposable
@@ -150,3 +151,15 @@ joined by dashes and share one name; decision records are
   header, even a placeholder. Use a shell variable in examples. Known false positives
   go in `.gitleaksignore`.
 - Lab certificates last 7 days. An expired certificate looks like a trust failure.
+- The broker reads Claude Code's `stream-json` report in MCP mode, and that format
+  can change with a Claude Code update. After one, run
+  `uv run python manual_claude_check.py --mcp` in `components/gateway`.
+- This Mac runs a newer Python than CI, and they differ: before 3.14.x, waiting
+  for a child process does not return while something it started still holds its
+  output open. Code that starts processes is checked on Linux with the oldest
+  supported Python before pushing: clone under the home folder and run the suite
+  in a `python:3.12-slim` container (`pip install uv`, `uv sync`, `uv run python -m
+  pytest`).
+- A test stand-in for an HTTP reply must be a stream (`httpx.Response(stream=...)`),
+  as live replies are; one built with `content=` or `json=` cannot be read in
+  pieces and fails for the wrong reason.

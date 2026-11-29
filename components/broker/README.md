@@ -30,6 +30,22 @@ exits when the CLI exits and closes its listener.
 The first argument is the directory holding the exchange client's private key. The
 broker refuses a directory inside the repository or one that other users can read.
 
+### With MCP tools
+
+With `--mcp-gateway-ca` the broker also becomes Claude Code's MCP server. It
+exchanges the one sign-in for a second, MCP token, and relays Claude Code's MCP
+requests to the [MCP gateway](../gateway/README-mcp.md), whose README has the setup
+and the command. Claude Code then lists the tools the signed-in user is allowed,
+and the broker prints them before the model's reply:
+
+```text
+MCP tools: mcp__lab__lab_echo
+MOCK_OK — Local inference working
+```
+
+[From Claude Code to a tool server](../../docs/concepts/claude-code-to-tool-server.md)
+shows the whole path in diagrams.
+
 ### With the Secure Enclave signer
 
 Build the helper and add `--secure-signer` as described in the
@@ -44,6 +60,7 @@ Enclave for the session and cannot be exported.
 | `--claude PATH` | The Claude Code executable. Default `claude` on `PATH` |
 | `--secure-signer PATH` | Use the Secure Enclave helper for the DPoP key |
 | `--text-only` | The restricted profile required by the Bedrock backend |
+| `--mcp-gateway-ca PATH` | MCP mode: also relay Claude Code's MCP requests to the MCP gateway, trusting this certificate authority. Refused together with `--text-only` or `--secure-signer` |
 
 ## Test it
 
@@ -51,14 +68,16 @@ Enclave for the session and cannot be exported.
 uv run python -m pytest -q
 ```
 
-Expect 13 passed and 6 skipped. The 6 are hardware tests that run only when
+Expect 82 passed and 6 skipped. The 6 are hardware tests that run only when
 `SECURE_SIGNER_TEST_BINARY` points at the built helper on a Mac with a Secure
 Enclave; the [signer README](native/README.md) gives the command.
 
 ## How it works
 
 - [`broker.py`](broker.py) — key and token acquisition, the local listener and its
-  boundary checks, the clean child environment, and supervision of the CLI.
+  boundary checks, the clean child environment, and supervision of the CLI. In MCP
+  mode, also the `/mcp` path (`forward_mcp`) and the configuration file Claude Code
+  is given (`write_mcp_config`).
 - [`hardware_signer.py`](hardware_signer.py) — the pipe protocol to the signing
   helper, with size limits and a timeout.
 - [`native/SecureSigner.swift`](native/SecureSigner.swift) — the helper: it creates
@@ -75,8 +94,20 @@ system message from the CLI into the request's top-level `system` field.
 
 ## Limits
 
-- A smoke harness, not a daily tool: one fixed prompt, tools disabled, and no token
-  refresh. The session ends when the five-minute token expires.
+- A smoke harness, not a daily tool: one fixed prompt, built-in tools disabled, and
+  no token refresh. The session ends when the first five-minute token expires.
+- In MCP mode Claude Code lists the user's tools but does not call one: the lab has
+  no model that asks for a tool. MCP mode uses the software key only, and the
+  broker relays MCP requests without reading them; the MCP gateway does the
+  checking. Of Claude Code's headers it passes on only `MCP-Protocol-Version`,
+  `Mcp-Method` and `Mcp-Name`, so a tool that needs an `Mcp-Param` header is not
+  supported.
+- While a model reply is streaming, an MCP request waits for it, up to 35 seconds:
+  the broker makes one proof at a time.
+- In MCP mode the broker reads Claude Code's machine-readable session report to
+  print the tool list. That format is not a contract and may change with a Claude
+  Code update; `manual_claude_check.py --mcp` in the gateway folder checks it in
+  seconds.
 - Code running as the same macOS user can read the child's session secret or drive
   the broker. Hardware custody stops the key being copied; it does not decide who
   may use it.

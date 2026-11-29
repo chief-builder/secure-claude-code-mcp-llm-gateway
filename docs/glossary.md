@@ -194,6 +194,13 @@ The service between a caller and a tool server. It accepts only a DPoP-bound MCP
 token, applies the tool policy, and forwards allowed calls with its own credential.
 [How it works](concepts/mcp-gateway.md)
 
+### MCP mode (of the broker)
+
+The broker started with `--mcp-gateway-ca`. Besides relaying model calls it then
+acts as Claude Code's MCP server on loopback and relays MCP requests to the MCP
+gateway with a DPoP-bound token.
+[The whole path](concepts/claude-code-to-tool-server.md)
+
 ### Tool policy
 
 A file the MCP gateway reads at startup that lists, for each user, the tools they

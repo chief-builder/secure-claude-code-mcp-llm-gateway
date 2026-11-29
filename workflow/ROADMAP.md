@@ -23,8 +23,8 @@ Target: not set · Theme: the MCP gateway's first stage, in the local lab
 | rfc-10070-assertion-type | Sign-in and token issuance | shipped | [workflow/releases/0.3.0/rfc-10070-assertion-type/](releases/0.3.0/rfc-10070-assertion-type/) |
 | mcp-tokens | MCP gateway | shipped | [workflow/releases/0.3.0/mcp-tokens/](releases/0.3.0/mcp-tokens/) |
 | mock-mcp-server | MCP gateway | shipped | [workflow/releases/0.3.0/mock-mcp-server/](releases/0.3.0/mock-mcp-server/) |
-| mcp-gateway | MCP gateway | in-progress | [workflow/releases/0.3.0/mcp-gateway/](releases/0.3.0/mcp-gateway/) |
-| broker-mcp-endpoint | MCP gateway | backlog | — |
+| mcp-gateway | MCP gateway | shipped | [workflow/releases/0.3.0/mcp-gateway/](releases/0.3.0/mcp-gateway/) |
+| broker-mcp-endpoint | MCP gateway | in-progress | [workflow/releases/0.3.0/broker-mcp-endpoint/](releases/0.3.0/broker-mcp-endpoint/) |
 
 What each task is, in build order. The design they follow is
 [decision 0003](decisions/0003-mcp-through-the-broker-with-its-own-tokens.md).
@@ -63,6 +63,7 @@ pruned without guilt.
 - A scripted mock model that asks for one MCP tool once, so Claude Code really calls it through the broker and gateway and prints the result (MCP gateway, filed: 0.2.0)
 - Tool use in the Bedrock adapter, then a real model choosing to call an MCP tool; needs paid AWS time (MCP gateway, filed: 0.2.0)
 - Compare the token flow with MCP's Enterprise-Managed Authorization extension and decide whether to offer it alongside. It decides at the identity provider and takes two token requests where ours takes one; the IETF draft under it allows DPoP-bound grants and tokens, so it need not mean bearer tokens. Keycloak can accept such grants only experimentally and cannot issue them (MCP gateway, filed: 0.2.0)
+- Let the Secure Enclave signer sign for the MCP gateway's address, so MCP mode in the broker can use the hardware key. Today its list has two addresses and the broker refuses MCP mode with `--secure-signer`. A change to key-handling code, with a live hardware run (Sender-constrained access, filed: 0.3.0)
 - Fetch every page of a tool list at the MCP gateway and return one filtered list. Today each page is filtered on its own, so an empty page with a next-page marker tells a caller that hidden tools exist (MCP gateway, filed: 0.3.0)
 - Several tool servers behind the MCP gateway. Two designs to choose between: one merged tool list, which needs tool names made unique, a record of which server owns each tool, and an answer for when one server is down; or one address per server, each with its own token audience, which is simpler and gives tighter tokens but means one client entry per server. `server/discover` is unaffected either way. Raised by the owner on 2026-11-27 (MCP gateway, filed: 0.3.0)
 - Let an upstream MCP server ask the user for input mid-call (the specification's multi-round-trip requests) and long-lived change notifications; the first gateway version refuses both (MCP gateway, filed: 0.2.0)

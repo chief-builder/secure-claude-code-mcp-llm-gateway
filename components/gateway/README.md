@@ -88,6 +88,9 @@ virtual environment, as the original live run did, start the gateway with
 
 ### The real Claude Code CLI, offline
 
+This has two modes. The second, `--mcp`, is described in the
+[MCP gateway README](README-mcp.md#the-real-claude-code-cli-offline).
+
 With the lab services stopped, this runs the installed Claude Code CLI through the
 broker's local listener, the DPoP gateway and the Bedrock adapter, using synthetic
 SDK responses. It needs no other servers, no browser and no AWS credentials:
