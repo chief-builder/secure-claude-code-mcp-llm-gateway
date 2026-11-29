@@ -88,7 +88,7 @@ call through the broker to the real MCP gateway and mock tool server.
 ## Checks shown to be tested
 
 Each change was made on its own, the `broker` suite run, and the file restored.
-The final list has 52 changes and all are caught. Of the first 37, three were
+The final list has 53 changes and all are caught. Of the first 37, three were
 missed on the first pass: the two session checks masked each other, and the
 configuration file's mode was hidden by the test machine's own restrictive
 default. Verification then found ten more that no test caught. Tests were added
@@ -120,7 +120,8 @@ nothing; it was deleted instead of being tested.
   or always as exit code 1; a reply marked as an error treated as success; a
   later tool list replacing the first; deep nesting stopping the report reader;
   the broker waiting for the output to close; the configuration file replacing an
-  existing one; Claude Code's input left open; MCP mode allowed with the text
+  existing one; Claude Code's input left open; the broker's end of the report
+  pipe left open; MCP mode allowed with the text
   profile; MCP mode allowed with the hardware signer.
 
 ## Verification
@@ -147,6 +148,15 @@ changes of its own to the code. It did find the following, all acted on:
    form.
 5. *A reply Claude Code marks as an error was printed as a success.* It is now a
    failure. The first tool list reported is the one printed.
+
+6. *CI failed where this Mac passed.* The test for finding 3 timed out on CI's
+   Python 3.12 and its 3.14. Before a recent 3.14 release, Python does not report
+   that a child process has exited while something the child started still holds
+   its output open, so the broker would have waited out the whole session. The
+   broker now creates and owns the pipe it reads the report from, which removes
+   the dependence. The suite was then run in Linux containers on Python 3.12.16
+   and 3.14.7: 82 passed and 6 skipped on both. The lesson is in
+   `workflow/PROJECT.md`.
 
 Left as they are, and documented: MCP requests wait behind a streaming model
 reply, because one signer makes one proof at a time; and the offline check with

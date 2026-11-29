@@ -410,7 +410,7 @@ async def launch(claude, model, session, gateway, *, text_only=False, mcp_gatewa
                                              proxy_headers=False, access_log=False, log_config=None,
                                              timeout_graceful_shutdown=2))
         server_task = asyncio.create_task(server.serve(sockets=[listener]))
-        process = None
+        process = report_pipe = None
         try:
             async with asyncio.timeout(5):
                 while not server.started:
@@ -425,19 +425,29 @@ async def launch(claude, model, session, gateway, *, text_only=False, mcp_gatewa
                 # format lets the broker say which tools Claude Code was shown.
                 mcp_options = ["--mcp-config", str(write_mcp_config(work, host, session.secret)),
                                "--output-format", "stream-json", "--verbose"]
-                output = {"stdout": asyncio.subprocess.PIPE, "stdin": asyncio.subprocess.DEVNULL,
-                          "limit": REPORT_LIMIT}
-            process = await asyncio.create_subprocess_exec(
-                claude, "--print", "--no-session-persistence", "--tools", "",
-                "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
-                "--settings", '{"disableAllHooks":true}', *mcp_options,
-                "--model", model, "--", PROMPT, cwd=work,
-                env=child_env(f"http://{host}", session.secret, config, text_only=text_only),
-                start_new_session=True, **output,
-            )
-            report = {}
-            report_task = (asyncio.create_task(read_report(process.stdout, report))
-                           if mcp_gateway is not None else None)
+                # The broker owns the pipe. If asyncio owned it, some Python versions
+                # would not report the child's exit while anything it started still
+                # held the pipe open.
+                read_end, write_end = os.pipe()
+                reader = asyncio.StreamReader(limit=REPORT_LIMIT)
+                report_pipe, _ = await asyncio.get_running_loop().connect_read_pipe(
+                    lambda: asyncio.StreamReaderProtocol(reader), os.fdopen(read_end, "rb", 0))
+                output = {"stdout": write_end, "stdin": asyncio.subprocess.DEVNULL}
+            try:
+                process = await asyncio.create_subprocess_exec(
+                    claude, "--print", "--no-session-persistence", "--tools", "",
+                    "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
+                    "--settings", '{"disableAllHooks":true}', *mcp_options,
+                    "--model", model, "--", PROMPT, cwd=work,
+                    env=child_env(f"http://{host}", session.secret, config, text_only=text_only),
+                    start_new_session=True, **output,
+                )
+            finally:
+                if mcp_gateway is not None:
+                    os.close(write_end)
+            report, report_task = {}, None
+            if mcp_gateway is not None:
+                report_task = asyncio.create_task(read_report(reader, report))
             child_task = asyncio.create_task(process.wait())
             try:
                 async with asyncio.timeout(max(1, session.expiry - time.time()) + 60):
@@ -462,6 +472,8 @@ async def launch(claude, model, session, gateway, *, text_only=False, mcp_gatewa
         finally:
             session.active = False
             server.should_exit = True
+            if report_pipe is not None:
+                report_pipe.close()
             if process is not None:
                 try:
                     os.killpg(process.pid, signal.SIGTERM)

@@ -154,6 +154,12 @@ joined by dashes and share one name; decision records are
 - The broker reads Claude Code's `stream-json` report in MCP mode, and that format
   can change with a Claude Code update. After one, run
   `uv run python manual_claude_check.py --mcp` in `components/gateway`.
+- This Mac runs a newer Python than CI, and they differ: before 3.14.x, waiting
+  for a child process does not return while something it started still holds its
+  output open. Code that starts processes is checked on Linux with the oldest
+  supported Python before pushing: clone under the home folder and run the suite
+  in a `python:3.12-slim` container (`pip install uv`, `uv sync`, `uv run python -m
+  pytest`).
 - A test stand-in for an HTTP reply must be a stream (`httpx.Response(stream=...)`),
   as live replies are; one built with `content=` or `json=` cannot be read in
   pieces and fails for the wrong reason.

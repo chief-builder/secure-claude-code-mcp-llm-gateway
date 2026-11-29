@@ -546,7 +546,9 @@ def test_claude_code_is_given_a_private_configuration_file_and_no_token(tmp_path
         tools = lambda request: json_reply({"jsonrpc": "2.0", "id": 1, "result": {"tools": []}})  # noqa: E731
         async with (httpx.AsyncClient(transport=httpx.MockTransport(lambda request: json_reply({}))) as llm,
                     httpx.AsyncClient(transport=httpx.MockTransport(tools)) as mcp):
-            assert await broker.launch(claude, "sonnet", session, llm, mcp_gateway=mcp) == 0
+            # Well inside the five seconds the broker would wait if the report never ended.
+            async with asyncio.timeout(4):
+                assert await broker.launch(claude, "sonnet", session, llm, mcp_gateway=mcp) == 0
         return session
 
     # With a permissive umask, so the file's own mode is what protects it.
