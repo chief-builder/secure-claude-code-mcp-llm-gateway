@@ -26,11 +26,17 @@ all five merged.
   release's version number have changed since.
 - Live lab, 2026-11-27: the test client through the MCP gateway, calling the
   allowed tool and being refused the hidden one.
-- Not verified for this release: the Secure Enclave signer. The broker's code
-  around sign-in and launch changed, the six hardware tests were skipped, and no
-  live run used the signer; its last live run was for 0.2.0. Also not verified: the
-  Bedrock backend, and the refusals of both gateways and the broker against running
-  services, which are covered offline only.
+- Secure Enclave signer, 2026-11-28, from a fresh clone of the release branch with
+  the helper built there from the current source. With the helper enabled the
+  broker suite ran all its tests, 88 passed and none skipped, the six hardware
+  tests against the real Secure Enclave. Then a live run with the owner signing
+  in: the broker with `--secure-signer` in the model-only path logged
+  `hardware_signer_selected`, `login_succeeded`, `exchange_verified` and
+  `invocation_succeeded`, and Claude Code printed `MOCK_OK`. MCP mode together
+  with the signer was refused at startup with its message, as designed.
+- Not verified for this release: the Bedrock backend, and the refusals of both
+  gateways and the broker against running services, which are covered offline
+  only. The three checks deferred from 0.2.0 remain deferred.
 
 **Upgrade path.** From 0.2.0, exercised on 2026-11-28 in a throwaway clone: checked
 out `v0.2.0`, installed, ran its five suites (8, 34 and 11 skipped, 55, 93, 13 and 6
