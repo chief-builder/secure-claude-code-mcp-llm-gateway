@@ -49,7 +49,7 @@ Decision: [MCP through the broker, with its own tokens and per-tool rules](decis
 
 - Tokens for MCP with their own audience and scope, from the existing token exchange — done
 - A mock MCP server with harmless tools — done
-- MCP gateway: token, DPoP proof and replay checks, then per-tool rules — done
+- MCP gateway: token, DPoP proof and replay checks, then per-tool rules, with a paged tool list joined into one before it is filtered — done
 - Broker as the local MCP endpoint for Claude Code, so it lists only the tools a user is allowed — done
 - Claude Code really calling a tool, driven by a scripted mock model — planned
 - A real model on Bedrock choosing to call a tool — planned
