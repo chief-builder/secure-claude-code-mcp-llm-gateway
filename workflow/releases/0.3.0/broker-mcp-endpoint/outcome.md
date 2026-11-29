@@ -163,9 +163,13 @@ reply, because one signer makes one proof at a time; and the offline check with
 the real Claude Code starts at `launch`, so it does not cover the token checks at
 startup, which have their own tests and were covered by the live run.
 
-The fixes above were made after the live run. They change how the broker reads
-Claude Code's output, not what it sends or accepts, and were rechecked with the
-real Claude Code through `manual_claude_check.py --mcp`, not with a second
-Keycloak sign-in.
+The fixes above were made after the first live run. At the owner's request the
+live run was repeated on the final code (commit `32d399e`) on 2026-11-28, from a
+fresh clone, with all six services and the owner signing in. The result and every
+log line were the same as the first run: the broker ended with
+`MCP tools: mcp__lab__lab_echo` and `MOCK_OK — Local inference working` and exit
+code 0, the MCP gateway logged `discovered` and `tools_listed` for the synthetic
+user, the LLM gateway logged one successful call, and the authorization server
+logged two exchanges. Everything was then stopped and deleted.
 
 Not verified by anyone: that the Mermaid diagrams render on GitHub.
