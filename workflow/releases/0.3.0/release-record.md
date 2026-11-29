@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: waiting for ship approval
+Status: shipped 2026-11-28
 
 **Scope.** All five planned tasks shipped and nothing slipped:
 `rfc-10070-assertion-type`, `mcp-tokens`, `mock-mcp-server`, `mcp-gateway` and
@@ -57,10 +57,19 @@ command that fails after the update, a model call that worked under 0.2.0 and fa
 under 0.3.0, or a secret found in the tagged history. For a defect, the normal
 course is a fix and a new release.
 
-**Ship.** Not yet approved.
+**Ship.** The owner approved the ship on 2026-11-28. Commit `e20a832` on `main`,
+the merge of the release pull request, was tagged `v0.3.0` after continuous
+integration passed on it, and the GitHub release was published with the 0.3.0
+changelog section. Nothing is deployed.
+
+**Hygiene pass, after the ship.** The roadmap's five rows all read shipped. The
+accepted decisions were checked against the code: 0003 and 0004 match it, and 0001
+and 0002 were not touched by this release. Two stale statements were corrected, one
+in the MCP gateway concept page and one in the project notes, and one fully shipped
+capability in the product file was collapsed to a line. No task folder has leftover
+notes, and no task branch remains. Nothing was dropped from the backlog or the debt
+register.
 
 ## Next action
 
-Waiting for the owner to approve the ship: merge the release pull request, tag the
-merge commit `v0.3.0` once continuous integration passes on it, and publish the
-GitHub release with the 0.3.0 changelog section. Then the hygiene pass.
+None. The release is shipped. Next is planning the release after 0.3.0.
