@@ -68,7 +68,7 @@ flowchart TD
     Y -->|"no"| X7["401"]
     Y -->|"yes"| M{"Which method?"}
     M -->|"server/discover"| D["Gateway answers itself"]
-    M -->|"tools/list"| L["Forward, then remove<br/>tools not allowed"]
+    M -->|"tools/list"| L["Fetch every page, then<br/>remove tools not allowed"]
     M -->|"tools/call"| A{"Tool allowed<br/>for this user?"}
     M -->|"anything else"| X8["404"]
     A -->|"no"| X9["Unknown tool"]
@@ -92,6 +92,42 @@ the one that enforces it:
 
 Leaving a tool out of the list would not be enough on its own. A caller who knew
 the name could still ask for it.
+
+## A tool list that comes in pages
+
+A tool server with many tools may send its list a page at a time. Each page ends
+with a marker, and the next request sends that marker back to get the next page.
+If the gateway filtered each page and passed it on, a user would receive pages with
+tools missing, or empty pages that still say "there is more". The shape of the
+pages would show that tools are hidden, and roughly how many.
+
+So the gateway fetches every page itself and replies once:
+
+```mermaid
+sequenceDiagram
+    participant C as Caller
+    participant G as MCP gateway
+    participant T as Tool server
+    C->>G: tools/list
+    G->>T: tools/list
+    T-->>G: lab_add, lab_echo, marker 1
+    G->>T: tools/list, marker 1
+    T-->>G: two more tools, marker 2
+    G->>T: tools/list, marker 2
+    T-->>G: one more tool, no marker
+    Note over G: Join the pages, refuse a name that appears twice
+    Note over G: Remove the tools this user is not allowed
+    G-->>C: lab_echo, and no marker
+```
+
+A user with no tools gets the same empty list whether the tool server sent one
+page or twenty. The gateway never hands out a marker, so a request that carries
+one is refused. A tool server that sends more than 20 pages, or more than 1 MB in
+all, or takes longer than 30 seconds for all of them, is refused whole: the caller
+gets a complete list or none.
+
+What still shows is time. Three requests take longer than one, so a caller who
+measures can guess that a list is long, though not what was removed from it.
 
 ## What the gateway does not pass on
 

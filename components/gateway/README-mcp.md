@@ -203,9 +203,13 @@ It ends with `MCP tools: mcp__lab__lab_echo`, the model's reply, and
   and are relayed as received. The gateway checks their shape, not their wording,
   so a tool server's text, including its error messages, reaches the caller and
   the model. Only tool servers you trust belong behind it.
-- A long tool list arrives in pages, and each page is filtered on its own. A page
-  can therefore come back empty with a marker for the next one, which tells a
-  caller that tools exist that they cannot see, though not which.
+- A tool server may send its tool list in pages. The gateway fetches every page
+  for every `tools/list` and replies with one list, so the reply does not show how
+  many tools were hidden. It keeps no copy, so a longer list takes longer, and a
+  caller who measures time can guess that a tool server has many tools, though not
+  which or how many. A list of more than 20 pages, or more than 1 MB in all, is
+  refused. A `tools/list` request that carries a page marker (`cursor`) is refused,
+  because the gateway never hands one out.
 - A tool the policy names but the tool server does not have is forwarded, and the
   caller sees the tool server's own error.
 - Tools that ask for an argument to be copied into an `Mcp-Param` header are not
