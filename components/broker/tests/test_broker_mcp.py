@@ -79,10 +79,16 @@ def test_relays_to_the_mcp_gateway_with_the_mcp_token_and_a_fresh_proof(caplog):
             "request-id": "2" * 32, "www-authenticate": "DPoP", "dpop-nonce": NONCE, "set-cookie": "a=b",
             "x-upstream": "detail"})
 
+    def hostile_id(request):
+        # A gateway's request ID is written to the log only if it has the expected form.
+        return json_reply({"jsonrpc": "2.0", "id": 1, "result": {}}, 200, **{"request-id": "forged event=canary"})
+
     async def check(client, session):
         response = await client.post("/mcp", content=raw, headers={
             **local(session), "content-type": "application/json", "mcp-name": "lab_echo",
-            "x-extra": "caller-header-canary", "user-agent": "caller-agent-canary", "accept": "text/event-stream"})
+            "x-extra": "caller-header-canary", "user-agent": "caller-agent-canary", "accept": "text/event-stream",
+            "mcp-session-id": "caller-header-canary", "last-event-id": "caller-header-canary",
+            "mcp-param-region": "caller-header-canary", "mcp_method": "caller-header-canary"})
         assert response.status_code == 200
         assert response.json() == {"jsonrpc": "2.0", "id": 1, "result": {"tools": []}}
         # Only the broker's own headers come back: no challenge, nonce, cookie or upstream detail.
@@ -108,6 +114,12 @@ def test_relays_to_the_mcp_gateway_with_the_mcp_token_and_a_fresh_proof(caplog):
     run_app(check, upstream)
     assert len(seen) == 2
     assert "event=mcp_gateway_nonce_required" in caplog.text and "gateway_request_id=" + "2" * 32 in caplog.text
+
+    async def once(client, session):
+        assert (await client.post("/mcp", json=LIST, headers=local(session))).status_code == 200
+
+    run_app(once, hostile_id)
+    assert "forged" not in caplog.text and "canary" not in caplog.text
     assert "event=mcp_request_relayed" in caplog.text
     for canary in (MCP_TOKEN, MODEL_TOKEN, "body-canary", "tools/list", "lab_echo", NONCE):
         assert canary not in caplog.text
@@ -171,6 +183,8 @@ def test_refuses_other_local_requests_and_sends_nothing():
         body = json.dumps(LIST).encode()
         duplicate = [*headers.items(), ("mcp-method", "tools/call")]
         assert (await client.post("/mcp", content=body, headers=duplicate)).status_code == 400
+        twice = [*headers.items(), ("content-type", "application/json")]
+        assert (await client.post("/mcp", content=body, headers=twice)).status_code == 415
         assert (await client.post("/mcp?x=1", content=body, headers=headers)).status_code == 400
         assert (await client.post("/mcp", content=b"x" * (broker.BODY_LIMIT + 1), headers=headers)).status_code == 413
         for method in ("GET", "DELETE", "PUT"):
@@ -238,6 +252,8 @@ def nonce_challenge(**headers):
     # Only a well-formed nonce challenge is retried.
     (lambda n: nonce_challenge(**{"dpop-nonce": "short"}), 502, 1),
     (lambda n: httpx.Response(401, headers={"www-authenticate": CHALLENGE}), 502, 1),
+    (lambda n: httpx.Response(401, headers=[("www-authenticate", CHALLENGE), ("www-authenticate", "Bearer"),
+                                             ("dpop-nonce", NONCE)]), 502, 1),
     (lambda n: httpx.Response(401, headers={"www-authenticate": 'Bearer error="use_dpop_nonce"', "dpop-nonce": NONCE}), 502, 1),
     (lambda n: raw_reply(200, b"<html>", "text/html"), 502, 1),
     (lambda n: raw_reply(200, b"x" * (broker.BODY_LIMIT + 1), "application/json"), 502, 1),
@@ -266,6 +282,56 @@ def test_gateway_replies(respond, status, calls):
 
     run_app(check, upstream)
     assert len(sent) == calls
+
+
+def test_a_body_that_does_not_arrive_is_given_up_on(monkeypatch):
+    monkeypatch.setattr(broker, "MCP_BODY_TIMEOUT", 0.05)
+    sent = []
+
+    async def trickle():
+        yield b'{"jsonrpc":'
+        await asyncio.sleep(5)
+        yield b'"2.0"}'
+
+    async def check(client, session):
+        response = await client.post("/mcp", content=trickle(), headers={
+            **local(session), "content-type": "application/json"})
+        assert response.status_code == 400
+
+    run_app(check, lambda request: sent.append(request) or json_reply({}))
+    assert not sent
+
+
+def test_a_session_that_ends_between_the_challenge_and_the_retry_sends_no_second_proof():
+    sent = []
+    holder = {}
+
+    def upstream(request):
+        sent.append(request)
+        holder["session"].active = False
+        return nonce_challenge()
+
+    async def check(client, session):
+        holder["session"] = session
+        assert (await client.post("/mcp", json=LIST, headers=local(session))).status_code == 401
+
+    run_app(check, upstream)
+    assert len(sent) == 1
+
+
+def test_mcp_requests_wait_for_the_session_lock(monkeypatch):
+    """One proof at a time: the signer and its nonces are shared with the model path."""
+    monkeypatch.setattr(broker, "MCP_DEADLINE", 0.1)
+    sent = []
+
+    async def check(client, session):
+        async with session.lock:
+            assert (await client.post("/mcp", json=LIST, headers=local(session))).status_code == 504
+        assert not sent
+        assert (await client.post("/mcp", json=LIST, headers=local(session))).status_code == 200
+
+    run_app(check, lambda request: sent.append(request) or json_reply({}))
+    assert len(sent) == 1
 
 
 def test_the_deadline_bounds_a_slow_gateway(monkeypatch):
@@ -516,6 +582,17 @@ def test_claude_code_is_given_a_private_configuration_file_and_no_token(tmp_path
     ('import json, sys; print(json.dumps({"type": "system", "subtype": "init", "tools": []})); '
      'print(json.dumps({"type": "result", "result": "ok"})); sys.exit(3)', 3),
     ('print("x" * (5 * 1024 * 1024))', 1),
+    ('import sys; print("no report"); sys.exit(3)', 3),
+    # After a line over the limit nothing more is interpreted, so the reply is missing.
+    ('import json; print(json.dumps({"type": "system", "subtype": "init", "tools": []})); '
+     'print("x" * (5 * 1024 * 1024)); print(json.dumps({"type": "result", "result": "ok"}))', 1),
+    # Nesting too deep to parse, then enough output to fill the pipe: skipped, not fatal.
+    ('import json\nprint(json.dumps({"type": "system", "subtype": "init", "tools": []}))\n'
+     'print("[" * 200000)\nfor _ in range(200): print("y" * 65536)\n'
+     'print(json.dumps({"type": "result", "result": "ok"}))', 0),
+    # A reply Claude Code itself marks as an error is a failure even with exit code 0.
+    ('import json; print(json.dumps({"type": "system", "subtype": "init", "tools": []})); '
+     'print(json.dumps({"type": "result", "result": "API error", "is_error": True}))', 1),
 ])
 def test_an_unreadable_report_is_a_failure(tmp_path, capsys, output, code):
     claude = stand_in(tmp_path, output)
@@ -527,7 +604,59 @@ def test_an_unreadable_report_is_a_failure(tmp_path, capsys, output, code):
 
     assert asyncio.run(check()) == code
     printed = capsys.readouterr()
-    assert ("could not be read" in printed.err) == (code == 1)
+    assert ("could not be read" in printed.err) == ("MCP tools:" not in printed.out)
+
+
+def test_the_first_tool_list_is_the_one_reported_and_a_lingering_grandchild_does_not_lose_it(tmp_path, capsys):
+    claude = stand_in(tmp_path, """
+import json, subprocess, sys
+print(json.dumps({"type": "system", "subtype": "init", "tools": ["mcp__lab__lab_echo"]}))
+print(json.dumps({"type": "system", "subtype": "init", "tools": []}))
+print(json.dumps({"type": "result", "result": "MOCK_OK"}), flush=True)
+subprocess.Popen(["sleep", "30"])
+""")
+
+    async def check():
+        session = broker.Session(MODEL_TOKEN, broker.ProofClient(), int(time.time()) + 120, mcp_token=MCP_TOKEN)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: json_reply({}))) as client:
+            async with asyncio.timeout(20):
+                return await broker.launch(claude, "sonnet", session, client, mcp_gateway=client)
+
+    assert asyncio.run(check()) == 0
+    assert capsys.readouterr().out == "MCP tools: mcp__lab__lab_echo\nMOCK_OK\n"
+
+
+def test_claude_codes_input_is_closed_so_it_does_not_wait_for_any(tmp_path):
+    # The program is run from a file, not fed to the interpreter, so its input is what the broker gave it.
+    program = tmp_path / "client.py"
+    program.write_text("""
+import json, os, sys
+print(json.dumps({"type": "system", "subtype": "init", "tools": []}))
+print(json.dumps({"type": "result", "result": "ok"}))
+sys.exit(0 if os.path.samestat(os.fstat(0), os.stat(os.devnull)) else 7)
+""")
+    script = tmp_path / "client"
+    script.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(program))}\n")
+    script.chmod(0o700)
+
+    async def check():
+        session = broker.Session(MODEL_TOKEN, broker.ProofClient(), int(time.time()) + 120, mcp_token=MCP_TOKEN)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: json_reply({}))) as client:
+            return await broker.launch(str(script), "sonnet", session, client, mcp_gateway=client)
+
+    assert asyncio.run(check()) == 0
+
+
+def test_the_configuration_file_is_never_written_over_an_existing_one(tmp_path):
+    path = broker.write_mcp_config(tmp_path, HOST, "secret")
+    assert json.loads(path.read_text())["mcpServers"]["lab"]["url"] == f"http://{HOST}/mcp"
+    with pytest.raises(FileExistsError):
+        broker.write_mcp_config(tmp_path, HOST, "secret")
+    path.unlink()
+    path.symlink_to(tmp_path / "elsewhere")
+    with pytest.raises(OSError):
+        broker.write_mcp_config(tmp_path, HOST, "secret")
+    assert not (tmp_path / "elsewhere").exists()
 
 
 def test_without_mcp_mode_claude_code_is_started_as_before(tmp_path):

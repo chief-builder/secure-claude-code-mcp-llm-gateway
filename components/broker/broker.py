@@ -45,6 +45,7 @@ CHILD_ENV = ("HOME", "PATH", "USER", "LOGNAME", "SHELL", "TERM", "LANG", "LC_ALL
 # the body and reads neither: comparing them is the MCP gateway's job.
 MCP_HEADERS = ("mcp-protocol-version", "mcp-method", "mcp-name")
 MCP_DEADLINE = 35
+MCP_BODY_TIMEOUT = 15
 REPORT_LIMIT = 4 * 1024 * 1024
 
 
@@ -313,7 +314,7 @@ def create_app(session, gateway, host, mcp_gateway=None):
         try:
             check_local_request(request, session, host)
             try:
-                async with asyncio.timeout(15):
+                async with asyncio.timeout(MCP_BODY_TIMEOUT):
                     body, passed = await read_mcp(request)
             except TimeoutError:
                 raise Failure(400, "local_body_timeout") from None
@@ -371,28 +372,31 @@ def write_mcp_config(work, host, secret):
     return path
 
 
-async def read_report(stream):
-    """From Claude Code's own account of its session: the MCP tools it listed, and its reply."""
-    tools = reply = None
+async def read_report(stream, report):
+    """From Claude Code's own account of its session: the MCP tools it listed, and its reply.
+
+    Fills `report` as it reads, and reads to the end whatever arrives, so the child
+    is never left blocked on a full pipe.
+    """
     try:
         while line := await stream.readline():
             try:
                 event = json.loads(line)
-            except ValueError:
+            except (ValueError, RecursionError):
                 continue
             if not isinstance(event, dict):
                 continue
-            if event.get("type") == "system" and event.get("subtype") == "init" and isinstance(event.get("tools"), list):
-                tools = sorted(name for name in event["tools"] if isinstance(name, str)
-                               and re.fullmatch(r"mcp__[A-Za-z0-9_.-]{1,200}", name))
+            if (event.get("type") == "system" and event.get("subtype") == "init"
+                    and isinstance(event.get("tools"), list) and "tools" not in report):
+                report["tools"] = sorted(name for name in event["tools"] if isinstance(name, str)
+                                         and re.fullmatch(r"mcp__[A-Za-z0-9_.-]{1,200}", name))
             elif event.get("type") == "result" and isinstance(event.get("result"), str):
-                reply = event["result"]
+                report["reply"], report["failed"] = event["result"], event.get("is_error") is True
     except ValueError:
-        # A line longer than the limit. Keep reading so the child is not blocked.
+        # A line longer than the limit. Stop interpreting, but keep reading so the
+        # child is not blocked; whatever was not yet read stays missing.
         while await stream.read(65536):
             pass
-        return None
-    return None if tools is None or reply is None else (tools, reply)
 
 
 async def launch(claude, model, session, gateway, *, text_only=False, mcp_gateway=None):
@@ -431,7 +435,9 @@ async def launch(claude, model, session, gateway, *, text_only=False, mcp_gatewa
                 env=child_env(f"http://{host}", session.secret, config, text_only=text_only),
                 start_new_session=True, **output,
             )
-            report_task = asyncio.create_task(read_report(process.stdout)) if mcp_gateway is not None else None
+            report = {}
+            report_task = (asyncio.create_task(read_report(process.stdout, report))
+                           if mcp_gateway is not None else None)
             child_task = asyncio.create_task(process.wait())
             try:
                 async with asyncio.timeout(max(1, session.expiry - time.time()) + 60):
@@ -440,13 +446,15 @@ async def launch(claude, model, session, gateway, *, text_only=False, mcp_gatewa
                     raise OSError("Local listener stopped unexpectedly")
                 if report_task is None:
                     return child_task.result()
-                report = await asyncio.wait_for(report_task, timeout=5)
-                if report is None:
+                # Something the child started may still hold its output open; what
+                # has been read by then is the report.
+                await asyncio.wait({report_task}, timeout=5)
+                if "tools" not in report or "reply" not in report:
                     print("Claude Code's session report could not be read", file=sys.stderr)
                     return child_task.result() or 1
-                print("MCP tools:", ", ".join(report[0]) or "none")
-                print(report[1])
-                return child_task.result()
+                print("MCP tools:", ", ".join(report["tools"]) or "none")
+                print(report["reply"])
+                return child_task.result() or int(report["failed"])
             finally:
                 if report_task is not None:
                     report_task.cancel()
