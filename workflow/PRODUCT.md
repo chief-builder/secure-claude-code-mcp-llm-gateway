@@ -26,8 +26,7 @@ file says why it matters. Grown by the shape playbook; statuses kept true by hyg
 
 ### Sender-constrained access
 
-- DPoP-bound access tokens with server nonces and replay protection — done
-- Hardware-held DPoP key in Apple Secure Enclave — done
+- DPoP-bound access tokens with server nonces and replay protection, and a hardware-held DPoP key in Apple Secure Enclave — done
 
 ### Gateway and inference
 
