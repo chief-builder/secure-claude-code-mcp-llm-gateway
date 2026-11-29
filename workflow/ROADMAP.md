@@ -20,7 +20,7 @@ Target: not set · Theme: finish MCP in the local lab — Claude Code really cal
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| tool-list-paging | MCP gateway | in-progress | [workflow/releases/0.4.0/tool-list-paging/](releases/0.4.0/tool-list-paging/) |
+| tool-list-paging | MCP gateway | shipped | [workflow/releases/0.4.0/tool-list-paging/](releases/0.4.0/tool-list-paging/) |
 | scripted-mock-model | MCP gateway | backlog | — |
 | signer-mcp-address | Sender-constrained access | backlog | — |
 | bearer-mode-decision | Sender-constrained access | backlog | — |
@@ -62,6 +62,7 @@ pruned without guilt.
 - Several tool servers behind the MCP gateway. Two designs to choose between: one merged tool list, which needs tool names made unique, a record of which server owns each tool, and an answer for when one server is down; or one address per server, each with its own token audience, which is simpler and gives tighter tokens but means one client entry per server. `server/discover` is unaffected either way. Raised by the owner on 2026-11-27 (MCP gateway, filed: 0.3.0)
 - Let an upstream MCP server ask the user for input mid-call (the specification's multi-round-trip requests) and long-lived change notifications; the first gateway version refuses both (MCP gateway, filed: 0.2.0)
 - Read the November 2026 AWS bill once it is final and record the figures against the estimate of about $0.04 for the live Bedrock run; at the same time identify the one key pair left in `us-east-1` and delete it if it belonged to the run (Gateway and inference, filed: 0.2.0)
+- An operating-system or runtime error from the connection to the tool server, one that `httpx` does not wrap, is reported by the MCP gateway as 503 with the event `replay_unavailable`, a misleading name. Found by the verifier in `tool-list-paging`; `main` behaved the same before it. Also untested: closing the tool server's reply when the deadline or a disconnect falls on a second or later page, which a probe showed works (MCP gateway, filed: 0.4.0)
 - Sign the Secure Enclave helper and decide how it authorizes its caller (Sender-constrained access, filed: 0.1.0)
 
 ## Debt register

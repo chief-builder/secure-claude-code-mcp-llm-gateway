@@ -499,7 +499,8 @@ def test_a_tool_list_keeps_only_allowed_tools_and_drops_everything_else(lab):
     lab.run(check)
 
 
-def test_a_paged_tool_list_becomes_one_list_that_does_not_show_what_was_hidden(tmp_path):
+def test_a_paged_tool_list_becomes_one_list_that_does_not_show_what_was_hidden(tmp_path, caplog):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
     paged = pages(["lab_add", "lab_echo"], ["hidden_1", "hidden_2"], ["another", "lab_last"])
     replies = {}
     for folder, allowed, respond in (
@@ -516,6 +517,8 @@ def test_a_paged_tool_list_becomes_one_list_that_does_not_show_what_was_hidden(t
             assert [json.loads(sent.content)["params"].get("cursor") for sent in lab.sent] == [None, "page-1", "page-2"]
     assert replies["some"] == {"resultType": "complete", "tools": [{"name": "lab_echo"}, {"name": "lab_last"}],
                                "ttlMs": 0, "cacheScope": "private"}
+    # One log line per request, however many pages it took.
+    assert sum("event=tools_listed" in record.getMessage() for record in caplog.records) == 3
     # Three pages of hidden tools look exactly like a tool server with no tools.
     assert replies["none"] == replies["empty"] == {
         "resultType": "complete", "tools": [], "ttlMs": 0, "cacheScope": "private"}

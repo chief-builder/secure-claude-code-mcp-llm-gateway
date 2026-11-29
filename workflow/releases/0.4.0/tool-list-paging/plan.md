@@ -19,10 +19,10 @@ is easy to revert.
 
 | # | Unit | Check | Status |
 |---|------|-------|--------|
-| 1 | The paging loop, the limits, the refusal of a caller's marker, and their tests | `gateway` suite and linter pass | todo |
-| 2 | Show each check is tested: remove each of the six in turn, see a test fail, restore | Results listed in `outcome.md` | todo |
-| 3 | `README-mcp.md` limit replaced; paging diagram in `docs/concepts/mcp-gateway.md`; capability map | Documentation check passes | todo |
-| 4 | All suites, verifier, outcome record, roadmap row to shipped, pull request | Every CI job green | todo |
+| 1 | The paging loop, the limits, the refusal of a caller's marker, and their tests | `gateway` suite and linter pass | **done** |
+| 2 | Show each check is tested: remove each of the six in turn, see a test fail, restore | Results listed in `outcome.md` | **done** |
+| 3 | `README-mcp.md` limit replaced; paging diagram in `docs/concepts/mcp-gateway.md`; capability map | Documentation check passes | **done** |
+| 4 | All suites, verifier, outcome record, roadmap row to shipped, pull request | Every CI job green | **done** |
 
 **Risks.** The `broker` suite or the lab probe might depend on a marker passing
 through; the signal is a failing test in unit 1.
