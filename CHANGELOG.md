@@ -2,6 +2,68 @@
 
 What changed in each release, for someone using the lab. Newest first.
 
+## 0.3.0 — MCP tools for Claude Code, under the same protections as model calls
+
+The lab now covers MCP. Claude Code, started by the broker, lists the tools the
+signed-in user is allowed and no others, and never holds a credential that works
+anywhere but on this Mac for this session. Model calls behave as before.
+
+### For someone running the lab
+
+- **After updating, run `uv sync` again.** One dependency was added, the official
+  MCP software kit, used only by the mock tool server.
+- **The quickstart is unchanged.** MCP is an optional next step with its own
+  instructions, in the [MCP gateway README](components/gateway/README-mcp.md). It
+  adds two services, on ports 8083 and 8767.
+- **Existing lab folders keep working.** An exchange policy written before this
+  release issues model tokens exactly as before, and no MCP tokens until a list of
+  users is added to it.
+- **A one-command check for Claude Code updates.** In `components/gateway`,
+  `uv run python manual_claude_check.py --mcp` runs the installed Claude Code
+  through the whole MCP path with no Keycloak and no browser.
+
+### What is new
+
+- **A mock MCP tool server** with two harmless tools, built with the official MCP
+  software kit so the gateway is tested against an independent implementation.
+- **MCP tokens.** The authorization server issues a second kind of token, for the
+  MCP gateway only, from the same sign-in. A model token is refused by the MCP
+  gateway and an MCP token by the LLM gateway. MCP tokens are issued only bound to
+  a key, never as plain bearer tokens.
+- **An MCP gateway.** It checks the token and a fresh proof on every request,
+  requires the request's headers to agree with its body, shows each user only the
+  tools a policy file allows them, and refuses any other tool exactly as it
+  refuses one that does not exist. It forwards requests it builds itself, with its
+  own credential, so the user's token never reaches a tool server.
+- **MCP mode in the broker.** With one more option the broker also acts as Claude
+  Code's MCP server on loopback and relays to the MCP gateway. Claude Code is given
+  only the session secret, as before.
+- **Client assertions follow RFC 10070,** published in November 2026: they state
+  their type. Assertions without a type are still accepted, as the RFC advises.
+
+### What it does not do yet
+
+- **Claude Code lists tools but does not call one.** No model in the lab asks for
+  a tool. The lab's test client does call one through the gateway.
+- **MCP mode works with the software DPoP key only.** The Secure Enclave signer
+  does not yet sign for the MCP gateway's address, and the broker refuses the
+  combination.
+- **Tools only, from one tool server.** Prompts, resources, streamed replies and
+  requests for user input are refused.
+- **An ordinary MCP client cannot use the gateway directly.** It needs the broker.
+
+### For someone reading or changing the code
+
+- **Three pages explain MCP in diagrams:** the shape of a request, the gateway's
+  checks in order, and the whole path from Claude Code to a tool server. A fourth
+  explains tokens and the two modes.
+- **Security checks are shown to be tested.** A task that adds one now breaks it on
+  purpose and confirms a test fails; the lists are in each task's record.
+- **The LLM gateway's token and scope checks take the audience and scope as
+  parameters,** so both gateways run the same code.
+- **The broker's local checks are one function,** used by both the model path and
+  the MCP path.
+
 ## 0.2.0 — guardrails, and the next two steps thought through
 
 No change to how the lab behaves. This release adds checks that keep the project

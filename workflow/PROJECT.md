@@ -154,6 +154,9 @@ joined by dashes and share one name; decision records are
 - The broker reads Claude Code's `stream-json` report in MCP mode, and that format
   can change with a Claude Code update. After one, run
   `uv run python manual_claude_check.py --mcp` in `components/gateway`.
+- Set a task's roadmap row to `shipped` in its pull request, before asking for the
+  merge. `main` takes changes only through pull requests, so a row left at
+  `in-progress` stays wrong until the next one. This was missed twice in 0.3.0.
 - This Mac runs a newer Python than CI, and they differ: before 3.14.x, waiting
   for a child process does not return while something it started still holds its
   output open. Code that starts processes is checked on Linux with the oldest
