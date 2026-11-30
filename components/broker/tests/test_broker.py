@@ -251,8 +251,19 @@ def test_adapts_single_inline_system_message_for_text_mock():
     adapted = json.loads(broker.mock_compatible_body(json.dumps(payload).encode()))
     assert adapted["messages"] == [user]
     assert adapted["system"] == [{"type": "text", "text": "existing context"}, *system["content"]]
-    with pytest.raises(broker.Failure):
-        broker.mock_compatible_body(json.dumps({"messages": [user, user, system]}).encode())
+    # The follow-up after a tool call, as Claude Code 2.1.332 sent it (probe, 2026-11-29).
+    asked = {"role": "assistant", "content": [{"type": "tool_use", "id": "t", "name": "n", "input": {}}]}
+    result = {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": "r"}]}
+    adapted = json.loads(broker.mock_compatible_body(json.dumps({"messages": [user, system, asked, result]}).encode()))
+    assert adapted["messages"] == [user, asked, result] and adapted["system"] == system["content"]
+    untouched = json.dumps({"messages": [user, asked, result]}).encode()
+    assert broker.mock_compatible_body(untouched) is untouched
+    for refused in ([user, system, system], [system, asked, system],
+                    [user, {"role": "system", "content": [{"type": "image"}]}],
+                    [user, {"role": "system", "content": None}], [user, {"role": "system"}]):
+        with pytest.raises(broker.Failure) as failure:
+            broker.mock_compatible_body(json.dumps({"messages": refused}).encode())
+        assert failure.value.status == 400
 
 
 def test_text_only_profile_is_explicit_and_bounded(tmp_path):

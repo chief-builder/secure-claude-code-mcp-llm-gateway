@@ -570,6 +570,10 @@ def test_claude_code_is_given_a_private_configuration_file_and_no_token(tmp_path
     arguments = seen["arguments"]
     assert arguments[arguments.index("--tools") + 1] == "" and "--strict-mcp-config" in arguments
     assert arguments[arguments.index("--output-format") + 1] == "stream-json"
+    # Claude Code may call the tools of the one server in the file, and nothing wider.
+    assert arguments.count("--allowedTools") == 1 and "--dangerously-skip-permissions" not in arguments
+    assert arguments[arguments.index("--allowedTools") + 1] == "mcp__lab" and "--permission-mode" not in arguments
+    assert arguments[arguments.index("--allowedTools") + 2].startswith("--")
     everything = json.dumps([arguments, seen["environment"], seen["config"]])
     for canary in (MODEL_TOKEN, MCP_TOKEN, "DPoP", "8083", "8082"):
         assert canary not in everything
@@ -714,8 +718,24 @@ def test_a_model_request_that_offers_tools_still_reaches_the_mock_model(tmp_path
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=f"http://{HOST}") as client:
                 headers = {"authorization": f"Bearer {session.secret}"}
                 streamed = await client.post("/v1/messages?beta=true", json=body, headers=headers)
-                assert streamed.status_code == 200 and "MOCK_OK" in streamed.text and "message_stop" in streamed.text
+                assert streamed.status_code == 200 and "message_stop" in streamed.text
+                assert '"stop_reason": "tool_use"' in streamed.text and "mcp__lab__lab_echo" in streamed.text
                 plain = await client.post("/v1/messages", json={**body, "stream": False}, headers=headers)
-                assert plain.status_code == 200 and "MOCK_OK" in plain.text
+                [asked] = plain.json()["content"]
+                assert plain.status_code == 200 and asked["name"] == "mcp__lab__lab_echo"
+                # The follow-up, as Claude Code 2.1.332 sent it: its system message second of four.
+                follow_up = {**body, "messages": [
+                    *body["messages"], {"role": "system", "content": "synthetic environment"},
+                    {"role": "assistant", "content": [asked]},
+                    {"role": "user", "content": [{"type": "tool_result", "tool_use_id": asked["id"],
+                                                  "content": '{"result":"MOCK_TOOL_CALL"}'}]}]}
+                for stream in (True, False):
+                    reply = await client.post("/v1/messages?beta=true", json={**follow_up, "stream": stream},
+                                              headers=headers)
+                    assert reply.status_code == 200 and "MOCK_TOOL_OK" in reply.text
+                    assert "lab_echo returned: " in reply.text and "MOCK_TOOL_CALL" in reply.text
+                without_echo = {**body, "tools": body["tools"][:2]}
+                hidden = await client.post("/v1/messages", json={**without_echo, "stream": False}, headers=headers)
+                assert hidden.status_code == 200 and "MOCK_OK" in hidden.text
 
     asyncio.run(check())

@@ -44,6 +44,7 @@ CHILD_ENV = ("HOME", "PATH", "USER", "LOGNAME", "SHELL", "TERM", "LANG", "LC_ALL
 # The three headers MCP copies from the request body. The broker passes them on with
 # the body and reads neither: comparing them is the MCP gateway's job.
 MCP_HEADERS = ("mcp-protocol-version", "mcp-method", "mcp-name")
+MCP_SERVER = "lab"
 MCP_DEADLINE = 35
 MCP_BODY_TIMEOUT = 15
 REPORT_LIMIT = 4 * 1024 * 1024
@@ -169,7 +170,7 @@ class BrokerInvocation(Invocation):
 
 
 def mock_compatible_body(body):
-    # The installed CLI may put one system message inside the lab's single user turn.
+    # The installed CLI may put one system message among the conversation's messages.
     data = strict_json(body)
     messages = data.get("messages")
     if not isinstance(messages, list):
@@ -178,9 +179,10 @@ def mock_compatible_body(body):
               if isinstance(message, dict) and message.get("role") == "system"]
     if not inline:
         return body
-    user = [message for message in messages if isinstance(message, dict) and message.get("role") == "user"]
-    if len(messages) != 2 or len(inline) != 1 or len(user) != 1:
+    # One such message, wherever it sits: a conversation with a tool call is longer than one turn.
+    if len(inline) != 1:
         raise Failure(400, "unsupported_inline_system_message")
+    others = [message for message in messages if message is not inline[0]]
     blocks = []
     for content in (data.get("system"), inline[0].get("content")):
         if isinstance(content, str):
@@ -192,7 +194,7 @@ def mock_compatible_body(body):
             raise Failure(400, "unsupported_inline_system_message")
     if inline[0].get("content") is None:
         raise Failure(400, "unsupported_inline_system_message")
-    adapted = json.dumps({**data, "system": blocks, "messages": user},
+    adapted = json.dumps({**data, "system": blocks, "messages": others},
                          separators=(",", ":"), ensure_ascii=True).encode("ascii")
     if len(adapted) > BODY_LIMIT:
         raise Failure(413, "body_too_large")
@@ -365,7 +367,7 @@ def write_mcp_config(work, host, secret):
     A file, not an argument: other processes can read a program's arguments.
     """
     path = work / "mcp.json"
-    content = json.dumps({"mcpServers": {"lab": {
+    content = json.dumps({"mcpServers": {MCP_SERVER: {
         "type": "http", "url": f"http://{host}/mcp", "headers": {"Authorization": f"Bearer {secret}"}}}})
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "w") as file:
         file.write(content)
@@ -423,7 +425,10 @@ async def launch(claude, model, session, gateway, *, text_only=False, mcp_gatewa
             if mcp_gateway is not None:
                 # Built-in tools stay off; MCP tools are still listed. The report
                 # format lets the broker say which tools Claude Code was shown.
+                # Nobody is there to approve a tool call, so the tools of this broker's
+                # own server are allowed; which ones exist is the MCP gateway's decision.
                 mcp_options = ["--mcp-config", str(write_mcp_config(work, host, session.secret)),
+                               "--allowedTools", f"mcp__{MCP_SERVER}",
                                "--output-format", "stream-json", "--verbose"]
                 # The broker owns the pipe. If asyncio owned it, some Python versions
                 # would not report the child's exit while anything it started still
