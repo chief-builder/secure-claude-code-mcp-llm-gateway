@@ -40,8 +40,8 @@ broker's local boundary.
 | 4 | Show the changed broker checks are tested: allow two inline system messages; allow non-text content; drop the option; widen it beyond `lab`; pass it outside MCP mode. Each on its own, see a test fail, restore | Results listed in `outcome.md` | **done** |
 | 5 | Documentation: the three READMEs, root `README.md` limitation removed, capability map | Documentation check passes | **done** |
 | 6 | All seven suites and the linter; the `broker` suite on Linux with Python 3.12, because `launch` starts a process; the verifier agent | All pass; findings acted on or filed | **done** |
-| 7 | Live lab run from a fresh clone under the home folder, the owner signing in | The two lines in the spec, and `tool_called` in the MCP gateway's log | todo |
-| 8 | Outcome record, roadmap row to shipped, pull request | Every CI job green; merge on the owner's word | todo |
+| 7 | Live lab run from a fresh clone under the home folder, the owner signing in | The two lines in the spec, and `tool_called` in the MCP gateway's log | **done** |
+| 8 | Outcome record, roadmap row to shipped, pull request | Every CI job green; merge on the owner's word | **done** |
 
 **Risks.**
 
