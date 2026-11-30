@@ -38,9 +38,9 @@ Plan approval is needed: the signer is key-handling code. Approved by the owner 
 | 2 | Broker: remove the start-up refusal; the offline test now expects the pair to be accepted and `--text-only` still refused | `broker` suite and linter pass | **done** |
 | 3 | Show the checks are tested, each on its own, then restored: MCP address removed from the table; its token flag set to `false`; exact match loosened to a prefix match | A hardware test fails each time; results in `outcome.md` | **done** |
 | 4 | Documentation: broker README, signer README, root README Known limitations, `claude-code-to-tool-server.md` with a diagram of the signer's three addresses, capability map | Documentation check passes; no text still says software key only | **done** |
-| 5 | All suites and the linter; then the `verifier` agent tries to refute the result | Every suite listed with its counts, offline and hardware named apart | todo |
-| 6 | Live lab run in a fresh clone under the home folder, with `--mcp-gateway-ca` and `--secure-signer`. The owner signs in to Keycloak | Output recorded in `outcome.md` | todo |
-| 7 | Roadmap row to `shipped`, pull request opened, every check line read | Pull request green; merge waits for the owner's word | todo |
+| 5 | All suites and the linter; then the `verifier` agent tries to refute the result | Every suite listed with its counts, offline and hardware named apart | **done** |
+| 6 | Live lab run in a fresh clone under the home folder, with `--mcp-gateway-ca` and `--secure-signer`. The owner signs in to Keycloak | Output recorded in `outcome.md` | **done** |
+| 7 | Roadmap row to `shipped`, pull request opened, every check line read | Pull request green; merge waits for the owner's word | **done** |
 
 **Risks.**
 

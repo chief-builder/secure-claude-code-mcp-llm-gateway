@@ -22,7 +22,7 @@ Target: not set · Theme: finish MCP in the local lab — Claude Code really cal
 |------|------------|--------|-----------|
 | tool-list-paging | MCP gateway | shipped | [workflow/releases/0.4.0/tool-list-paging/](releases/0.4.0/tool-list-paging/) |
 | scripted-mock-model | MCP gateway | shipped | [workflow/releases/0.4.0/scripted-mock-model/](releases/0.4.0/scripted-mock-model/) |
-| signer-mcp-address | Sender-constrained access | in-progress | [workflow/releases/0.4.0/signer-mcp-address/](releases/0.4.0/signer-mcp-address/) |
+| signer-mcp-address | Sender-constrained access | shipped | [workflow/releases/0.4.0/signer-mcp-address/](releases/0.4.0/signer-mcp-address/) |
 | bearer-mode-decision | Sender-constrained access | backlog | — |
 
 What each task is, in the proposed build order. The MCP design they follow is
@@ -30,7 +30,7 @@ What each task is, in the proposed build order. The MCP design they follow is
 
 - **tool-list-paging** — Fetch every page of a tool list at the MCP gateway and return one filtered list. Today each page is filtered on its own, so an empty page with a next-page marker tells a caller that hidden tools exist. A change to a security check, so the task shows the check is really tested
 - **scripted-mock-model** — A scripted mock model that asks for one MCP tool once, so Claude Code really calls it through the broker and the MCP gateway and prints the result. This is the MCP gateway's second stage: 0.3.0 proved Claude Code lists only the allowed tool, not that a call goes through. Ends with a live lab run
-- **signer-mcp-address** — Let the Secure Enclave signer sign for the MCP gateway's address, so MCP mode in the broker can use the hardware key. Today its list has two addresses and the broker refuses MCP mode with `--secure-signer`. A change to key-handling code: plan approval, then a live hardware run
+- **signer-mcp-address** — Let the Secure Enclave signer sign for the MCP gateway's address, so MCP mode in the broker can use the hardware key. Before it, the list had two addresses and the broker refused MCP mode with `--secure-signer`. A change to key-handling code: plan approval, then a live hardware run
 - **bearer-mode-decision** — Decide whether Bearer mode should remain for model tokens, and build the answer. Today it is what the authorization server and gateway run in when the DPoP options are left out, so the unprotected mode is the one you get by omission. Options: keep it as the lab's before-and-after comparison; require an explicit flag to run in Bearer mode, so nobody gets it by accident; or remove it. Raised by the owner on 2026-11-27; the second option is the assistant's recommendation. The owner chooses at spec approval
 
 ## Next release (tentative)
@@ -64,6 +64,7 @@ pruned without guilt.
 - Read the November 2026 AWS bill once it is final and record the figures against the estimate of about $0.04 for the live Bedrock run; at the same time identify the one key pair left in `us-east-1` and delete it if it belonged to the run (Gateway and inference, filed: 0.2.0)
 - An operating-system or runtime error from the connection to the tool server, one that `httpx` does not wrap, is reported by the MCP gateway as 503 with the event `replay_unavailable`, a misleading name. Found by the verifier in `tool-list-paging`; `main` behaved the same before it. Also untested: closing the tool server's reply when the deadline or a disconnect falls on a second or later page, which a probe showed works (MCP gateway, filed: 0.4.0)
 - When a tool call fails or is refused in MCP mode, the broker prints the mock model's `MOCK_TOOL_FAILED` reply but exits with code 0, because Claude Code reports the turn as a success. Decide whether the broker should read the tool results in Claude Code's session report and exit non-zero. Found by the verifier in `scripted-mock-model` (MCP gateway, filed: 0.4.0)
+- When the Secure Enclave helper dies or refuses during a request, the broker answers 500 with no audit line on the MCP path, and on the model path answers 500 but logs `invocation_succeeded`. Nothing is sent on and the session ends within a moment, so it fails closed; the reply and the log are wrong. The MCP half became reachable with `signer-mcp-address`; the model half is older. Found by the verifier in `signer-mcp-address`; a change to the broker's local boundary, so it needs plan approval (Local credential broker, filed: 0.4.0)
 - Sign the Secure Enclave helper and decide how it authorizes its caller (Sender-constrained access, filed: 0.1.0)
 
 ## Debt register

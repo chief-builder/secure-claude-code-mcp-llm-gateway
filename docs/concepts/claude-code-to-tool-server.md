@@ -184,14 +184,14 @@ Two things do not pass back through the broker:
 
 ## With the hardware key
 
-With `--secure-signer` the broker holds no private key. A helper process asks the
+With `--secure-signer` the broker holds no DPoP private key. A helper process asks the
 Secure Enclave to sign each proof, and it signs only for three addresses written
 into the program. A request for any other address ends the helper, and the
 session with it.
 
 ```mermaid
 flowchart LR
-    B["Broker<br/>holds both tokens,<br/>no private key"]
+    B["Broker<br/>holds both tokens,<br/>no DPoP private key"]
     subgraph H["Signer helper"]
         L["Address list<br/>exact match only"]
         K["Secure Enclave key<br/>one per session,<br/>cannot be exported"]
