@@ -174,7 +174,8 @@ there. [Apple documentation](https://support.apple.com/guide/security/secure-enc
 ### Mock LLM
 
 A stand-in for a model that speaks the Anthropic Messages API and
-always answers `MOCK_OK`. It lets the whole security path be tested without calling a
+answers `MOCK_OK`, or, when offered the lab's `lab_echo` tool, asks for it once and
+reports the result. It lets the whole security path be tested without calling a
 real model.
 
 ### MCP (Model Context Protocol)

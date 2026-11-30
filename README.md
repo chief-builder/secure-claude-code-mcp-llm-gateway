@@ -10,12 +10,13 @@ client's private key, and AWS credentials never reach the developer laptop.
 > for that lab only. Read [Known limitations](#known-limitations) before
 > borrowing any part of it.
 
-The MCP side works for listing tools. An [MCP gateway](components/gateway/README-mcp.md)
+The MCP side works for listing and calling a tool. An [MCP gateway](components/gateway/README-mcp.md)
 checks DPoP-bound tokens and applies per-tool rules in front of a mock tool server,
 and the broker connects Claude Code to it, so Claude Code sees only the tools the
-signed-in user is allowed. [From Claude Code to a tool server](docs/concepts/claude-code-to-tool-server.md)
-shows the path. Claude Code does not yet call a tool: the lab has no model that
-asks for one.
+signed-in user is allowed. The mock model asks for one of them, and Claude Code
+calls it through the broker and the gateway.
+[From Claude Code to a tool server](docs/concepts/claude-code-to-tool-server.md)
+shows the path and how a tool call works.
 
 ## What it demonstrates
 
@@ -162,9 +163,10 @@ and a secret scan.
 - **Matched stop sequences are untested against live Bedrock.** The adapter
   asks Converse for the matched sequence and returns it, but only offline
   tests cover this.
-- **MCP stops at listing tools.** Claude Code, through the broker, lists the tools
-  a user is allowed but does not call one, because no model in the lab asks for a
-  tool; only the lab's test client calls one. The MCP gateway offers tools only,
+- **The MCP tool call is scripted.** Claude Code, through the broker, lists the
+  tools a user is allowed and calls `lab_echo`, because the mock model is written
+  to ask for that one tool once. No model in the lab chooses a tool: the Bedrock
+  backend is text-only. The MCP gateway offers tools only,
   from one mock tool server, and MCP mode in the broker works with the software
   DPoP key only. An ordinary MCP client cannot use the gateway directly, having no
   DPoP key.

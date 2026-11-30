@@ -36,12 +36,18 @@ With `--mcp-gateway-ca` the broker also becomes Claude Code's MCP server. It
 exchanges the one sign-in for a second, MCP token, and relays Claude Code's MCP
 requests to the [MCP gateway](../gateway/README-mcp.md), whose README has the setup
 and the command. Claude Code then lists the tools the signed-in user is allowed,
-and the broker prints them before the model's reply:
+and the broker prints them before the model's reply. The mock model asks for
+`lab_echo`, Claude Code calls it through the broker, and the reply carries what
+the tool returned:
 
 ```text
 MCP tools: mcp__lab__lab_echo
-MOCK_OK — Local inference working
+MOCK_TOOL_OK — lab_echo returned: {"result":"MOCK_TOOL_CALL"}
 ```
+
+Claude Code is started with one permission rule, `--allowedTools mcp__lab`: it may
+call the tools of the broker's own MCP server without asking, since nobody is there
+to ask. Which tools that server has for this user is decided by the MCP gateway.
 
 [From Claude Code to a tool server](../../docs/concepts/claude-code-to-tool-server.md)
 shows the whole path in diagrams.
@@ -89,15 +95,17 @@ Enclave; the [signer README](native/README.md) gives the command.
   [Component 7](../../docs/component-07/design-spec.md).
 
 The child gets a minimal environment and a temporary configuration directory, with
-tools, hooks and slash commands disabled. For the mock, the broker moves one inline
-system message from the CLI into the request's top-level `system` field.
+built-in tools, hooks and slash commands disabled. For the mock, the broker moves
+one inline system message from the CLI into the request's top-level `system` field,
+at any point in the conversation; a second one, or one that is not text, is refused.
 
 ## Limits
 
 - A smoke harness, not a daily tool: one fixed prompt, built-in tools disabled, and
   no token refresh. The session ends when the first five-minute token expires.
-- In MCP mode Claude Code lists the user's tools but does not call one: the lab has
-  no model that asks for a tool. MCP mode uses the software key only, and the
+- In MCP mode Claude Code calls a tool only because the mock model is scripted to
+  ask for `lab_echo`; no model in the lab chooses one. Any tool the MCP gateway
+  shows the user may be called without a prompt. MCP mode uses the software key only, and the
   broker relays MCP requests without reading them; the MCP gateway does the
   checking. Of Claude Code's headers it passes on only `MCP-Protocol-Version`,
   `Mcp-Method` and `Mcp-Name`, so a tool that needs an `Mcp-Param` header is not
