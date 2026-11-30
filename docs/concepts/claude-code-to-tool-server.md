@@ -60,12 +60,79 @@ sequenceDiagram
     Note over G: The policy allows this user lab_echo
     G-->>B: lab_echo
     B-->>C: lab_echo
-    Note over B: Prints the tools Claude Code listed, then the model's reply
+    Note over B: Prints the tools Claude Code listed. The tool call that follows is in the next section
 ```
 
 The broker asks for the two tokens one after the other, straight after sign-in.
 The authorization server accepts a sign-in once per target, so a stolen sign-in
 token cannot be turned into a second MCP token.
+
+## How a tool call works
+
+A model cannot call a tool. It can only ask for one, in its reply. Claude Code
+makes the call and sends the result back in a second model request. So one tool
+call is three trips: a model request, a tool request, and another model request.
+
+```mermaid
+sequenceDiagram
+    participant U as You
+    participant C as Claude Code
+    participant M as Model
+    participant T as Tool server
+    U->>C: Prompt
+    Note over C: Already knows the tools: it listed them at startup
+    C->>M: Model request 1: the prompt, and a description of each tool
+    M-->>C: "Call lab_echo with text = MOCK_TOOL_CALL" (stop reason: tool_use)
+    Note over C: Is this call allowed without asking? If not, it stops here
+    C->>T: tools/call lab_echo
+    T-->>C: The result
+    C->>M: Model request 2: the prompt, the model's ask, and the result
+    M-->>C: A reply in words (stop reason: end_turn)
+    C-->>U: The reply
+```
+
+Four things in this picture are worth holding on to:
+
+- **The model only sees text.** It learns which tools exist from the descriptions
+  Claude Code puts in each model request, and it sees a result only because Claude
+  Code sends it in the next one. The model and the tool server never talk.
+- **The model keeps no memory.** Request 2 repeats the whole conversation: the
+  prompt, what the model asked for, and what came back. That is how the model
+  knows the call is done and does not ask again.
+- **The stop reason drives the loop.** `tool_use` means "I am waiting for a
+  result", and Claude Code goes round again. `end_turn` means the reply is
+  complete.
+- **Claude Code decides whether a call may happen.** Normally it asks you. The
+  broker starts it with nobody to ask, so it starts it with one rule: the tools of
+  the server named `lab` may be called. Without the rule Claude Code refuses the
+  call itself.
+
+In the lab every arrow that leaves Claude Code goes to the broker, and the two
+kinds of trip take two different roads, each with its own token:
+
+```mermaid
+flowchart LR
+    C["Claude Code"]
+    B["Broker"]
+    LG["LLM gateway"]
+    M["Mock model"]
+    MG["MCP gateway"]
+    T["Tool server"]
+    C -->|"1 and 3: model requests"| B
+    C -->|"2: tools/call"| B
+    B -->|"model token + proof"| LG --> M
+    B -->|"MCP token + proof"| MG --> T
+```
+
+The model token is not accepted by the MCP gateway, and the MCP token is not
+accepted by the LLM gateway. The MCP gateway checks the call against the user's
+tool rules and writes one `tool_called` line with the user and the tool.
+
+The lab's mock model plays the model's part with a fixed script. Offered
+`lab_echo` and shown no result yet, it asks for `lab_echo`. Shown a result, it
+replies with `MOCK_TOOL_OK — lab_echo returned: ` and the result. Offered no
+`lab_echo`, as for a user whose rules hide it, it replies `MOCK_OK` and nothing is
+called.
 
 ## What Claude Code is told
 
@@ -116,9 +183,6 @@ Two things do not pass back through the broker:
 
 ## What is not here yet
 
-- **Claude Code lists tools but does not call one.** Calling needs a model that
-  asks for a tool, and the lab's mock model always replies with the same text. The
-  lab's test client does call `lab_echo` through the gateway.
 - **The tool server's descriptions travel to the model.** When Claude Code has
   tools it describes them in every model request, so text written by the tool
   server passes through the LLM gateway to the model. Neither gateway inspects it.

@@ -1,7 +1,7 @@
 # Spec: scripted-mock-model
 
 Consumes: [intent.md](intent.md)
-Status: draft
+Status: **approved** (2026-11-29)
 
 **What a probe showed.** A throwaway script ran the real Claude Code 2.1.332
 through the broker, both gateways, a scripted stand-in for the mock model and the
@@ -65,8 +65,9 @@ user whose rules hide `lab_echo`, the tool is not offered, the mock replies
 - `components/gateway/manual_claude_check.py --mcp`: expects the tool call and the
   new reply.
 - Documentation: the mock model's, broker's and MCP gateway's READMEs, the root
-  `README.md` (the limitation is removed), and the diagram in
-  `docs/concepts/claude-code-to-tool-server.md` gains the tool call.
+  `README.md` (the limitation is removed), and a new section with two diagrams in
+  `docs/concepts/claude-code-to-tool-server.md` on how a tool call works in Claude
+  Code. The owner asked for the diagram at approval.
 - The capability map in `workflow/PRODUCT.md`, and the roadmap row.
 - A live lab run on one Mac, recorded in the task folder.
 
