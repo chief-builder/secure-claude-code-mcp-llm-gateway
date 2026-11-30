@@ -351,12 +351,15 @@ class BedrockInvocation(Invocation):
 
 
 def create_app(as_ca, mock_credential, *, trust_transport=None, mock_transport=None,
-               dpop_nonce_key=None, dpop_replay_dir=None, bedrock_routes=None, bedrock_client_factory=None):
+               dpop_nonce_key=None, dpop_replay_dir=None, allow_bearer=False, bedrock_routes=None,
+               bedrock_client_factory=None):
     if bedrock_routes is None and not re.fullmatch(r"[A-Za-z0-9_-]{22,128}", mock_credential):
         raise ValueError("Set a separate disposable gateway mock credential")
     if (dpop_nonce_key is None) != (dpop_replay_dir is None):
         raise ValueError("DPoP requires a nonce key and replay directory")
     dpop = dpop_nonce_key is not None
+    if dpop == allow_bearer:
+        raise ValueError("Choose DPoP or Bearer mode")
     scheme = "DPoP" if dpop else "Bearer"
     adapter = None
     if bedrock_routes is not None:
@@ -447,18 +450,24 @@ def main():
     parser.add_argument("--tls-key", required=True)
     parser.add_argument("--dpop-nonce-key", type=Path)
     parser.add_argument("--dpop-replay-dir", type=Path)
+    parser.add_argument("--allow-bearer", action="store_true",
+                        help="Accept tokens that are not tied to a key, in place of DPoP")
     parser.add_argument("--backend", choices=("mock", "bedrock"), default="mock")
     parser.add_argument("--bedrock-routes", type=Path)
     args = parser.parse_args()
     if (args.backend == "bedrock") != (args.bedrock_routes is not None):
         parser.error("Select bedrock with --bedrock-routes, or mock without it")
+    if (args.dpop_nonce_key is not None or args.dpop_replay_dir is not None) == args.allow_bearer:
+        parser.error("Choose one mode: give --dpop-nonce-key and --dpop-replay-dir for DPoP, or "
+                     "--allow-bearer to accept tokens that are not tied to a key")
     try:
         routes = None
         if args.bedrock_routes is not None:
             from bedrock import load_routes
             routes = load_routes(args.bedrock_routes)
         app = create_app(args.as_ca, os.environ.get("GATEWAY_MOCK_TOKEN", ""),
-                         dpop_nonce_key=args.dpop_nonce_key, dpop_replay_dir=args.dpop_replay_dir, bedrock_routes=routes)
+                         dpop_nonce_key=args.dpop_nonce_key, dpop_replay_dir=args.dpop_replay_dir,
+                         allow_bearer=args.allow_bearer, bedrock_routes=routes)
     except (OSError, ValueError, FoundationError):
         parser.exit(1, "Gateway CA or disposable mock credential configuration invalid\n")
     uvicorn.run(app, host="127.0.0.1", port=8082, ssl_certfile=args.tls_cert,
