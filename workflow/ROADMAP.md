@@ -23,7 +23,7 @@ Target: not set · Theme: finish MCP in the local lab — Claude Code really cal
 | tool-list-paging | MCP gateway | shipped | [workflow/releases/0.4.0/tool-list-paging/](releases/0.4.0/tool-list-paging/) |
 | scripted-mock-model | MCP gateway | shipped | [workflow/releases/0.4.0/scripted-mock-model/](releases/0.4.0/scripted-mock-model/) |
 | signer-mcp-address | Sender-constrained access | shipped | [workflow/releases/0.4.0/signer-mcp-address/](releases/0.4.0/signer-mcp-address/) |
-| bearer-mode-decision | Sender-constrained access | in-progress | [workflow/releases/0.4.0/bearer-mode-decision/](releases/0.4.0/bearer-mode-decision/) |
+| bearer-mode-decision | Sender-constrained access | shipped | [workflow/releases/0.4.0/bearer-mode-decision/](releases/0.4.0/bearer-mode-decision/) |
 
 What each task is, in the proposed build order. The MCP design they follow is
 [decision 0003](decisions/0003-mcp-through-the-broker-with-its-own-tokens.md).
@@ -31,7 +31,7 @@ What each task is, in the proposed build order. The MCP design they follow is
 - **tool-list-paging** — Fetch every page of a tool list at the MCP gateway and return one filtered list. Today each page is filtered on its own, so an empty page with a next-page marker tells a caller that hidden tools exist. A change to a security check, so the task shows the check is really tested
 - **scripted-mock-model** — A scripted mock model that asks for one MCP tool once, so Claude Code really calls it through the broker and the MCP gateway and prints the result. This is the MCP gateway's second stage: 0.3.0 proved Claude Code lists only the allowed tool, not that a call goes through. Ends with a live lab run
 - **signer-mcp-address** — Let the Secure Enclave signer sign for the MCP gateway's address, so MCP mode in the broker can use the hardware key. Before it, the list had two addresses and the broker refused MCP mode with `--secure-signer`. A change to key-handling code: plan approval, then a live hardware run
-- **bearer-mode-decision** — Decide whether Bearer mode should remain for model tokens, and build the answer. Today it is what the authorization server and gateway run in when the DPoP options are left out, so the unprotected mode is the one you get by omission. Options: keep it as the lab's before-and-after comparison; require an explicit flag to run in Bearer mode, so nobody gets it by accident; or remove it. Raised by the owner on 2026-11-27; the second option is the assistant's recommendation. The owner chooses at spec approval
+- **bearer-mode-decision** — Bearer mode for model tokens stays as the lab's before-and-after comparison, but has to be asked for by name: the authorization server and the model gateway refuse to start unless given the DPoP options or `--allow-bearer`. Before it, leaving the DPoP options out gave the unprotected mode. Raised by the owner on 2026-11-27, who chose this over keeping the mode as it was or removing it
 
 ## Next release (tentative)
 
