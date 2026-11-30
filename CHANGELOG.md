@@ -2,6 +2,81 @@
 
 What changed in each release, for someone using the lab. Newest first.
 
+## 0.4.0 — Claude Code really calls a tool, also with the hardware key
+
+This release finishes MCP in the local lab. Claude Code, started by the broker, now
+calls a tool through the MCP gateway and prints its result, and it can do so with
+every proof signed inside the Secure Enclave. The unprotected Bearer mode is no
+longer what a service runs in when options are left out.
+
+### For someone running the lab
+
+- **Bearer mode must now be asked for by name.** A command that starts the
+  authorization server (with an exchange policy) or the model gateway without the
+  DPoP options now fails with a message naming the two choices. Add
+  `--allow-bearer` to run in Bearer mode as before. Giving both is refused too.
+- **Shortened option names are no longer accepted** by `gateway.py` and
+  `app.py serve`, for example `--dpop-nonce` in place of `--dpop-nonce-key`. No
+  documented command used one.
+- **The quickstart is unchanged.** It uses DPoP, and every DPoP command works as
+  before. No dependency changed, so `uv sync` has nothing new to install.
+- **Existing lab folders keep working.** Keys, certificates and policies are read
+  as before. Lab certificates still last seven days.
+- **If you built the Secure Enclave signer, build it again** to use it with MCP
+  mode. A signer built from 0.3.0 does not sign for the MCP gateway's address,
+  and the session ends when the broker asks it to.
+- **In MCP mode the broker's run now ends differently.** Claude Code calls
+  `lab_echo`, and the last line is `MOCK_TOOL_OK — lab_echo returned:` followed by
+  the tool's result, where 0.3.0 printed `MOCK_OK`.
+
+### What is new
+
+- **Claude Code calls a tool.** The mock model follows a small script: offered
+  `lab_echo`, it asks for it once, and when shown the result it repeats it. So
+  the real Claude Code calls the tool through the broker and the MCP gateway,
+  under the signed-in user's identity, and the MCP gateway's log says who called
+  which tool. If the call is refused or fails, the reply says `MOCK_TOOL_FAILED`.
+- **MCP mode with the hardware key.** The Secure Enclave signer signs for the MCP
+  gateway's address as well as the authorization server's and the model
+  gateway's, and the broker accepts `--mcp-gateway-ca` together with
+  `--secure-signer`. The signer still refuses every address not on its list of
+  three.
+- **A tool list that comes in pages is filtered as one list.** The MCP gateway
+  fetches every page from the tool server, joins them, removes the tools the user
+  is not allowed, and returns one list. Before, each page was filtered on its
+  own, so an empty page with a next-page marker told a caller that hidden tools
+  existed.
+- **Each service must be told its mode.** DPoP options for DPoP,
+  `--allow-bearer` for Bearer, and no start without a choice. Bearer mode stays
+  as the lab's "without the protection" comparison.
+
+### What it does not do yet
+
+- **No model chooses a tool.** The call is scripted in the mock model. The
+  Bedrock backend is text only.
+- **A failed tool call does not fail the run.** The broker prints the
+  `MOCK_TOOL_FAILED` reply but exits with code 0.
+- **A signer that dies mid-request is reported badly.** The broker answers 500
+  and the session ends, so nothing gets through, but the log line is missing or
+  wrong.
+- **Tools only, from one tool server.** A tool list of more than 20 pages or
+  1 MB is refused. A request that asks for a particular page is refused.
+- **An ordinary MCP client cannot use the gateway directly.** It needs the broker.
+
+### For someone reading or changing the code
+
+- **New diagrams:** how a tool call works and the hardware key's three addresses,
+  in [From Claude Code to a tool server](docs/concepts/claude-code-to-tool-server.md);
+  a paged tool list, in [MCP gateway](docs/concepts/mcp-gateway.md); and the
+  start-up choice of mode, in [Tokens and modes](docs/concepts/tokens-and-modes.md).
+- **`create_app()` in the authorization server and the model gateway takes
+  `allow_bearer`.** Code that builds either service without DPoP values must pass
+  `allow_bearer=True`.
+- **The signer's address list is a table** that says, per address, whether the
+  proof carries a token's hash.
+- **Each task's record lists the checks that were broken on purpose** to show a
+  test notices: 15 for the mode choice, 9 for the signer.
+
 ## 0.3.0 — MCP tools for Claude Code, under the same protections as model calls
 
 The lab now covers MCP. Claude Code, started by the broker, lists the tools the
