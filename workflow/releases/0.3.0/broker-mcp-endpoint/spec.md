@@ -1,7 +1,7 @@
 # Spec: broker-mcp-endpoint
 
 Consumes: [intent.md](intent.md)
-Status: **approved** (2026-11-27)
+Status: **approved** (2026-11-27) · superseded in part in 0.4.0: Claude Code now calls a tool ([scripted-mock-model](../../0.4.0/scripted-mock-model/spec.md)), and MCP mode works with `--secure-signer` ([signer-mcp-address](../../0.4.0/signer-mcp-address/spec.md))
 
 **Behavior.** The broker gains an optional MCP mode, switched on by a new option,
 `--mcp-gateway-ca`. Without the option the broker behaves exactly as it does today.
