@@ -4,13 +4,14 @@ import uuid
 
 from fastapi import FastAPI, Header, HTTPException, Response, Query
 from fastapi.responses import StreamingResponse
-from app.streaming import stream_mock_response
+from app.streaming import MOCK_RESPONSE, TOOL_INPUT, stream_mock_response
 
 from app.models import (
     MessagesRequest,
     MessagesResponse,
     TextBlock,
     TokenUsage,
+    ToolUseBlock,
 )
 
 app = FastAPI(
@@ -22,6 +23,26 @@ app = FastAPI(
 MOCK_TOKEN = os.environ.get("MOCK_LLM_TOKEN")
 if not MOCK_TOKEN:
     raise RuntimeError("Set MOCK_LLM_TOKEN to a disposable mock credential")
+
+
+def scripted_reply(request: MessagesRequest) -> tuple[str, str | None]:
+    """Decide the reply from the conversation alone: a text, or the name of a tool to call.
+
+    Shown a tool result, report it. Offered lab_echo and shown no result, ask for
+    lab_echo. Otherwise give the fixed reply.
+    """
+    last = request.messages[-1].content
+    for block in last if isinstance(last, list) else []:
+        if block.get("type") == "tool_result":
+            result = block.get("content")
+            if isinstance(result, list):
+                result = "".join(part.get("text", "") for part in result if isinstance(part, dict))
+            return f"MOCK_TOOL_OK — lab_echo returned: {result}", None
+    for tool in request.tools or []:
+        name = tool.get("name")
+        if isinstance(name, str) and (name == "lab_echo" or name.endswith("__lab_echo")):
+            return "", name
+    return MOCK_RESPONSE, None
 
 
 @app.get("/health")
@@ -53,9 +74,11 @@ def create_message(
             },
         )
 
+    text, tool = scripted_reply(request)
+
     if request.stream:
         return StreamingResponse(
-        stream_mock_response(request.model, delay=delay),
+        stream_mock_response(request.model, delay=delay, text=text, tool=tool),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
@@ -71,7 +94,9 @@ def create_message(
         model=request.model,
         delay=delay,
         content=[
-            TextBlock(text="MOCK_OK — Local inference working")
+            TextBlock(text=text) if tool is None else
+            ToolUseBlock(id=f"toolu_mock_{uuid.uuid4().hex[:12]}", name=tool, input=TOOL_INPUT)
         ],
+        stop_reason="end_turn" if tool is None else "tool_use",
         usage=TokenUsage(input_tokens=10, output_tokens=8),
     )

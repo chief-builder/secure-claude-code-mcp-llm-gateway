@@ -24,6 +24,13 @@ class TextBlock(BaseModel):
     text: str
 
 
+class ToolUseBlock(BaseModel):
+    type: Literal["tool_use"] = "tool_use"
+    id: str
+    name: str
+    input: dict[str, Any]
+
+
 class TokenUsage(BaseModel):
     input_tokens: int = 10
     output_tokens: int = 8
@@ -34,7 +41,7 @@ class MessagesResponse(BaseModel):
     type: Literal["message"] = "message"
     role: Literal["assistant"] = "assistant"
     model: str
-    content: list[TextBlock]
-    stop_reason: Literal["end_turn"] = "end_turn"
+    content: list[TextBlock | ToolUseBlock]
+    stop_reason: Literal["end_turn", "tool_use"] = "end_turn"
     stop_sequence: None = None
     usage: TokenUsage
