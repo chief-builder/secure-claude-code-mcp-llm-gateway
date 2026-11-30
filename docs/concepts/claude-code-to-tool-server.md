@@ -182,13 +182,39 @@ Two things do not pass back through the broker:
 - A refusal of the broker's own token. Claude Code is told the upstream failed
   (502), not that it should sign in.
 
+## With the hardware key
+
+With `--secure-signer` the broker holds no private key. A helper process asks the
+Secure Enclave to sign each proof, and it signs only for three addresses written
+into the program. A request for any other address ends the helper, and the
+session with it.
+
+```mermaid
+flowchart LR
+    B["Broker<br/>holds both tokens,<br/>no private key"]
+    subgraph H["Signer helper"]
+        L["Address list<br/>exact match only"]
+        K["Secure Enclave key<br/>one per session,<br/>cannot be exported"]
+        L --> K
+    end
+    B -- "address, nonce,<br/>token if the address takes one" --> L
+    K -- "signed proof" --> B
+    B -- "proof, no token hash" --> AS["Authorization server<br/>127.0.0.1:8081/token"]
+    B -- "model token + proof<br/>with its hash" --> G["LLM gateway<br/>127.0.0.1:8082/v1/messages"]
+    B -- "MCP token + proof<br/>with its hash" --> M["MCP gateway<br/>127.0.0.1:8083/mcp"]
+```
+
+Both tokens are bound to the one hardware key. The helper cannot read a token or
+tell the two apart; it hashes what it is given. Each gateway checks that the
+token is for its own address and bound to the key that signed the proof. Code:
+[`SecureSigner.swift`](../../components/broker/native/SecureSigner.swift), the
+`endpoints` table and the function `reply`.
+
 ## What is not here yet
 
 - **The tool server's descriptions travel to the model.** When Claude Code has
   tools it describes them in every model request, so text written by the tool
   server passes through the LLM gateway to the model. Neither gateway inspects it.
-- **Software key only.** The Secure Enclave signer signs only for a fixed list of
-  addresses, which does not yet include the MCP gateway.
 - **Five minutes.** The session ends when the first of the two tokens expires.
 
 Code: [`broker.py`](../../components/broker/broker.py), functions `forward_mcp`,

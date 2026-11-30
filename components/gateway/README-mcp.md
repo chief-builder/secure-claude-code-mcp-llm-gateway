@@ -144,6 +144,11 @@ naming `lab_echo`.
 [How a tool call works](../../docs/concepts/claude-code-to-tool-server.md#how-a-tool-call-works)
 has the picture.
 
+To hold the DPoP key in the Secure Enclave instead, build the helper as the
+[signer README](../broker/native/README.md) describes and add its
+`--secure-signer` option to the same command. The output is the same; the
+broker's first log line is then `hardware_signer_selected`.
+
 To stop, press Ctrl-C in both terminals. To delete what the first block created,
 in a terminal with the paths loaded:
 
