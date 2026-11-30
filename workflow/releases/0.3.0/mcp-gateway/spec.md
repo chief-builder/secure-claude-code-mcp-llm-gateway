@@ -1,7 +1,7 @@
 # Spec: mcp-gateway
 
 Consumes: [intent.md](intent.md)
-Status: **approved** (2026-11-27)
+Status: **approved** (2026-11-27) · superseded in part by [tool-list-paging](../../0.4.0/tool-list-paging/spec.md) in 0.4.0: a tool list's pages are now joined before filtering
 
 **Behavior.** A new service in `components/gateway`, `mcp_gateway.py`, run as its
 own process on `https://127.0.0.1:8083`, with one MCP endpoint, `POST /mcp`. It

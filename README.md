@@ -151,10 +151,12 @@ and a secret scan.
   belongs at a separate service boundary
   ([Component 6 design](docs/component-06/design-spec.md)).
 - **The broker is a smoke harness.** It launches Claude Code for one fixed
-  text prompt with tools disabled. There is no token refresh; a session ends
+  text prompt with its built-in tools disabled; in MCP mode the lab's MCP tools
+  are the only ones it may call. There is no token refresh; a session ends
   when the five-minute token expires.
-- **Text only.** Tool use, images, thinking and prompt caching are rejected.
-  The Bedrock adapter supports one route and caps output at 128 tokens.
+- **Text only on Bedrock.** Tool use, images, thinking and prompt caching are
+  rejected by the Bedrock backend; with the mock model, requests that offer
+  tools pass through, which MCP mode relies on. The Bedrock adapter supports one route and caps output at 128 tokens.
 - **The software DPoP key can be extracted** by a debugger with macOS
   Developer Tools authorization
   ([evidence](docs/component-06/debugger-extraction-verification.md)).

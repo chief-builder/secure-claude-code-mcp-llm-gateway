@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: waiting for ship approval
+Status: shipped 2026-11-29
 
 **Scope.** All four planned tasks shipped and nothing slipped:
 `tool-list-paging`, `scripted-mock-model`, `signer-mcp-address` and
@@ -84,10 +84,24 @@ worked under 0.3.0 and fails under 0.4.0 for a reason the changelog does not
 give, or a secret found in the tagged history. For a defect, the normal course is
 a fix and a new release.
 
-**Ship.** Not yet approved.
+**Ship.** The owner approved the ship on 2026-11-29. Commit `38dc871` on `main`,
+the merge of the release pull request, was tagged `v0.4.0` after continuous
+integration passed on it, and the GitHub release was published with the 0.4.0
+changelog section. Its content is the verified commit `431121f` plus this record.
+Nothing is deployed.
+
+**Hygiene pass, after the ship.** The roadmap's four rows all read shipped. The
+accepted decisions were listed; 0003, the one this release's changes touch, still
+matches the code, and it says nothing about paging, the tool call or the signer
+that 0.4.0 changed. Two 0.3.0 specs that 0.4.0 changed the behavior of,
+`mcp-gateway` and `broker-mcp-endpoint`, are marked superseded in part with a
+pointer to the newer spec. Two stale statements in the root README's Known
+limitations were corrected: that the broker runs Claude Code with all tools
+disabled, and that tool use is rejected everywhere. The Sender-constrained access
+capability, now fully done, was collapsed to one line in the product file. No
+task folder has leftover notes, and no task branch remains. Nothing was dropped
+from the backlog or the debt register.
 
 ## Next action
 
-Waiting for the owner to approve the ship. Then: merge the release pull request,
-confirm continuous integration on the merge commit, tag it `v0.4.0`, publish the
-GitHub release with the 0.4.0 changelog section, and run the hygiene pass.
+None. The release is shipped. Next is planning the release after 0.4.0.
