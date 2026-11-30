@@ -21,7 +21,7 @@ Target: not set · Theme: finish MCP in the local lab — Claude Code really cal
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
 | tool-list-paging | MCP gateway | shipped | [workflow/releases/0.4.0/tool-list-paging/](releases/0.4.0/tool-list-paging/) |
-| scripted-mock-model | MCP gateway | backlog | — |
+| scripted-mock-model | MCP gateway | in-progress | [workflow/releases/0.4.0/scripted-mock-model/](releases/0.4.0/scripted-mock-model/) |
 | signer-mcp-address | Sender-constrained access | backlog | — |
 | bearer-mode-decision | Sender-constrained access | backlog | — |
 
