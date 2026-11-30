@@ -849,9 +849,13 @@ def test_policy_rejects_unknown_fields_alongside_mcp_subjects(profile, local):
 def test_a_token_mode_must_be_chosen_by_name(local):
     directory, policy = local
     nonce = directory / "nonce.key"
-    for options in ({}, {"dpop_nonce_key": nonce, "allow_bearer": True}):
+    for options in ({}, {"dpop_nonce_key": nonce, "allow_bearer": True},
+                    {"allow_bearer": None}, {"allow_bearer": ""}, {"allow_bearer": "no"},
+                    {"dpop_nonce_key": nonce, "allow_bearer": "yes"}):
         with pytest.raises(ValueError):
             create_app(directory, certifi.where(), exchange_policy=policy, **options)
+    with pytest.raises(ValueError):
+        create_app(directory, certifi.where(), allow_bearer=None)
     for options in ({"dpop_nonce_key": nonce}, {"allow_bearer": True}):
         with pytest.raises(ValueError):
             create_app(directory, certifi.where(), **options)
@@ -865,6 +869,8 @@ def test_a_token_mode_must_be_chosen_by_name(local):
     (["--exchange-policy", "policy", "--dpop-nonce-key", "nonce", "--allow-bearer"], False),
     (["--allow-bearer"], False),
     (["--dpop-nonce-key", "nonce"], False),
+    (["--exchange-policy", "policy", "--allow"], False),
+    (["--exchange-policy", "policy", "--a"], False),
     ([], True),
     (["--exchange-policy", "policy", "--dpop-nonce-key", "nonce"], True),
     (["--exchange-policy", "policy", "--allow-bearer"], True),
@@ -883,4 +889,5 @@ def test_the_command_line_refuses_to_start_without_one_mode(options, starts, mon
         authorization_server.main()
     message = capsys.readouterr().err
     assert stopped.value.code == 2 and not started
-    assert "--allow-bearer" in message and "--dpop-nonce-key" in message
+    if not any(option in ("--allow", "--a") for option in options):
+        assert "--allow-bearer" in message and "--dpop-nonce-key" in message

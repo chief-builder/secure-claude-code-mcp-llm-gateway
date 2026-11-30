@@ -358,7 +358,7 @@ def create_app(as_ca, mock_credential, *, trust_transport=None, mock_transport=N
     if (dpop_nonce_key is None) != (dpop_replay_dir is None):
         raise ValueError("DPoP requires a nonce key and replay directory")
     dpop = dpop_nonce_key is not None
-    if dpop == allow_bearer:
+    if not isinstance(allow_bearer, bool) or dpop == allow_bearer:
         raise ValueError("Choose DPoP or Bearer mode")
     scheme = "DPoP" if dpop else "Bearer"
     adapter = None
@@ -444,7 +444,7 @@ def create_app(as_ca, mock_credential, *, trust_transport=None, mock_transport=N
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--as-ca", required=True)
     parser.add_argument("--tls-cert", required=True)
     parser.add_argument("--tls-key", required=True)

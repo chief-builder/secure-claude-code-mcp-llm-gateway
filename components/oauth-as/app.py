@@ -74,6 +74,8 @@ class UpstreamTrust:
 
 def create_app(key_dir, upstream_ca, policy_path=POLICY_PATH, *, exchange_policy=None, dpop_nonce_key=None, allow_bearer=False,
                transport=None):
+    if not isinstance(allow_bearer, bool):
+        raise ValueError("Choose DPoP or Bearer mode")
     if exchange_policy is None:
         if dpop_nonce_key is not None or allow_bearer:
             raise ValueError("A token mode requires an exchange policy")
@@ -150,7 +152,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     init = commands.add_parser("init-keys")
     init.add_argument("key_dir", type=Path)
-    serve = commands.add_parser("serve")
+    serve = commands.add_parser("serve", allow_abbrev=False)
     serve.add_argument("--key-dir", type=Path, required=True)
     serve.add_argument("--exchange-policy", type=Path)
     serve.add_argument("--dpop-nonce-key", type=Path, help="Enable required DPoP for token exchange")
