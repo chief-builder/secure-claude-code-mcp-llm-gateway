@@ -1,7 +1,7 @@
 # Spec: signer-mcp-address
 
 Consumes: [intent.md](intent.md)
-Status: draft
+Status: **approved** (2026-11-29)
 
 **How it works today.** The signer (`components/broker/native/SecureSigner.swift`)
 answers a proof request only when its address is one of two, written into the

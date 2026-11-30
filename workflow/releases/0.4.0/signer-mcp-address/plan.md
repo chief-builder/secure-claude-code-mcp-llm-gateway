@@ -28,13 +28,13 @@ signs something it should not.
 
 No structural choice, so no decision record.
 
-Plan approval is needed: the signer is key-handling code.
+Plan approval is needed: the signer is key-handling code. Approved by the owner on 2026-11-29.
 
 **Units.**
 
 | # | Unit | Check | Status |
 |---|------|-------|--------|
-| 1 | Signer: the address table with the MCP gateway's address. Hardware tests: a proof for the MCP address verifies; the MCP address without a token ends the signer; an address that only starts with a listed one ends the signer | Signer built outside the repository; `broker` suite passes with `SECURE_SIGNER_TEST_BINARY` set, no hardware test skipped | todo |
+| 1 | Signer: the address table with the MCP gateway's address. Hardware tests: a proof for the MCP address verifies; the MCP address without a token ends the signer; an address that only starts with a listed one ends the signer | Signer built outside the repository; `broker` suite passes with `SECURE_SIGNER_TEST_BINARY` set, no hardware test skipped | **done** |
 | 2 | Broker: remove the start-up refusal; the offline test now expects the pair to be accepted and `--text-only` still refused | `broker` suite and linter pass | todo |
 | 3 | Show the checks are tested, each on its own, then restored: MCP address removed from the table; its token flag set to `false`; exact match loosened to a prefix match | A hardware test fails each time; results in `outcome.md` | todo |
 | 4 | Documentation: broker README, signer README, root README Known limitations, `claude-code-to-tool-server.md` with a diagram of the signer's three addresses, capability map | Documentation check passes; no text still says software key only | todo |
