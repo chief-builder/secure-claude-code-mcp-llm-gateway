@@ -6,6 +6,7 @@ import asyncio
 
 
 MOCK_RESPONSE = "MOCK_OK — Local inference working"
+TOOL_INPUT = {"text": "MOCK_TOOL_CALL"}
 
 
 def sse_event(event_type: str, data: dict) -> str:
@@ -20,8 +21,22 @@ def sse_event(event_type: str, data: dict) -> str:
 async def stream_mock_response(
     model: str,
     delay: float = 0.15,
+    text: str = MOCK_RESPONSE,
+    tool: str | None = None,
 ) -> AsyncIterator[str]:
-    """Generate a deterministic Anthropic Messages SSE stream."""
+    """Generate a deterministic Anthropic Messages SSE stream.
+
+    With `tool`, the stream is one call of that tool; otherwise it is `text`.
+    """
+    if tool is None:
+        head, dash, tail = text.partition("— ")
+        block = {"type": "text", "text": ""}
+        deltas = [{"type": "text_delta", "text": fragment} for fragment in (head + dash, tail)]
+        stop_reason = "end_turn"
+    else:
+        block = {"type": "tool_use", "id": f"toolu_mock_{uuid.uuid4().hex[:12]}", "name": tool, "input": {}}
+        deltas = [{"type": "input_json_delta", "partial_json": json.dumps(TOOL_INPUT)}]
+        stop_reason = "tool_use"
     message_id = f"msg_mock_{uuid.uuid4().hex[:12]}"
 
     yield sse_event(
@@ -49,11 +64,11 @@ async def stream_mock_response(
         {
             "type": "content_block_start",
             "index": 0,
-            "content_block": {"type": "text", "text": ""},
+            "content_block": block,
         },
     )
 
-    for fragment in ["MOCK_OK — ", "Local inference working"]:
+    for delta in deltas:
         await asyncio.sleep(delay)
 
         yield sse_event(
@@ -61,10 +76,7 @@ async def stream_mock_response(
             {
                 "type": "content_block_delta",
                 "index": 0,
-                "delta": {
-                    "type": "text_delta",
-                    "text": fragment,
-                },
+                "delta": delta,
             },
         )
 
@@ -78,7 +90,7 @@ async def stream_mock_response(
         {
             "type": "message_delta",
             "delta": {
-                "stop_reason": "end_turn",
+                "stop_reason": stop_reason,
                 "stop_sequence": None,
             },
             "usage": {"output_tokens": 8},

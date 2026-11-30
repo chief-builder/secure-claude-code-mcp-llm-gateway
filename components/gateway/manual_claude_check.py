@@ -135,8 +135,9 @@ async def check_mcp(claude):
                 with contextlib.redirect_stdout(printed):
                     code = await broker.launch(claude, "sonnet", session, model, mcp_gateway=tools)
     print(printed.getvalue(), end="")
-    if code != 0 or printed.getvalue().splitlines()[:1] != ["MCP tools: mcp__lab__lab_echo"]:
-        raise ValueError("CLI did not list exactly the allowed MCP tool")
+    if code != 0 or printed.getvalue().splitlines() != [
+            "MCP tools: mcp__lab__lab_echo", 'MOCK_TOOL_OK — lab_echo returned: {"result":"MOCK_TOOL_CALL"}']:
+        raise ValueError("CLI did not list exactly the allowed MCP tool, call it and print its result")
     print("Offline Claude Code MCP check passed")
 
 

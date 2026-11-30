@@ -131,14 +131,18 @@ After the broker's log lines, it ends with:
 
 ```text
 MCP tools: mcp__lab__lab_echo
-MOCK_OK — Local inference working
+MOCK_TOOL_OK — lab_echo returned: {"result":"MOCK_TOOL_CALL"}
 ```
 
 The first line is the list of MCP tools Claude Code itself reported: `lab_echo`,
-which the policy allows, and not `lab_add`, which the tool server also has. Claude
-Code lists the tool but does not call it, because the mock model never asks for
-one. The MCP gateway's terminal shows `discovered` and `tools_listed` for the
-synthetic user.
+which the policy allows, and not `lab_add`, which the tool server also has. The
+second is the model's reply. The mock model, offered `lab_echo`, asks for it;
+Claude Code calls it through the broker and this gateway; and the mock model's
+reply repeats what the tool returned. The MCP gateway's terminal shows
+`discovered`, `tools_listed` and `tool_called` for the synthetic user, the last
+naming `lab_echo`.
+[How a tool call works](../../docs/concepts/claude-code-to-tool-server.md#how-a-tool-call-works)
+has the picture.
 
 To stop, press Ctrl-C in both terminals. To delete what the first block created,
 in a terminal with the paths loaded:
@@ -153,7 +157,7 @@ rm -rf "$mcp_work"
 uv run python -m pytest -q tests/test_mcp_gateway.py
 ```
 
-Expect 63 passed. All tests run offline, against the SDK-built
+Expect 66 passed. All tests run offline, against the SDK-built
 [mock tool server](../mock-mcp/README.md) in the same process and against
 hand-made stand-ins for malformed replies.
 
@@ -169,8 +173,10 @@ on has changed:
 uv run python manual_claude_check.py --mcp
 ```
 
-It ends with `MCP tools: mcp__lab__lab_echo`, the model's reply, and
-`Offline Claude Code MCP check passed`.
+It ends with `MCP tools: mcp__lab__lab_echo`, the model's reply carrying the
+tool's result (`MOCK_TOOL_OK — lab_echo returned: …`), and
+`Offline Claude Code MCP check passed`. The MCP gateway's `tool_called` line is
+among the log lines before them.
 
 ## How it works
 

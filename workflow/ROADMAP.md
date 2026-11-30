@@ -21,7 +21,7 @@ Target: not set · Theme: finish MCP in the local lab — Claude Code really cal
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
 | tool-list-paging | MCP gateway | shipped | [workflow/releases/0.4.0/tool-list-paging/](releases/0.4.0/tool-list-paging/) |
-| scripted-mock-model | MCP gateway | backlog | — |
+| scripted-mock-model | MCP gateway | shipped | [workflow/releases/0.4.0/scripted-mock-model/](releases/0.4.0/scripted-mock-model/) |
 | signer-mcp-address | Sender-constrained access | backlog | — |
 | bearer-mode-decision | Sender-constrained access | backlog | — |
 
@@ -63,6 +63,7 @@ pruned without guilt.
 - Let an upstream MCP server ask the user for input mid-call (the specification's multi-round-trip requests) and long-lived change notifications; the first gateway version refuses both (MCP gateway, filed: 0.2.0)
 - Read the November 2026 AWS bill once it is final and record the figures against the estimate of about $0.04 for the live Bedrock run; at the same time identify the one key pair left in `us-east-1` and delete it if it belonged to the run (Gateway and inference, filed: 0.2.0)
 - An operating-system or runtime error from the connection to the tool server, one that `httpx` does not wrap, is reported by the MCP gateway as 503 with the event `replay_unavailable`, a misleading name. Found by the verifier in `tool-list-paging`; `main` behaved the same before it. Also untested: closing the tool server's reply when the deadline or a disconnect falls on a second or later page, which a probe showed works (MCP gateway, filed: 0.4.0)
+- When a tool call fails or is refused in MCP mode, the broker prints the mock model's `MOCK_TOOL_FAILED` reply but exits with code 0, because Claude Code reports the turn as a success. Decide whether the broker should read the tool results in Claude Code's session report and exit non-zero. Found by the verifier in `scripted-mock-model` (MCP gateway, filed: 0.4.0)
 - Sign the Secure Enclave helper and decide how it authorizes its caller (Sender-constrained access, filed: 0.1.0)
 
 ## Debt register
