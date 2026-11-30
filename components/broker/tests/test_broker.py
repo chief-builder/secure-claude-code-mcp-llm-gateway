@@ -259,7 +259,8 @@ def test_adapts_single_inline_system_message_for_text_mock():
     untouched = json.dumps({"messages": [user, asked, result]}).encode()
     assert broker.mock_compatible_body(untouched) is untouched
     for refused in ([user, system, system], [system, asked, system],
-                    [user, {"role": "system", "content": [{"type": "image"}]}],
+                    [user, {"role": "system", "content": [{"type": "image", "text": "x"}]}],
+                    [user, {"role": "system", "content": [{"type": "text"}]}],
                     [user, {"role": "system", "content": None}], [user, {"role": "system"}]):
         with pytest.raises(broker.Failure) as failure:
             broker.mock_compatible_body(json.dumps({"messages": refused}).encode())
