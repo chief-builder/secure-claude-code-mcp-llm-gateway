@@ -399,3 +399,9 @@ def test_active_or_malformed_cli_fields_remain_rejected(field, value):
     with pytest.raises(bedrock.AdapterError) as rejected:
         bedrock.prepare(json.dumps(payload(**{field: value})).encode(), routes())
     assert rejected.value.status == 400
+
+
+def test_bedrock_backend_is_refused_in_bearer_mode():
+    with pytest.raises(ValueError, match="Bedrock profile requires DPoP"):
+        gateway.create_app(__import__("certifi").where(), "", allow_bearer=True, bedrock_routes=routes(),
+                           bedrock_client_factory=lambda _: pytest.fail("SDK must not be constructed"))

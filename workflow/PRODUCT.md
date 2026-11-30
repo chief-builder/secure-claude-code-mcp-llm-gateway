@@ -27,6 +27,7 @@ file says why it matters. Grown by the shape playbook; statuses kept true by hyg
 ### Sender-constrained access
 
 - DPoP-bound access tokens with server nonces and replay protection, and a hardware-held DPoP key in Apple Secure Enclave that signs for the authorization server and both gateways — done
+- Bearer mode kept as the "without the protection" comparison, started only when asked for by name; a service given no mode refuses to start — done
 
 ### Gateway and inference
 

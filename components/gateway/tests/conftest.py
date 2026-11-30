@@ -24,7 +24,7 @@ def lab():
             self.mock_response = None
             self.app = gateway.create_app(
                 certifi.where(), MOCK_SECRET, trust_transport=httpx.MockTransport(self.trust),
-                mock_transport=httpx.MockTransport(self.mock),
+                mock_transport=httpx.MockTransport(self.mock), allow_bearer=True,
             )
 
         def enable_dpop(self, directory):

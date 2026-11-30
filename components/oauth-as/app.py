@@ -72,9 +72,15 @@ class UpstreamTrust:
             return True
 
 
-def create_app(key_dir, upstream_ca, policy_path=POLICY_PATH, *, exchange_policy=None, dpop_nonce_key=None, transport=None):
-    if dpop_nonce_key is not None and exchange_policy is None:
-        raise ValueError("DPoP requires an exchange policy")
+def create_app(key_dir, upstream_ca, policy_path=POLICY_PATH, *, exchange_policy=None, dpop_nonce_key=None, allow_bearer=False,
+               transport=None):
+    if not isinstance(allow_bearer, bool):
+        raise ValueError("Choose DPoP or Bearer mode")
+    if exchange_policy is None:
+        if dpop_nonce_key is not None or allow_bearer:
+            raise ValueError("A token mode requires an exchange policy")
+    elif (dpop_nonce_key is not None) == allow_bearer:
+        raise ValueError("Choose DPoP or Bearer mode")
 
     @asynccontextmanager
     async def lifespan(app):
@@ -146,10 +152,12 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     init = commands.add_parser("init-keys")
     init.add_argument("key_dir", type=Path)
-    serve = commands.add_parser("serve")
+    serve = commands.add_parser("serve", allow_abbrev=False)
     serve.add_argument("--key-dir", type=Path, required=True)
     serve.add_argument("--exchange-policy", type=Path)
     serve.add_argument("--dpop-nonce-key", type=Path, help="Enable required DPoP for token exchange")
+    serve.add_argument("--allow-bearer", action="store_true",
+                       help="Issue tokens that are not tied to a key, in place of DPoP")
     serve.add_argument("--upstream-ca", type=Path, required=True)
     serve.add_argument("--tls-cert", type=Path, required=True)
     serve.add_argument("--tls-key", type=Path, required=True)
@@ -160,10 +168,14 @@ def main():
         except OSError:
             parser.exit(1, "Could not provision keys in the requested new directory\n")
         return
-    if args.dpop_nonce_key is not None and args.exchange_policy is None:
-        parser.error("--dpop-nonce-key requires --exchange-policy")
+    if args.exchange_policy is None:
+        if args.dpop_nonce_key is not None or args.allow_bearer:
+            parser.error("--dpop-nonce-key and --allow-bearer require --exchange-policy")
+    elif (args.dpop_nonce_key is not None) == args.allow_bearer:
+        parser.error("Choose one mode: give --dpop-nonce-key for DPoP, or --allow-bearer "
+                     "to issue tokens that are not tied to a key")
     app = create_app(args.key_dir, args.upstream_ca, exchange_policy=args.exchange_policy,
-                     dpop_nonce_key=args.dpop_nonce_key)
+                     dpop_nonce_key=args.dpop_nonce_key, allow_bearer=args.allow_bearer)
     uvicorn.run(app, host="127.0.0.1", port=8081,
                 ssl_certfile=str(args.tls_cert), ssl_keyfile=str(args.tls_key),
                 access_log=False, proxy_headers=False)

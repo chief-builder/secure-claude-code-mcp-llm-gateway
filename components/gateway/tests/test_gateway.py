@@ -551,3 +551,62 @@ def test_another_gateway_can_name_its_own_audience_and_scope(lab):
         gateway.enforce_policy({"client_id": gateway.CLIENT, "scope": gateway.SCOPE}, "DPoP", MCP_SCOPE)
     assert refused.value.status == 403
     assert refused.value.challenge == 'DPoP error="insufficient_scope", scope="mcp:invoke"'
+
+
+def test_a_token_mode_must_be_chosen_by_name(tmp_path):
+    dpop = {"dpop_nonce_key": tmp_path / "nonce.key", "dpop_replay_dir": tmp_path}
+    for options in ({}, {**dpop, "allow_bearer": True}, {"allow_bearer": None}, {"allow_bearer": ""},
+                    {"allow_bearer": "no"}, {**dpop, "allow_bearer": "yes"}, {**dpop, "allow_bearer": 2}):
+        with pytest.raises(ValueError):
+            gateway.create_app(certifi.where(), MOCK_SECRET, **options)
+    gateway.create_app(certifi.where(), MOCK_SECRET, **dpop)
+    gateway.create_app(certifi.where(), MOCK_SECRET, allow_bearer=True)
+
+
+@pytest.mark.parametrize("options, starts", [
+    ([], False),
+    (["--dpop-nonce-key", "nonce", "--dpop-replay-dir", "replay", "--allow-bearer"], False),
+    (["--dpop-nonce-key", "nonce", "--allow-bearer"], False),
+    (["--dpop-replay-dir", "replay", "--allow-bearer"], False),
+    (["--allow"], False),
+    (["--al"], False),
+    (["--dpop-nonce-key", "nonce", "--dpop-replay-dir", "replay"], True),
+    (["--allow-bearer"], True),
+])
+def test_the_command_line_refuses_to_start_without_one_mode(options, starts, monkeypatch, capsys):
+    started = []
+    monkeypatch.setattr(gateway.uvicorn, "run", lambda *args, **kwargs: started.append(args))
+    monkeypatch.setenv("GATEWAY_MOCK_TOKEN", MOCK_SECRET)
+    monkeypatch.setattr("sys.argv", [
+        "gateway.py", "--as-ca", certifi.where(), "--tls-cert", "cert", "--tls-key", "key", *options])
+    if starts:
+        gateway.main()
+        assert len(started) == 1
+        return
+    with pytest.raises(SystemExit) as stopped:
+        gateway.main()
+    message = capsys.readouterr().err
+    assert stopped.value.code == 2 and not started
+    if not any(option in ("--allow", "--al") for option in options):
+        assert "--allow-bearer" in message and "--dpop-nonce-key" in message
+
+
+@pytest.mark.parametrize("options", [
+    ["--dpop-nonce-key", "nonce"],
+    ["--dpop-replay-dir", "replay"],
+    ["--allow-bearer", "--backend", "bedrock", "--bedrock-routes", "ROUTES"],
+])
+def test_the_command_line_refuses_half_a_mode_and_bedrock_in_bearer_mode(options, monkeypatch, tmp_path):
+    from lab_fixtures import routes
+    path = tmp_path / "routes.json"
+    path.write_text(json.dumps(routes()))
+    path.chmod(0o600)
+    started = []
+    monkeypatch.setattr(gateway.uvicorn, "run", lambda *args, **kwargs: started.append(args))
+    monkeypatch.setenv("GATEWAY_MOCK_TOKEN", MOCK_SECRET)
+    monkeypatch.setattr("sys.argv", [
+        "gateway.py", "--as-ca", certifi.where(), "--tls-cert", "cert", "--tls-key", "key",
+        *(str(path) if option == "ROUTES" else option for option in options)])
+    with pytest.raises(SystemExit) as stopped:
+        gateway.main()
+    assert stopped.value.code == 1 and not started
