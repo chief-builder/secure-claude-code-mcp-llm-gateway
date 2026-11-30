@@ -27,7 +27,7 @@ against, and a list that maps each part of the story to the standard behind it.
 [![A night street with a house, a thief's room and a guarded gate, under the title Secure Claude Code – MCP & LLM Gateway. Select to get the video.](docs/media/secure-claude-code-explainer-poster.jpg)](docs/media/secure-claude-code-explainer.mp4)
 
 Select the picture, then **View raw** to download the video and watch it (3 minutes
-17 seconds, 7 MB, with captions and narration). GitHub does not play a file of this
+22 seconds, 7 MB, with captions and narration). GitHub does not play a file of this
 size in the page.
 
 ## What it demonstrates
