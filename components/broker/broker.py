@@ -551,9 +551,6 @@ def main():
     args = parser.parse_args()
     if args.mcp_gateway_ca is not None and args.text_only:
         parser.error("--mcp-gateway-ca cannot be used with --text-only: that profile rejects tools")
-    if args.mcp_gateway_ca is not None and args.secure_signer is not None:
-        parser.error("--mcp-gateway-ca cannot be used with --secure-signer: "
-                     "the signer does not sign for the MCP gateway's address")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     for logger in ("httpx", "httpcore"):
         logging.getLogger(logger).setLevel(logging.WARNING)
