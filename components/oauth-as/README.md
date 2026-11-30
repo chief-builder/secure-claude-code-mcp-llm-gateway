@@ -44,7 +44,11 @@ key, and HTTP 404 for the token request.
 
 ### Token exchange
 
-Add the policy to enable the token endpoint with Bearer tokens:
+Add the policy to enable the token endpoint. With a policy the server must be told
+which kind of token to issue: `--allow-bearer` for Bearer tokens, which work for
+whoever holds a copy, or `--dpop-nonce-key` for tokens tied to the caller's key
+(next section). With neither, or with both, it refuses to start and says so. This
+command uses Bearer tokens, to show the exchange on its own:
 
 ```sh
 uv run python app.py serve \
@@ -52,7 +56,8 @@ uv run python app.py serve \
   --upstream-ca "$LAB_TLS_DIR/ca.pem" \
   --tls-cert "$as_work/tls/server.pem" \
   --tls-key "$as_work/tls/server.key" \
-  --exchange-policy "$as_work/exchange-policy.json"
+  --exchange-policy "$as_work/exchange-policy.json" \
+  --allow-bearer
 ```
 
 Then run the probe from another terminal and sign in with the synthetic user:
@@ -69,8 +74,8 @@ refused as input.
 
 ### Token exchange with DPoP
 
-Add `--dpop-nonce-key "$as_work/keys/dpop-nonce.key"` to the previous `serve`
-command. The server then requires a DPoP proof and issues tokens bound to the
+In the previous `serve` command, replace `--allow-bearer` with
+`--dpop-nonce-key "$as_work/keys/dpop-nonce.key"`. The server then requires a DPoP proof and issues tokens bound to the
 caller's key. This is the form the quickstart uses; exercise it with the gateway's
 [DPoP probe](../gateway/README.md#dpop-profile).
 

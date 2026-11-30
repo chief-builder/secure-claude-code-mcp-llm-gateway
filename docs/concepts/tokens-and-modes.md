@@ -7,9 +7,23 @@ gateway will accept it. Unfamiliar terms are in the [glossary](../glossary.md).
 ## Bearer mode and DPoP mode
 
 The authorization server and the gateway are each started in one of two modes. The
-mode is chosen at startup: giving the authorization server a `--dpop-nonce-key`
-turns DPoP on, and leaving it out gives Bearer mode. Both services must use the
-same mode.
+mode is chosen by name at startup, and neither service starts without a choice:
+the DPoP options turn DPoP on, and `--allow-bearer` asks for Bearer mode. Leaving
+both out is refused, so nobody runs without the protection by forgetting an
+option. Both services must use the same mode.
+
+```mermaid
+flowchart TD
+    S["Service is started"] --> Q{"Which options were given?"}
+    Q -->|"DPoP options only"| D["DPoP mode"]
+    Q -->|"--allow-bearer only"| B["Bearer mode"]
+    Q -->|"Neither"| R["Refuses to start<br/>and names both choices"]
+    Q -->|"Both"| R
+```
+
+The DPoP options are `--dpop-nonce-key` on the authorization server, and
+`--dpop-nonce-key` with `--dpop-replay-dir` on the gateway. An authorization
+server started without an exchange policy issues no tokens and has no mode.
 
 In **Bearer mode** a token works for whoever holds it.
 
@@ -45,7 +59,7 @@ sequenceDiagram
 
 | | Bearer mode | DPoP mode |
 |---|---|---|
-| Started with | No DPoP options | `--dpop-nonce-key` on both services |
+| Started with | `--allow-bearer` on both services | The DPoP options on both services |
 | Token type | `Bearer` | `DPoP` |
 | Token names a key | No | Yes, in its `cnf.jkt` claim |
 | Each request carries | The token | The token and a fresh signed proof |
@@ -54,7 +68,8 @@ sequenceDiagram
 | MCP tokens issued | **Never** | Yes, for listed users |
 
 Bearer mode exists so the lab can show the system with and without the protection.
-The quickstart uses DPoP mode.
+The quickstart uses DPoP mode. The MCP gateway, the Bedrock backend and the broker
+have no Bearer mode at all.
 
 The last row is a deliberate rule. A token for the MCP gateway that could be copied
 and replayed would defeat the purpose of that gateway, so the authorization server

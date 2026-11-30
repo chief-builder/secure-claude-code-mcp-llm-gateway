@@ -55,12 +55,29 @@ and a successful exchange; the gateway logs a nonce challenge and two
 
 ### Bearer profile
 
-To see the gateway without DPoP, stop the authorization server and the gateway and
-start both without their DPoP options: the authorization server without
-`--dpop-nonce-key`, and the gateway without `--dpop-nonce-key` and
-`--dpop-replay-dir`. Then run the probe without `--dpop`. It prints
-`component_04_succeeded`. Both services must use the same profile; the gateway
-refuses to trust an authorization server whose DPoP setting differs from its own.
+In this profile a token works for whoever holds a copy of it. It exists to show
+the gateway without the protection, and it has to be asked for by name: started
+with neither the DPoP options nor `--allow-bearer`, or with both, the gateway
+refuses to start and says so.
+
+To see it, stop the authorization server and the gateway. Start the authorization
+server with `--allow-bearer` in place of `--dpop-nonce-key` (see its
+[README](../oauth-as/README.md#token-exchange)), and the gateway with
+`--allow-bearer` in place of its two DPoP options:
+
+```sh
+GATEWAY_MOCK_TOKEN="$(cat "$gateway_work/mock.token")" \
+  uv run python gateway.py \
+  --as-ca "$as_work/tls/ca.pem" \
+  --tls-cert "$gateway_work/tls/server.pem" \
+  --tls-key "$gateway_work/tls/server.key" \
+  --allow-bearer
+```
+
+Then run the probe without `--dpop`. It prints `component_04_succeeded`. Both
+services must use the same profile; the gateway refuses to trust an authorization
+server whose DPoP setting differs from its own. The Bedrock backend is refused in
+this profile.
 
 ### Bedrock backend
 
