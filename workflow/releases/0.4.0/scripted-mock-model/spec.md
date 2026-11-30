@@ -23,7 +23,10 @@ passes:
 
 - If the last message carries a tool result, it replies with the text
   `MOCK_TOOL_OK — lab_echo returned: ` followed by the result's text, and ends the
-  turn.
+  turn. If the result is marked as an error, as when Claude Code or the MCP gateway
+  refused the call, the text is `MOCK_TOOL_FAILED — lab_echo did not run: ` and the
+  error. (Added after verification on 2026-11-29: a refused call was being printed
+  as `MOCK_TOOL_OK`.)
 - Otherwise, if the request offers a tool whose name is `lab_echo` or ends in
   `__lab_echo` (Claude Code names it `mcp__lab__lab_echo`), it replies with one
   tool call: that tool, with the argument `text` set to `MOCK_TOOL_CALL`, and the

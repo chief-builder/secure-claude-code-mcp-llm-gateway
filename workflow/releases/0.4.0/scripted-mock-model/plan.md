@@ -34,12 +34,12 @@ broker's local boundary.
 | # | Unit | Check | Status |
 |---|------|-------|--------|
 | 0 | Diagrams of how a tool call works, in `docs/concepts/claude-code-to-tool-server.md`, asked for by the owner | Documentation check passes | **done** |
-| 1 | Mock model: `scripted_reply`, the tool call as JSON and as a stream, tests for the three replies | `mock-llm` suite and linter pass | todo |
-| 2 | Broker: one inline system message at any conversation length; `--allowedTools mcp__lab` in MCP mode only; tests for both | `broker` and `gateway` suites pass | todo |
-| 3 | `manual_claude_check.py --mcp` expects the tool call and the new reply | Both forms of the check pass with the real Claude Code | todo |
-| 4 | Show the changed broker checks are tested: allow two inline system messages; allow non-text content; drop the option; widen it beyond `lab`; pass it outside MCP mode. Each on its own, see a test fail, restore | Results listed in `outcome.md` | todo |
-| 5 | Documentation: the three READMEs, root `README.md` limitation removed, capability map | Documentation check passes | todo |
-| 6 | All seven suites and the linter; the `broker` suite on Linux with Python 3.12, because `launch` starts a process; the verifier agent | All pass; findings acted on or filed | todo |
+| 1 | Mock model: `scripted_reply`, the tool call as JSON and as a stream, tests for the three replies | `mock-llm` suite and linter pass | **done** |
+| 2 | Broker: one inline system message at any conversation length; `--allowedTools mcp__lab` in MCP mode only; tests for both | `broker` and `gateway` suites pass | **done** |
+| 3 | `manual_claude_check.py --mcp` expects the tool call and the new reply | Both forms of the check pass with the real Claude Code | **done** |
+| 4 | Show the changed broker checks are tested: allow two inline system messages; allow non-text content; drop the option; widen it beyond `lab`; pass it outside MCP mode. Each on its own, see a test fail, restore | Results listed in `outcome.md` | **done** |
+| 5 | Documentation: the three READMEs, root `README.md` limitation removed, capability map | Documentation check passes | **done** |
+| 6 | All seven suites and the linter; the `broker` suite on Linux with Python 3.12, because `launch` starts a process; the verifier agent | All pass; findings acted on or filed | **done** |
 | 7 | Live lab run from a fresh clone under the home folder, the owner signing in | The two lines in the spec, and `tool_called` in the MCP gateway's log | todo |
 | 8 | Outcome record, roadmap row to shipped, pull request | Every CI job green; merge on the owner's word | todo |
 

@@ -130,7 +130,8 @@ tool rules and writes one `tool_called` line with the user and the tool.
 
 The lab's mock model plays the model's part with a fixed script. Offered
 `lab_echo` and shown no result yet, it asks for `lab_echo`. Shown a result, it
-replies with `MOCK_TOOL_OK — lab_echo returned: ` and the result. Offered no
+replies with `MOCK_TOOL_OK — lab_echo returned: ` and the result, or with
+`MOCK_TOOL_FAILED` if the call was refused. Offered no
 `lab_echo`, as for a user whose rules hide it, it replies `MOCK_OK` and nothing is
 called.
 

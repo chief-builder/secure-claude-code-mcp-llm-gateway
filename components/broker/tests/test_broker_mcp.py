@@ -570,10 +570,13 @@ def test_claude_code_is_given_a_private_configuration_file_and_no_token(tmp_path
     arguments = seen["arguments"]
     assert arguments[arguments.index("--tools") + 1] == "" and "--strict-mcp-config" in arguments
     assert arguments[arguments.index("--output-format") + 1] == "stream-json"
-    # Claude Code may call the tools of the one server in the file, and nothing wider.
-    assert arguments.count("--allowedTools") == 1 and "--dangerously-skip-permissions" not in arguments
-    assert arguments[arguments.index("--allowedTools") + 1] == "mcp__lab" and "--permission-mode" not in arguments
-    assert arguments[arguments.index("--allowedTools") + 2].startswith("--")
+    # Claude Code may call the tools of the one server in the file, and nothing wider:
+    # the whole command line is pinned, so no second permission option can ride along.
+    assert arguments == [
+        "--print", "--no-session-persistence", "--tools", "", "--setting-sources", "", "--strict-mcp-config",
+        "--disable-slash-commands", "--settings", '{"disableAllHooks":true}', "--mcp-config", seen["path"],
+        "--allowedTools", "mcp__lab", "--output-format", "stream-json", "--verbose",
+        "--model", "sonnet", "--", broker.PROMPT]
     everything = json.dumps([arguments, seen["environment"], seen["config"]])
     for canary in (MODEL_TOKEN, MCP_TOKEN, "DPoP", "8083", "8082"):
         assert canary not in everything

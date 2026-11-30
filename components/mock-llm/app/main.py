@@ -28,16 +28,21 @@ if not MOCK_TOKEN:
 def scripted_reply(request: MessagesRequest) -> tuple[str, str | None]:
     """Decide the reply from the conversation alone: a text, or the name of a tool to call.
 
-    Shown a tool result, report it. Offered lab_echo and shown no result, ask for
-    lab_echo. Otherwise give the fixed reply.
+    Shown a tool result, report it, as a failure if it is marked as one. Offered
+    lab_echo and shown no result, ask for lab_echo. Otherwise give the fixed reply.
     """
     last = request.messages[-1].content
     for block in last if isinstance(last, list) else []:
         if block.get("type") == "tool_result":
             result = block.get("content")
-            if isinstance(result, list):
-                result = "".join(part.get("text", "") for part in result if isinstance(part, dict))
-            return f"MOCK_TOOL_OK — lab_echo returned: {result}", None
+            parts = result if isinstance(result, list) else [{"text": result}]
+            text = "".join(part["text"] for part in parts
+                           if isinstance(part, dict) and isinstance(part.get("text"), str))
+            # The text is echoed, so make sure it can be encoded.
+            text = text.encode("utf-8", "replace").decode("utf-8")
+            if block.get("is_error") is True:
+                return f"MOCK_TOOL_FAILED — lab_echo did not run: {text}", None
+            return f"MOCK_TOOL_OK — lab_echo returned: {text}", None
     for tool in request.tools or []:
         name = tool.get("name")
         if isinstance(name, str) and (name == "lab_echo" or name.endswith("__lab_echo")):

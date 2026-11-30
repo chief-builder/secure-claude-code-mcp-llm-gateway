@@ -265,6 +265,17 @@ def test_adapts_single_inline_system_message_for_text_mock():
         with pytest.raises(broker.Failure) as failure:
             broker.mock_compatible_body(json.dumps({"messages": refused}).encode())
         assert failure.value.status == 400
+    for existing in ({"type": "text"}, 5, [{"type": "image", "text": "x"}]):
+        with pytest.raises(broker.Failure) as failure:
+            broker.mock_compatible_body(json.dumps({"messages": [user, system], "system": existing}).encode())
+        assert failure.value.status == 400
+    # What is sent on is written in ASCII, so it can be longer than what arrived; the limit applies to it.
+    grows = json.dumps({"messages": [user, system], "padding": "é" * (broker.BODY_LIMIT // 3)},
+                       ensure_ascii=False).encode()
+    assert len(grows) < broker.BODY_LIMIT
+    with pytest.raises(broker.Failure) as failure:
+        broker.mock_compatible_body(grows)
+    assert failure.value.status == 413
 
 
 def test_text_only_profile_is_explicit_and_bounded(tmp_path):

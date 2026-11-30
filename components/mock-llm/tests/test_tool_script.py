@@ -21,7 +21,9 @@ RESULT_TEXT = '{"result":"MOCK_TOOL_CALL"}'
 def post(stream=False, **fields):
     body = {"model": "claude-sonnet-4-6", "max_tokens": 100, "stream": stream,
             "messages": [{"role": "user", "content": "Hello"}], **fields}
-    response = client.post("/v1/messages?delay=0", json=body, headers=HEADERS)
+    # Encoded here, with escapes, so that a test can send text the client would refuse to encode.
+    response = client.post("/v1/messages?delay=0", content=json.dumps(body),
+                           headers={**HEADERS, "Content-Type": "application/json"})
     assert response.status_code == 200
     return response
 
@@ -52,6 +54,7 @@ def test_asks_for_the_echo_tool_in_a_stream():
         "message_delta", "message_stop"]
     block = stream[1]["content_block"]
     assert block["type"] == "tool_use" and block["name"] == "mcp__lab__lab_echo" and block["input"] == {}
+    assert block["id"].startswith("toolu_mock_")
     assert stream[2]["delta"]["type"] == "input_json_delta"
     assert json.loads(stream[2]["delta"]["partial_json"]) == {"text": "MOCK_TOOL_CALL"}
     assert stream[4]["delta"]["stop_reason"] == "tool_use"
@@ -76,6 +79,26 @@ def test_reports_a_tool_result_and_does_not_ask_again(content):
     stream = events(post(stream=True, tools=[ECHO], messages=with_result(content)))
     assert "".join(event["delta"]["text"] for event in stream if event["type"] == "content_block_delta") == expected
     assert stream[-2]["delta"]["stop_reason"] == "end_turn"
+
+
+def test_reports_a_failed_tool_call_as_a_failure():
+    messages = with_result("permission refused")
+    messages[-1]["content"][0]["is_error"] = True
+    expected = "MOCK_TOOL_FAILED — lab_echo did not run: permission refused"
+    assert post(tools=[ECHO], messages=messages).json()["content"][0]["text"] == expected
+    stream = events(post(stream=True, tools=[ECHO], messages=messages))
+    assert "".join(event["delta"]["text"] for event in stream if event["type"] == "content_block_delta") == expected
+
+
+@pytest.mark.parametrize(("content", "shown"), [
+    (None, ""), ([{"type": "image"}], ""), ([{"type": "text", "text": 5}, "x", {"type": "text", "text": "kept"}], "kept"),
+    ("\ud800", "?"), (5, "")])
+def test_a_tool_result_of_an_unexpected_shape_still_gets_a_whole_reply(content, shown):
+    expected = "MOCK_TOOL_OK — lab_echo returned: " + shown
+    assert post(tools=[ECHO], messages=with_result(content)).json()["content"][0]["text"] == expected
+    stream = events(post(stream=True, tools=[ECHO], messages=with_result(content)))
+    assert stream[-1]["type"] == "message_stop"
+    assert "".join(event["delta"]["text"] for event in stream if event["type"] == "content_block_delta") == expected
 
 
 def test_an_earlier_tool_result_does_not_decide_a_later_turn():
