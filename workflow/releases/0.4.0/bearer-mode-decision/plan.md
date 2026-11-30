@@ -53,7 +53,7 @@ Plan approval is needed: this changes how the DPoP requirement is switched on.
 
 | # | Unit | Check | Status |
 |---|------|-------|--------|
-| 1 | Authorization server: `allow_bearer` in `create_app()` and `--allow-bearer` on `serve`, with tests for neither, both, and the flag without an exchange policy, at both levels; the `app` test helper asks for Bearer by name | `oauth-as`, `gateway` and `broker` suites and the linter pass | todo |
+| 1 | Authorization server: `allow_bearer` in `create_app()` and `--allow-bearer` on `serve`, with tests for neither, both, and the flag without an exchange policy, at both levels; the `app` test helper asks for Bearer by name | `oauth-as`, `gateway` and `broker` suites and the linter pass | **done** |
 | 2 | Model gateway: the same, with tests for neither, both, and Bedrock with the flag, at both levels; the `lab` fixture asks for Bearer by name | `gateway` and `broker` suites and the linter pass | todo |
 | 3 | Show the checks are tested, each on its own, then restored: the comparison weakened so "neither" is accepted, then so "both" is accepted, in each service (four tries) | A test fails each time; results in `outcome.md` | todo |
 | 4 | Documentation: the Bearer sections of the two READMEs, `tokens-and-modes.md` with a diagram of the start-up choice, the authorization server walkthrough if it says otherwise, the capability map | Documentation check passes; no current document says leaving out the DPoP options gives Bearer mode | todo |

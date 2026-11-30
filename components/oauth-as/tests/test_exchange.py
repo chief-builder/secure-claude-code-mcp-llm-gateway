@@ -10,6 +10,7 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 
+import app as authorization_server
 from app import create_app
 from dpop import Verifier, encode, thumbprint
 from exchange import ACCESS, ASSERTION, ASSERTION_TYPE, CLIENT, GRANT, SCOPE, TARGET
@@ -34,7 +35,8 @@ def profile(local, upstream_key):
 
     def app(transport=None, *, dpop_nonce_key=None):
         return create_app(directory, certifi.where(), exchange_policy=policy,
-                          dpop_nonce_key=dpop_nonce_key, transport=transport or issuer_transport(upstream_key))
+                          dpop_nonce_key=dpop_nonce_key, allow_bearer=dpop_nonce_key is None,
+                          transport=transport or issuer_transport(upstream_key))
 
     def form(subject=None, *, source_claims=None, client_claims=None, client_key=key,
              client_type=ASSERTION_TYPE):
@@ -316,7 +318,8 @@ def exchange_in_worker(directory, policy, upstream_jwk, form, barrier, result,
 
     async def check():
         app = create_app(directory, certifi.where(), exchange_policy=policy,
-                         dpop_nonce_key=nonce_path, transport=httpx.MockTransport(upstream))
+                         dpop_nonce_key=nonce_path, allow_bearer=nonce_path is None,
+                         transport=httpx.MockTransport(upstream))
         async with running(app) as client:
             ready = app.state.trust.ready
 
@@ -841,3 +844,43 @@ def test_policy_rejects_unknown_fields_alongside_mcp_subjects(profile, local):
     with pytest.raises(FoundationError):
         asyncio.run(start())
 
+
+
+def test_a_token_mode_must_be_chosen_by_name(local):
+    directory, policy = local
+    nonce = directory / "nonce.key"
+    for options in ({}, {"dpop_nonce_key": nonce, "allow_bearer": True}):
+        with pytest.raises(ValueError):
+            create_app(directory, certifi.where(), exchange_policy=policy, **options)
+    for options in ({"dpop_nonce_key": nonce}, {"allow_bearer": True}):
+        with pytest.raises(ValueError):
+            create_app(directory, certifi.where(), **options)
+    create_app(directory, certifi.where())
+    create_app(directory, certifi.where(), exchange_policy=policy, dpop_nonce_key=nonce)
+    create_app(directory, certifi.where(), exchange_policy=policy, allow_bearer=True)
+
+
+@pytest.mark.parametrize("options, starts", [
+    (["--exchange-policy", "policy"], False),
+    (["--exchange-policy", "policy", "--dpop-nonce-key", "nonce", "--allow-bearer"], False),
+    (["--allow-bearer"], False),
+    (["--dpop-nonce-key", "nonce"], False),
+    ([], True),
+    (["--exchange-policy", "policy", "--dpop-nonce-key", "nonce"], True),
+    (["--exchange-policy", "policy", "--allow-bearer"], True),
+])
+def test_the_command_line_refuses_to_start_without_one_mode(options, starts, monkeypatch, capsys):
+    started = []
+    monkeypatch.setattr(authorization_server.uvicorn, "run", lambda *args, **kwargs: started.append(args))
+    monkeypatch.setattr("sys.argv", [
+        "app.py", "serve", "--key-dir", "keys", "--upstream-ca", "ca", "--tls-cert", "cert",
+        "--tls-key", "key", *options])
+    if starts:
+        authorization_server.main()
+        assert len(started) == 1
+        return
+    with pytest.raises(SystemExit) as stopped:
+        authorization_server.main()
+    message = capsys.readouterr().err
+    assert stopped.value.code == 2 and not started
+    assert "--allow-bearer" in message and "--dpop-nonce-key" in message
