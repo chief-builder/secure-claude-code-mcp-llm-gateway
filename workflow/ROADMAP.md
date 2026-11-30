@@ -22,7 +22,7 @@ Target: not set · Theme: finish MCP in the local lab — Claude Code really cal
 |------|------------|--------|-----------|
 | tool-list-paging | MCP gateway | shipped | [workflow/releases/0.4.0/tool-list-paging/](releases/0.4.0/tool-list-paging/) |
 | scripted-mock-model | MCP gateway | shipped | [workflow/releases/0.4.0/scripted-mock-model/](releases/0.4.0/scripted-mock-model/) |
-| signer-mcp-address | Sender-constrained access | backlog | — |
+| signer-mcp-address | Sender-constrained access | in-progress | [workflow/releases/0.4.0/signer-mcp-address/](releases/0.4.0/signer-mcp-address/) |
 | bearer-mode-decision | Sender-constrained access | backlog | — |
 
 What each task is, in the proposed build order. The MCP design they follow is
