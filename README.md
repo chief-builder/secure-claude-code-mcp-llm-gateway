@@ -18,6 +18,18 @@ calls it through the broker and the gateway.
 [From Claude Code to a tool server](docs/concepts/claude-code-to-tool-server.md)
 shows the path and how a tool call works.
 
+## The idea in three minutes
+
+A short story, with no jargon, of a thief who copies an AI assistant's access token
+and what stops them at each step. It ends with what the lab does not protect
+against, and a list that maps each part of the story to the standard behind it.
+
+[![A night street with a house, a thief's room and a guarded gate, under the title Secure Claude Code – MCP & LLM Gateway. Select to get the video.](docs/media/secure-claude-code-explainer-poster.jpg)](docs/media/secure-claude-code-explainer.mp4)
+
+Select the picture, then **View raw** to download the video and watch it (3 minutes
+17 seconds, 7 MB, with captions and narration). GitHub does not play a file of this
+size in the page.
+
 ## What it demonstrates
 
 | Standard | Where it is used |
