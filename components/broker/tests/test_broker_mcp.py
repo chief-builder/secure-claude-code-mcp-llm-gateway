@@ -494,14 +494,44 @@ def test_one_sign_in_is_exchanged_for_both_tokens(monkeypatch, tmp_path):
     assert broker.acquire(args)[:2] == ("model", None) and len(exchanges) == 1
 
 
-@pytest.mark.parametrize("extra", [["--text-only"], ["--secure-signer", "/nonexistent"]])
-def test_mcp_mode_is_refused_with_the_text_profile_or_the_hardware_signer(monkeypatch, capsys, extra):
+def test_mcp_mode_is_refused_with_the_text_profile(monkeypatch, capsys):
     monkeypatch.setattr(broker, "acquire", lambda *a: pytest.fail("signed in before refusing"))
     monkeypatch.setattr("sys.argv", ["broker.py", "dir", "--keycloak-ca", "a", "--as-ca", "b", "--gateway-ca", "c",
-                                     "--mcp-gateway-ca", "d", *extra])
+                                     "--mcp-gateway-ca", "d", "--text-only"])
     with pytest.raises(SystemExit) as stopped:
         broker.main()
     assert stopped.value.code == 2 and "--mcp-gateway-ca cannot be used with" in capsys.readouterr().err
+
+
+def test_mcp_mode_runs_with_the_hardware_signer(monkeypatch, tmp_path):
+    """Both tokens are asked for with the hardware signer, which is closed when the session ends."""
+    import hardware_signer
+
+    class Signer:
+        closed = False
+
+        def __init__(self, executable):
+            assert executable == helper.resolve()
+
+        def close(self):
+            self.closed = True
+
+    helper = tmp_path / "secure-signer"
+    helper.touch()
+    seen = {}
+
+    async def run(args, claude, token, proof, mcp_token):
+        seen.update(proof=proof, tokens=(token, mcp_token))
+        return 0
+
+    monkeypatch.setattr(hardware_signer, "HardwareProofClient", Signer)
+    monkeypatch.setattr(broker, "acquire", lambda args, proof: ("model", "mcp", proof))
+    monkeypatch.setattr(broker, "run", run)
+    monkeypatch.setattr("sys.argv", ["broker.py", "dir", "--keycloak-ca", "a", "--as-ca", "b", "--gateway-ca", "c",
+                                     "--mcp-gateway-ca", "d", "--secure-signer", str(helper),
+                                     "--claude", sys.executable])
+    assert broker.main() == 0
+    assert isinstance(seen["proof"], Signer) and seen["proof"].closed and seen["tokens"] == ("model", "mcp")
 
 
 # --- launching Claude Code ---

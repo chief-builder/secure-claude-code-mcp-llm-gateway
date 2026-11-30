@@ -56,7 +56,9 @@ shows the whole path in diagrams.
 
 Build the helper and add `--secure-signer` as described in the
 [signer README](native/README.md). The DPoP key is then created inside the Secure
-Enclave for the session and cannot be exported.
+Enclave for the session and cannot be exported. The option also works together
+with `--mcp-gateway-ca`: the model token and the MCP token are then both bound to
+the hardware key, and the helper signs the proofs for both gateways.
 
 ### Options
 
@@ -66,7 +68,7 @@ Enclave for the session and cannot be exported.
 | `--claude PATH` | The Claude Code executable. Default `claude` on `PATH` |
 | `--secure-signer PATH` | Use the Secure Enclave helper for the DPoP key |
 | `--text-only` | The restricted profile required by the Bedrock backend |
-| `--mcp-gateway-ca PATH` | MCP mode: also relay Claude Code's MCP requests to the MCP gateway, trusting this certificate authority. Refused together with `--text-only` or `--secure-signer` |
+| `--mcp-gateway-ca PATH` | MCP mode: also relay Claude Code's MCP requests to the MCP gateway, trusting this certificate authority. Refused together with `--text-only` |
 
 ## Test it
 
@@ -74,7 +76,7 @@ Enclave for the session and cannot be exported.
 uv run python -m pytest -q
 ```
 
-Expect 82 passed and 6 skipped. The 6 are hardware tests that run only when
+Expect 82 passed and 13 skipped. The 13 are hardware tests that run only when
 `SECURE_SIGNER_TEST_BINARY` points at the built helper on a Mac with a Secure
 Enclave; the [signer README](native/README.md) gives the command.
 
@@ -87,7 +89,7 @@ Enclave; the [signer README](native/README.md) gives the command.
 - [`hardware_signer.py`](hardware_signer.py) — the pipe protocol to the signing
   helper, with size limits and a timeout.
 - [`native/SecureSigner.swift`](native/SecureSigner.swift) — the helper: it creates
-  the key, refuses to sign for any address but the two lab endpoints, and exits when
+  the key, refuses to sign for any address but the three lab endpoints, and exits when
   the screen locks.
 - [One request, end to end](../../docs/concepts/request-walkthrough.md) shows where
   the broker sits in the whole flow.
@@ -105,7 +107,7 @@ at any point in the conversation; a second one, or one that is not text, is refu
   no token refresh. The session ends when the first five-minute token expires.
 - In MCP mode Claude Code calls a tool only because the mock model is scripted to
   ask for `lab_echo`; no model in the lab chooses one. Any tool the MCP gateway
-  shows the user may be called without a prompt. MCP mode uses the software key only, and the
+  shows the user may be called without a prompt. The
   broker relays MCP requests without reading them; the MCP gateway does the
   checking. Of Claude Code's headers it passes on only `MCP-Protocol-Version`,
   `Mcp-Method` and `Mcp-Name`, so a tool that needs an `Mcp-Param` header is not

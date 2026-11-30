@@ -7,6 +7,7 @@ import pytest
 
 from broker import GATEWAY
 from dpop import Verifier, decode
+from foundation import MCP_RESOURCE
 from hardware_signer import HardwareProofClient
 
 BINARY = os.environ.get("SECURE_SIGNER_TEST_BINARY")
@@ -19,7 +20,8 @@ def test_hardware_proofs_and_key_replacement():
     try:
         assert first.jkt != second.jkt
         for endpoint, token in (("https://127.0.0.1:8081/token", None),
-                                (GATEWAY, "synthetic-token")):
+                                (GATEWAY, "synthetic-token"),
+                                (MCP_RESOURCE, "synthetic-mcp-token")):
             verifier = Verifier(endpoint, secrets.token_bytes(32))
             first.nonces[endpoint] = verifier.new_nonce(first.jkt, int(time.time()))
             proof = first.sign(endpoint, token)
@@ -35,6 +37,10 @@ def test_hardware_proofs_and_key_replacement():
 @pytest.mark.parametrize("operation,fields", [
     ("export", {}), ("proof", {"endpoint": "https://unapproved.invalid/token"}),
     ("proof", {"endpoint": "https://127.0.0.1:8081/token", "token": "unexpected"}),
+    ("proof", {"endpoint": MCP_RESOURCE}),
+    *(("proof", {"endpoint": address, "token": "synthetic-mcp-token"}) for address in (
+        MCP_RESOURCE + "/more", MCP_RESOURCE + "/", MCP_RESOURCE + "?a=1", MCP_RESOURCE.upper(),
+        "https://unapproved.invalid/" + MCP_RESOURCE, MCP_RESOURCE.removesuffix("/mcp") + "/v1/messages")),
 ])
 def test_rejected_helper_requests_end_session(operation, fields):
     signer = HardwareProofClient(Path(BINARY))

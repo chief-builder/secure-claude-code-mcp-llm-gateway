@@ -19,6 +19,19 @@ pipes. Its private-key reference stays in the Swift process. Startup checks
 that public verification succeeds and the supported raw private-key export
 API fails. The Python broker receives the public JWK and completed proofs.
 
+The helper signs for three addresses, written into the program, and ends the
+session on a request for any other:
+
+| Address | A token in the request |
+|---|---|
+| `https://127.0.0.1:8081/token` (authorization server) | must be absent |
+| `https://127.0.0.1:8082/v1/messages` (LLM gateway) | must be present; its hash goes into the proof |
+| `https://127.0.0.1:8083/mcp` (MCP gateway) | must be present; its hash goes into the proof |
+
+The helper cannot read a token or tell a model token from an MCP token; it hashes
+what it is given. The gateways check that the token is for their address and
+bound to this key.
+
 To run the hardware and broker tests, use the broker's Python environment.
 
 ```sh

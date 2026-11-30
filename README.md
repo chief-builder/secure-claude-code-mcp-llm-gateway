@@ -116,7 +116,7 @@ and a secret scan.
 |---|---|---|
 | `mock-llm`, `mock-mcp`, `oauth-as`, `gateway` | All tests | — |
 | `oauth-lab` | Fixture tests | 11 tests need the running Keycloak realm; they run when `LAB_TLS_DIR` is set, so unset it when Keycloak is down |
-| `broker` | Broker tests | 6 tests need the built signer and Secure Enclave hardware (`SECURE_SIGNER_TEST_BINARY` set) |
+| `broker` | Broker tests | 13 tests need the built signer and Secure Enclave hardware (`SECURE_SIGNER_TEST_BINARY` set) |
 
 ## Threat model
 
@@ -167,8 +167,7 @@ and a secret scan.
   tools a user is allowed and calls `lab_echo`, because the mock model is written
   to ask for that one tool once. No model in the lab chooses a tool: the Bedrock
   backend is text-only. The MCP gateway offers tools only,
-  from one mock tool server, and MCP mode in the broker works with the software
-  DPoP key only. An ordinary MCP client cannot use the gateway directly, having no
+  from one mock tool server. An ordinary MCP client cannot use the gateway directly, having no
   DPoP key.
 - **No mutual TLS.** The live Bedrock run reached the gateway through SSH
   forwarding with server-verified HTTPS inside it.

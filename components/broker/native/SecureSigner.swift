@@ -4,7 +4,10 @@ import CryptoKit
 import CoreGraphics
 
 enum SignerError: Error { case rejected }
-let endpoints = Set(["https://127.0.0.1:8081/token", "https://127.0.0.1:8082/v1/messages"])
+// Every address the signer signs for, and whether its proof carries a token's hash.
+let endpoints = ["https://127.0.0.1:8081/token": false,
+                 "https://127.0.0.1:8082/v1/messages": true,
+                 "https://127.0.0.1:8083/mcp": true]
 
 func b64(_ data: Data) -> String {
     data.base64EncodedString().replacingOccurrences(of: "+", with: "-")
@@ -78,7 +81,7 @@ final class Signer {
             return ["id": id, "jwk": jwk]
         }
         guard operation == "proof", let endpoint = request["endpoint"] as? String,
-              endpoints.contains(endpoint),
+              let takesToken = endpoints[endpoint],
               Set(request.keys).isSubset(of: ["id", "op", "endpoint", "nonce", "token"])
         else { throw SignerError.rejected }
         var claims: [String: Any] = ["htm": "POST", "htu": endpoint,
@@ -89,7 +92,7 @@ final class Signer {
             else { throw SignerError.rejected }
             claims["nonce"] = value
         }
-        if endpoint.hasSuffix("/v1/messages") {
+        if takesToken {
             guard let token = request["token"] as? String, !token.isEmpty,
                   token.utf8.count <= 16384, token.unicodeScalars.allSatisfy({ $0.value < 128 })
             else { throw SignerError.rejected }
