@@ -46,38 +46,66 @@ size in the page.
 
 ```mermaid
 flowchart TD
-    CC["Claude Code CLI"] -->|"HTTP on loopback<br/>one-session Bearer secret"| B
-    subgraph MAC["Developer Mac"]
-        B["Credential broker"]
-        SE["Secure Enclave helper<br/>signs DPoP proofs"]
-        KC["Keycloak<br/>127.0.0.1:8080"]
-        AS["Authorization server<br/>127.0.0.1:8081"]
-        B --> SE
-        B -.->|"browser sign-in, PKCE"| KC
-        B -.->|"ID token + client assertion + DPoP"| AS
-        AS -.->|"pinned issuer and keys"| KC
+    subgraph LAPTOP["Developer laptop"]
+        CC["Claude Code<br/><i>holds: a one-session secret, nothing else</i>"]
+        B["Credential broker<br/><i>holds: model token, MCP token,<br/>exchange client key</i>"]
+        SE["Secure Enclave signer<br/><i>holds: DPoP private key,<br/>cannot be exported</i>"]
+    end
+    subgraph ID["Identity"]
+        KC["Keycloak · 8080<br/><i>holds: the user's sign-in</i>"]
+        AS["Authorization server · 8081<br/><i>holds: token signing key,<br/>who may have which token</i>"]
     end
     subgraph HOST["Gateway host"]
-        GW["LLM gateway · 8082<br/>verifies token, scope, DPoP proof,<br/>nonce and replay"]
-        AD["Bedrock adapter<br/>or local mock LLM"]
-        GW --> AD
+        LG["LLM gateway · 8082<br/><i>holds: AWS credentials</i><br/>checks token, scope, proof,<br/>nonce and replay"]
+        MG["MCP gateway · 8083<br/><i>holds: tool rules,<br/>tool server credential</i><br/>same checks, then per-tool rules"]
     end
-    B -->|"HTTPS /v1/messages<br/>DPoP token + fresh proof"| GW
-    GW -.->|"issuer metadata and JWKS"| AS
-    AD -->|"instance-role credentials"| BR["Amazon Bedrock"]
+    subgraph BACK["Behind the gateways"]
+        M["Mock model · 8765"]
+        BR["Amazon Bedrock"]
+        T["Mock tool server · 8767"]
+    end
+    CC ==>|"model request<br/>session secret"| B
+    CC ==>|"tool list, tool call<br/>session secret"| B
+    B ==>|"model token<br/>+ fresh proof"| LG
+    B ==>|"MCP token<br/>+ fresh proof"| MG
+    LG ==>|"in the lab"| M
+    LG ==>|"or, with instance-role<br/>credentials"| BR
+    MG ==>|"its own credential"| T
+    B -->|"asks for each proof"| SE
+    B -.->|"browser sign-in, PKCE"| KC
+    B -.->|"trades the Keycloak sign-in for<br/>a model token and an MCP token"| AS
+    AS -.->|"pinned issuer and keys"| KC
+    LG -.->|"issuer keys"| AS
+    MG -.->|"issuer keys"| AS
+    linkStyle 0,2,4,5 stroke:#2563eb,stroke-width:3px
+    linkStyle 1,3,6 stroke:#d97706,stroke-width:3px
 ```
 
-Claude Code only ever holds a random secret that is valid for one broker
-session on loopback. The broker holds the gateway token and signs a fresh
-proof for every request. The gateway is the only party with AWS credentials.
+Every part built so far, and the secret each one holds. The blue arrows are a model
+request and the orange arrows are a tool call. The dotted arrows are sign-in and
+trust set-up, done once for a session.
+
+- **Claude Code** only ever holds a random secret that is valid for one broker
+  session on loopback. It never receives a token, a key or an AWS credential.
+- **The broker** holds both tokens. Each lasts five minutes and is tied to the DPoP
+  key, so every request also needs a fresh proof signed with that key. With
+  `--secure-signer` the key stays in the Secure Enclave, as drawn; without it the
+  broker holds the key itself.
+- **The gateway host** is the only place with AWS credentials. The MCP gateway
+  shows each user only the tools the rules allow them.
+
+In the lab every box runs on one Mac, on loopback addresses. The groups show where
+each part would sit, not separate machines.
 
 The terms in the diagram are defined in the glossary:
-[credential broker](docs/glossary.md#credential-broker), [Keycloak](docs/glossary.md#keycloak),
-[authorization server](docs/glossary.md#authorization-server-as), [ID token](docs/glossary.md#id-token),
-[client assertion](docs/glossary.md#client-assertion-private_key_jwt), [issuer](docs/glossary.md#issuer),
-[JWKS](docs/glossary.md#jwks-json-web-key-set), [scope](docs/glossary.md#scope), [nonce](docs/glossary.md#nonce),
-[replay protection](docs/glossary.md#replay-protection), [Bearer token](docs/glossary.md#bearer-token) and
-[mock LLM](docs/glossary.md#mock-llm).
+[credential broker](docs/glossary.md#credential-broker), [Secure Enclave](docs/glossary.md#secure-enclave),
+[DPoP](docs/glossary.md#dpop-demonstrating-proof-of-possession), [Keycloak](docs/glossary.md#keycloak),
+[PKCE](docs/glossary.md#pkce-proof-key-for-code-exchange),
+[authorization server](docs/glossary.md#authorization-server-as), [issuer](docs/glossary.md#issuer),
+[scope](docs/glossary.md#scope), [nonce](docs/glossary.md#nonce),
+[replay protection](docs/glossary.md#replay-protection), [MCP gateway](docs/glossary.md#mcp-gateway),
+[tool policy](docs/glossary.md#tool-policy), [mock MCP server](docs/glossary.md#mock-mcp-server),
+[instance role](docs/glossary.md#instance-role) and [mock LLM](docs/glossary.md#mock-llm).
 
 ## Components
 
