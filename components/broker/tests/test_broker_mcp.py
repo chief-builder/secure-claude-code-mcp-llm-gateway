@@ -772,3 +772,37 @@ def test_a_model_request_that_offers_tools_still_reaches_the_mock_model(tmp_path
                 assert hidden.status_code == 200 and "MOCK_OK" in hidden.text
 
     asyncio.run(check())
+
+
+@pytest.mark.parametrize("path, payload, extra", [
+    ("/mcp", LIST, MCP),
+    ("/v1/messages", {"model": "lab", "messages": [{"role": "user", "content": "x"}]}, {}),
+])
+def test_a_failed_signer_is_reported_as_a_failed_request(caplog, path, payload, extra):
+    """The hardware signer can die or refuse mid-session. The reply and the log say the request failed."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    sent = []
+
+    def upstream(request):
+        sent.append(request)
+        return json_reply({"ok": True})
+
+    def dead(endpoint, token=None):
+        raise ValueError("Hardware signer unavailable")
+
+    async def check(client, session):
+        session.proof.sign = dead
+        headers = {"authorization": f"Bearer {session.secret}", **extra}
+        response = await client.post(path, json=payload, headers=headers)
+        assert response.status_code == 503
+        request_id = response.headers["request-id"]
+        assert response.json() == {"type": "error", "request_id": request_id, "error": {
+            "type": "api_error", "message": "Authorization service unavailable"}}
+        events = [line for line in caplog.messages if line.startswith("broker event=")]
+        assert events == [f"broker event=signer_unavailable broker_request_id={request_id}"]
+        # The session is over: the next request is refused before the signer is asked again.
+        assert not session.active
+        assert (await client.post(path, json=payload, headers=headers)).status_code == 401
+
+    run_app(check, upstream, upstream)
+    assert sent == []
