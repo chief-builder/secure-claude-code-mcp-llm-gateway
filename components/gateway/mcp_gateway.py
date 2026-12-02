@@ -265,6 +265,9 @@ async def forward(client, credential, method, params, allowed):
         raise Failure(502, "upstream_failed") from None
     except (FoundationError, ValueError, RecursionError):
         raise Failure(502, "invalid_upstream_response") from None
+    except httpx.StreamError:
+        # A mistake in how this code, or a test's stand-in, used a reply. Not the tool server's doing.
+        raise
     except RuntimeError:
         # What a transport raises when it is closed under a request.
         raise Failure(502, "upstream_failed") from None

@@ -154,7 +154,8 @@ prints `A tool call failed or was refused` and exits with code 1.
   event in the stream, without a request ID. A caller that disconnects gets
   nothing.
 - A few unplanned errors are still logged under a name that fits something else:
-  an operating-system error on the model path is logged as `client_disconnected`.
-  None is logged as a success.
+  an operating-system error on the model path is logged as `client_disconnected`,
+  and a broken connection from either gateway to the authorization server can be
+  logged as `replay_unavailable`. None is logged as a success.
 - The lab keeps its logs on the terminal each service runs in. Nothing collects or
   retains them.

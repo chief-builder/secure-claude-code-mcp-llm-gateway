@@ -667,6 +667,8 @@ def test_a_caller_that_disconnects_closes_the_tool_server_request(lab, caplog, p
             await started.wait()
             events.put_nowait({"type": "http.disconnect"})
             await handler
+        # Closed by the gateway before it answered, not later when the test's loop is torn down.
+        assert closed == [True]
 
     lab.run(check)
     assert closed == [True] and len(lab.sent) == page
@@ -812,7 +814,7 @@ class Breaking(httpx.AsyncByteStream):
                                    RuntimeError("transport closed")])
 @pytest.mark.parametrize("where", ["connecting", "reading", "second page"])
 def test_a_broken_connection_to_the_tool_server_is_reported_as_the_tool_server(lab, caplog, error, where):
-    """Not as the replay store, whose failures are the other source of operating-system errors."""
+    """Not as the replay store, whose clause in the request handler such an error used to reach."""
     caplog.set_level(logging.INFO, logger="uvicorn.error")
     first = pages(["lab_echo"], ["lab_add"])
 
@@ -853,5 +855,30 @@ def test_a_replay_store_that_fails_is_still_reported_as_the_replay_store(lab, ca
         assert refused.status_code == 503 and refused.content == b""
         assert caplog.messages[-1].split()[1] == "event=replay_unavailable"
         assert lab.sent == []
+
+    lab.run(check)
+
+
+def test_a_reply_nested_too_deeply_is_a_bad_reply_not_a_broken_connection(lab, caplog):
+    """The error it causes is a kind of runtime error, and must not be taken for the connection's."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    lab.fake = lambda request: httpx.Response(200, stream=Bytes(b"[" * 200000),
+                                              headers={"content-type": "application/json"})
+
+    async def check(client):
+        assert (await lab.post(client, *call("lab_echo", {"text": "x"}))).status_code == 502
+        assert caplog.messages[-1].split()[1] == "event=invalid_upstream_response"
+
+    lab.run(check)
+
+
+def test_a_stand_in_reply_that_cannot_be_read_in_pieces_fails_loudly(lab):
+    """Such a stand-in is a mistake in a test. It must not pass for a refusal by the gateway."""
+    lab.fake = lambda request: httpx.Response(200, content=json.dumps(GOOD).encode(),
+                                              headers={"content-type": "application/json"})
+
+    async def check(client):
+        with pytest.raises(httpx.StreamConsumed):
+            await lab.post(client, *call("lab_echo", {"text": "x"}))
 
     lab.run(check)
