@@ -65,9 +65,9 @@ The message text depends only on the status code, never on the cause:
 | 401 | No valid credential, or a new proof is needed | `authentication_failed`, `dpop_nonce_required`, `dpop_rejected`, `session_expired` |
 | 403 | The credential is valid but not allowed this | `policy_denied` |
 | 413, 415, 431 | Too large, or the wrong kind of content | `body_too_large`, `unsupported_media`, `header_too_large` |
-| 502 | The next part answered badly or not at all | `mock_failed`, `mcp_gateway_failed`, `invalid_mcp_gateway_response` |
+| 502 | The next part answered badly or not at all | `mock_failed`, `upstream_failed`, `mcp_gateway_failed`, `invalid_mcp_gateway_response` |
 | 503 | Something this service depends on is unavailable | `trust_unavailable`, `replay_unavailable`, `signer_unavailable` |
-| 504 | The next part took too long | `mock_timeout`, `mcp_gateway_timeout` |
+| 504 | The next part took too long | `mock_timeout`, `upstream_timeout`, `mcp_gateway_timeout` |
 | 500 | An error nobody planned for | `invocation_failed`, on the model path only (see Limits) |
 
 A 401 that asks for a new proof is part of normal operation, not a fault: the first

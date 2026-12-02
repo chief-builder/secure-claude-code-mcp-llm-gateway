@@ -162,7 +162,7 @@ rm -rf "$mcp_work"
 uv run python -m pytest -q tests/test_mcp_gateway.py
 ```
 
-Expect 66 passed. All tests run offline, against the SDK-built
+Expect 81 passed. All tests run offline, against the SDK-built
 [mock tool server](../mock-mcp/README.md) in the same process and against
 hand-made stand-ins for malformed replies.
 
