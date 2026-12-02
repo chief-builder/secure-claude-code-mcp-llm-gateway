@@ -14,30 +14,32 @@ reproduce for someone who was not part of building it, and close the gaps left i
 its evidence. It will not become a production
 gateway, and it will not handle real identities or data.
 
-## Current release: 0.4.0
+## Current release: 0.5.0
 
-Target: not set · Theme: finish MCP in the local lab — Claude Code really calls a tool, also with the hardware key
+Target: not set · Theme: the identity services run on AWS, after the defects 0.4.0 left are fixed
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| tool-list-paging | MCP gateway | shipped | [workflow/releases/0.4.0/tool-list-paging/](releases/0.4.0/tool-list-paging/) |
-| scripted-mock-model | MCP gateway | shipped | [workflow/releases/0.4.0/scripted-mock-model/](releases/0.4.0/scripted-mock-model/) |
-| signer-mcp-address | Sender-constrained access | shipped | [workflow/releases/0.4.0/signer-mcp-address/](releases/0.4.0/signer-mcp-address/) |
-| bearer-mode-decision | Sender-constrained access | shipped | [workflow/releases/0.4.0/bearer-mode-decision/](releases/0.4.0/bearer-mode-decision/) |
+| signer-failure-reporting | Local credential broker | backlog | |
+| tool-failure-exit-code | MCP gateway | backlog | |
+| tool-server-error-event | MCP gateway | backlog | |
+| aws-single-host | Hosted identity services | backlog | |
+| bedrock-stop-sequence-live | Gateway and inference | backlog | |
 
-What each task is, in the proposed build order. The MCP design they follow is
-[decision 0003](decisions/0003-mcp-through-the-broker-with-its-own-tokens.md).
+What each task is, in the proposed build order. The three fixes come first because
+they are small and one of them makes a log line untrue. The AWS design the fourth
+follows is [decision 0001](decisions/0001-one-aws-host-reached-by-tunnels-first.md).
 
-- **tool-list-paging** — Fetch every page of a tool list at the MCP gateway and return one filtered list. Today each page is filtered on its own, so an empty page with a next-page marker tells a caller that hidden tools exist. A change to a security check, so the task shows the check is really tested
-- **scripted-mock-model** — A scripted mock model that asks for one MCP tool once, so Claude Code really calls it through the broker and the MCP gateway and prints the result. This is the MCP gateway's second stage: 0.3.0 proved Claude Code lists only the allowed tool, not that a call goes through. Ends with a live lab run
-- **signer-mcp-address** — Let the Secure Enclave signer sign for the MCP gateway's address, so MCP mode in the broker can use the hardware key. Before it, the list had two addresses and the broker refused MCP mode with `--secure-signer`. A change to key-handling code: plan approval, then a live hardware run
-- **bearer-mode-decision** — Bearer mode for model tokens stays as the lab's before-and-after comparison, but has to be asked for by name: the authorization server and the model gateway refuse to start unless given the DPoP options or `--allow-bearer`. Before it, leaving the DPoP options out gave the unprotected mode. Raised by the owner on 2026-11-27, who chose this over keeping the mode as it was or removing it
+- **signer-failure-reporting** — When the Secure Enclave helper dies or refuses during a request, the broker answers 500 with no audit line on the MCP path, and on the model path answers 500 but logs `invocation_succeeded`. Nothing is sent on and the session ends within a moment, so it fails closed; the reply and the log are wrong. Found by the verifier in `signer-mcp-address`. A change to the broker's local boundary: plan approval, then a live hardware run
+- **tool-failure-exit-code** — When a tool call fails or is refused in MCP mode, the broker prints the mock model's `MOCK_TOOL_FAILED` reply but exits with code 0, because Claude Code reports the turn as a success. Decide whether the broker should read the tool results in Claude Code's session report and exit non-zero. Found by the verifier in `scripted-mock-model`
+- **tool-server-error-event** — An operating-system or runtime error from the connection to the tool server, one that `httpx` does not wrap, is reported by the MCP gateway as 503 with the event `replay_unavailable`, a misleading name. Also add the missing test for closing the tool server's reply when the deadline or a disconnect falls on a second or later page, which a probe showed works. Found by the verifier in `tool-list-paging`
+- **aws-single-host** — One AWS host running Keycloak, the authorization server and the gateway on its loopback, created from a template, up only for a session, removed with one command, reached from the Mac by tunnels to the same ports; no component code change. To settle in its spec: template tool, tunnel method (SSH or Systems Manager), instance size, separating the services by operating-system user, keeping the instance role away from the identity processes, mock or Bedrock backend, and the cost ceiling. Needs paid AWS time and the owner at the AWS console; ends with a live run
+- **bedrock-stop-sequence-live** — Verify the Bedrock adapter's matched stop sequence against live Bedrock, in the same AWS session as the host; today only offline tests cover it. Filed in 0.1.0
 
 ## Next release (tentative)
 
-- One AWS host running Keycloak, the authorization server and the gateway, created from a template and reached by tunnels (Hosted identity services)
-- Verify the Bedrock adapter's matched stop sequence against live Bedrock, in the same AWS session as the host (Gateway and inference)
-- The three checks slipped from 0.2.0 because the owner will do them later, left out of 0.3.0 and 0.4.0 as well: reachability from a second device, a gateway call with a debugger-recovered token and software key, and the operating system refusing to sign during screen lock (Sender-constrained access)
+- Two synthetic users on two Macs against the one AWS host, both signed in at once (Hosted identity services)
+- The three checks slipped from 0.2.0 because the owner will do them later, left out of 0.3.0, 0.4.0 and 0.5.0 as well by the owner's choice on 2026-12-01: reachability from a second device, a gateway call with a debugger-recovered token and software key, and the operating system refusing to sign during screen lock (Sender-constrained access)
 
 ## Backlog
 
@@ -47,11 +49,9 @@ being lost in a conversation. Each line ends with the release it was filed in, s
 release planning can tell how long it has waited. Reviewed when planning each release;
 pruned without guilt.
 
-- Verify the Bedrock adapter's matched stop sequence against live Bedrock; today only offline tests cover it (Gateway and inference, filed: 0.1.0)
 - Token refresh so the broker can serve an interactive Claude Code session longer than five minutes (Local credential broker, filed: 0.1.0)
 - Reword the `component_03_succeeded` message that `lab_exchange.py init-client` prints during setup, where it reads like a test result (Sign-in and token issuance, filed: 0.1.0)
 - Add a type checker; the linter added in 0.2.0 covers names and imports only (Gateway and inference, filed: 0.2.0)
-- One AWS host running Keycloak, the authorization server and the gateway on its loopback, created from a template, up only for a session, removed with one command, reached from the Mac by tunnels to the same ports; no component code change. To settle in its spec: template tool, tunnel method (SSH or Systems Manager), instance size, separating the services by operating-system user, keeping the instance role away from the identity processes, mock or Bedrock backend, and the cost ceiling (Hosted identity services, filed: 0.2.0)
 - Two synthetic users on two Macs against one deployment: a second user in the realm and the exchange policy, a client key per Mac registered with the authorization server (the server accepts several; the setup command creates one), tunnel access for the second person, and the lab certificate authorities on the second Mac. Prove it with both signed in at once and each token carrying its own subject (Hosted identity services, filed: 0.2.0)
 - Make the issuer, Keycloak, gateway and callback addresses configuration instead of constants, in Python and in the Swift signer's endpoint list; a change to accepted security modules, needed before the services can sit on separate hosts (Hosted identity services, filed: 0.2.0)
 - Split identity (Keycloak and the authorization server) and the gateway onto separate hosts, so the signing key and the Bedrock role no longer share a machine (Hosted identity services, filed: 0.2.0)
@@ -62,9 +62,6 @@ pruned without guilt.
 - Several tool servers behind the MCP gateway. Two designs to choose between: one merged tool list, which needs tool names made unique, a record of which server owns each tool, and an answer for when one server is down; or one address per server, each with its own token audience, which is simpler and gives tighter tokens but means one client entry per server. `server/discover` is unaffected either way. Raised by the owner on 2026-11-27 (MCP gateway, filed: 0.3.0)
 - Let an upstream MCP server ask the user for input mid-call (the specification's multi-round-trip requests) and long-lived change notifications; the first gateway version refuses both (MCP gateway, filed: 0.2.0)
 - Read the November 2026 AWS bill once it is final and record the figures against the estimate of about $0.04 for the live Bedrock run; at the same time identify the one key pair left in `us-east-1` and delete it if it belonged to the run (Gateway and inference, filed: 0.2.0)
-- An operating-system or runtime error from the connection to the tool server, one that `httpx` does not wrap, is reported by the MCP gateway as 503 with the event `replay_unavailable`, a misleading name. Found by the verifier in `tool-list-paging`; `main` behaved the same before it. Also untested: closing the tool server's reply when the deadline or a disconnect falls on a second or later page, which a probe showed works (MCP gateway, filed: 0.4.0)
-- When a tool call fails or is refused in MCP mode, the broker prints the mock model's `MOCK_TOOL_FAILED` reply but exits with code 0, because Claude Code reports the turn as a success. Decide whether the broker should read the tool results in Claude Code's session report and exit non-zero. Found by the verifier in `scripted-mock-model` (MCP gateway, filed: 0.4.0)
-- When the Secure Enclave helper dies or refuses during a request, the broker answers 500 with no audit line on the MCP path, and on the model path answers 500 but logs `invocation_succeeded`. Nothing is sent on and the session ends within a moment, so it fails closed; the reply and the log are wrong. The MCP half became reachable with `signer-mcp-address`; the model half is older. Found by the verifier in `signer-mcp-address`; a change to the broker's local boundary, so it needs plan approval (Local credential broker, filed: 0.4.0)
 - Sign the Secure Enclave helper and decide how it authorizes its caller (Sender-constrained access, filed: 0.1.0)
 - Stronger verification than examples, in this order; low priority by the owner's choice on 2026-11-30. First, property-based tests with the Hypothesis library: state a rule, such as "no proof is accepted twice" or "no service is built without a named mode", and let the tool generate inputs that try to break it. Second, an automated mutation tool such as mutmut, to do the break-it-on-purpose step across a whole file. Third, one small TLA+ model of the replay and one-time-use logic, where two requests race; it checks the design, not the code, and needs shaping first. A protocol verifier (Tamarin or ProVerif) only if more is wanted after that; Lean was considered and judged out of proportion for a lab (Sender-constrained access, filed: 0.4.0)
 
