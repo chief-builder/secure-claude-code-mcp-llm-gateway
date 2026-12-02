@@ -402,8 +402,11 @@ def test_through_the_real_mcp_gateway_claude_code_would_see_only_its_allowed_too
                 assert [tool["name"] for tool in listed["tools"]] == ["lab_echo"]
                 called = await client.post("/mcp", **request("tools/call", {"name": "lab_echo", "arguments": {"text": "hi"}}, "lab_echo"))
                 assert called.json()["result"]["content"] == [{"type": "text", "text": "hi"}]
+                # A real successful call does not mark the session; a real refusal does.
+                assert session.tool_failed is False
                 hidden = await client.post("/mcp", **request("tools/call", {"name": "lab_add", "arguments": {"a": 1, "b": 2}}, "lab_add"))
                 assert hidden.json()["error"] == {"code": -32602, "message": "Unknown tool"}
+                assert session.tool_failed is True
                 # Headers that disagree with the body are passed on and refused by the gateway, not the broker.
                 mismatch = request("tools/call", {"name": "lab_add", "arguments": {"a": 1, "b": 2}}, "lab_echo")
                 refused = await client.post("/mcp", **mismatch)
@@ -823,3 +826,104 @@ def test_a_failed_signer_is_reported_as_a_failed_request(caplog, path, payload, 
     run_app(check, upstream, upstream)
     # Only the challenged attempt, if there was one, reached a gateway.
     assert len(sent) == fails_on - 1
+
+
+# --- a failed tool call and the broker's exit code ---
+
+CALL_HEADERS = {**MCP, "Mcp-Method": "tools/call", "Mcp-Name": "lab_echo"}
+CALL = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+        "params": {"name": "lab_echo", "arguments": {"text": "x"}, "_meta": META}}
+RESULT = {"jsonrpc": "2.0", "id": 2, "result": {"content": [{"type": "text", "text": "x"}], "isError": False}}
+
+
+def rpc_error(status):
+    return lambda: json_reply({"jsonrpc": "2.0", "id": 2, "error": {"code": -32602, "message": "Unknown tool"}},
+                              status)
+
+
+@pytest.mark.parametrize(("respond", "failed"), [
+    (lambda: json_reply(RESULT), False),
+    (lambda: json_reply({**RESULT, "result": {"content": []}}), False),
+    # The tool ran and reported an error of its own.
+    (lambda: json_reply({**RESULT, "result": {**RESULT["result"], "isError": True}}), True),
+    # The gateway refused the call: a hidden tool, a rule, a malformed request.
+    (rpc_error(200), True), (rpc_error(400), True), (rpc_error(404), True),
+    (lambda: httpx.Response(403, headers={"www-authenticate": 'DPoP error="insufficient_scope"'}), True),
+    (lambda: httpx.Response(502, stream=Bytes()), True),
+    # The call did not get an answer the broker could pass on.
+    (lambda: (_ for _ in ()).throw(httpx.ConnectError("refused")), True),
+    (lambda: (_ for _ in ()).throw(httpx.ReadTimeout("slow")), True),
+    (lambda: raw_reply(200, b"<html>", "text/html"), True),
+    # An answer that is not a result is not a success.
+    (lambda: raw_reply(200, b"not json", "application/json"), True),
+    (lambda: json_reply([RESULT]), True),
+    (lambda: json_reply({"jsonrpc": "2.0", "id": 2}), True),
+    (lambda: json_reply({**RESULT, "result": "text"}), True),
+    (lambda: json_reply({**RESULT, "result": {**RESULT["result"], "isError": "false"}}), True),
+    (lambda: httpx.Response(202, stream=Bytes()), True),
+])
+def test_the_session_remembers_a_tool_call_that_did_not_succeed(respond, failed):
+    async def check(client, session):
+        assert session.tool_failed is False
+        await client.post("/mcp", json=CALL, headers={**local(session), **CALL_HEADERS})
+        assert session.tool_failed is failed
+
+    run_app(check, lambda request: respond())
+
+
+def test_only_tool_calls_count_and_one_failure_is_not_forgotten():
+    replies = []
+
+    async def check(client, session):
+        # Any other request may fail without marking the session: a tool list, or a request
+        # refused at the broker's own door before it is known what it is.
+        replies.append(rpc_error(404)())
+        await client.post("/mcp", json=LIST, headers=local(session))
+        await client.post("/mcp", json=CALL, headers={**CALL_HEADERS, "authorization": "Bearer wrong"})
+        assert session.tool_failed is False
+        replies.append(rpc_error(200)())
+        await client.post("/mcp", json=CALL, headers={**local(session), **CALL_HEADERS})
+        replies.append(json_reply(RESULT))
+        await client.post("/mcp", json=CALL, headers={**local(session), **CALL_HEADERS})
+        assert session.tool_failed is True
+
+    run_app(check, lambda request: replies.pop())
+
+
+CALLER = """
+import json, sys, urllib.error, urllib.request
+arguments = sys.argv[1:]
+server = json.load(open(arguments[arguments.index("--mcp-config") + 1]))["mcpServers"]["lab"]
+request = urllib.request.Request(server["url"], data=b'{}', headers={
+    **server["headers"], "Content-Type": "application/json", "Mcp-Method": "tools/call", "Mcp-Name": "lab_echo"})
+try:
+    urllib.request.urlopen(request, timeout=3).read()
+except urllib.error.HTTPError:
+    pass
+print(json.dumps({"type": "system", "subtype": "init", "tools": ["mcp__lab__lab_echo"]}))
+# Claude Code reports the turn as a success even when the tool call was refused.
+print(json.dumps({"type": "result", "result": "MOCK_TOOL_REPLY", "is_error": False}))
+"""
+
+
+@pytest.mark.parametrize(("respond", "code", "said"), [
+    (lambda: json_reply(RESULT), 0, ""),
+    (rpc_error(200), 1, "A tool call failed or was refused\n"),
+    (lambda: json_reply({**RESULT, "result": {**RESULT["result"], "isError": True}}), 1,
+     "A tool call failed or was refused\n"),
+])
+def test_the_broker_exits_with_a_failure_when_a_tool_call_did_not_succeed(tmp_path, capsys, respond, code, said):
+    claude = stand_in(tmp_path, CALLER)
+
+    async def check():
+        session = broker.Session(MODEL_TOKEN, broker.ProofClient(), int(time.time()) + 120, mcp_token=MCP_TOKEN)
+        async with (httpx.AsyncClient(transport=httpx.MockTransport(lambda request: json_reply({}))) as llm,
+                    httpx.AsyncClient(transport=httpx.MockTransport(lambda request: respond())) as mcp):
+            async with asyncio.timeout(4):
+                return await broker.launch(claude, "sonnet", session, llm, mcp_gateway=mcp)
+
+    assert asyncio.run(check()) == code
+    printed = capsys.readouterr()
+    # What Claude Code said is still printed; the failure is said separately.
+    assert printed.out == "MCP tools: mcp__lab__lab_echo\nMOCK_TOOL_REPLY\n"
+    assert printed.err == said
