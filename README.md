@@ -46,7 +46,7 @@ size in the page.
 
 ```mermaid
 %%{init: {'themeVariables': {'fontSize': '18px'}}}%%
-flowchart LR
+flowchart TD
     subgraph ID["Identity"]
         KC["Keycloak · 8080<br/><i>holds: the user's sign-in</i>"]
         AS["Authorization server · 8081<br/><i>holds: token signing key,<br/>who may have which token</i><br/>trusts Keycloak's pinned keys"]
