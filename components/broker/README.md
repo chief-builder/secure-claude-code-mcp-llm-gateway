@@ -52,9 +52,12 @@ though Claude Code reports its turn as a success:
 A tool call failed or was refused
 ```
 
-The broker knows because it relays every tool call. It notes whether each one came
-back as a result without an error; it reads nothing else from the answer. Exit
-code 0 therefore means Claude Code finished and every tool call it made succeeded.
+The broker knows because every tool call passes through it. It notes whether each
+one came back as a result without an error; it reads nothing else from the answer.
+A call the broker itself refuses, or one that ends in any other way, counts as
+failed. Exit code 0 therefore means Claude Code finished and every tool call the
+broker saw came back as a result without an error. One gap: a call still waiting
+for its answer when Claude Code exits is not counted.
 
 Claude Code is started with one permission rule, `--allowedTools mcp__lab`: it may
 call the tools of the broker's own MCP server without asking, since nobody is there
@@ -87,7 +90,7 @@ the hardware key, and the helper signs the proofs for both gateways.
 uv run python -m pytest -q
 ```
 
-Expect 113 passed and 15 skipped. The 15 are hardware tests that run only when
+Expect 127 passed and 15 skipped. The 15 are hardware tests that run only when
 `SECURE_SIGNER_TEST_BINARY` points at the built helper on a Mac with a Secure
 Enclave; the [signer README](native/README.md) gives the command.
 
