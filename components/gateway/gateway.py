@@ -297,6 +297,10 @@ class Invocation(Response):
         except (asyncio.CancelledError, OSError):
             event = "client_disconnected"
             raise
+        except Exception:
+            # An error of no known kind is passed on, but never logged as a success.
+            event = "invocation_failed"
+            raise
         finally:
             for task in (work, disconnect):
                 task.cancel()
