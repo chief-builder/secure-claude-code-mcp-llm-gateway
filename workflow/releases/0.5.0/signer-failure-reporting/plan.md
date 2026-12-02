@@ -3,7 +3,7 @@
 Date: 2026-12-02
 Playbook: bug fix
 Roadmap line: signer-failure-reporting (capability: Local credential broker)
-Status: **waiting for approval** — this changes the broker's local boundary
+Status: **approved** (2026-12-02), with one addition asked for by the owner: a documentation page on error handling (unit 3a)
 
 ## The defect
 
@@ -67,10 +67,11 @@ included; it can be dropped at approval.
 
 | # | Unit | Check | Status |
 |---|------|-------|--------|
-| 1 | Failing tests: a signer that fails on the MCP path and on the model path, each expecting 503, a request ID, one `signer_unavailable` line, no `invocation_succeeded`, nothing sent on, and the session inactive | the new tests fail on `main`'s code for the reasons in the table above | todo |
-| 2 | The broker's `sign` function, used by both paths | unit 1's tests pass; `broker` suite passes | todo |
-| 3 | A failing test for an unexpected error in the shared handler, then the `invocation_failed` event | the test fails before and passes after; `gateway` and `broker` suites pass | todo |
-| 4 | Show the checks are tested: remove the `ValueError` handling, then the `invocation_failed` line, each on its own | at least one test fails for each; file restored; results in the outcome record | todo |
+| 1 | Failing tests: a signer that fails on the MCP path and on the model path, each expecting 503, a request ID, one `signer_unavailable` line, no `invocation_succeeded`, nothing sent on, and the session inactive | the new tests fail on `main`'s code for the reasons in the table above | **done** |
+| 2 | The broker's `sign` function, used by both paths | unit 1's tests pass; `broker` suite passes | **done** |
+| 3 | A failing test for an unexpected error in the shared handler, then the `invocation_failed` event | the test fails before and passes after; `gateway` and `broker` suites pass | **done** |
+| 3a | A new explanation page, `docs/concepts/when-a-request-fails.md`, with two diagrams, listed in the documentation index | documentation check passes; both diagrams rendered and looked at | **done** |
+| 4 | Show the checks are tested: remove the `ValueError` handling, then the `invocation_failed` line, each on its own | at least one test fails for each; file restored; results in the outcome record | **done** |
 | 5 | All suites, lint, documentation check; the hardware tests with the signer built | reported with what was offline, what was hardware, what skipped | todo |
 | 6 | Live hardware run from a fresh clone: start the broker in MCP mode with `--secure-signer`, kill the helper during the session, read the broker's log | the log shows `signer_unavailable` or a clean session end, never `invocation_succeeded` for a failed request; recorded in the outcome | todo |
 | 7 | Independent verification, then roadmap row to `shipped`, outcome record, pull request | verifier's findings answered; every CI line read | todo |

@@ -16,6 +16,7 @@ Explanations of the system as it is now.
 | [From Claude Code to a tool server](concepts/claude-code-to-tool-server.md) | The whole MCP path: one sign-in, what each part holds, how a tool call works, and what Claude Code is told, in diagrams |
 | [The MCP gateway, step by step](concepts/mcp-gateway.md) | The path of a tool call, the order of the checks, and how a tool is hidden, in diagrams |
 | [The shape of an MCP request](concepts/mcp-request.md) | What Claude Code sends to a tool server, and why each request says the same facts twice, in diagrams |
+| [When a request fails](concepts/when-a-request-fails.md) | How every service reports a refusal or a breakdown: a vague reply, an exact log line, and how to match them, in diagrams |
 | [Authorization server walkthrough](concepts/authorization-server-walkthrough.md) | How a DPoP-bound token is issued, step by step through the code |
 | [Gateway walkthrough](concepts/gateway-walkthrough.md) | How a DPoP request is verified, step by step through the code |
 
