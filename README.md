@@ -45,10 +45,11 @@ size in the page.
 ## Architecture
 
 ```mermaid
+%%{init: {'themeVariables': {'fontSize': '18px'}}}%%
 flowchart LR
     subgraph ID["Identity"]
         KC["Keycloak · 8080<br/><i>holds: the user's sign-in</i>"]
-        AS["Authorization server · 8081<br/><i>holds: token signing key,<br/>who may have which token</i>"]
+        AS["Authorization server · 8081<br/><i>holds: token signing key,<br/>who may have which token</i><br/>trusts Keycloak's pinned keys"]
     end
     subgraph LAPTOP["Developer laptop"]
         CC["Claude Code<br/><i>holds: a one-session<br/>secret, nothing else</i>"]
@@ -73,8 +74,7 @@ flowchart LR
     MG ==>|"its own<br/>credential"| T
     B -->|"asks for<br/>each proof"| SE
     KC -.->|"browser sign-in,<br/>PKCE"| B
-    AS -.->|"a model token and<br/>an MCP token, in trade<br/>for the sign-in"| B
-    KC -.->|"its keys,<br/>pinned"| AS
+    AS -.->|"model token and<br/>MCP token, in trade<br/>for the sign-in"| B
     AS -.->|"its public keys"| LG
     AS -.->|"its public keys"| MG
     linkStyle 0,2,4,5 stroke:#2563eb,stroke-width:3px
