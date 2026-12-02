@@ -125,6 +125,16 @@ class Session:
             raise Failure(401, "session_expired", "Bearer")
 
 
+def sign(session, endpoint, token):
+    """Ask for a proof. The hardware signer can die, refuse or answer badly; the software key cannot."""
+    try:
+        return session.proof.sign(endpoint, token)
+    except Exception:
+        # Whatever went wrong, a signer that failed once is not asked again.
+        session.active = False
+        raise Failure(503, "signer_unavailable") from None
+
+
 class BrokerInvocation(Invocation):
     upstream_name = "gateway"
 
@@ -146,7 +156,7 @@ class BrokerInvocation(Invocation):
             self.session.check_active()
             headers = {
                 "authorization": f"DPoP {self.session.token}",
-                "dpop": self.session.proof.sign(GATEWAY, self.session.token),
+                "dpop": sign(self.session, GATEWAY, self.session.token),
                 "content-type": "application/json", "accept": media, "accept-encoding": "identity",
             }
             response = await self.client.send(httpx.Request("POST", url, headers=headers,
@@ -244,7 +254,7 @@ async def forward_mcp(client, session, body, passed, request_id):
             session.check_active()
             headers = {
                 "authorization": f"DPoP {session.mcp_token}",
-                "dpop": session.proof.sign(MCP_RESOURCE, session.mcp_token),
+                "dpop": sign(session, MCP_RESOURCE, session.mcp_token),
                 "content-type": "application/json", "accept": "application/json",
                 "accept-encoding": "identity", **passed,
             }

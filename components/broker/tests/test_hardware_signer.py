@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+import broker
 from broker import GATEWAY
 from dpop import Verifier, decode
 from foundation import MCP_RESOURCE
@@ -48,6 +49,28 @@ def test_rejected_helper_requests_end_session(operation, fields):
         with pytest.raises(ValueError):
             signer.request(operation, **fields)
         assert signer.process.poll() is not None
+    finally:
+        signer.close()
+
+
+@pytest.mark.parametrize("failure", ["killed", "refused"])
+def test_the_broker_reports_a_real_signer_that_stops(failure):
+    """Whatever stops the real helper, the broker sees its ordinary failure and ends the session."""
+    signer = HardwareProofClient(Path(BINARY))
+    session = broker.Session("synthetic-token", signer, int(time.time()) + 120)
+    try:
+        assert broker.sign(session, GATEWAY, "synthetic-token").count(".") == 2
+        endpoint = GATEWAY
+        if failure == "killed":
+            signer.process.kill()
+            signer.process.wait()
+        else:
+            # The helper refuses an address that is not on its list, and exits.
+            endpoint = GATEWAY + "/other"
+        with pytest.raises(broker.Failure) as caught:
+            broker.sign(session, endpoint, "synthetic-token")
+        assert (caught.value.status, caught.value.event) == (503, "signer_unavailable")
+        assert not session.active
     finally:
         signer.close()
 

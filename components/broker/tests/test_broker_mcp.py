@@ -772,3 +772,54 @@ def test_a_model_request_that_offers_tools_still_reaches_the_mock_model(tmp_path
                 assert hidden.status_code == 200 and "MOCK_OK" in hidden.text
 
     asyncio.run(check())
+
+
+@pytest.mark.parametrize("error", [ValueError("Hardware signer unavailable"), RuntimeError("unplanned")])
+@pytest.mark.parametrize("fails_on", [1, 2])
+@pytest.mark.parametrize("path, payload, extra, challenge, nonce_event", [
+    ("/mcp", LIST, MCP, CHALLENGE, "mcp_gateway_nonce_required"),
+    ("/v1/messages", {"model": "lab", "messages": [{"role": "user", "content": "x"}]}, {},
+     'DPoP error="use_dpop_nonce"', "gateway_nonce_required"),
+])
+def test_a_failed_signer_is_reported_as_a_failed_request(caplog, path, payload, extra, challenge, nonce_event,
+                                                         fails_on, error):
+    """The hardware signer can die, refuse or answer badly mid-session, on the first proof of a
+    request or on the one after a nonce challenge. The reply and the log say the request failed."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    sent = []
+
+    def upstream(request):
+        sent.append(request)
+        return httpx.Response(401, headers={"www-authenticate": challenge, "dpop-nonce": NONCE})
+
+    async def check(client, session):
+        real, asked = session.proof.sign, []
+
+        def sign(endpoint, token=None):
+            asked.append(endpoint)
+            if len(asked) == fails_on:
+                raise error
+            return real(endpoint, token)
+        session.proof.sign = sign
+        headers = {"authorization": f"Bearer {session.secret}", **extra}
+        response = await client.post(path, json=payload, headers=headers)
+        assert response.status_code == 503
+        request_id = response.headers["request-id"]
+        assert response.json() == {"type": "error", "request_id": request_id, "error": {
+            "type": "api_error", "message": "Authorization service unavailable"}}
+        # No challenge: the caller holds no credential that a new attempt could fix.
+        assert set(response.headers) == {"request-id", "cache-control", "content-type", "content-length"}
+        events = [line.split(" gateway_request_id")[0] for line in caplog.messages
+                  if line.startswith("broker event=")]
+        expected = [f"broker event=signer_unavailable broker_request_id={request_id}"]
+        if fails_on == 2:
+            expected.insert(0, f"broker event={nonce_event} broker_request_id={request_id}")
+        assert events == expected
+        # The session is over: the next request is refused before the signer is asked again.
+        assert not session.active
+        assert (await client.post(path, json=payload, headers=headers)).status_code == 401
+        assert len(asked) == fails_on
+
+    run_app(check, upstream, upstream)
+    # Only the challenged attempt, if there was one, reached a gateway.
+    assert len(sent) == fails_on - 1
