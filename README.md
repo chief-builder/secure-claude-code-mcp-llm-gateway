@@ -168,7 +168,7 @@ and a secret scan.
 |---|---|---|
 | `mock-llm`, `mock-mcp`, `oauth-as`, `gateway` | All tests | — |
 | `oauth-lab` | Fixture tests | 11 tests need the running Keycloak realm; they run when `LAB_TLS_DIR` is set, so unset it when Keycloak is down |
-| `broker` | Broker tests | 13 tests need the built signer and Secure Enclave hardware (`SECURE_SIGNER_TEST_BINARY` set) |
+| `broker` | Broker tests | 15 tests need the built signer and Secure Enclave hardware (`SECURE_SIGNER_TEST_BINARY` set) |
 
 ## Threat model
 
