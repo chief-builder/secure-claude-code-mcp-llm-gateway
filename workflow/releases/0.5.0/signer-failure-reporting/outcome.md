@@ -174,5 +174,6 @@ following.
    the authorization server write no line for an unplanned error. None is logged as
    a success. Filed in the backlog.
 
-Not verified by anyone: that the two new Mermaid diagrams render on GitHub; they
-were rendered locally with the Mermaid version GitHub uses.
+The new page was opened on GitHub from the pushed branch: the first diagram was
+seen rendered, and the second was drawn at its expected size but not looked at
+there. Both were looked at in a local render with the Mermaid version GitHub uses.
