@@ -5,6 +5,7 @@ import base64
 import json
 import logging
 import secrets
+import sqlite3
 import time
 
 import certifi
@@ -586,8 +587,26 @@ def test_the_deadline_covers_all_pages_of_a_tool_list(lab, monkeypatch):
     lab.run(check)
 
 
-def test_the_deadline_applies_to_the_tool_server(lab, monkeypatch):
-    monkeypatch.setattr(mcp_gateway, "DEADLINE", 0.05)
+def on_page(page, slow):
+    """A tool server whose reply number `page` is `slow`; any earlier ones are quick pages of a tool list."""
+    quick = pages(*[[f"tool_{number}"] for number in range(page)])
+
+    def respond(request):
+        cursor = json.loads(request.content)["params"].get("cursor")
+        if (0 if cursor is None else int(cursor.removeprefix("page-"))) + 1 < page:
+            return quick(request)
+        return httpx.Response(200, stream=slow(), headers={"content-type": "application/json"})
+    return respond
+
+
+def request_reaching(page):
+    return call("lab_echo", {"text": "x"}) if page == 1 else rpc("tools/list")
+
+
+@pytest.mark.parametrize("page", [1, 2, 3])
+def test_the_deadline_applies_to_the_tool_server(lab, monkeypatch, page):
+    """On whichever reply the deadline falls, that reply is closed."""
+    monkeypatch.setattr(mcp_gateway, "DEADLINE", 0.2)
     closed = []
 
     class Slow(httpx.AsyncByteStream):
@@ -598,16 +617,19 @@ def test_the_deadline_applies_to_the_tool_server(lab, monkeypatch):
         async def aclose(self):
             closed.append(True)
 
-    lab.fake = lambda request: httpx.Response(200, stream=Slow(), headers={"content-type": "application/json"})
+    lab.fake = on_page(page, Slow)
 
     async def check(client):
-        assert (await lab.post(client, *call("lab_echo", {"text": "x"}))).status_code == 504
+        assert (await lab.post(client, *request_reaching(page))).status_code == 504
+        assert len(lab.sent) == page
 
     lab.run(check)
     assert closed == [True]
 
 
-def test_a_caller_that_disconnects_closes_the_tool_server_request(lab, caplog):
+@pytest.mark.parametrize("page", [1, 2, 3])
+def test_a_caller_that_disconnects_closes_the_tool_server_request(lab, caplog, page):
+    """On whichever reply the caller goes away, that reply is closed."""
     caplog.set_level(logging.INFO, logger="uvicorn.error")
     started, closed = asyncio.Event(), []
 
@@ -620,12 +642,12 @@ def test_a_caller_that_disconnects_closes_the_tool_server_request(lab, caplog):
         async def aclose(self):
             closed.append(True)
 
-    lab.fake = lambda request: httpx.Response(200, stream=Waiting(), headers={"content-type": "application/json"})
+    lab.fake = on_page(page, Waiting)
 
     async def check(client):
         assert (await lab.post(client, *rpc("server/discover"))).status_code == 200
         token = lab.token()
-        body, headers = call("lab_echo", {"text": "x"})
+        body, headers = request_reaching(page)
         raw = json.dumps(body).encode()
         headers = {**headers, "host": "127.0.0.1:8083", "content-type": "application/json",
                    "authorization": f"DPoP {token}", "dpop": lab.signer.sign(MCP_RESOURCE, token)}
@@ -645,9 +667,11 @@ def test_a_caller_that_disconnects_closes_the_tool_server_request(lab, caplog):
             await started.wait()
             events.put_nowait({"type": "http.disconnect"})
             await handler
+        # Closed by the gateway before it answered, not later when the test's loop is torn down.
+        assert closed == [True]
 
     lab.run(check)
-    assert closed == [True]
+    assert closed == [True] and len(lab.sent) == page
     assert "event=client_disconnected" in caplog.text
 
 
@@ -773,3 +797,88 @@ def test_each_of_the_probes_checks_can_fail(changes):
     mcp_probe(Canned(), "token", ProofClient())
     with pytest.raises(ValueError):
         mcp_probe(Canned(**changes), "token", ProofClient())
+
+
+class Breaking(httpx.AsyncByteStream):
+    """A reply whose body fails part way with an error httpx does not wrap."""
+
+    def __init__(self, error):
+        self.error = error
+
+    async def __aiter__(self):
+        yield b'{"jsonrpc":'
+        raise self.error
+
+
+@pytest.mark.parametrize("error", [OSError("connection reset"), ConnectionResetError("reset"),
+                                   RuntimeError("transport closed")])
+@pytest.mark.parametrize("where", ["connecting", "reading", "second page"])
+def test_a_broken_connection_to_the_tool_server_is_reported_as_the_tool_server(lab, caplog, error, where):
+    """Not as the replay store, whose clause in the request handler such an error used to reach."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    first = pages(["lab_echo"], ["lab_add"])
+
+    def respond(request):
+        if where == "second page" and "cursor" not in json.loads(request.content)["params"]:
+            return first(request)
+        if where == "reading":
+            return httpx.Response(200, stream=Breaking(error), headers={"content-type": "application/json"})
+        raise error
+
+    lab.fake = respond
+
+    async def check(client):
+        request = rpc("tools/list") if where == "second page" else call("lab_echo", {"text": "x"})
+        refused = await lab.post(client, *request)
+        assert refused.status_code == 502 and refused.content == b""
+        assert "www-authenticate" not in refused.headers
+        events = [line.split()[1] for line in caplog.messages if line.startswith("mcp_gateway event=")]
+        assert events == ["event=dpop_nonce_required", "event=upstream_failed"]
+        assert len(lab.sent) == (2 if where == "second page" else 1)
+
+    lab.run(check)
+
+
+@pytest.mark.parametrize("error", [OSError("disk full"), sqlite3.OperationalError("locked")])
+def test_a_replay_store_that_fails_is_still_reported_as_the_replay_store(lab, caplog, monkeypatch, error):
+    """The other source of such errors keeps its own name, and nothing reaches the tool server."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    def broken(*arguments):
+        raise error
+
+    async def check(client):
+        # The first request answers the nonce challenge; the store fails from then on.
+        assert (await lab.post(client, *rpc("server/discover"))).status_code == 200
+        monkeypatch.setattr(mcp_gateway, "record_proof", broken)
+        refused = await lab.post(client, *call("lab_echo", {"text": "x"}))
+        assert refused.status_code == 503 and refused.content == b""
+        assert caplog.messages[-1].split()[1] == "event=replay_unavailable"
+        assert lab.sent == []
+
+    lab.run(check)
+
+
+def test_a_reply_nested_too_deeply_is_a_bad_reply_not_a_broken_connection(lab, caplog):
+    """The error it causes is a kind of runtime error, and must not be taken for the connection's."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    lab.fake = lambda request: httpx.Response(200, stream=Bytes(b"[" * 200000),
+                                              headers={"content-type": "application/json"})
+
+    async def check(client):
+        assert (await lab.post(client, *call("lab_echo", {"text": "x"}))).status_code == 502
+        assert caplog.messages[-1].split()[1] == "event=invalid_upstream_response"
+
+    lab.run(check)
+
+
+def test_a_stand_in_reply_that_cannot_be_read_in_pieces_fails_loudly(lab):
+    """Such a stand-in is a mistake in a test. It must not pass for a refusal by the gateway."""
+    lab.fake = lambda request: httpx.Response(200, content=json.dumps(GOOD).encode(),
+                                              headers={"content-type": "application/json"})
+
+    async def check(client):
+        with pytest.raises(httpx.StreamConsumed):
+            await lab.post(client, *call("lab_echo", {"text": "x"}))
+
+    lab.run(check)
