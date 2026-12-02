@@ -45,15 +45,15 @@ size in the page.
 ## Architecture
 
 ```mermaid
-flowchart TD
-    subgraph LAPTOP["Developer laptop"]
-        CC["Claude Code<br/><i>holds: a one-session secret, nothing else</i>"]
-        B["Credential broker<br/><i>holds: model token, MCP token,<br/>exchange client key</i>"]
-        SE["Secure Enclave signer<br/><i>holds: DPoP private key,<br/>cannot be exported</i>"]
-    end
+flowchart LR
     subgraph ID["Identity"]
         KC["Keycloak · 8080<br/><i>holds: the user's sign-in</i>"]
         AS["Authorization server · 8081<br/><i>holds: token signing key,<br/>who may have which token</i>"]
+    end
+    subgraph LAPTOP["Developer laptop"]
+        CC["Claude Code<br/><i>holds: a one-session<br/>secret, nothing else</i>"]
+        B["Credential broker<br/><i>holds: model token, MCP token,<br/>exchange client key</i>"]
+        SE["Secure Enclave signer<br/><i>holds: DPoP private key,<br/>cannot be exported</i>"]
     end
     subgraph HOST["Gateway host"]
         LG["LLM gateway · 8082<br/><i>holds: AWS credentials</i><br/>checks token, scope, proof,<br/>nonce and replay"]
@@ -64,26 +64,26 @@ flowchart TD
         BR["Amazon Bedrock"]
         T["Mock tool server · 8767"]
     end
-    CC ==>|"model request<br/>session secret"| B
-    CC ==>|"tool list, tool call<br/>session secret"| B
+    CC ==>|"model request,<br/>session secret"| B
+    CC ==>|"tool call,<br/>session secret"| B
     B ==>|"model token<br/>+ fresh proof"| LG
     B ==>|"MCP token<br/>+ fresh proof"| MG
     LG ==>|"in the lab"| M
-    LG ==>|"or, with instance-role<br/>credentials"| BR
-    MG ==>|"its own credential"| T
-    B -->|"asks for each proof"| SE
-    B -.->|"browser sign-in, PKCE"| KC
-    B -.->|"trades the Keycloak sign-in for<br/>a model token and an MCP token"| AS
-    AS -.->|"pinned issuer and keys"| KC
-    LG -.->|"issuer keys"| AS
-    MG -.->|"issuer keys"| AS
+    LG ==>|"or, with instance-<br/>role credentials"| BR
+    MG ==>|"its own<br/>credential"| T
+    B -->|"asks for<br/>each proof"| SE
+    KC -.->|"browser sign-in,<br/>PKCE"| B
+    AS -.->|"a model token and<br/>an MCP token, in trade<br/>for the sign-in"| B
+    KC -.->|"its keys,<br/>pinned"| AS
+    AS -.->|"its public keys"| LG
+    AS -.->|"its public keys"| MG
     linkStyle 0,2,4,5 stroke:#2563eb,stroke-width:3px
     linkStyle 1,3,6 stroke:#d97706,stroke-width:3px
 ```
 
 Every part built so far, and the secret each one holds. The blue arrows are a model
 request and the orange arrows are a tool call. The dotted arrows are sign-in and
-trust set-up, done once for a session.
+trust set-up, done once for a session; they point the way the result travels.
 
 - **Claude Code** only ever holds a random secret that is valid for one broker
   session on loopback. It never receives a token, a key or an AWS credential.
