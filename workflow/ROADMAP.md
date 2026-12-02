@@ -21,7 +21,7 @@ Target: not set · Theme: the identity services run on AWS, after the defects 0.
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
 | signer-failure-reporting | Local credential broker | shipped | [workflow/releases/0.5.0/signer-failure-reporting/](releases/0.5.0/signer-failure-reporting/) |
-| tool-failure-exit-code | MCP gateway | backlog | |
+| tool-failure-exit-code | MCP gateway | shipped | [workflow/releases/0.5.0/tool-failure-exit-code/](releases/0.5.0/tool-failure-exit-code/) |
 | tool-server-error-event | MCP gateway | backlog | |
 | aws-single-host | Hosted identity services | backlog | |
 | bedrock-stop-sequence-live | Gateway and inference | backlog | |
