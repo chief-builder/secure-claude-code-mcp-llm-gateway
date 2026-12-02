@@ -45,26 +45,18 @@ size in the page.
 ## Architecture
 
 ```mermaid
-%%{init: {'themeVariables': {'fontSize': '18px'}}}%%
+%%{init: {'flowchart': {'wrappingWidth': 280}}}%%
 flowchart TD
-    subgraph ID["Identity"]
-        KC["Keycloak · 8080<br/><i>holds: the user's sign-in</i>"]
-        AS["Authorization server · 8081<br/><i>holds: token signing key,<br/>who may have which token</i><br/>trusts Keycloak's pinned keys"]
-    end
-    subgraph LAPTOP["Developer laptop"]
-        CC["Claude Code<br/><i>holds: a one-session<br/>secret, nothing else</i>"]
-        B["Credential broker<br/><i>holds: model token, MCP token,<br/>exchange client key</i>"]
-        SE["Secure Enclave signer<br/><i>holds: DPoP private key,<br/>cannot be exported</i>"]
-    end
-    subgraph HOST["Gateway host"]
-        LG["LLM gateway · 8082<br/><i>holds: AWS credentials</i><br/>checks token, scope, proof,<br/>nonce and replay"]
-        MG["MCP gateway · 8083<br/><i>holds: tool rules,<br/>tool server credential</i><br/>same checks, then per-tool rules"]
-    end
-    subgraph BACK["Behind the gateways"]
-        M["Mock model · 8765"]
-        BR["Amazon Bedrock"]
-        T["Mock tool server · 8767"]
-    end
+    KC["Keycloak · 8080<br/><i>holds: the user's sign-in</i>"]
+    AS["Authorization server · 8081<br/><i>holds: token signing key,<br/>who may have which token</i><br/>trusts Keycloak's pinned keys"]
+    CC["Claude Code<br/><i>holds: a one-session<br/>secret, nothing else</i>"]
+    B["Credential broker<br/><i>holds: model token, MCP token,<br/>exchange client key</i>"]
+    SE["Secure Enclave signer<br/><i>holds: DPoP private key,<br/>cannot be exported</i>"]
+    LG["LLM gateway · 8082<br/><i>holds: AWS credentials</i><br/>checks token, scope, proof,<br/>nonce and replay"]
+    MG["MCP gateway · 8083<br/><i>holds: tool rules,<br/>tool server credential</i><br/>same checks, then per-tool rules"]
+    M["Mock model · 8765"]
+    BR["Amazon Bedrock"]
+    T["Mock tool server · 8767"]
     CC ==>|"model request,<br/>session secret"| B
     CC ==>|"tool call,<br/>session secret"| B
     B ==>|"model token<br/>+ fresh proof"| LG
@@ -79,11 +71,25 @@ flowchart TD
     AS -.->|"its public keys"| MG
     linkStyle 0,2,4,5 stroke:#2563eb,stroke-width:3px
     linkStyle 1,3,6 stroke:#d97706,stroke-width:3px
+    classDef laptop fill:#1e3a5f,stroke:#60a5fa,color:#fff
+    classDef ident fill:#3b2f5f,stroke:#a78bfa,color:#fff
+    classDef host fill:#14532d,stroke:#4ade80,color:#fff
+    classDef back fill:#3f3f46,stroke:#a1a1aa,color:#fff
+    class CC,B,SE laptop
+    class KC,AS ident
+    class LG,MG host
+    class M,BR,T back
 ```
 
-Every part built so far, and the secret each one holds. The blue arrows are a model
-request and the orange arrows are a tool call. The dotted arrows are sign-in and
-trust set-up, done once for a session; they point the way the result travels.
+Every part built so far, and the secret each one holds.
+
+- **Box colours** show where a part sits: blue on the developer laptop, purple for
+  identity, green on the gateway host, grey behind the gateways.
+- **Blue arrows** are a model request and **orange arrows** are a tool call.
+- **Dotted arrows** are sign-in and trust set-up, done once for a session. They
+  point the way the result travels.
+
+What that means for each part:
 
 - **Claude Code** only ever holds a random secret that is valid for one broker
   session on loopback. It never receives a token, a key or an AWS credential.
@@ -94,7 +100,7 @@ trust set-up, done once for a session; they point the way the result travels.
 - **The gateway host** is the only place with AWS credentials. The MCP gateway
   shows each user only the tools the rules allow them.
 
-In the lab every box runs on one Mac, on loopback addresses. The groups show where
+In the lab every box runs on one Mac, on loopback addresses. The colours show where
 each part would sit, not separate machines.
 
 The terms in the diagram are defined in the glossary:
