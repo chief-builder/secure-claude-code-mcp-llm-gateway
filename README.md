@@ -48,9 +48,9 @@ size in the page.
 %%{init: {'flowchart': {'wrappingWidth': 280}}}%%
 flowchart TD
     KC["Keycloak · 8080<br/><i>holds: the user's sign-in</i>"]
-    AS["Authorization server · 8081<br/><i>holds: token signing key,<br/>who may have which token</i><br/>trusts Keycloak's pinned keys"]
+    AS["Authorization server · 8081<br/>issues the two tokens<br/><i>holds: its signing key, the list<br/>of who may have which token</i>"]
     CC["Claude Code<br/><i>holds: a one-session<br/>secret, nothing else</i>"]
-    B["Credential broker<br/><i>holds: model token, MCP token,<br/>exchange client key</i>"]
+    B["Credential broker<br/><i>holds: model token, MCP token,<br/>its own client key</i>"]
     SE["Secure Enclave signer<br/><i>holds: DPoP private key,<br/>cannot be exported</i>"]
     LG["LLM gateway · 8082<br/><i>holds: AWS credentials</i><br/>checks token, scope, proof,<br/>nonce and replay"]
     MG["MCP gateway · 8083<br/><i>holds: tool rules,<br/>tool server credential</i><br/>same checks, then per-tool rules"]
@@ -61,12 +61,12 @@ flowchart TD
     CC ==>|"tool call,<br/>session secret"| B
     B ==>|"model token<br/>+ fresh proof"| LG
     B ==>|"MCP token<br/>+ fresh proof"| MG
-    LG ==>|"in the lab"| M
-    LG ==>|"or, with instance-<br/>role credentials"| BR
+    LG ==>|"mock<br/>backend"| M
+    LG ==>|"Bedrock backend, using<br/>the AWS credentials"| BR
     MG ==>|"its own<br/>credential"| T
     B -->|"asks for<br/>each proof"| SE
-    KC -.->|"browser sign-in,<br/>PKCE"| B
-    AS -.->|"model token and<br/>MCP token, in trade<br/>for the sign-in"| B
+    KC -.->|"proof of the user's<br/>browser sign-in"| B
+    AS <-.->|"up: the sign-in, signed<br/>with the client key<br/>back: the two tokens"| B
     AS -.->|"its public keys"| LG
     AS -.->|"its public keys"| MG
     linkStyle 0,2,4,5 stroke:#2563eb,stroke-width:3px
@@ -87,7 +87,7 @@ Every part built so far, and the secret each one holds.
   identity, green on the gateway host, grey behind the gateways.
 - **Blue arrows** are a model request and **orange arrows** are a tool call.
 - **Dotted arrows** are sign-in and trust set-up, done once for a session. They
-  point the way the result travels.
+  point the way the result travels. The one with two heads is a request and its answer.
 
 What that means for each part:
 
@@ -96,8 +96,15 @@ What that means for each part:
 - **The broker** holds both tokens. Each lasts five minutes and is tied to the DPoP
   key, so every request also needs a fresh proof signed with that key. With
   `--secure-signer` the key stays in the Secure Enclave, as drawn; without it the
-  broker holds the key itself.
-- **The gateway host** is the only place with AWS credentials. The MCP gateway
+  broker holds the key itself. The broker's client key is a separate key: it signs
+  the request to the authorization server, to prove the request comes from the
+  lab's registered broker and not from another program.
+- **The authorization server** issues the two tokens. It accepts a sign-in only if
+  Keycloak signed it, and it checks its list before giving a user either token.
+- **The gateway host** is the only place with AWS credentials. The LLM gateway
+  sends a request to the mock model, or to Amazon Bedrock when it is started with
+  the Bedrock backend; for Bedrock it uses the temporary credentials AWS gives the
+  host through its [instance role](docs/glossary.md#instance-role). The MCP gateway
   shows each user only the tools the rules allow them.
 
 In the lab every box runs on one Mac, on loopback addresses. The colours show where
@@ -106,12 +113,11 @@ each part would sit, not separate machines.
 The terms in the diagram are defined in the glossary:
 [credential broker](docs/glossary.md#credential-broker), [Secure Enclave](docs/glossary.md#secure-enclave),
 [DPoP](docs/glossary.md#dpop-demonstrating-proof-of-possession), [Keycloak](docs/glossary.md#keycloak),
-[PKCE](docs/glossary.md#pkce-proof-key-for-code-exchange),
 [authorization server](docs/glossary.md#authorization-server-as), [issuer](docs/glossary.md#issuer),
 [scope](docs/glossary.md#scope), [nonce](docs/glossary.md#nonce),
 [replay protection](docs/glossary.md#replay-protection), [MCP gateway](docs/glossary.md#mcp-gateway),
 [tool policy](docs/glossary.md#tool-policy), [mock MCP server](docs/glossary.md#mock-mcp-server),
-[instance role](docs/glossary.md#instance-role) and [mock LLM](docs/glossary.md#mock-llm).
+[client key](docs/glossary.md#client-assertion-private_key_jwt) and [mock LLM](docs/glossary.md#mock-llm).
 
 ## Components
 
