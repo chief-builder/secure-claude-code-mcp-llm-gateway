@@ -133,6 +133,14 @@ in the broker and in the LLM gateway, an unplanned error is logged as
 3. The broker's lines also carry the gateway's own request ID when the gateway
    answered, so the same request can be followed into the gateway's log.
 
+## A failed tool call and the broker's exit code
+
+A refused tool call is not a failed turn for Claude Code: it hands the refusal to
+the model, the model replies in words, and Claude Code reports a success. So the
+broker does not rely on that report. It relays every tool call, and it notes
+whether each came back as a result without an error. If one did not, the broker
+prints `A tool call failed or was refused` and exits with code 1.
+
 ## Limits
 
 - The 503 message reads "Authorization service unavailable" whatever the cause,

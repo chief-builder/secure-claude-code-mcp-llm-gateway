@@ -131,7 +131,10 @@ tool rules and writes one `tool_called` line with the user and the tool.
 The lab's mock model plays the model's part with a fixed script. Offered
 `lab_echo` and shown no result yet, it asks for `lab_echo`. Shown a result, it
 replies with `MOCK_TOOL_OK — lab_echo returned: ` and the result, or with
-`MOCK_TOOL_FAILED` if the call was refused. Offered no
+`MOCK_TOOL_FAILED` if the call was refused. In that case the broker also prints
+`A tool call failed or was refused` and exits with code 1: Claude Code counts the
+turn as a success, so the broker keeps its own note of how each tool call it
+relayed ended. Offered no
 `lab_echo`, as for a user whose rules hide it, it replies `MOCK_OK` and nothing is
 called.
 

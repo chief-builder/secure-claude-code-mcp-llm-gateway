@@ -45,6 +45,17 @@ MCP tools: mcp__lab__lab_echo
 MOCK_TOOL_OK — lab_echo returned: {"result":"MOCK_TOOL_CALL"}
 ```
 
+If a tool call fails or is refused, the broker says so and exits with code 1, even
+though Claude Code reports its turn as a success:
+
+```text
+A tool call failed or was refused
+```
+
+The broker knows because it relays every tool call. It notes whether each one came
+back as a result without an error; it reads nothing else from the answer. Exit
+code 0 therefore means Claude Code finished and every tool call it made succeeded.
+
 Claude Code is started with one permission rule, `--allowedTools mcp__lab`: it may
 call the tools of the broker's own MCP server without asking, since nobody is there
 to ask. Which tools that server has for this user is decided by the MCP gateway.
@@ -76,7 +87,7 @@ the hardware key, and the helper signs the proofs for both gateways.
 uv run python -m pytest -q
 ```
 
-Expect 90 passed and 15 skipped. The 15 are hardware tests that run only when
+Expect 113 passed and 15 skipped. The 15 are hardware tests that run only when
 `SECURE_SIGNER_TEST_BINARY` points at the built helper on a Mac with a Secure
 Enclave; the [signer README](native/README.md) gives the command.
 

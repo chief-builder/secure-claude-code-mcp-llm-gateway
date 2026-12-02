@@ -861,6 +861,9 @@ def rpc_error(status):
     (lambda: json_reply({**RESULT, "result": "text"}), True),
     (lambda: json_reply({**RESULT, "result": {**RESULT["result"], "isError": "false"}}), True),
     (lambda: httpx.Response(202, stream=Bytes()), True),
+    # A result is believed only with status 200, and never alongside an error.
+    (lambda: json_reply(RESULT, 400), True),
+    (lambda: json_reply({**RESULT, "error": {"code": -32602, "message": "Unknown tool"}}), True),
 ])
 def test_the_session_remembers_a_tool_call_that_did_not_succeed(respond, failed):
     async def check(client, session):
