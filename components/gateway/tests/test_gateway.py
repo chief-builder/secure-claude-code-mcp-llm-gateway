@@ -612,13 +612,14 @@ def test_the_command_line_refuses_half_a_mode_and_bedrock_in_bearer_mode(options
     assert stopped.value.code == 1 and not started
 
 
-def test_an_unexpected_error_is_not_logged_as_a_success(caplog):
+@pytest.mark.parametrize("error", [RuntimeError("unplanned"), KeyError("unplanned")])
+def test_an_unexpected_error_is_not_logged_as_a_success(caplog, error):
     """An error of no known kind is passed on, and the audit line says the request failed."""
     caplog.set_level(logging.INFO, logger="uvicorn.error")
 
     class Broken(gateway.Invocation):
         async def forward(self, scope, receive, send):
-            raise RuntimeError("unexpected")
+            raise error
 
     async def receive():
         await asyncio.sleep(3600)
@@ -626,7 +627,26 @@ def test_an_unexpected_error_is_not_logged_as_a_success(caplog):
     async def send(message):
         pytest.fail("Nothing was to be sent")
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(type(error)):
         asyncio.run(Broken(None, None, b"", False, "", "a" * 32)({}, receive, send))
     events = [line for line in caplog.messages if line.startswith("gateway event=")]
     assert events == [f"gateway event=invocation_failed request_id={'a' * 32}"]
+
+
+def test_a_named_failure_keeps_its_name_when_its_reply_cannot_be_sent(caplog):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    class Refused(gateway.Invocation):
+        async def forward(self, scope, receive, send):
+            raise gateway.Failure(502, "invalid_mock_response")
+
+    async def receive():
+        await asyncio.sleep(3600)
+
+    async def send(message):
+        raise RuntimeError("response already completed")
+
+    with pytest.raises(RuntimeError):
+        asyncio.run(Refused(None, None, b"", False, "", "b" * 32)({"type": "http"}, receive, send))
+    events = [line for line in caplog.messages if line.startswith("gateway event=")]
+    assert events == [f"gateway event=invalid_mock_response request_id={'b' * 32}"]

@@ -39,7 +39,8 @@ Two assumptions, one in each file.
    `Invocation.__call__` in `components/gateway/gateway.py` starts with the event
    `invocation_succeeded` and changes it only for failures it knows about. Any
    other error leaves that name in place, and it is logged on the way out. The
-   broker's model path inherits this, and so do both gateways.
+   broker's model path inherits this, and so does the LLM gateway. (Corrected
+   after verification: the MCP gateway does not use this handler.)
 
 ## The fix
 
@@ -52,7 +53,8 @@ Two assumptions, one in each file.
 2. **Shared handler.** In `Invocation.__call__`, an error that is none of the known
    kinds sets the event to `invocation_failed` before it is passed on. The reply in
    that case stays what it is today. This is three lines in the gateway's file and
-   changes what both gateways log for an unexpected error; it changes no check, no
+   changes what the LLM gateway and the broker's model path log for an unexpected
+   error (corrected after verification: not the MCP gateway); it changes no check, no
    token handling and no reply.
 
 Not changed: the signer, `hardware_signer.py`, how proofs are made or checked, what
@@ -72,9 +74,9 @@ included; it can be dropped at approval.
 | 3 | A failing test for an unexpected error in the shared handler, then the `invocation_failed` event | the test fails before and passes after; `gateway` and `broker` suites pass | **done** |
 | 3a | A new explanation page, `docs/concepts/when-a-request-fails.md`, with two diagrams, listed in the documentation index | documentation check passes; both diagrams rendered and looked at | **done** |
 | 4 | Show the checks are tested: remove the `ValueError` handling, then the `invocation_failed` line, each on its own | at least one test fails for each; file restored; results in the outcome record | **done** |
-| 5 | All suites, lint, documentation check; the hardware tests with the signer built | reported with what was offline, what was hardware, what skipped | todo |
-| 6 | Live hardware run from a fresh clone: start the broker in MCP mode with `--secure-signer`, kill the helper during the session, read the broker's log | the log shows `signer_unavailable` or a clean session end, never `invocation_succeeded` for a failed request; recorded in the outcome | todo |
-| 7 | Independent verification, then roadmap row to `shipped`, outcome record, pull request | verifier's findings answered; every CI line read | todo |
+| 5 | All suites, lint, documentation check; the hardware tests with the signer built | reported with what was offline, what was hardware, what skipped | **done** |
+| 6 | Live hardware run from a fresh clone: start the broker in MCP mode with `--secure-signer`, kill the helper during the session, read the broker's log | the log shows `signer_unavailable` or a clean session end, never `invocation_succeeded` for a failed request; recorded in the outcome | **done** |
+| 7 | Independent verification, then roadmap row to `shipped`, outcome record, pull request | verifier's findings answered; every CI line read | **done** |
 
 ## Risks
 

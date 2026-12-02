@@ -30,7 +30,7 @@ flowchart TD
     C -->|"no"| K["A known failure:<br/>a status and an event name"]
     K --> KR["Reply: status, fixed message,<br/>request ID"]
     K --> KL["Log: the exact event name,<br/>same request ID"]
-    F -.->|"an error nobody<br/>planned for"| X["Reply 500<br/>log: invocation_failed"]
+    F -.->|"an error nobody<br/>planned for"| X["Reply 500<br/>log: invocation_failed,<br/>on the model path"]
     classDef good fill:#14532d,stroke:#4ade80,color:#fff
     classDef bad fill:#7f1d1d,stroke:#f87171,color:#fff
     classDef odd fill:#3f3f46,stroke:#a1a1aa,color:#fff
@@ -41,8 +41,9 @@ flowchart TD
 
 ## What a failed reply looks like
 
-From the model gateway and the broker, a failure is a small JSON document in the
-same shape the Anthropic Messages API uses for errors:
+From the model gateway and the broker, a failure that happens before any of the
+reply has been sent is a small JSON document, in the same shape the Anthropic
+Messages API uses for errors:
 
 ```json
 {"type": "error",
@@ -67,7 +68,7 @@ The message text depends only on the status code, never on the cause:
 | 502 | The next part answered badly or not at all | `mock_failed`, `mcp_gateway_failed`, `invalid_mcp_gateway_response` |
 | 503 | Something this service depends on is unavailable | `trust_unavailable`, `replay_unavailable`, `signer_unavailable` |
 | 504 | The next part took too long | `mock_timeout`, `mcp_gateway_timeout` |
-| 500 | An error nobody planned for | `invocation_failed` |
+| 500 | An error nobody planned for | `invocation_failed`, on the model path only (see Limits) |
 
 A 401 that asks for a new proof is part of normal operation, not a fault: the first
 request of a session is answered with a nonce, and the broker repeats it with a
@@ -79,8 +80,8 @@ The other services use the error format of the protocol they speak:
   format, such as `{"error": "invalid_grant"}`, and logs one `token_exchange` line
   with an event name and a correlation ID.
 - **The MCP gateway** answers a problem with the MCP message itself as a JSON-RPC
-  error that carries the caller's call ID, and everything else in the shape above.
-  Its log lines start with `mcp_gateway`.
+  error that carries the caller's call ID. Any other refusal is a status code and
+  a `request-id` header with an empty body. Its log lines start with `mcp_gateway`.
 
 ## Who can fix it
 
@@ -89,8 +90,9 @@ A service only tells a caller about problems the caller can do something about.
 The broker stands between Claude Code and the two gateways, and it holds the tokens
 and the key. If a gateway refuses the broker's own credential, Claude Code cannot
 fix that: it has no token to renew. So the broker does not pass the gateway's 401
-or its challenge on. It answers 502 and logs `mcp_gateway_refused_credential`.
-None of a gateway's headers reaches Claude Code.
+or its challenge on. It answers 502, and logs `mcp_gateway_refused_credential` for
+a tool request or `invalid_gateway_response` for a model request. None of a
+gateway's headers reaches Claude Code.
 
 ## A worked example: the signer stops
 
@@ -119,9 +121,10 @@ sequenceDiagram
 
 Before release 0.5.0 the broker treated signing as something that could not fail.
 The request above was answered with a bare 500, and on the model path the log said
-`invocation_succeeded`. Two things changed: the broker now reports the stopped
-signer as the known failure it is, and no service can log a success for a request
-that ended in an unplanned error.
+`invocation_succeeded`. Two things changed. The broker now reports a signer that
+stops, refuses or answers badly as the known failure it is. And on the model path,
+in the broker and in the LLM gateway, an unplanned error is logged as
+`invocation_failed`, never as a success.
 
 ## Finding out what happened
 
@@ -135,6 +138,15 @@ that ended in an unplanned error.
 - The 503 message reads "Authorization service unavailable" whatever the cause,
   the signer included. The event name is the place to look.
 - An unplanned error still produces a plain 500 with no request ID in the reply.
-  Only the log line carries the ID.
+  On the model path the log line carries the ID and the event `invocation_failed`.
+  The MCP gateway, the broker's tool path and the authorization server write no
+  line of their own for an unplanned error; only the web server's error output
+  shows it.
+- A reply that fails after part of a stream has been sent ends with an `error`
+  event in the stream, without a request ID. A caller that disconnects gets
+  nothing.
+- A few unplanned errors are still logged under a name that fits something else:
+  an operating-system error on the model path is logged as `client_disconnected`.
+  None is logged as a success.
 - The lab keeps its logs on the terminal each service runs in. Nothing collects or
   retains them.

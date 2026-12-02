@@ -126,10 +126,11 @@ class Session:
 
 
 def sign(session, endpoint, token):
-    """Ask for a proof. The hardware signer can die or refuse; the software key cannot."""
+    """Ask for a proof. The hardware signer can die, refuse or answer badly; the software key cannot."""
     try:
         return session.proof.sign(endpoint, token)
-    except ValueError:
+    except Exception:
+        # Whatever went wrong, a signer that failed once is not asked again.
         session.active = False
         raise Failure(503, "signer_unavailable") from None
 

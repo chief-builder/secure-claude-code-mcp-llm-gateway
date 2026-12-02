@@ -20,7 +20,7 @@ Target: not set · Theme: the identity services run on AWS, after the defects 0.
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| signer-failure-reporting | Local credential broker | in-progress | [workflow/releases/0.5.0/signer-failure-reporting/](releases/0.5.0/signer-failure-reporting/) |
+| signer-failure-reporting | Local credential broker | shipped | [workflow/releases/0.5.0/signer-failure-reporting/](releases/0.5.0/signer-failure-reporting/) |
 | tool-failure-exit-code | MCP gateway | backlog | |
 | tool-server-error-event | MCP gateway | backlog | |
 | aws-single-host | Hosted identity services | backlog | |
@@ -63,6 +63,8 @@ pruned without guilt.
 - Let an upstream MCP server ask the user for input mid-call (the specification's multi-round-trip requests) and long-lived change notifications; the first gateway version refuses both (MCP gateway, filed: 0.2.0)
 - Read the November 2026 AWS bill once it is final and record the figures against the estimate of about $0.04 for the live Bedrock run; at the same time identify the one key pair left in `us-east-1` and delete it if it belonged to the run (Gateway and inference, filed: 0.2.0)
 - A hardware proof is requested with a blocking call that can wait up to five seconds inside the broker's event loop, so one slow proof stalls every other request the broker is serving. Noticed while planning `signer-failure-reporting`; older than it (Local credential broker, filed: 0.5.0)
+- When the Secure Enclave helper answers with a line that is not valid JSON, `HardwareProofClient.request` lets the error out without closing the helper, because that error is not one of the two kinds it catches. Since `signer-failure-reporting` the broker ends the session and reports the request as failed, so nothing is signed again; the helper process is left running until the broker exits. A one-line change to key-handling code, so it needs plan approval. Found by the verifier in `signer-failure-reporting` (Sender-constrained access, filed: 0.5.0)
+- Unplanned errors that are still reported poorly. On the model path an operating-system error is logged as `client_disconnected` and a timeout that did not come from the upstream as a timeout of the upstream. The MCP gateway, the broker's `/mcp` path and the authorization server write no audit line for an unplanned error and answer a bare 500. None is logged as a success. Found by the verifier in `signer-failure-reporting`; the first two are older than it. The first overlaps the task `tool-server-error-event` (Gateway and inference, filed: 0.5.0)
 - Sign the Secure Enclave helper and decide how it authorizes its caller (Sender-constrained access, filed: 0.1.0)
 - Stronger verification than examples, in this order; low priority by the owner's choice on 2026-11-30. First, property-based tests with the Hypothesis library: state a rule, such as "no proof is accepted twice" or "no service is built without a named mode", and let the tool generate inputs that try to break it. Second, an automated mutation tool such as mutmut, to do the break-it-on-purpose step across a whole file. Third, one small TLA+ model of the replay and one-time-use logic, where two requests race; it checks the design, not the code, and needs shaping first. A protocol verifier (Tamarin or ProVerif) only if more is wanted after that; Lean was considered and judged out of proportion for a lab (Sender-constrained access, filed: 0.4.0)
 
