@@ -259,10 +259,15 @@ async def forward(client, credential, method, params, allowed):
                 "ttlMs": 0, "cacheScope": "private"}
     except (TimeoutError, httpx.TimeoutException):
         raise Failure(504, "upstream_timeout") from None
-    except httpx.HTTPError:
+    except (httpx.HTTPError, OSError):
+        # Also an operating-system error httpx did not wrap. Left alone, the request
+        # handler would take it for a failure of the replay store.
         raise Failure(502, "upstream_failed") from None
     except (FoundationError, ValueError, RecursionError):
         raise Failure(502, "invalid_upstream_response") from None
+    except RuntimeError:
+        # What a transport raises when it is closed under a request.
+        raise Failure(502, "upstream_failed") from None
 
 
 async def until_finished_or_disconnected(request, work):
