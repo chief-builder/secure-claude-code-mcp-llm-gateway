@@ -861,17 +861,84 @@ def rpc_error(status):
     (lambda: json_reply({**RESULT, "result": "text"}), True),
     (lambda: json_reply({**RESULT, "result": {**RESULT["result"], "isError": "false"}}), True),
     (lambda: httpx.Response(202, stream=Bytes()), True),
+    (lambda: json_reply({**RESULT, "result": {**RESULT["result"], "isError": None}}), True),
+    (lambda: json_reply({**RESULT, "result": {**RESULT["result"], "isError": 0}}), True),
     # A result is believed only with status 200, and never alongside an error.
     (lambda: json_reply(RESULT, 400), True),
+    (lambda: json_reply(RESULT, 201), True),
+    # An error nobody planned for.
+    (lambda: (_ for _ in ()).throw(RuntimeError("unplanned")), True),
     (lambda: json_reply({**RESULT, "error": {"code": -32602, "message": "Unknown tool"}}), True),
 ])
 def test_the_session_remembers_a_tool_call_that_did_not_succeed(respond, failed):
     async def check(client, session):
         assert session.tool_failed is False
-        await client.post("/mcp", json=CALL, headers={**local(session), **CALL_HEADERS})
+        try:
+            await client.post("/mcp", json=CALL, headers={**local(session), **CALL_HEADERS})
+        except RuntimeError:
+            pass
         assert session.tool_failed is failed
 
     run_app(check, lambda request: respond())
+
+
+@pytest.mark.parametrize(("change", "failed"), [
+    # Refused by the broker itself, after the caller showed the session secret.
+    ({"content": b"x" * (broker.BODY_LIMIT + 1)}, True),
+    ({"headers": {"content-type": "text/plain"}}, True),
+    ({"url": "/mcp?a=1"}, True),
+    ({"expired": True}, True),
+    # A spelling of the header that the gateway refuses is still a tool call that failed.
+    ({"headers": {"Mcp-Method": " Tools/Call "}, "refuse": True}, True),
+    # Without the secret, or with a header no caller of ours sends, nothing is marked.
+    ({"headers": {"authorization": "Bearer wrong"}}, False),
+    ({"headers": {"origin": "https://browser.invalid"}}, False),
+    ({"headers": {"authorization": "Bearer wrong"}, "expired": True}, False),
+])
+def test_a_tool_call_the_broker_refuses_is_remembered_only_from_the_session_holder(change, failed):
+    sent = []
+
+    def upstream(request):
+        sent.append(request)
+        return rpc_error(400)() if change.get("refuse") else json_reply(RESULT)
+
+    async def check(client, session):
+        if change.get("expired"):
+            session.active = False
+        headers = {**local(session), **CALL_HEADERS, "content-type": "application/json", **change.get("headers", {})}
+        await client.post(change.get("url", "/mcp"), content=change.get("content", json.dumps(CALL).encode()),
+                          headers=headers)
+        assert session.tool_failed is failed
+
+    run_app(check, upstream)
+    assert len(sent) == (1 if change.get("refuse") else 0)
+
+
+def test_a_tool_call_whose_caller_disconnects_is_remembered():
+    async def run():
+        session = broker.Session(MODEL_TOKEN, broker.ProofClient(), int(time.time()) + 120, mcp_token=MCP_TOKEN)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: json_reply(RESULT))) as tools:
+            app = broker.create_app(session, tools, HOST, tools)
+            messages = [{"type": "http.request", "body": b'{"jsonrpc"', "more_body": True},
+                        {"type": "http.disconnect"}]
+            sent = []
+
+            async def receive():
+                return messages.pop(0)
+
+            async def send(message):
+                sent.append(message)
+
+            headers = {"host": HOST, "authorization": f"Bearer {session.secret}",
+                       "content-type": "application/json", "mcp-method": "tools/call"}
+            await app({"type": "http", "method": "POST", "path": "/mcp", "raw_path": b"/mcp", "query_string": b"",
+                       "headers": [(name.encode(), value.encode()) for name, value in headers.items()],
+                       "scheme": "http", "server": ("127.0.0.1", 54321), "client": ("127.0.0.1", 1),
+                       "http_version": "1.1", "asgi": {"version": "3.0"}}, receive, send)
+            assert sent[0]["status"] == 400
+        return session
+
+    assert asyncio.run(run()).tool_failed is True
 
 
 def test_only_tool_calls_count_and_one_failure_is_not_forgotten():
@@ -886,8 +953,11 @@ def test_only_tool_calls_count_and_one_failure_is_not_forgotten():
         assert session.tool_failed is False
         replies.append(rpc_error(200)())
         await client.post("/mcp", json=CALL, headers={**local(session), **CALL_HEADERS})
+        # Neither a later success nor a later refusal of something else clears it.
         replies.append(json_reply(RESULT))
         await client.post("/mcp", json=CALL, headers={**local(session), **CALL_HEADERS})
+        await client.post("/mcp", json=LIST, headers={**local(session), "content-type": "text/plain"})
+        await client.post("/mcp", json=CALL, headers={**CALL_HEADERS, "authorization": "Bearer wrong"})
         assert session.tool_failed is True
 
     run_app(check, lambda request: replies.pop())
@@ -927,6 +997,22 @@ def test_the_broker_exits_with_a_failure_when_a_tool_call_did_not_succeed(tmp_pa
 
     assert asyncio.run(check()) == code
     printed = capsys.readouterr()
-    # What Claude Code said is still printed; the failure is said separately.
+    # What Claude Code said is still printed; the failure is said on standard error.
     assert printed.out == "MCP tools: mcp__lab__lab_echo\nMOCK_TOOL_REPLY\n"
     assert printed.err == said
+
+
+def test_a_failed_tool_call_is_said_even_when_the_report_cannot_be_read(tmp_path, capsys):
+    silent = CALLER.replace('print(json.dumps({"type": "system"', '0 and print(json.dumps({"type": "system"')
+    claude = stand_in(tmp_path, silent)
+
+    async def check():
+        session = broker.Session(MODEL_TOKEN, broker.ProofClient(), int(time.time()) + 120, mcp_token=MCP_TOKEN)
+        async with (httpx.AsyncClient(transport=httpx.MockTransport(lambda request: json_reply({}))) as llm,
+                    httpx.AsyncClient(transport=httpx.MockTransport(lambda request: rpc_error(200)())) as mcp):
+            async with asyncio.timeout(4):
+                return await broker.launch(claude, "sonnet", session, llm, mcp_gateway=mcp)
+
+    assert asyncio.run(check()) == 1
+    assert capsys.readouterr().err == ("A tool call failed or was refused\n"
+                                       "Claude Code's session report could not be read\n")

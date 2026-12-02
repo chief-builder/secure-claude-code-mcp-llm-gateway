@@ -340,16 +340,23 @@ def create_app(session, gateway, host, mcp_gateway=None):
     async def mcp(request: Request):
         request_id = uuid.uuid4().hex
         # Claude Code reports a turn as a success even when a tool call in it failed,
-        # so the broker notes for itself how each tool call it relays ends.
-        tool_call = False
+        # so the broker notes for itself how each tool call ends. The header is passed
+        # on as it came; a spelling the gateway will refuse still counts as a call.
+        claimed = [value.strip().lower() for value in request.headers.getlist("mcp-method")] == ["tools/call"]
+        tool_call = succeeded = False
         try:
-            check_local_request(request, session, host)
+            try:
+                check_local_request(request, session, host)
+            except Failure as failure:
+                # Only a caller that showed the session secret can mark the session.
+                tool_call = claimed and failure.event == "session_expired"
+                raise
+            tool_call = claimed
             try:
                 async with asyncio.timeout(MCP_BODY_TIMEOUT):
                     body, passed = await read_mcp(request)
             except TimeoutError:
                 raise Failure(400, "local_body_timeout") from None
-            tool_call = passed.get("mcp-method") == "tools/call"
             try:
                 async with asyncio.timeout(MCP_DEADLINE):
                     status, reply = await forward_mcp(mcp_gateway, session, body, passed, request_id)
@@ -357,16 +364,17 @@ def create_app(session, gateway, host, mcp_gateway=None):
                 raise Failure(504, "mcp_gateway_timeout") from None
             except httpx.HTTPError:
                 raise Failure(502, "mcp_gateway_failed") from None
+            succeeded = tool_call_succeeded(status, reply)
         except Failure as failure:
-            session.tool_failed = session.tool_failed or tool_call
             audit(failure.event, request_id)
             return error_response(failure, request_id)
         except ClientDisconnect:
-            session.tool_failed = session.tool_failed or tool_call
             audit("client_disconnected", request_id)
             return Response(status_code=400)
-        if tool_call and not tool_call_succeeded(status, reply):
-            session.tool_failed = True
+        finally:
+            # However the request ended, also by an error nobody planned for.
+            if tool_call and not succeeded:
+                session.tool_failed = True
         audit("mcp_request_relayed", request_id)
         # None of the gateway's headers is passed on: its challenges describe a
         # credential Claude Code does not hold.
@@ -498,13 +506,13 @@ async def launch(claude, model, session, gateway, *, text_only=False, mcp_gatewa
                 # Something the child started may still hold its output open; what
                 # has been read by then is the report.
                 await asyncio.wait({report_task}, timeout=5)
+                if session.tool_failed:
+                    print("A tool call failed or was refused", file=sys.stderr)
                 if "tools" not in report or "reply" not in report:
                     print("Claude Code's session report could not be read", file=sys.stderr)
                     return child_task.result() or 1
                 print("MCP tools:", ", ".join(report["tools"]) or "none")
                 print(report["reply"])
-                if session.tool_failed:
-                    print("A tool call failed or was refused", file=sys.stderr)
                 return child_task.result() or int(report["failed"] or session.tool_failed)
             finally:
                 if report_task is not None:
