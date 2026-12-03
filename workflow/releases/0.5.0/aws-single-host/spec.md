@@ -1,7 +1,7 @@
 # Spec: aws-single-host
 
 Consumes: [intent.md](intent.md)
-Status: draft
+Status: **approved** (2026-12-02)
 
 ## Decisions already made
 
