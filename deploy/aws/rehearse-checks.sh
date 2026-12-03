@@ -202,6 +202,13 @@ check "restrict_role runs the rule script and enables it for every boot" sh -c \
    sed -n '/^restrict_role()/,/^}/p' '$script' | grep -qx '  systemctl enable --quiet lab-role-guard'"
 check "every download is checked against its checksum before use" sh -c \
   "sed -n '/^fetch_checked()/,/^}/p' '$script' | grep -qx '  echo \"\$sha  \$target\" | sha256sum --check --quiet'"
+# shellcheck disable=SC2016  # the dollar sign is part of the text looked for
+check "set-up stops if the server would not apply a setting to the tunnel user" sh -c \
+  "sed -n '/^create_tunnel_user()/,/^}/p' '$script' | grep -A2 -F 'if ! printf '\\''%s\\n'\\'' \"\$effective\" | grep -qx \"\$wanted\"; then' | grep -qx '      exit 1'"
+# shellcheck disable=SC2016  # the dollar sign is part of the text looked for
+check "the tunnel user's key is written only after the server has taken up its settings" test \
+  "$(sed -n '/^create_tunnel_user()/,/^}/p' "$script" | grep -n -E 'sshd -t$|sshd -T -C user=lab-tunnel|systemctl reload sshd|> "\$LAB/tunnel/.ssh/authorized_keys"' | cut -d: -f2- | sed -E 's/^ +//; s/^(effective=.*sshd -T).*/sshd -T/; s/^printf.*/write the key/' | tr '\n' '|')" \
+  = 'sshd -t|sshd -T|systemctl reload sshd|write the key|'
 check "commands run as a service user start from an empty environment" sh -c \
   "sed -n '/^as_user()/,/^}/p' '$script' | grep -q 'runuser -u \"\$user\" -- env -i HOME='"
 
