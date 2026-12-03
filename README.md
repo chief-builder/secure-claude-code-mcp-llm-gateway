@@ -157,6 +157,10 @@ Keys, certificates and replay databases are created under
   fit together.
 - [Tokens and modes](docs/concepts/tokens-and-modes.md) — Bearer against DPoP, and the
   two kinds of token, in diagrams.
+- [When a request fails](docs/concepts/when-a-request-fails.md) — how every service
+  reports a refusal or a breakdown, and how to trace one.
+- [What moves to AWS and what stays](docs/concepts/servers-on-aws.md) — the server
+  side on one AWS host, and what that does and does not protect.
 - [Glossary](docs/glossary.md) — every term, in plain language.
 - [Documentation index](docs/README.md) — all explanations and verification records.
 - [Changelog](CHANGELOG.md) — what each release contains.
