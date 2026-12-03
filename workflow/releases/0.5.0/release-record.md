@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: waiting for ship approval
+Status: shipped 2026-12-02
 
 **Scope.** All five planned tasks shipped and nothing slipped:
 `signer-failure-reporting`, `tool-failure-exit-code`, `tool-server-error-event`,
@@ -97,8 +97,11 @@ call that worked under 0.4.0 and fails under 0.5.0 for a reason the changelog do
 not give, an AWS resource the delete step leaves behind, or a secret found in the
 tagged history. For a defect, the normal course is a fix and a new release.
 
+**Ship.** The owner approved the ship on 2026-12-02. The merge of the release pull
+request on `main` is tagged `v0.5.0` once continuous integration has passed on it,
+and the GitHub release is published with the 0.5.0 changelog section. Its content
+is the verified commit `d819a5f` plus this record. Nothing is deployed.
+
 ## Next action
 
-Wait for the owner to approve the ship. Then merge the release pull request, tag
-the merge commit `v0.5.0` once continuous integration passes on it, publish the
-GitHub release with the 0.5.0 changelog section, and run the hygiene pass.
+Run the hygiene pass and record it here.
