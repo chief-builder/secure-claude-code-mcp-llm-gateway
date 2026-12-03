@@ -192,3 +192,58 @@ def test_expired_trust_fails_closed_and_recovers(local, upstream_key):
             assert (await client.get("/jwks")).status_code == 200
             assert attempts == 5
     asyncio.run(check())
+
+
+@pytest.mark.parametrize("error", [ConnectionResetError("trust-canary"), OSError("trust-canary")])
+def test_a_broken_connection_the_http_library_did_not_wrap_also_fails_closed(local, upstream_key, error):
+    """It used to leave the handler as an error nobody had planned for."""
+    valid = issuer_transport(upstream_key).handler
+    offline = False
+
+    def request(req):
+        if offline:
+            raise error
+        return valid(req)
+
+    async def check():
+        nonlocal offline
+        app = lab_app(local, httpx.MockTransport(request))
+        async with running(app) as client:
+            assert (await client.get("/jwks")).status_code == 200
+            app.state.trust.valid_until = 0
+            offline = True
+            for path in ("/jwks", "/.well-known/oauth-authorization-server"):
+                refused = await client.get(path)
+                assert refused.status_code == 503 and "trust-canary" not in refused.text
+            offline = False
+            app.state.trust.retry_after = 0
+            assert (await client.get("/jwks")).status_code == 200
+    asyncio.run(check())
+
+
+def test_a_failed_refresh_drops_the_keys_and_a_mistake_is_not_taken_for_one(local, upstream_key):
+    valid = issuer_transport(upstream_key).handler
+    error = None
+
+    def request(req):
+        if error is not None:
+            raise error
+        return valid(req)
+
+    async def check():
+        nonlocal error
+        app = lab_app(local, httpx.MockTransport(request))
+        async with running(app) as client:
+            trust = app.state.trust
+            assert await trust.ready()
+            # A key the cache does not know asks for a refresh, which cannot connect.
+            error = ConnectionResetError("trust-canary")
+            trust.refresh_after = 0
+            assert not await trust.ready("unknown-key")
+            assert trust.valid_until == 0 and not await trust.ready()
+            # A mistake in this code is passed on, not answered as "unavailable".
+            error = RuntimeError("a mistake in this code")
+            trust.retry_after = 0
+            with pytest.raises(RuntimeError):
+                await client.get("/jwks")
+    asyncio.run(check())

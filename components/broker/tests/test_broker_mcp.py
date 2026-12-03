@@ -1016,3 +1016,46 @@ def test_a_failed_tool_call_is_said_even_when_the_report_cannot_be_read(tmp_path
     assert asyncio.run(check()) == 1
     assert capsys.readouterr().err == ("A tool call failed or was refused\n"
                                        "Claude Code's session report could not be read\n")
+
+
+@pytest.mark.parametrize("error", [RuntimeError("unplanned"), KeyError("unplanned")])
+@pytest.mark.parametrize(("path", "patched", "event"), [
+    ("/mcp", "forward_mcp", "mcp_request_failed"),
+    ("/v1/messages", "mock_compatible_body", "invocation_failed"),
+])
+def test_an_unexpected_error_is_logged_once_and_passed_on(caplog, monkeypatch, error, path, patched, event):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    sent = []
+
+    def broken(*arguments, **options):
+        raise error
+
+    async def check(client, session):
+        monkeypatch.setattr(broker, patched, broken)
+        body = LIST if path == "/mcp" else {"model": "lab", "messages": [], "max_tokens": 1}
+        with pytest.raises(type(error)):
+            await client.post(path, json=body, headers=local(session))
+
+    run_app(check, lambda request: sent.append(request) or json_reply({}),
+            lambda request: sent.append(request) or json_reply({}))
+    lines = [line for line in caplog.messages if line.startswith("broker event=")]
+    assert len(lines) == 1 and lines[0].split()[1] == f"event={event}"
+    assert not sent
+
+
+@pytest.mark.parametrize("error", [ConnectionResetError("gateway-canary"), OSError("gateway-canary")])
+@pytest.mark.parametrize(("path", "event"), [("/mcp", "mcp_gateway_failed"), ("/v1/messages", "gateway_failed")])
+def test_a_broken_connection_to_a_gateway_is_a_named_refusal(caplog, error, path, event):
+    """Also when the HTTP library did not wrap the error."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    def broken(request):
+        raise error
+
+    async def check(client, session):
+        body = LIST if path == "/mcp" else {"model": "lab", "messages": [], "max_tokens": 1}
+        refused = await client.post(path, json=body, headers=local(session))
+        assert refused.status_code == 502 and "gateway-canary" not in refused.text
+
+    run_app(check, broken, broken)
+    assert [line.split()[1] for line in caplog.messages if line.startswith("broker event=")] == [f"event={event}"]

@@ -650,3 +650,175 @@ def test_a_named_failure_keeps_its_name_when_its_reply_cannot_be_sent(caplog):
         asyncio.run(Refused(None, None, b"", False, "", "b" * 32)({"type": "http"}, receive, send))
     events = [line for line in caplog.messages if line.startswith("gateway event=")]
     assert events == [f"gateway event=invalid_mock_response request_id={'b' * 32}"]
+
+
+def gateway_events(caplog):
+    return [line.split()[1] for line in caplog.messages if line.startswith("gateway event=")]
+
+
+@pytest.mark.parametrize("error", [ConnectionResetError("trust-canary"), OSError("trust-canary"),
+                                   httpx.ConnectError("trust-canary")])
+def test_a_broken_connection_to_the_authorization_server_is_reported_as_trust(lab, caplog, error):
+    """Not as the replay store, whose clause in the request handler an operating-system error used to reach."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    def broken(_):
+        raise error
+
+    async def check(client):
+        async def invoke(token):
+            return await client.post("/v1/messages", json=REQUEST, headers={"authorization": f"Bearer {token}"})
+
+        # With no checked keys, the gateway cannot judge a token at all.
+        lab.trust_response = broken
+        refused = await invoke(lab.token())
+        assert refused.status_code == 503 and "trust-canary" not in refused.text
+        # With checked keys, they serve until their own expiry, as for any connection error.
+        lab.trust_response = None
+        trust = lab.app.state.trust
+        trust.refresh_after = 0
+        known = lab.token()
+        assert (await invoke(known)).status_code == 200
+        lab.rotate()
+        lab.trust_response = broken
+        trust.refresh_after = 0
+        assert (await invoke(lab.token())).status_code == 401
+        assert (await invoke(known)).status_code == 200
+        trust.valid_until = trust.refresh_after = 0
+        assert (await invoke(known)).status_code == 503
+
+    lab.run(check)
+    assert gateway_events(caplog) == ["event=trust_unavailable", "event=invocation_succeeded",
+                                      "event=authentication_failed", "event=invocation_succeeded",
+                                      "event=trust_unavailable"]
+    assert len(lab.mock_calls) == 2
+
+
+@pytest.mark.parametrize("error", [ConnectionResetError("upstream-canary"), BrokenPipeError("upstream-canary"),
+                                   OSError("upstream-canary")])
+@pytest.mark.parametrize("stream", [False, True])
+def test_a_broken_connection_to_the_model_server_is_not_a_caller_disconnecting(lab, caplog, error, stream):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    def fail(_):
+        raise error
+
+    async def check(client):
+        lab.mock_response = fail
+        response = await client.post("/v1/messages", json={**REQUEST, "stream": stream},
+                                     headers={"authorization": f"Bearer {lab.token()}"})
+        assert response.status_code == 502 and "upstream-canary" not in response.text
+
+    lab.run(check)
+    assert gateway_events(caplog) == ["event=mock_failed"]
+
+
+def test_a_broken_connection_to_the_model_server_mid_stream_is_named_too(lab, caplog):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    class Breaking(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b"event: message_start\n\n"
+            raise ConnectionResetError("upstream-canary")
+
+    async def check(client):
+        lab.mock_response = lambda _: httpx.Response(200, stream=Breaking(),
+                                                     headers={"content-type": "text/event-stream"})
+        response = await client.post("/v1/messages", json={**REQUEST, "stream": True},
+                                     headers={"authorization": f"Bearer {lab.token()}"})
+        assert response.status_code == 200 and "event: error" in response.text
+        assert "upstream-canary" not in response.text
+
+    lab.run(check)
+    assert gateway_events(caplog) == ["event=mock_failed"]
+
+
+@pytest.mark.parametrize("when", ["at the first write", "at a later write"])
+def test_a_caller_that_cannot_be_written_to_is_a_caller_disconnecting(caplog, when):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    sent = []
+
+    class Replying(gateway.Invocation):
+        async def forward(self, scope, receive, send):
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b"x"})
+
+    async def receive():
+        await asyncio.sleep(3600)
+
+    async def send(message):
+        sent.append(message["type"])
+        if when == "at the first write" or len(sent) > 1:
+            raise BrokenPipeError("caller gone")
+
+    asyncio.run(Replying(None, None, b"", False, "", "c" * 32)({"type": "http"}, receive, send))
+    assert gateway_events(caplog) == ["event=client_disconnected"]
+
+
+def test_a_named_failure_keeps_its_name_when_the_caller_has_gone(caplog):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    class Refused(gateway.Invocation):
+        async def forward(self, scope, receive, send):
+            raise ConnectionResetError("model server")
+
+    async def receive():
+        await asyncio.sleep(3600)
+
+    async def send(message):
+        raise BrokenPipeError("caller gone")
+
+    with pytest.raises(BrokenPipeError):
+        asyncio.run(Refused(None, None, b"", False, "", "d" * 32)({"type": "http"}, receive, send))
+    assert gateway_events(caplog) == ["event=mock_failed"]
+
+
+@pytest.mark.parametrize("error", [RuntimeError("unplanned"), KeyError("unplanned")])
+def test_an_unexpected_error_before_forwarding_is_logged_once_and_passed_on(lab, caplog, monkeypatch, error):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    def broken(*arguments):
+        raise error
+
+    async def check(client):
+        monkeypatch.setattr(gateway, "enforce_policy", broken)
+        with pytest.raises(type(error)):
+            await client.post("/v1/messages", json=REQUEST, headers={"authorization": f"Bearer {lab.token()}"})
+
+    lab.run(check)
+    assert gateway_events(caplog) == ["event=invocation_failed"]
+    assert lab.mock_calls == []
+
+
+def test_a_mistake_in_the_trust_fetch_is_not_reported_as_the_authorization_server_being_away(lab, caplog):
+    """Only connection and content problems count as trust being unavailable."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    def mistaken(_):
+        raise RuntimeError("a mistake in this code")
+
+    async def check(client):
+        lab.trust_response = mistaken
+        with pytest.raises(RuntimeError):
+            await client.post("/v1/messages", json=REQUEST, headers={"authorization": f"Bearer {lab.token()}"})
+
+    lab.run(check)
+    assert gateway_events(caplog) == ["event=invocation_failed"]
+
+
+def test_a_mistake_while_writing_the_reply_is_not_reported_as_the_caller_disconnecting(caplog):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    class Replying(gateway.Invocation):
+        async def forward(self, scope, receive, send):
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+
+    async def receive():
+        await asyncio.sleep(3600)
+
+    async def send(message):
+        raise RuntimeError("a mistake in this code")
+
+    with pytest.raises(RuntimeError):
+        asyncio.run(Replying(None, None, b"", False, "", "e" * 32)({"type": "http"}, receive, send))
+    assert gateway_events(caplog) == ["event=invocation_failed"]

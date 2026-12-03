@@ -63,7 +63,8 @@ class UpstreamTrust:
                     if keys & self.excluded_keys:
                         raise FoundationError("Upstream key overlaps lab signing material")
                     self.keys = signing_keys(document)
-            except (httpx.HTTPError, FoundationError, TimeoutError):
+            except (httpx.HTTPError, FoundationError, OSError):
+                # OSError covers a timeout and a broken connection the HTTP library did not wrap.
                 self.valid_until = 0
                 self.retry_after = time.monotonic() + RETRY_DELAY
                 return False

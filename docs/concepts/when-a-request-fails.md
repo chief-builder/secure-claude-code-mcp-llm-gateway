@@ -65,10 +65,10 @@ The message text depends only on the status code, never on the cause:
 | 401 | No valid credential, or a new proof is needed | `authentication_failed`, `dpop_nonce_required`, `dpop_rejected`, `session_expired` |
 | 403 | The credential is valid but not allowed this | `policy_denied` |
 | 413, 415, 431 | Too large, or the wrong kind of content | `body_too_large`, `unsupported_media`, `header_too_large` |
-| 502 | The next part answered badly or not at all | `mock_failed`, `upstream_failed`, `mcp_gateway_failed`, `invalid_mcp_gateway_response` |
+| 502 | The next part answered badly or not at all | `mock_failed`, `bedrock_failed`, `gateway_failed`, `upstream_failed`, `mcp_gateway_failed`, `invalid_mcp_gateway_response` |
 | 503 | Something this service depends on is unavailable | `trust_unavailable`, `replay_unavailable`, `signer_unavailable` |
-| 504 | The next part took too long | `mock_timeout`, `upstream_timeout`, `mcp_gateway_timeout` |
-| 500 | An error nobody planned for | `invocation_failed`, on the model path only (see Limits) |
+| 504 | The next part took too long | `mock_timeout`, `bedrock_timeout`, `gateway_timeout`, `upstream_timeout`, `mcp_gateway_timeout` |
+| 500 | An error nobody planned for | `invocation_failed`, `request_failed`, `mcp_request_failed`, `exchange_failed` (see Limits) |
 
 A 401 that asks for a new proof is part of normal operation, not a fault: the first
 request of a session is answered with a nonce, and the broker repeats it with a
@@ -145,17 +145,24 @@ prints `A tool call failed or was refused` and exits with code 1.
 
 - The 503 message reads "Authorization service unavailable" whatever the cause,
   the signer included. The event name is the place to look.
-- An unplanned error still produces a plain 500 with no request ID in the reply.
-  On the model path the log line carries the ID and the event `invocation_failed`.
-  The MCP gateway, the broker's tool path and the authorization server write no
-  line of their own for an unplanned error; only the web server's error output
-  shows it.
+- An unplanned error still produces a plain 500 with no request ID in the reply,
+  so it cannot be looked up from the reply. Since release 0.6.0 the five handlers
+  that carry a request write one line for it, with the request ID, next to the
+  web server's own error output: `invocation_failed` on the model path (LLM
+  gateway and broker), `request_failed` in the MCP gateway, `mcp_request_failed`
+  on the broker's tool path, and `exchange_failed` at the authorization server's
+  token endpoint. The health, metadata and key-list routes and the two mocks
+  write no such line, and neither does an error raised while a reply that was
+  already logged as a success is being built.
 - A reply that fails after part of a stream has been sent ends with an `error`
   event in the stream, without a request ID. A caller that disconnects gets
   nothing.
-- A few unplanned errors are still logged under a name that fits something else:
-  an operating-system error on the model path is logged as `client_disconnected`,
-  and a broken connection from either gateway to the authorization server can be
-  logged as `replay_unavailable`. None is logged as a success.
+- Two failures were logged under a name that fitted something else until release
+  0.6.0. A broken connection from a gateway to the authorization server could be
+  logged as `replay_unavailable`; it is now `trust_unavailable`, and keys already
+  checked keep serving until their own expiry. A broken connection to the model
+  server could be logged as `client_disconnected`; it is now `mock_failed` or
+  `bedrock_failed` in the LLM gateway and `gateway_failed` in the broker.
+  Neither was ever logged as a success.
 - The lab keeps its logs on the terminal each service runs in. Nothing collects or
   retains them.

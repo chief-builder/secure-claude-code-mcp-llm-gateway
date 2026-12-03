@@ -404,6 +404,10 @@ def create_app(as_ca, upstream_credential, policy, *, dpop_nonce_key, dpop_repla
         except ClientDisconnect:
             audit("client_disconnected", request_id, subject, tool)
             return Response(status_code=400)
+        except Exception:
+            # An error of no known kind is passed on, with a line that says the request failed.
+            audit("request_failed", request_id, subject, tool)
+            raise
         audit({"server/discover": "discovered", "tools/list": "tools_listed",
                "tools/call": "tool_called"}[method], request_id, subject, tool)
         return JSONResponse({"jsonrpc": "2.0", "id": call_id, "result": result}, headers=outgoing)

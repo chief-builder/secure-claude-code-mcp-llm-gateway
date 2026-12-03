@@ -310,5 +310,9 @@ async def token_endpoint(request: Request):
         body, status, event = {"error": error.code}, 400, error.event
     except (FoundationError, sqlite3.Error, OSError):
         body, status, event = {"error": "temporarily_unavailable"}, 503, "dependency_failed"
+    except Exception:
+        # An error of no known kind is passed on, with a line that says the request failed.
+        LOG.info("token_exchange event=exchange_failed correlation_id=%s", correlation)
+        raise
     LOG.info("token_exchange event=%s correlation_id=%s", event, correlation)
     return JSONResponse(body, status_code=status, headers=headers)
