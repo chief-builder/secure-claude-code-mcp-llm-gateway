@@ -788,3 +788,37 @@ def test_an_unexpected_error_before_forwarding_is_logged_once_and_passed_on(lab,
     lab.run(check)
     assert gateway_events(caplog) == ["event=invocation_failed"]
     assert lab.mock_calls == []
+
+
+def test_a_mistake_in_the_trust_fetch_is_not_reported_as_the_authorization_server_being_away(lab, caplog):
+    """Only connection and content problems count as trust being unavailable."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    def mistaken(_):
+        raise RuntimeError("a mistake in this code")
+
+    async def check(client):
+        lab.trust_response = mistaken
+        with pytest.raises(RuntimeError):
+            await client.post("/v1/messages", json=REQUEST, headers={"authorization": f"Bearer {lab.token()}"})
+
+    lab.run(check)
+    assert gateway_events(caplog) == ["event=invocation_failed"]
+
+
+def test_a_mistake_while_writing_the_reply_is_not_reported_as_the_caller_disconnecting(caplog):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    class Replying(gateway.Invocation):
+        async def forward(self, scope, receive, send):
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+
+    async def receive():
+        await asyncio.sleep(3600)
+
+    async def send(message):
+        raise RuntimeError("a mistake in this code")
+
+    with pytest.raises(RuntimeError):
+        asyncio.run(Replying(None, None, b"", False, "", "e" * 32)({"type": "http"}, receive, send))
+    assert gateway_events(caplog) == ["event=invocation_failed"]

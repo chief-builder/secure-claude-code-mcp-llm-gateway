@@ -925,5 +925,26 @@ def test_an_unexpected_error_is_logged_once_and_passed_on(lab, caplog, monkeypat
     lines = [line for line in caplog.messages if line.startswith("mcp_gateway event=")][2:]
     known = "" if where == "before the user is known" else f" subject={SUBJECT} tool=lab_echo"
     assert len(lines) == 1 and lines[0].startswith("mcp_gateway event=request_failed request_id=")
-    assert lines[0].endswith(known) and (known or " subject=" not in lines[0])
+    # Who and which tool are written only once the token and the policy have settled them.
+    assert lines[0].endswith(known) and (known or (" subject=" not in lines[0] and " tool=" not in lines[0]))
     assert lab.sent == []
+
+
+def test_checked_keys_keep_serving_while_the_authorization_server_cannot_be_reached(lab, caplog):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    def broken(_):
+        raise ConnectionResetError("trust-canary")
+
+    async def check(client):
+        assert (await lab.post(client, *rpc("server/discover"))).status_code == 200
+        trust = lab.app.state.trust
+        trust.client._transport = httpx.MockTransport(broken)
+        trust.refresh_after = 0
+        assert (await lab.post(client, *rpc("server/discover"))).status_code == 200
+        trust.valid_until = trust.refresh_after = 0
+        assert (await lab.post(client, *rpc("server/discover"))).status_code == 503
+
+    lab.run(check)
+    assert mcp_events(caplog) == ["event=dpop_nonce_required", "event=discovered", "event=discovered",
+                                  "event=trust_unavailable"]

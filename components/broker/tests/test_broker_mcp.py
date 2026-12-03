@@ -1041,3 +1041,21 @@ def test_an_unexpected_error_is_logged_once_and_passed_on(caplog, monkeypatch, e
     lines = [line for line in caplog.messages if line.startswith("broker event=")]
     assert len(lines) == 1 and lines[0].split()[1] == f"event={event}"
     assert not sent
+
+
+@pytest.mark.parametrize("error", [ConnectionResetError("gateway-canary"), OSError("gateway-canary")])
+@pytest.mark.parametrize(("path", "event"), [("/mcp", "mcp_gateway_failed"), ("/v1/messages", "gateway_failed")])
+def test_a_broken_connection_to_a_gateway_is_a_named_refusal(caplog, error, path, event):
+    """Also when the HTTP library did not wrap the error."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    def broken(request):
+        raise error
+
+    async def check(client, session):
+        body = LIST if path == "/mcp" else {"model": "lab", "messages": [], "max_tokens": 1}
+        refused = await client.post(path, json=body, headers=local(session))
+        assert refused.status_code == 502 and "gateway-canary" not in refused.text
+
+    run_app(check, broken, broken)
+    assert [line.split()[1] for line in caplog.messages if line.startswith("broker event=")] == [f"event={event}"]

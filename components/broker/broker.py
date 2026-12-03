@@ -366,7 +366,8 @@ def create_app(session, gateway, host, mcp_gateway=None):
                     status, reply = await forward_mcp(mcp_gateway, session, body, passed, request_id)
             except (TimeoutError, httpx.TimeoutException):
                 raise Failure(504, "mcp_gateway_timeout") from None
-            except httpx.HTTPError:
+            except (httpx.HTTPError, OSError):
+                # Also a broken connection the HTTP library did not wrap.
                 raise Failure(502, "mcp_gateway_failed") from None
             succeeded = tool_call_succeeded(status, reply)
         except Failure as failure:
