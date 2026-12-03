@@ -118,6 +118,10 @@ joined by dashes and share one name; decision records are
 - A task that adds or changes a concept adds or updates a diagram for it under
   `docs/concepts/`, written as Mermaid so it renders on GitHub — the owner wants the
   ideas explained visually as they are built.
+- Every task that changes code or a documented procedure gets an independent
+  verifier pass before its pull request, and its findings are answered in the
+  task's record. Wording-only changes are exempt. Agreed on 2026-12-03: in 0.5.0
+  the verifier found real problems in all five tasks.
 - The `sketch` skill and the `swe-workflow-guide` mod are not installed — the project
   has no user interface. Ignore the references to them in `CLAUDE.md` and the skill.
 
