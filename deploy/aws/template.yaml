@@ -11,10 +11,15 @@ Parameters:
     Type: String
     Description: The one public IPv4 address allowed to reach SSH, written as a.b.c.d/32
     AllowedPattern: '^([0-9]{1,3}\.){3}[0-9]{1,3}/32$'
-  SshPublicKey:
+  TunnelPublicKey:
     Type: String
-    Description: Public half of an SSH key made on the Mac for this session
-    AllowedPattern: '^ssh-ed25519 [A-Za-z0-9+/=]+( [ -~]*)?$'
+    Description: Public half of the SSH key the Mac uses for its tunnels. It can forward five loopback ports and nothing else
+    AllowedPattern: '^ssh-ed25519 [A-Za-z0-9+/=]+( [A-Za-z0-9@._-]+)?$'
+  AdminPublicKey:
+    Type: String
+    Description: Optional. Public half of an SSH key that signs in as the host's administrator. Leave empty and nobody can
+    Default: ""
+    AllowedPattern: '^$|^ssh-ed25519 [A-Za-z0-9+/=]+( [A-Za-z0-9@._-]+)?$'
   ClientPublicKey:
     Type: String
     Description: The broker's public client key file (exchange-client-jwks.json), base64-encoded
@@ -39,8 +44,17 @@ Parameters:
     Type: AWS::EC2::Image::Id
     Description: The current Amazon Linux 2023 image for x86_64, looked up by the README's command
 
+Conditions:
+  # An administrator's key only when one is given.
+  HasAdminKey:
+    Fn::Not:
+      - Fn::Equals:
+          - Ref: AdminPublicKey
+          - ""
+
 Resources:
-  # The only way in: SSH from one address. Every service listens on loopback.
+  # The only way in: SSH from one address. Every service listens on loopback, and the
+  # Mac's key can only forward to five of those loopback ports.
   SecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
@@ -87,14 +101,16 @@ Resources:
       Roles:
         - Ref: Role
 
-  # Made from the public half, so the stack owns it and deletes it.
+  # Made from the public half, so the stack owns it and deletes it. Not made at all
+  # when no administrator's key is given: ec2-user then accepts no key.
   KeyPair:
     Type: AWS::EC2::KeyPair
+    Condition: HasAdminKey
     Properties:
       KeyName:
-        Fn::Sub: "${AWS::StackName}-session"
+        Fn::Sub: "${AWS::StackName}-admin"
       PublicKeyMaterial:
-        Ref: SshPublicKey
+        Ref: AdminPublicKey
       Tags:
         - Key: project
           Value: secure-claude-lab
@@ -108,7 +124,10 @@ Resources:
         InstanceType:
           Ref: InstanceType
         KeyName:
-          Ref: KeyPair
+          Fn::If:
+            - HasAdminKey
+            - Ref: KeyPair
+            - Ref: AWS::NoValue
         IamInstanceProfile:
           Arn:
             Fn::GetAtt: [InstanceProfile, Arn]
@@ -162,7 +181,7 @@ Resources:
                 git remote add origin "${Repository}"
                 git fetch -q --depth 1 origin "${Commit}"
                 git checkout -q FETCH_HEAD
-                CLIENT_PUBLIC_KEY="${ClientPublicKey}" bash deploy/aws/host-setup.sh
+                CLIENT_PUBLIC_KEY="${ClientPublicKey}" TUNNEL_PUBLIC_KEY="${TunnelPublicKey}" bash deploy/aws/host-setup.sh
               )
               finish $?
 
@@ -181,7 +200,7 @@ Resources:
 
 Outputs:
   PublicAddress:
-    Description: The host's public address, for the ssh and scp commands
+    Description: The host's public address, for the ssh command
     Value:
       Fn::GetAtt: [Instance, PublicIp]
   InstanceId:

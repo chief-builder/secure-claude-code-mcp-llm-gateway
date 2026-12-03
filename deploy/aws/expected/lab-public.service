@@ -1,0 +1,16 @@
+[Unit]
+Description=Secure Claude Code lab: public
+After=network-online.target docker.service
+
+[Service]
+User=lab-public
+WorkingDirectory=/opt/lab/public
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/opt/lab/public/service.env
+ExecStart=/opt/lab/repo/.venv/bin/python -m http.server 8090 --bind 127.0.0.1 --directory /opt/lab/public
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

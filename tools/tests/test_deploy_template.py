@@ -20,15 +20,16 @@ TEMPLATE = yaml.safe_load((DEPLOY / "template.yaml").read_text())
 # The exact text each public value must match before it reaches the root start-up
 # script, where it is placed inside double quotes. Loosening one is a decision, not
 # an edit: change it here too.
-PATTERNS = {'ClientPublicKey': '^[A-Za-z0-9+/=]{100,3000}$',
+PATTERNS = {'AdminPublicKey': '^$|^ssh-ed25519 [A-Za-z0-9+/=]+( [A-Za-z0-9@._-]+)?$',
+ 'ClientPublicKey': '^[A-Za-z0-9+/=]{100,3000}$',
  'Commit': '^[0-9a-f]{40}$',
  'OwnerAddress': '^([0-9]{1,3}\\.){3}[0-9]{1,3}/32$',
  'Repository': '^https://github\\.com/[A-Za-z0-9._/-]+\\.git$',
- 'SshPublicKey': '^ssh-ed25519 [A-Za-z0-9+/=]+( [ -~]*)?$'}
+ 'TunnelPublicKey': '^ssh-ed25519 [A-Za-z0-9+/=]+( [A-Za-z0-9@._-]+)?$'}
 
 # The start-up script, pinned whole. It runs as root and decides what CREATE_COMPLETE
 # means, so any change to it is made on purpose and this value changed with it.
-START_UP_SHA256 = "bead8a2eaf858574d52b4d837bb19bfd0bccf0e59ff76815d3c11a518eb71936"
+START_UP_SHA256 = "2d8df8f000fffea71a248f353ed59b11fe3ecb10fe9a2370cb8ea29a8bca31d2"
 
 LAUNCH_SETTINGS = ['BlockDeviceMappings',
  'CreditSpecification',
@@ -91,8 +92,19 @@ def problems(template):
         found.append("the host is not in exactly the one security group")
     if data.get("InstanceInitiatedShutdownBehavior") != "stop":
         found.append("a shutdown from inside would not simply stop the host")
-    if data.get("KeyName") != {"Ref": "KeyPair"}:
-        found.append("the host does not use the stack's own key pair")
+    # An administrator's key exists only when one is given. With none, there is no key
+    # pair and the host is launched without one, so ec2-user accepts no key.
+    given = {"Fn::Not": [{"Fn::Equals": [{"Ref": "AdminPublicKey"}, ""]}]}
+    if template.get("Conditions") != {"HasAdminKey": given}:
+        found.append("the condition for an administrator's key is not 'one was given'")
+    if resources["KeyPair"].get("Condition") != "HasAdminKey":
+        found.append("a key pair is made even when no administrator's key is given")
+    if by_type["AWS::EC2::KeyPair"][0].get("PublicKeyMaterial") != {"Ref": "AdminPublicKey"}:
+        found.append("the key pair is not made from the administrator's public key")
+    if data.get("KeyName") != {"Fn::If": ["HasAdminKey", {"Ref": "KeyPair"}, {"Ref": "AWS::NoValue"}]}:
+        found.append("the host is given a key pair other than the optional administrator's")
+    if parameters.get("AdminPublicKey", {}).get("Default") != "" or "Default" in parameters.get("TunnelPublicKey", {}):
+        found.append("the administrator's key is not optional, or the tunnel key is")
     start = data["UserData"]["Fn::Base64"]["Fn::Sub"]
     if "shutdown -h +180" not in start.split("finish()")[0]:
         found.append("the power-off is not scheduled before anything else")
@@ -105,12 +117,10 @@ def problems(template):
         found.append("the host is not made from the launch template alone, or does not wait for its signal")
 
     # Only public material and plain settings may be parameters.
-    expected = {"OwnerAddress", "SshPublicKey", "ClientPublicKey", "Commit", "Repository", "ModelArns",
-                "InstanceType", "ImageId"}
+    expected = {"OwnerAddress", "TunnelPublicKey", "AdminPublicKey", "ClientPublicKey", "Commit", "Repository",
+                "ModelArns", "InstanceType", "ImageId"}
     if set(parameters) != expected or any(parameter.get("NoEcho") for parameter in parameters.values()):
         found.append("a parameter was added, removed or hidden")
-    if not parameters["SshPublicKey"]["AllowedPattern"].startswith("^ssh-ed25519 "):
-        found.append("the SSH parameter would accept something other than a public key")
     for name, pattern in PATTERNS.items():
         if parameters.get(name, {}).get("AllowedPattern") != pattern:
             found.append(f"{name} is not held to its pattern before it reaches the start-up script")
@@ -123,8 +133,32 @@ def problems(template):
     if sorted(data) != LAUNCH_SETTINGS:
         found.append("a launch setting was added or removed")
     for name, resource in resources.items():
-        if set(resource) - {"Type", "Properties"} - ({"CreationPolicy"} if name == "Instance" else set()):
+        allowed = {"Instance": {"CreationPolicy"}, "KeyPair": {"Condition"}}.get(name, set())
+        if set(resource) - {"Type", "Properties"} - allowed:
             found.append(f"{name} carries a policy or attribute beyond its properties")
+    # The pieces that tie the pinned parts together. Without these, the host could be
+    # launched from other settings, another image, another role or another repository.
+    if set(template) != {"AWSTemplateFormatVersion", "Description", "Parameters", "Conditions", "Resources", "Outputs"}:
+        found.append("the template has a section it should not, such as a transform")
+    if instance.get("LaunchTemplate") != {"LaunchTemplateId": {"Ref": "LaunchTemplate"},
+                                          "Version": {"Fn::GetAtt": ["LaunchTemplate", "LatestVersionNumber"]}}:
+        found.append("the host is not launched from this template's own launch settings, at their latest version")
+    if data.get("IamInstanceProfile") != {"Arn": {"Fn::GetAtt": ["InstanceProfile", "Arn"]}}:
+        found.append("the host is given a role other than this template's own")
+    if data.get("ImageId") != {"Ref": "ImageId"} or data.get("InstanceType") != {"Ref": "InstanceType"}:
+        found.append("the image or the size is not the one named at creation")
+    if parameters.get("Repository", {}).get("Default") != (
+            "https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway.git"):
+        found.append("the host would clone a different repository by default")
+    types = {name: parameter.get("Type") for name, parameter in parameters.items()}
+    if types != {"OwnerAddress": "String", "TunnelPublicKey": "String", "AdminPublicKey": "String",
+                 "ClientPublicKey": "String", "Commit": "String", "Repository": "String",
+                 "ModelArns": "CommaDelimitedList", "InstanceType": "String", "ImageId": "AWS::EC2::Image::Id"}:
+        found.append("a parameter changed its type")
+    if {"Default"} & set(parameters.get("ImageId", {})) or {"Default"} & set(parameters.get("Commit", {})):
+        found.append("the image or the commit has a default and need not be named")
+    if by_type["AWS::EC2::KeyPair"][0].get("KeyName") != {"Fn::Sub": "${AWS::StackName}-admin"}:
+        found.append("the administrator's key pair is not named after the stack")
     if set(template.get("Outputs", {})) != {"PublicAddress", "InstanceId"}:
         found.append("the outputs are not exactly the address and the instance")
 
@@ -186,7 +220,31 @@ WEB = {"IpProtocol": "tcp", "FromPort": 8081, "ToPort": 8081, "CidrIp": {"Ref": 
     change(["Parameters", "ClientPublicKey", "AllowedPattern"], ".*"),
     change(["Parameters", "Commit", "AllowedPattern"], ".*"),
     change(["Parameters", "Repository", "AllowedPattern"], ".*"),
-    change(["Parameters", "SshPublicKey", "AllowedPattern"], "^ssh-ed25519 .*"),
+    change(["Parameters", "TunnelPublicKey", "AllowedPattern"], "^ssh-ed25519 .*"),
+    # The tunnel key is placed in the root start-up script, so its comment may not hold a quote.
+    change(["Parameters", "TunnelPublicKey", "AllowedPattern"], "^ssh-ed25519 [A-Za-z0-9+/=]+( [ -~]*)?$"),
+    change(["Parameters", "AdminPublicKey", "AllowedPattern"], "^.*$"),
+    change(["Parameters", "AdminPublicKey", "Default"], DELETE),
+    change(["Parameters", "AdminPublicKey", "Default"], "ssh-ed25519 AAAA"),
+    change(["Parameters", "TunnelPublicKey", "Default"], "ssh-ed25519 AAAA"),
+    change(["Resources", "KeyPair", "Condition"], DELETE),
+    change(["Resources", "KeyPair", "Properties", "PublicKeyMaterial"], {"Ref": "TunnelPublicKey"}),
+    change([*DATA, "KeyName"], {"Ref": "KeyPair"}),
+    change([*DATA, "KeyName"], "some-existing-key"),
+    change(["Conditions", "HasAdminKey"], {"Fn::Equals": [{"Ref": "AdminPublicKey"}, ""]}),
+    change(["Resources", "SecurityGroup", "Condition"], "HasAdminKey"),
+    # Found by the verifier in tunnel-only-ssh-key: each of these once passed.
+    change(["Resources", "Instance", "Properties", "LaunchTemplate"], {"LaunchTemplateName": "someone-elses", "Version": "1"}),
+    change(["Resources", "Instance", "Properties", "LaunchTemplate", "Version"], "1"),
+    change(["Parameters", "Repository", "Default"], "https://github.com/someone/else.git"),
+    change([*DATA, "IamInstanceProfile"], {"Name": "admin-profile"}),
+    change([*DATA, "ImageId"], "ami-0123456789abcdef0"),
+    change(["Parameters", "ImageId", "Default"], "ami-0123456789abcdef0"),
+    change(["Parameters", "AdminPublicKey", "Type"], "CommaDelimitedList"),
+    change(["Transform"], "SomeMacro"),
+    change(["Resources", "KeyPair", "Properties", "KeyName"], "a-fixed-name"),
+    change([*DATA, "UserData", "Fn::Base64", "Fn::Sub"],
+           lambda script: script.replace('TUNNEL_PUBLIC_KEY="${TunnelPublicKey}" ', "")),
     change(["Parameters", "OwnerAddress", "AllowedPattern"], r"^0\.0\.0\.0/0|.*/32$"),
     change(["Parameters", "ModelArns", "Default"], "*"),
     change(["Parameters", "InstanceType", "AllowedValues"], ["t3.medium", "p5.48xlarge"]),
