@@ -70,13 +70,22 @@ profile and the model behind it:
 model_arns="arn:aws:bedrock:us-east-1:$(aws sts get-caller-identity --query Account --output text):inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0,arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
 ```
 
+Find the current Amazon Linux 2023 image:
+
+```sh
+image_id="$(aws ec2 describe-images --owners amazon \
+  --filters 'Name=name,Values=al2023-ami-2023.*-kernel-6.1-x86_64' 'Name=state,Values=available' \
+  --query 'sort_by(Images, &CreationDate)[-1].ImageId' --output text)"
+echo "Image: $image_id"
+```
+
 Write the parameters. All of them are public: your address, two public keys, the
-commit and the model.
+commit, the model and the image.
 
 ```sh
 cd "$repo"
 uv run python - "$aws_work" "$(curl --silent --fail https://checkip.amazonaws.com)" \
-  "$(git rev-parse HEAD)" "$model_arns" <<'PY'
+  "$(git rev-parse HEAD)" "$model_arns" "$image_id" <<'PY'
 import base64
 import json
 import sys
@@ -89,6 +98,7 @@ values = {
     "ClientPublicKey": base64.b64encode((work / "as-public" / "exchange-client-jwks.json").read_bytes()).decode(),
     "Commit": commit,
     "ModelArns": models,
+    "ImageId": sys.argv[5],
 }
 (work / "parameters.json").write_text(json.dumps(
     [{"ParameterKey": key, "ParameterValue": value} for key, value in values.items()]))

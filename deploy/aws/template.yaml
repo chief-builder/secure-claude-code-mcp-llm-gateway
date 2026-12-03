@@ -36,9 +36,8 @@ Parameters:
     Default: t3.medium
     AllowedValues: [t3.medium, t3.large]
   ImageId:
-    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
-    Description: The current Amazon Linux 2023 image, looked up by AWS at creation
-    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+    Type: AWS::EC2::Image::Id
+    Description: The current Amazon Linux 2023 image for x86_64, looked up by the README's command
 
 Resources:
   # The only way in: SSH from one address. Every service listens on loopback.
