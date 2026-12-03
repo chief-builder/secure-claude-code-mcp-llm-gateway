@@ -1,0 +1,313 @@
+# The lab's servers on one AWS host
+
+This folder puts the whole server side of the lab on one short-lived AWS host:
+Keycloak, the authorization server, the LLM gateway, the MCP gateway, the mock model
+and the mock tool server. The Mac then runs only Claude Code, the broker and the
+signer, and reaches the services through SSH tunnels.
+
+No component code changes. Every service listens on the host's own `127.0.0.1`,
+and the tunnels make the same addresses and ports work on the Mac.
+[What moves to AWS and what stays](../../docs/concepts/servers-on-aws.md) explains
+the idea with a diagram.
+
+> **This costs money and creates real AWS resources.** Expect about 5 cents an
+> hour while the host runs. The host turns itself off after 3 hours, but only
+> [deleting the stack](#6-delete-everything) removes it. Do that step every time.
+
+| File | What it is |
+|---|---|
+| [`template.yaml`](template.yaml) | The CloudFormation template: the host, its firewall rule, its AWS role and a key pair |
+| [`host-setup.sh`](host-setup.sh) | What the host runs once at first start to create its keys and start the services |
+
+## Before you start
+
+You need what the [quickstart](../../docs/quickstart.md) needs on the Mac, except
+Docker, plus:
+
+- The AWS CLI, signed in to an account you may create EC2 hosts and IAM roles in,
+  with a default Region set. The default network (VPC) of that Region must exist.
+- The commit you want to run pushed to the public repository. The host clones it.
+- Ports 8080 to 8083 free on the Mac. Stop the local lab if it is running.
+- The quickstart's first step done once: `uv sync` in the repository root.
+
+Run every block from the repository root unless it says otherwise.
+
+## 1. Make the session's keys on the Mac
+
+Two key pairs are made here, and only their public halves ever leave the Mac: an
+SSH key for this session, and the broker's client key.
+
+```sh
+(
+  set -eu
+  repo="$PWD"
+  lab_home="${LAB_HOME:-$HOME/secure-claude-lab}"
+  mkdir -p -m 700 "$lab_home"
+  aws_work="$(mktemp -d "$lab_home/aws.XXXXXX")"
+  ssh-keygen -q -t ed25519 -N '' -C secure-claude-lab-session -f "$aws_work/session"
+  mkdir "$aws_work/as-public" "$aws_work/ca"
+  cd components/oauth-as
+  uv run python lab_exchange.py init-client "$aws_work/exchanger" "$aws_work/as-public"
+  printf 'export repo=%q\nexport aws_work=%q\n' "$repo" "$aws_work" > "$lab_home/aws.env"
+  echo "Session keys created. Paths saved in $lab_home/aws.env"
+)
+```
+
+In this terminal, and in every new one you open for the steps below, load the paths:
+
+```sh
+. "${LAB_HOME:-$HOME/secure-claude-lab}/aws.env"
+```
+
+## 2. Create the host
+
+Name the Bedrock model the host's role may call. The mock model answers in this
+procedure, so nothing is called; the role is ready for the Bedrock backend. Use the
+ARNs of a model your account can use, separated by commas, for example an inference
+profile and the model behind it:
+
+```sh
+model_arns="arn:aws:bedrock:us-east-1:$(aws sts get-caller-identity --query Account --output text):inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0,arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+```
+
+Write the parameters. All of them are public: your address, two public keys, the
+commit and the model.
+
+```sh
+cd "$repo"
+uv run python - "$aws_work" "$(curl --silent --fail https://checkip.amazonaws.com)" \
+  "$(git rev-parse HEAD)" "$model_arns" <<'PY'
+import base64
+import json
+import sys
+from pathlib import Path
+
+work, address, commit, models = Path(sys.argv[1]), sys.argv[2].strip(), sys.argv[3], sys.argv[4]
+values = {
+    "OwnerAddress": f"{address}/32",
+    "SshPublicKey": (work / "session.pub").read_text().strip(),
+    "ClientPublicKey": base64.b64encode((work / "as-public" / "exchange-client-jwks.json").read_bytes()).decode(),
+    "Commit": commit,
+    "ModelArns": models,
+}
+(work / "parameters.json").write_text(json.dumps(
+    [{"ParameterKey": key, "ParameterValue": value} for key, value in values.items()]))
+print("Allowed address:", values["OwnerAddress"], "- commit:", commit)
+PY
+```
+
+Create the stack and wait. It takes about ten minutes, most of it the host setting
+itself up. The stack is complete only when all six services have passed their
+health checks on the host.
+
+```sh
+aws cloudformation create-stack --stack-name secure-claude-lab \
+  --template-body file://deploy/aws/template.yaml \
+  --parameters "file://$aws_work/parameters.json" \
+  --capabilities CAPABILITY_IAM \
+  --tags Key=project,Value=secure-claude-lab
+aws cloudformation wait stack-create-complete --stack-name secure-claude-lab \
+  && echo "Stack created"
+```
+
+If the wait fails, the stack removes what it made. See
+[If creation fails](#if-creation-fails).
+
+## 3. Check the host's identity, then fetch its public certificates
+
+Read the host's address, and the SSH fingerprint AWS recorded from the host's own
+console as it started:
+
+```sh
+host="$(aws cloudformation describe-stacks --stack-name secure-claude-lab \
+  --query "Stacks[0].Outputs[?OutputKey=='PublicAddress'].OutputValue" --output text)"
+instance="$(aws cloudformation describe-stacks --stack-name secure-claude-lab \
+  --query "Stacks[0].Outputs[?OutputKey=='InstanceId'].OutputValue" --output text)"
+aws ec2 get-console-output --instance-id "$instance" --latest --output text \
+  | grep ED25519 | head -n 3
+printf 'export host=%q\n' "$host" >> "${LAB_HOME:-$HOME/secure-claude-lab}/aws.env"
+```
+
+Now ask the host itself, over the network, and print what it answers:
+
+```sh
+ssh-keyscan -t ed25519 "$host" 2>/dev/null > "$aws_work/known_hosts"
+ssh-keygen -l -f "$aws_work/known_hosts"
+```
+
+The `SHA256:` value must be the same in both outputs. If it is not, stop: something
+other than your host answered. If the first command printed nothing, the console
+output is not ready; wait a minute and run it again.
+
+Fetch the four public certificate-authority files. Nothing else is copied from the
+host, and nothing private is on offer in that folder.
+
+```sh
+scp -q -i "$aws_work/session" -o IdentitiesOnly=yes \
+  -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
+  "ec2-user@$host:/opt/lab/public/*-ca.pem" "$aws_work/ca/"
+ls "$aws_work/ca"
+```
+
+## 4. Open the tunnels
+
+In its own terminal, after loading the paths. It prints nothing and stays in the
+foreground; stop it with Ctrl-C when you are done.
+
+```sh
+ssh -N -i "$aws_work/session" -o IdentitiesOnly=yes \
+  -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
+  -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 \
+  -L 127.0.0.1:8080:127.0.0.1:8080 -L 127.0.0.1:8081:127.0.0.1:8081 \
+  -L 127.0.0.1:8082:127.0.0.1:8082 -L 127.0.0.1:8083:127.0.0.1:8083 \
+  "ec2-user@$host"
+```
+
+In another terminal, the same health checks as the local lab, now answered from
+AWS:
+
+```sh
+. "${LAB_HOME:-$HOME/secure-claude-lab}/aws.env"
+curl --fail --silent --output /dev/null --cacert "$aws_work/ca/keycloak-ca.pem" \
+  https://127.0.0.1:8080/realms/claude-security-lab/.well-known/openid-configuration \
+  && echo "Keycloak is ready"
+curl --fail --silent --cacert "$aws_work/ca/as-ca.pem" \
+  https://127.0.0.1:8081/.well-known/oauth-authorization-server && echo
+curl --fail --silent --cacert "$aws_work/ca/gateway-ca.pem" https://127.0.0.1:8082/health && echo
+curl --fail --silent --cacert "$aws_work/ca/mcp-ca.pem" https://127.0.0.1:8083/health && echo
+```
+
+## 5. Run Claude Code through the broker
+
+The broker command is the one from the
+[MCP gateway's README](../../components/gateway/README-mcp.md), pointed at this
+session's files. Sign in as `synthetic-employee` with password
+`synthetic-local-only` when the browser opens.
+
+```sh
+cd "$repo/components/broker"
+uv run python broker.py "$aws_work/exchanger" \
+  --keycloak-ca "$aws_work/ca/keycloak-ca.pem" \
+  --as-ca "$aws_work/ca/as-ca.pem" \
+  --gateway-ca "$aws_work/ca/gateway-ca.pem" \
+  --mcp-gateway-ca "$aws_work/ca/mcp-ca.pem"
+```
+
+After the broker's log lines, it ends with:
+
+```text
+MCP tools: mcp__lab__lab_echo
+MOCK_TOOL_OK — lab_echo returned: {"result":"MOCK_TOOL_CALL"}
+```
+
+Claude Code on the Mac listed and called a tool whose gateway, tool server, token
+issuer and sign-in page are all on AWS. Add `--secure-signer` as the
+[signer's README](../../components/broker/native/README.md) describes to sign every
+proof in the Secure Enclave.
+
+### Look at the host
+
+Each service runs as its own user and listens only on the host's loopback:
+
+```sh
+ssh -i "$aws_work/session" -o IdentitiesOnly=yes \
+  -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
+  "ec2-user@$host" 'sudo ss -ltnp | grep -E ":(22|80[0-9][0-9]|87[0-9][0-9]) "; ps -eo user:14,args | grep "[.]venv/bin/python" | cut -c1-70'
+```
+
+A service's log, here the MCP gateway's:
+
+```sh
+ssh -i "$aws_work/session" -o IdentitiesOnly=yes \
+  -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
+  "ec2-user@$host" 'sudo journalctl -u lab-mcp --no-pager | tail -n 20'
+```
+
+The units are `lab-as`, `lab-gateway`, `lab-mcp`, `lab-model` and `lab-tools`.
+
+## 6. Delete everything
+
+Stop the tunnel with Ctrl-C, then:
+
+```sh
+aws cloudformation delete-stack --stack-name secure-claude-lab
+aws cloudformation wait stack-delete-complete --stack-name secure-claude-lab \
+  && echo "Stack deleted"
+```
+
+Check that nothing is left. Each command must print nothing:
+
+```sh
+aws ec2 describe-instances --filters Name=tag:project,Values=secure-claude-lab \
+  Name=instance-state-name,Values=pending,running,stopping,stopped \
+  --query 'Reservations[].Instances[].InstanceId' --output text
+aws ec2 describe-volumes --filters Name=tag:project,Values=secure-claude-lab \
+  --query 'Volumes[].VolumeId' --output text
+aws ec2 describe-security-groups --filters Name=tag:project,Values=secure-claude-lab \
+  --query 'SecurityGroups[].GroupId' --output text
+aws ec2 describe-key-pairs --filters Name=tag:project,Values=secure-claude-lab \
+  --query 'KeyPairs[].KeyName' --output text
+aws iam list-roles --query "Roles[?starts_with(RoleName, 'secure-claude-lab-')].RoleName" --output text
+```
+
+Then remove the session's files from the Mac:
+
+```sh
+rm -rf "$aws_work" "${LAB_HOME:-$HOME/secure-claude-lab}/aws.env"
+```
+
+## If creation fails
+
+The stack's events say which step failed:
+
+```sh
+aws cloudformation describe-stack-events --stack-name secure-claude-lab \
+  --query "StackEvents[?contains(ResourceStatus, 'FAILED')].[LogicalResourceId, ResourceStatusReason]" \
+  --output text
+```
+
+A failure of `Instance` that mentions a signal means the host started but its
+set-up did not finish. To read why, create the stack again with `--disable-rollback`
+added to the `create-stack` command, do step 3, and read the host's set-up log:
+
+```sh
+ssh -i "$aws_work/session" -o IdentitiesOnly=yes \
+  -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
+  "ec2-user@$host" 'sudo tail -n 40 /var/log/cloud-init-output.log'
+```
+
+A stack kept this way does not remove itself. Delete it with step 6 before trying
+again.
+
+If SSH stops answering part way through a session, your public address has probably
+changed. Write the parameters again with the block in step 2, then:
+
+```sh
+aws cloudformation update-stack --stack-name secure-claude-lab \
+  --use-previous-template --parameters "file://$aws_work/parameters.json" \
+  --capabilities CAPABILITY_IAM
+```
+
+## What this does and does not protect
+
+- **One way in.** The host accepts SSH from one address and nothing else. No
+  service has a public port. There is no password sign-in; the key is made for the
+  session and deleted with the stack.
+- **Private keys stay where they are made.** The token signing key and every
+  server key are created on the host, each by the user that reads it, and never
+  leave. The broker's client key and the DPoP key are created on the Mac and never
+  leave. Only public halves and public certificates cross.
+- **One user per service.** A service cannot read another's keys. Only the LLM
+  gateway's user can ask AWS for the host's role; the others are refused by a
+  firewall rule on the host.
+- **Not protected: the host itself.** The token signing key, the sign-in service
+  and the AWS role share one machine, so whoever becomes root on it has all three.
+  Locally the signing key and the AWS role were on different machines. This is
+  accepted for a host that lives for hours
+  ([decision 0001](../../workflow/decisions/0001-one-aws-host-reached-by-tunnels-first.md)),
+  and the signing key stays a file
+  ([decision 0002](../../workflow/decisions/0002-token-signing-key-stays-a-file.md)).
+- **Not protected: the administrator account.** `ec2-user` can become root, and it
+  owns Keycloak's certificate key because Keycloak's container runs under that
+  account's number.
+- **Synthetic identities only**, as everywhere in this lab.

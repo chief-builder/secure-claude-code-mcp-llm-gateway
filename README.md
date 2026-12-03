@@ -143,7 +143,11 @@ macOS, Docker, Python 3.12 or newer, [uv](https://docs.astral.sh/uv/) and the Cl
 Code CLI.
 
 Each component's README, linked in the table above, covers running and testing that
-part on its own. Keys, certificates and replay databases are created under
+part on its own. To run the server side on one short-lived AWS host, with only
+Claude Code, the broker and the signer on the Mac, follow
+[`deploy/aws`](deploy/aws/README.md); it costs a few cents an hour.
+
+Keys, certificates and replay databases are created under
 `~/secure-claude-lab` (override with `LAB_HOME`), never inside the repository.
 
 ## Documentation
@@ -223,6 +227,11 @@ and a secret scan.
   backend is text-only. The MCP gateway offers tools only,
   from one mock tool server. An ordinary MCP client cannot use the gateway directly, having no
   DPoP key.
+- **On AWS, one host holds everything.** With [`deploy/aws`](deploy/aws/README.md)
+  the token signing key, the sign-in service and the AWS role share one host, where
+  locally the signing key and the role were on different machines. Each service
+  runs as its own user there, and the host lives for hours. The signing key is a
+  file on the host's encrypted disk, not a key in AWS KMS.
 - **No mutual TLS.** The live Bedrock run reached the gateway through SSH
   forwarding with server-verified HTTPS inside it.
 - **Addresses and ports are fixed** to loopback: 8080 (Keycloak), 8081
