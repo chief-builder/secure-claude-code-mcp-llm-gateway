@@ -11,7 +11,8 @@ and the tunnels make the same addresses and ports work on the Mac.
 the idea with a diagram.
 
 > **This costs money and creates real AWS resources.** Expect about 5 cents an
-> hour while the host runs. The host turns itself off after 3 hours, but only
+> hour while the host runs. The host turns itself off after 3 hours, but a host
+> that is off still costs a few cents a day for its disk. Only
 > [deleting the stack](#6-delete-everything) removes it. Do that step every time.
 
 | File | What it is |
@@ -37,9 +38,12 @@ Run every block from the repository root unless it says otherwise.
 
 ### A user made for the lab
 
-An administrator can run every step here, but a user that can do only what this
-page needs is cleaner, and is removed afterwards. In the AWS console, signed in as
-an administrator:
+An administrator can run every step here, but a user made for the lab is cleaner
+and is removed afterwards. Treat its access key as you would an administrator's
+all the same: to create the host's role it must be allowed to create roles, and
+someone holding the key could use that to give themselves more. Its EC2
+permissions are also not limited to the lab's own host. Keep the key only while
+you need it. In the AWS console, signed in as an administrator:
 
 1. IAM → Users → Create user. Name it `secure-claude-lab-operator`. Do not give it
    console access.
@@ -332,12 +336,19 @@ A stack kept this way does not remove itself. Delete it with step 6 before tryin
 again.
 
 If SSH stops answering part way through a session, your public address has probably
-changed. Write the parameters again with the block in step 2, then:
+changed. The simple fix is to delete the stack and create it again. To keep the
+host, change only the allowed address and leave every other value as it is. This
+command has not been tried on a live stack:
 
 ```sh
 aws cloudformation update-stack --stack-name secure-claude-lab \
-  --use-previous-template --parameters "file://$aws_work/parameters.json" \
-  --capabilities CAPABILITY_IAM
+  --use-previous-template --capabilities CAPABILITY_IAM --parameters \
+  "ParameterKey=OwnerAddress,ParameterValue=$(curl --silent --fail https://checkip.amazonaws.com)/32" \
+  ParameterKey=SshPublicKey,UsePreviousValue=true \
+  ParameterKey=ClientPublicKey,UsePreviousValue=true \
+  ParameterKey=Commit,UsePreviousValue=true \
+  ParameterKey=ModelArns,UsePreviousValue=true \
+  ParameterKey=ImageId,UsePreviousValue=true
 ```
 
 ## What this does and does not protect
@@ -350,8 +361,17 @@ aws cloudformation update-stack --stack-name secure-claude-lab \
   leave. The broker's client key and the DPoP key are created on the Mac and never
   leave. Only public halves and public certificates cross.
 - **One user per service.** A service cannot read another's keys. Only the LLM
-  gateway's user can ask AWS for the host's role; the others are refused by a
-  firewall rule on the host.
+  gateway's user, and root, can ask AWS for the host's role; the others are refused
+  by a firewall rule on the host. The rule is put back at every start of the host.
+- **Not protected: the Mac during a session.** The session's SSH key is on the Mac
+  and signs in as the host's administrator. So while a session is open, whoever
+  controls the Mac controls the host, its signing key included. In a company the
+  laptop's user would not be the servers' administrator; in this lab they are the
+  same person.
+- **Not supported: a host that was restarted.** After a restart the firewall rule
+  and the 3-hour power-off come back, but Keycloak does not start again and the
+  restart has not been tried on a live host. Delete the stack and create a new
+  one.
 - **Not protected: the host itself.** The token signing key, the sign-in service
   and the AWS role share one machine, so whoever becomes root on it has all three.
   Locally the signing key and the AWS role were on different machines. This is

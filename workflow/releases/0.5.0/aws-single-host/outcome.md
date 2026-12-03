@@ -40,6 +40,15 @@ Under `deploy/aws/`, with no change to any file under `components/`:
   the permissions it needs are now a file.
 - **The host waits five minutes per service, not three,** and prints diagnostics
   when a service does not come up.
+- **A boot-time unit was added after the live run,** on the verifier's finding: it
+  puts the credentials rule back and schedules the power-off at every start. The
+  same rule script now runs at set-up, where the live run had the same three rules
+  written inline. It was rehearsed in a container, including a simulated restart.
+  It has not run on AWS.
+- **Two free resources are not tagged in the template:** the launch template and
+  the instance profile. The spec asked for every resource. Filed in the backlog.
+- **The spending criterion is not met as written.** The record gives an estimate,
+  not what AWS shows; the owner can read the figure in the billing console.
 
 ## Decided on the owner's behalf
 
@@ -54,7 +63,7 @@ Under `deploy/aws/`, with no change to any file under `components/`:
 
 ## What was run
 
-Offline, on the final code, on this Mac: `tools` 51 passed (22 of them deliberately
+Offline, on the final code, on this Mac: `tools` 65 passed (36 of them deliberately
 broken templates, each refused); `gateway` 196, `oauth-as` 98, `mock-mcp` 28 and
 `mock-llm` 27 passed; `broker` 127 passed and 15 skipped (the hardware tests);
 `oauth-lab` 34 passed and 11 skipped (need Keycloak); lint, `shellcheck` on the
@@ -171,8 +180,12 @@ few minutes and one for about three quarters of an hour, at about 5 cents an hou
 
 ## Checks shown to be tested
 
-`tools/tests/test_deploy_template.py` holds 22 deliberately broken copies of the
-template, and the test passes only if every one is refused. They cover: a second
+`tools/tests/test_deploy_template.py` holds 36 deliberately broken copies of the
+template, and the test passes only if every one is refused. Twenty-two were written
+with the template; the verifier found fourteen more that passed, and the test was
+tightened until all were refused. It now pins the exact pattern each parameter must
+match and the whole start-up script, so a change to either is a deliberate change
+to the test as well. The first twenty-two cover: a second
 inbound rule, a wider address or port range, a pattern that would accept a range
 of addresses, a wider role action or resource, an added managed policy, a role
 anyone could take, an unencrypted or kept disk, the old credentials method or a
@@ -184,3 +197,37 @@ description EC2 refuses.
 The host script's rules are not held by a test. They were checked by the
 rehearsal and on the live host, and would have to be checked that way again after
 a change.
+
+## Verification
+
+An independent verifier agent, with no AWS access, read the template, the script,
+the procedure and this record, ran every suite, checked the pinned checksums
+against the publishers' files, and rehearsed the host script in a container. The
+template's rules, the units' commands against the READMEs, every service's bind
+address and the record's numbers held. It found the following.
+
+1. *The credentials rule would not survive a restart of the host.* The firewall
+   rules were added by hand and never saved, while the services came back at boot.
+   After a restart every service user could have fetched the role's credentials,
+   and the 3-hour power-off would also have been gone. Fixed with a boot-time unit,
+   rehearsed in a container; not yet run on AWS. Keycloak still does not come back
+   after a restart; the README now says a restarted host is not supported.
+2. *The lab's AWS user can make itself more powerful,* and its EC2 permissions
+   cover the whole account. The README called it a user that can do only what the
+   page needs. The wording is corrected and the owner told; a permissions boundary
+   is filed in the backlog. The policy itself was left as the live run proved it.
+3. *The concept page claimed more than is true.* It said someone with full control
+   of the Mac cannot mint tokens. But the Mac holds, for the session, the SSH key
+   of an account that can become root on the host. The page, the procedure and the
+   root README now say so. A tunnel-only key is filed in the backlog.
+4. *The address-change command could have replaced the host.* It rewrote every
+   parameter, the commit and image included. It now changes the address alone, and
+   says it has not been tried.
+5. *Fourteen ways to weaken the template that the test did not catch,* among them
+   a parameter pattern loosened to anything, tracing turned on in the start-up
+   script, and a success signal sent regardless of the result. All are now
+   refused.
+6. *Smaller gaps:* the README did not say a stopped host still costs; two
+   resources are untagged; the spending criterion is answered with an estimate;
+   the table of secrets left out the two shared ones and root. The first and last
+   are corrected, the others recorded above.

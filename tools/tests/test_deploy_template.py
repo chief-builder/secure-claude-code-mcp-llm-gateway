@@ -6,6 +6,7 @@ encrypted disk, and no secret among the parameters.
 """
 
 import copy
+import hashlib
 import re
 from pathlib import Path
 
@@ -14,6 +15,32 @@ import yaml
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy" / "aws"
 TEMPLATE = yaml.safe_load((DEPLOY / "template.yaml").read_text())
+
+
+# The exact text each public value must match before it reaches the root start-up
+# script, where it is placed inside double quotes. Loosening one is a decision, not
+# an edit: change it here too.
+PATTERNS = {'ClientPublicKey': '^[A-Za-z0-9+/=]{100,3000}$',
+ 'Commit': '^[0-9a-f]{40}$',
+ 'OwnerAddress': '^([0-9]{1,3}\\.){3}[0-9]{1,3}/32$',
+ 'Repository': '^https://github\\.com/[A-Za-z0-9._/-]+\\.git$',
+ 'SshPublicKey': '^ssh-ed25519 [A-Za-z0-9+/=]+( [ -~]*)?$'}
+
+# The start-up script, pinned whole. It runs as root and decides what CREATE_COMPLETE
+# means, so any change to it is made on purpose and this value changed with it.
+START_UP_SHA256 = "bead8a2eaf858574d52b4d837bb19bfd0bccf0e59ff76815d3c11a518eb71936"
+
+LAUNCH_SETTINGS = ['BlockDeviceMappings',
+ 'CreditSpecification',
+ 'IamInstanceProfile',
+ 'ImageId',
+ 'InstanceInitiatedShutdownBehavior',
+ 'InstanceType',
+ 'KeyName',
+ 'MetadataOptions',
+ 'SecurityGroupIds',
+ 'TagSpecifications',
+ 'UserData']
 
 
 def problems(template):
@@ -84,9 +111,22 @@ def problems(template):
         found.append("a parameter was added, removed or hidden")
     if not parameters["SshPublicKey"]["AllowedPattern"].startswith("^ssh-ed25519 "):
         found.append("the SSH parameter would accept something other than a public key")
-    for name in ("SshPublicKey", "ClientPublicKey", "Commit", "Repository", "OwnerAddress"):
-        if "AllowedPattern" not in parameters[name]:
-            found.append(f"{name} is not checked before it reaches the start-up script")
+    for name, pattern in PATTERNS.items():
+        if parameters.get(name, {}).get("AllowedPattern") != pattern:
+            found.append(f"{name} is not held to its pattern before it reaches the start-up script")
+    if "Default" in parameters.get("ModelArns", {}) or parameters.get("ModelArns", {}).get("Type") != "CommaDelimitedList":
+        found.append("the model the role may call is not something the operator must name")
+    if parameters.get("InstanceType", {}).get("AllowedValues") != ["t3.medium", "t3.large"]:
+        found.append("a larger or different kind of host is allowed")
+    if hashlib.sha256(start.encode()).hexdigest() != START_UP_SHA256:
+        found.append("the start-up script changed")
+    if sorted(data) != LAUNCH_SETTINGS:
+        found.append("a launch setting was added or removed")
+    for name, resource in resources.items():
+        if set(resource) - {"Type", "Properties"} - ({"CreationPolicy"} if name == "Instance" else set()):
+            found.append(f"{name} carries a policy or attribute beyond its properties")
+    if set(template.get("Outputs", {})) != {"PublicAddress", "InstanceId"}:
+        found.append("the outputs are not exactly the address and the instance")
 
     tagged = [group, role, by_type["AWS::EC2::KeyPair"][0]] + data.get("TagSpecifications", [])
     if len(tagged) != 5 or not all({"Key": "project", "Value": "secure-claude-lab"} in item.get("Tags", []) for item in tagged):
@@ -142,6 +182,21 @@ WEB = {"IpProtocol": "tcp", "FromPort": 8081, "ToPort": 8081, "CidrIp": {"Ref": 
     change(["Resources", "Bucket"], {"Type": "AWS::S3::Bucket"}),
     change([*GROUP, "Tags"], []),
     change([*GROUP, "GroupDescription"], "SSH from the owner's address"),
+    # Found by the verifier: each of these once passed.
+    change(["Parameters", "ClientPublicKey", "AllowedPattern"], ".*"),
+    change(["Parameters", "Commit", "AllowedPattern"], ".*"),
+    change(["Parameters", "Repository", "AllowedPattern"], ".*"),
+    change(["Parameters", "SshPublicKey", "AllowedPattern"], "^ssh-ed25519 .*"),
+    change(["Parameters", "OwnerAddress", "AllowedPattern"], r"^0\.0\.0\.0/0|.*/32$"),
+    change(["Parameters", "ModelArns", "Default"], "*"),
+    change(["Parameters", "InstanceType", "AllowedValues"], ["t3.medium", "p5.48xlarge"]),
+    change([*DATA, "UserData", "Fn::Base64", "Fn::Sub"], lambda script: script.replace("bash deploy", "bash -x deploy")),
+    change([*DATA, "UserData", "Fn::Base64", "Fn::Sub"], lambda script: script.replace("finish $?", "finish 0")),
+    change([*DATA, "UserData", "Fn::Base64", "Fn::Sub"], lambda script: script.replace("  set -e\n", "")),
+    change([*DATA, "UserData", "Fn::Base64", "Fn::Sub"], lambda script: script + "shutdown -c\n"),
+    change([*DATA, "SecurityGroups"], ["default"]),
+    change(["Resources", "Role", "DeletionPolicy"], "Retain"),
+    change(["Outputs", "Extra"], {"Value": {"Ref": "Role"}}),
 ])
 def test_each_rule_is_really_checked(break_it):
     broken = copy.deepcopy(TEMPLATE)

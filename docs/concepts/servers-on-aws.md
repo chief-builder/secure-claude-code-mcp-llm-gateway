@@ -76,13 +76,20 @@ Nothing private is copied between the machines, in either direction.
 | The broker's client key | The Mac | No. Its public half is given to the host when it is created |
 | The DPoP key | The Mac, or its Secure Enclave | No |
 | The SSH key for the session | The Mac | No. Its public half is given to AWS |
-| The host's AWS role credentials | Handed out by AWS on the host | No, and only to the LLM gateway's user |
+| The two shared secrets between a gateway and its mock | The host, by root, which gives a copy to each of the two users | No |
+| The host's AWS role credentials | Handed out by AWS on the host | No, and only to the LLM gateway's user and root |
 
 ## What got better and what got worse
 
 **Better.** The laptop no longer holds the token signing key, the sign-in service
-or any gateway. Someone with full control of the Mac can use the session that is
-open, as before, but cannot mint tokens or change who may have which tool.
+or any gateway. The programs on it, Claude Code and the broker, can no longer reach
+those keys as files on their own disk.
+
+**Not yet better, in this lab.** The person at the Mac is also the host's
+administrator: the SSH key that carries the tunnels signs in as an account that can
+become root. So while a session is open, full control of the Mac is still control
+of the signing key, one step removed. In a company the two would be different
+people with different keys. A tunnel-only key for the Mac is on the backlog.
 
 **Worse, for now.** On the Mac the signing key and the AWS role were on different
 machines: the role was only ever on an AWS host. Here they share one host, together

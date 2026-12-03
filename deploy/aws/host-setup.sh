@@ -180,14 +180,47 @@ PY
   unset value
 }
 
-# Only the LLM gateway's user, and root, may ask for the role's credentials.
+# Only the LLM gateway's user, and root, may ask for the role's credentials. The
+# rules live in a script of their own, so the same lines run now and at every boot:
+# firewall rules made by hand do not survive a restart.
+write_role_guard() {
+  cat > "$LAB/role-guard.sh" <<'GUARD'
+#!/bin/bash
+# Keep the AWS role's credentials to the LLM gateway's user and root. Safe to run twice.
+set -euo pipefail
+METADATA=169.254.169.254
+rule() { iptables -C "$@" 2>/dev/null || iptables -A "$@"; }
+rule OUTPUT -d "$METADATA" -m owner --uid-owner 0 -j ACCEPT
+rule OUTPUT -d "$METADATA" -m owner --uid-owner lab-gateway -j ACCEPT
+rule OUTPUT -d "$METADATA" -j REJECT
+# Containers are already kept out by the one-hop limit; this says so twice.
+if iptables -L DOCKER-USER > /dev/null 2>&1; then
+  iptables -C DOCKER-USER -d "$METADATA" -j REJECT 2>/dev/null || iptables -I DOCKER-USER -d "$METADATA" -j REJECT
+fi
+GUARD
+  chmod 700 "$LAB/role-guard.sh"
+  cat > /etc/systemd/system/lab-role-guard.service <<UNIT
+[Unit]
+Description=Secure Claude Code lab: keep the AWS role to the gateway, and power off after 3 hours
+After=docker.service
+Before=lab-as.service lab-gateway.service lab-mcp.service lab-model.service lab-tools.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash $LAB/role-guard.sh
+ExecStart=/usr/sbin/shutdown -h +180
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+}
+
 restrict_role() {
   say "limiting who can ask for the AWS role's credentials"
-  iptables -A OUTPUT -d 169.254.169.254 -m owner --uid-owner 0 -j ACCEPT
-  iptables -A OUTPUT -d 169.254.169.254 -m owner --uid-owner lab-gateway -j ACCEPT
-  iptables -A OUTPUT -d 169.254.169.254 -j REJECT
-  # Containers are already kept out by the one-hop limit; this says so twice.
-  iptables -I DOCKER-USER -d 169.254.169.254 -j REJECT
+  bash "$LAB/role-guard.sh"
+  # Not started now: the rules are in place and the power-off is already scheduled.
+  systemctl enable --quiet lab-role-guard
 }
 
 unit() {
@@ -262,6 +295,7 @@ write_units() {
     --tls-cert "$LAB/mcp/tls/server.pem" --tls-key "$LAB/mcp/tls/server.key" \
     --dpop-nonce-key "$LAB/mcp/dpop/nonce.key" --dpop-replay-dir "$LAB/mcp/dpop" \
     --tool-policy "$LAB/mcp/tool-policy.json"
+  write_role_guard
 }
 
 start_services() {
