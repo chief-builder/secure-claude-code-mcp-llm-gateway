@@ -531,5 +531,13 @@ a live run.
   runs under that account's number.
 - **Not protected: your AWS account's own access.** Someone who can act in the AWS
   account can still reach the host by other means, for example by replacing it.
-  The lab's AWS user is such a someone while its key is active.
+  The lab's AWS user is such a someone while its key is active, and its profile is
+  on the Mac: with it, the host could be replaced by one that accepts an
+  administrator's key. The replaced host's own keys are gone with it, not handed
+  over.
+- **Not yet checked on a live host.** Amazon's image ships two services this page
+  does not use: EC2 Instance Connect, which lets someone with the right AWS
+  permission offer the SSH server a key, and the Systems Manager agent. The host's
+  role allows neither, and the lab's AWS user is not given the permission. Whether
+  they are otherwise inert there is on the list for the next live run.
 - **Synthetic identities only**, as everywhere in this lab.

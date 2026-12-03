@@ -93,7 +93,9 @@ default no key at all signs in as the host's administrator. This was not so in t
 first version of the AWS host, where one key did both.
 
 **Still true.** Whoever can act in the AWS account can reach the host by other
-means. And if the owner asks for an administrator's key, to look at the host or to
+means, and the lab's AWS profile is on the Mac while a session is prepared: with
+it the host could be replaced by another, though the first host's keys would be
+gone, not handed over. And if the owner asks for an administrator's key, to look at the host or to
 switch it to Bedrock, whoever holds that key controls the host.
 
 **Worse, for now.** On the Mac the signing key and the AWS role were on different
