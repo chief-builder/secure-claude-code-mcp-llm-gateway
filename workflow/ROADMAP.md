@@ -20,7 +20,7 @@ Target: not set · Theme: harden the AWS host — close what 0.5.0's verificatio
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| host-rehearsal-script | Hosted identity services | backlog | |
+| host-rehearsal-script | Hosted identity services | shipped | [workflow/releases/0.6.0/host-rehearsal-script/](releases/0.6.0/host-rehearsal-script/) |
 | tunnel-only-ssh-key | Hosted identity services | backlog | |
 | operator-permissions-boundary | Hosted identity services | backlog | |
 | stream-stop-sequence-name | Gateway and inference | backlog | |

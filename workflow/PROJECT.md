@@ -27,6 +27,7 @@ line of reason, and the human says yes.
 - Test: `uv sync`, then `for c in mock-llm mock-mcp oauth-lab oauth-as gateway broker; do (cd components/$c && uv run python -m pytest -q); done` and `(cd tools && uv run python -m pytest -q)`
 - Lint: `uv run ruff check` (a small rule set; no formatter, no type checker)
 - Docs check: `uv run python tools/check_docs.py` (links, heading anchors, shell blocks)
+- AWS host rehearsal: `bash deploy/aws/rehearse.sh` (needs Docker; about a minute; run after any change under `deploy/aws` or to a service's command line), and `shellcheck deploy/aws/*.sh`
 - Run locally: follow the component READMEs in the order the root `README.md` lists
 - Version lives in: `pyproject.toml`, field `version`
 

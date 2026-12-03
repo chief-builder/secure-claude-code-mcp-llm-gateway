@@ -21,6 +21,7 @@ the idea with a diagram.
 | [`host-setup.sh`](host-setup.sh) | What the host runs once at first start to create its keys and start the services |
 | [`use-bedrock.sh`](use-bedrock.sh) | Run on the host to switch the LLM gateway from the mock model to Amazon Bedrock |
 | [`operator-policy.json`](operator-policy.json) | The AWS permissions the person running these steps needs |
+| [`rehearse.sh`](rehearse.sh), [`rehearse-checks.sh`](rehearse-checks.sh) | A rehearsal of the host's set-up in a local container, with the rules it must keep |
 
 ## Before you start
 
@@ -411,6 +412,27 @@ aws cloudformation update-stack --stack-name secure-claude-lab \
   ParameterKey=ModelArns,UsePreviousValue=true \
   ParameterKey=ImageId,UsePreviousValue=true
 ```
+
+## Changing the host scripts
+
+The rules the host keeps are checked without AWS by a rehearsal. It runs
+`host-setup.sh` and `use-bedrock.sh` in an Amazon Linux 2023 container, as root, up
+to the point where a real host is needed, and then checks about ninety things: who
+owns each key, that no service user can open another's folder, that nothing secret
+is printed, that the services listen on `127.0.0.1` only and as their own users,
+that the rule keeping the AWS role to the gateway's user is right and survives a
+restart, and that the switch to Bedrock refuses bad input. It needs Docker and
+takes about a minute:
+
+```sh
+bash deploy/aws/rehearse.sh
+```
+
+It ends with `REHEARSAL PASSED`, and continuous integration runs it on every pull
+request. It cannot show what only a live host has: Keycloak and the authorization
+server starting, `systemd` running the units, the role's credentials really being
+refused, the stack's success signal, and Bedrock. A change to those parts still
+needs a live run.
 
 ## What this does and does not protect
 

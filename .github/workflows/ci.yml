@@ -49,6 +49,15 @@ jobs:
       - run: uv sync --locked
       - run: uv run --locked ruff check
 
+  host-rehearsal:
+    # The AWS host's set-up, run in an Amazon Linux container and checked against its
+    # rules. No AWS is used. See deploy/aws/rehearse.sh.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: shellcheck deploy/aws/*.sh
+      - run: bash deploy/aws/rehearse.sh
+
   secrets:
     runs-on: ubuntu-latest
     permissions:
