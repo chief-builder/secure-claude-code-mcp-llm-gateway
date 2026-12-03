@@ -13,8 +13,8 @@ AWS host. The steps are in [`deploy/aws`](../../deploy/aws/README.md).
 flowchart TD
     CC["Claude Code<br/><i>holds: a one-session secret</i>"]
     B["Credential broker<br/><i>holds: both tokens, the DPoP key,<br/>its own client key</i>"]
-    T["SSH tunnels on the Mac<br/>127.0.0.1 ports 8080 to 8083"]
-    S["The host's one open door:<br/>SSH, from the owner's address only"]
+    T["SSH tunnels on the Mac<br/><i>holds: a key that can only<br/>forward five loopback ports</i>"]
+    S["The host's one open door:<br/>SSH, from the owner's address only,<br/>as a user with no shell"]
     KC["Keycloak · 8080"]
     AS["Authorization server · 8081<br/><i>holds: token signing key</i>"]
     LG["LLM gateway · 8082<br/><i>the only user that may use<br/>the host's AWS role</i>"]
@@ -75,7 +75,8 @@ Nothing private is copied between the machines, in either direction.
 | Nonce keys and the store of used proofs | The host, by each gateway's user | No |
 | The broker's client key | The Mac | No. Its public half is given to the host when it is created |
 | The DPoP key | The Mac, or its Secure Enclave | No |
-| The SSH key for the session | The Mac | No. Its public half is given to AWS |
+| The SSH key for the tunnels | The Mac | No. Its public half is given to the host, for a user that can only forward five ports |
+| An administrator's SSH key | Nowhere, unless the owner asks for one | Its public half is given to AWS only then |
 | The two shared secrets between a gateway and its mock | The host, by root, which gives a copy to each of the two users | No |
 | The host's AWS role credentials | Handed out by AWS on the host | No, and only to the LLM gateway's user and root |
 
@@ -85,11 +86,15 @@ Nothing private is copied between the machines, in either direction.
 or any gateway. The programs on it, Claude Code and the broker, can no longer reach
 those keys as files on their own disk.
 
-**Not yet better, in this lab.** The person at the Mac is also the host's
-administrator: the SSH key that carries the tunnels signs in as an account that can
-become root. So while a session is open, full control of the Mac is still control
-of the signing key, one step removed. In a company the two would be different
-people with different keys. A tunnel-only key for the Mac is on the backlog.
+Someone with full control of the Mac can use the session that is open, as before,
+but cannot mint tokens or change who may have which tool. The SSH key on the Mac
+signs in as a user with no shell and can only forward five loopback ports, and by
+default no key at all signs in as the host's administrator. This was not so in the
+first version of the AWS host, where one key did both.
+
+**Still true.** Whoever can act in the AWS account can reach the host by other
+means. And if the owner asks for an administrator's key, to look at the host or to
+switch it to Bedrock, whoever holds that key controls the host.
 
 **Worse, for now.** On the Mac the signing key and the AWS role were on different
 machines: the role was only ever on an AWS host. Here they share one host, together

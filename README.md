@@ -238,9 +238,10 @@ and a secret scan.
   the token signing key, the sign-in service and the AWS role share one host, where
   locally the signing key and the role were on different machines. Each service
   runs as its own user there, and the host lives for hours. The signing key is a
-  file on the host's encrypted disk, not a key in AWS KMS. The Mac holds the SSH
-  key of the host's administrator for the session, so control of the Mac is still
-  control of the host.
+  file on the host's encrypted disk, not a key in AWS KMS. The Mac's SSH key can
+  only open tunnels; an administrator's key exists only if asked for, and whoever
+  holds it then controls the host. This arrangement is checked by a rehearsal with
+  a real SSH server but has not yet been run on AWS.
 - **No mutual TLS.** The live Bedrock run reached the gateway through SSH
   forwarding with server-verified HTTPS inside it.
 - **Addresses and ports are fixed** to loopback: 8080 (Keycloak), 8081

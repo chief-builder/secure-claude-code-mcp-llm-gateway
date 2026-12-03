@@ -6,7 +6,8 @@ and the mock tool server. The Mac then runs only Claude Code, the broker and the
 signer, and reaches the services through SSH tunnels.
 
 No component code changes. Every service listens on the host's own `127.0.0.1`,
-and the tunnels make the same addresses and ports work on the Mac.
+and the tunnels make the same addresses and ports work on the Mac. The Mac's SSH
+key can open those tunnels and do nothing else on the host.
 [What moves to AWS and what stays](../../docs/concepts/servers-on-aws.md) explains
 the idea with a diagram.
 
@@ -14,6 +15,11 @@ the idea with a diagram.
 > hour while the host runs. The host turns itself off after 3 hours, but a host
 > that is off still costs a few cents a day for its disk. Only
 > [deleting the stack](#6-delete-everything) removes it. Do that step every time.
+
+> **Not yet run on AWS in this form.** The host was created and used on AWS twice
+> with one SSH key for everything. The tunnel-only key and the way the certificates
+> are fetched are newer; they are checked by the [rehearsal](#changing-the-host-scripts),
+> which runs a real SSH server, but not yet on a live host.
 
 | File | What it is |
 |---|---|
@@ -76,7 +82,8 @@ the console, and remove the profile's entries from `~/.aws/credentials` and
 ## 1. Make the session's keys on the Mac
 
 Two key pairs are made here, and only their public halves ever leave the Mac: an
-SSH key for this session, and the broker's client key.
+SSH key for the tunnels, and the broker's client key. The SSH key can forward five
+loopback ports on the host. It cannot run a command there or open a shell.
 
 ```sh
 (
@@ -85,7 +92,7 @@ SSH key for this session, and the broker's client key.
   lab_home="${LAB_HOME:-$HOME/secure-claude-lab}"
   mkdir -p -m 700 "$lab_home"
   aws_work="$(mktemp -d "$lab_home/aws.XXXXXX")"
-  ssh-keygen -q -t ed25519 -N '' -C secure-claude-lab-session -f "$aws_work/session"
+  ssh-keygen -q -t ed25519 -N '' -C secure-claude-lab-tunnel -f "$aws_work/tunnel"
   mkdir "$aws_work/as-public" "$aws_work/ca"
   cd components/oauth-as
   uv run python lab_exchange.py init-client "$aws_work/exchanger" "$aws_work/as-public"
@@ -98,6 +105,17 @@ In this terminal, and in every new one you open for the steps below, load the pa
 
 ```sh
 . "${LAB_HOME:-$HOME/secure-claude-lab}/aws.env"
+```
+
+By default nobody can sign in to the host as an administrator, which is what you
+want for an ordinary run. Three things on this page need one: [looking at the
+host](#look-at-the-host), [the switch to Bedrock](#optional-use-amazon-bedrock) and
+[reading why a creation failed](#if-creation-fails). Only if you plan one of them,
+make a second key now. Its public half is then given to the host as well, and
+whoever holds this key controls the host:
+
+```sh
+ssh-keygen -q -t ed25519 -N '' -C secure-claude-lab-admin -f "$aws_work/admin"
 ```
 
 ## 2. Create the host
@@ -120,7 +138,7 @@ image_id="$(aws ec2 describe-images --owners amazon \
 echo "Image: $image_id"
 ```
 
-Write the parameters. All of them are public: your address, two public keys, the
+Write the parameters. All of them are public: your address, the public keys, the
 commit, the model and the image.
 
 ```sh
@@ -135,7 +153,8 @@ from pathlib import Path
 work, address, commit, models = Path(sys.argv[1]), sys.argv[2].strip(), sys.argv[3], sys.argv[4]
 values = {
     "OwnerAddress": f"{address}/32",
-    "SshPublicKey": (work / "session.pub").read_text().strip(),
+    "TunnelPublicKey": (work / "tunnel.pub").read_text().strip(),
+    "AdminPublicKey": (work / "admin.pub").read_text().strip() if (work / "admin.pub").exists() else "",
     "ClientPublicKey": base64.b64encode((work / "as-public" / "exchange-client-jwks.json").read_bytes()).decode(),
     "Commit": commit,
     "ModelArns": models,
@@ -143,7 +162,8 @@ values = {
 }
 (work / "parameters.json").write_text(json.dumps(
     [{"ParameterKey": key, "ParameterValue": value} for key, value in values.items()]))
-print("Allowed address:", values["OwnerAddress"], "- commit:", commit)
+print("Allowed address:", values["OwnerAddress"], "- commit:", commit,
+      "- administrator's key:", "given" if values["AdminPublicKey"] else "none")
 PY
 ```
 
@@ -171,7 +191,7 @@ aws cloudformation wait stack-create-complete --stack-name secure-claude-lab \
 If the wait fails, the stack removes what it made. See
 [If creation fails](#if-creation-fails).
 
-## 3. Check the host's identity, then fetch its public certificates
+## 3. Check the host's identity
 
 Read the host's address, and the SSH fingerprint AWS recorded from the host's own
 console as it started:
@@ -197,35 +217,38 @@ The `SHA256:` value must be the same in both outputs. If it is not, stop: someth
 other than your host answered. If the first command printed nothing, the console
 output is not ready; wait a minute and run it again.
 
-Fetch the four public certificate-authority files. Nothing else is copied from the
-host, and nothing private is on offer in that folder.
-
-```sh
-scp -q -i "$aws_work/session" -o IdentitiesOnly=yes \
-  -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
-  "ec2-user@$host:/opt/lab/public/*-ca.pem" "$aws_work/ca/"
-ls "$aws_work/ca"
-```
-
 ## 4. Open the tunnels
 
 In its own terminal, after loading the paths. It prints nothing and stays in the
-foreground; stop it with Ctrl-C when you are done.
+foreground; stop it with Ctrl-C when you are done. It signs in as `lab-tunnel`, the
+user that can only forward these five ports.
 
 ```sh
-ssh -N -i "$aws_work/session" -o IdentitiesOnly=yes \
+ssh -N -i "$aws_work/tunnel" -o IdentitiesOnly=yes \
   -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
   -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 \
   -L 127.0.0.1:8080:127.0.0.1:8080 -L 127.0.0.1:8081:127.0.0.1:8081 \
   -L 127.0.0.1:8082:127.0.0.1:8082 -L 127.0.0.1:8083:127.0.0.1:8083 \
-  "ec2-user@$host"
+  -L 127.0.0.1:8090:127.0.0.1:8090 \
+  "lab-tunnel@$host"
 ```
 
-In another terminal, the same health checks as the local lab, now answered from
-AWS:
+In another terminal, fetch the four public certificate-authority files through the
+tunnel. Port 8090 is a small service on the host that hands out those files and
+nothing else. The request is plain HTTP, but it travels inside the SSH connection
+to the host whose identity you checked in step 3, and the files are public.
 
 ```sh
 . "${LAB_HOME:-$HOME/secure-claude-lab}/aws.env"
+for name in keycloak as gateway mcp; do
+  curl --fail --silent --output "$aws_work/ca/$name-ca.pem" "http://127.0.0.1:8090/$name-ca.pem"
+done
+ls "$aws_work/ca"
+```
+
+Then the same health checks as the local lab, now answered from AWS:
+
+```sh
 curl --fail --silent --output /dev/null --cacert "$aws_work/ca/keycloak-ca.pem" \
   https://127.0.0.1:8080/realms/claude-security-lab/.well-known/openid-configuration \
   && echo "Keycloak is ready"
@@ -265,10 +288,11 @@ proof in the Secure Enclave.
 
 ### Look at the host
 
-Each service runs as its own user and listens only on the host's loopback:
+This needs the administrator's key from step 1. Each service runs as its own user
+and listens only on the host's loopback:
 
 ```sh
-ssh -i "$aws_work/session" -o IdentitiesOnly=yes \
+ssh -i "$aws_work/admin" -o IdentitiesOnly=yes \
   -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
   "ec2-user@$host" 'sudo ss -ltnp | grep -E ":(22|80[0-9][0-9]|87[0-9][0-9]) "; ps -eo user:14,args | grep "[.]venv/bin/python" | cut -c1-70'
 ```
@@ -276,17 +300,19 @@ ssh -i "$aws_work/session" -o IdentitiesOnly=yes \
 A service's log, here the MCP gateway's:
 
 ```sh
-ssh -i "$aws_work/session" -o IdentitiesOnly=yes \
+ssh -i "$aws_work/admin" -o IdentitiesOnly=yes \
   -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
   "ec2-user@$host" 'sudo journalctl -u lab-mcp --no-pager | tail -n 20'
 ```
 
-The units are `lab-as`, `lab-gateway`, `lab-mcp`, `lab-model` and `lab-tools`.
+The units are `lab-as`, `lab-gateway`, `lab-mcp`, `lab-model`, `lab-tools` and
+`lab-public`.
 
 ## Optional: use Amazon Bedrock
 
 Until now the mock model has answered. This switches the LLM gateway on the host to
-Amazon Bedrock, using the role the stack gave the host. Each request then costs a
+Amazon Bedrock, using the role the stack gave the host. It needs the administrator's
+key from step 1. Each request then costs a
 little: the route allows at most 128 output tokens. Your account must be allowed to
 use the model, and it must be the one you named in `model_arns` in step 2.
 
@@ -295,7 +321,7 @@ Region a request may be served from. For Claude Haiku 4.5 through the `us.`
 inference profile:
 
 ```sh
-ssh -i "$aws_work/session" -o IdentitiesOnly=yes \
+ssh -i "$aws_work/admin" -o IdentitiesOnly=yes \
   -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
   "ec2-user@$host" 'sudo bash /opt/lab/repo/deploy/aws/use-bedrock.sh \
     us.anthropic.claude-haiku-4-5-20251001-v1:0 anthropic.claude-haiku-4-5-20251001-v1:0 \
@@ -385,11 +411,12 @@ aws cloudformation describe-stack-events --stack-name secure-claude-lab \
 ```
 
 A failure of `Instance` that mentions a signal means the host started but its
-set-up did not finish. To read why, create the stack again with `--disable-rollback`
-added to the `create-stack` command, do step 3, and read the host's set-up log:
+set-up did not finish. To read why, make the administrator's key from step 1, write
+the parameters again, create the stack again with `--disable-rollback` added to the
+`create-stack` command, do step 3, and read the host's set-up log:
 
 ```sh
-ssh -i "$aws_work/session" -o IdentitiesOnly=yes \
+ssh -i "$aws_work/admin" -o IdentitiesOnly=yes \
   -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
   "ec2-user@$host" 'sudo tail -n 40 /var/log/cloud-init-output.log'
 ```
@@ -406,7 +433,8 @@ command has not been tried on a live stack:
 aws cloudformation update-stack --stack-name secure-claude-lab \
   --use-previous-template --capabilities CAPABILITY_IAM --parameters \
   "ParameterKey=OwnerAddress,ParameterValue=$(curl --silent --fail https://checkip.amazonaws.com)/32" \
-  ParameterKey=SshPublicKey,UsePreviousValue=true \
+  ParameterKey=TunnelPublicKey,UsePreviousValue=true \
+  ParameterKey=AdminPublicKey,UsePreviousValue=true \
   ParameterKey=ClientPublicKey,UsePreviousValue=true \
   ParameterKey=Commit,UsePreviousValue=true \
   ParameterKey=ModelArns,UsePreviousValue=true \
@@ -456,8 +484,18 @@ a live run.
 ## What this does and does not protect
 
 - **One way in.** The host accepts SSH from one address and nothing else. No
-  service has a public port. There is no password sign-in; the key is made for the
-  session and deleted with the stack.
+  service has a public port, and there is no password sign-in.
+- **The Mac's key can only forward.** It signs in as `lab-tunnel`, a user with no
+  shell, and may open five loopback ports on the host: the four services and the
+  public certificate files. It cannot run a command, open a terminal, reach any
+  other port or forward anything back. That is set twice, on the key and in the
+  SSH server's settings, and each alone is enough. So whoever controls the Mac
+  during a session can use the services, as any program on the Mac can, but cannot
+  read the host's keys.
+- **No administrator's key unless you ask.** With none given, the stack makes no
+  key pair and `ec2-user` accepts no key at all. Nobody can sign in to change the
+  host or read its keys. If you do give one, whoever holds it controls the host;
+  keep it off the Mac when you are not using it.
 - **Private keys stay where they are made.** The token signing key and every
   server key are created on the host, each by the user that reads it, and never
   leave. The broker's client key and the DPoP key are created on the Mac and never
@@ -465,11 +503,6 @@ a live run.
 - **One user per service.** A service cannot read another's keys. Only the LLM
   gateway's user, and root, can ask AWS for the host's role; the others are refused
   by a firewall rule on the host. The rule is put back at every start of the host.
-- **Not protected: the Mac during a session.** The session's SSH key is on the Mac
-  and signs in as the host's administrator. So while a session is open, whoever
-  controls the Mac controls the host, its signing key included. In a company the
-  laptop's user would not be the servers' administrator; in this lab they are the
-  same person.
 - **Not supported: a host that was restarted.** After a restart the firewall rule
   and the 3-hour power-off come back, but Keycloak does not start again and the
   restart has not been tried on a live host. Delete the stack and create a new
@@ -481,7 +514,10 @@ a live run.
   ([decision 0001](../../workflow/decisions/0001-one-aws-host-reached-by-tunnels-first.md)),
   and the signing key stays a file
   ([decision 0002](../../workflow/decisions/0002-token-signing-key-stays-a-file.md)).
-- **Not protected: the administrator account.** `ec2-user` can become root, and it
-  owns Keycloak's certificate key because Keycloak's container runs under that
-  account's number.
+- **Not protected: the administrator account, when it has a key.** `ec2-user` can
+  become root, and it owns Keycloak's certificate key because Keycloak's container
+  runs under that account's number.
+- **Not protected: your AWS account's own access.** Someone who can act in the AWS
+  account can still reach the host by other means, for example by replacing it.
+  The lab's AWS user is such a someone while its key is active.
 - **Synthetic identities only**, as everywhere in this lab.
