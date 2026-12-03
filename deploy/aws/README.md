@@ -18,14 +18,19 @@ the idea with a diagram.
 |---|---|
 | [`template.yaml`](template.yaml) | The CloudFormation template: the host, its firewall rule, its AWS role and a key pair |
 | [`host-setup.sh`](host-setup.sh) | What the host runs once at first start to create its keys and start the services |
+| [`operator-policy.json`](operator-policy.json) | The AWS permissions the person running these steps needs |
 
 ## Before you start
 
 You need what the [quickstart](../../docs/quickstart.md) needs on the Mac, except
 Docker, plus:
 
-- The AWS CLI, signed in to an account you may create EC2 hosts and IAM roles in,
-  with a default Region set. The default network (VPC) of that Region must exist.
+- The AWS CLI with a default Region set, signed in as someone allowed to create
+  the stack. An administrator can. For a limited user,
+  [`operator-policy.json`](operator-policy.json) lists the permissions the steps
+  on this page use; attach it to that user. It has not been proven complete: if a
+  step is refused, the error names the missing permission. The default network
+  (VPC) of the Region must exist.
 - The commit you want to run pushed to the public repository. The host clones it.
 - Ports 8080 to 8083 free on the Mac. Stop the local lab if it is running.
 - The quickstart's first step done once: `uv sync` in the repository root.
