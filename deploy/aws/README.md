@@ -25,17 +25,47 @@ the idea with a diagram.
 You need what the [quickstart](../../docs/quickstart.md) needs on the Mac, except
 Docker, plus:
 
-- The AWS CLI with a default Region set, signed in as someone allowed to create
-  the stack. An administrator can. For a limited user,
-  [`operator-policy.json`](operator-policy.json) lists the permissions the steps
-  on this page use; attach it to that user. It has not been proven complete: if a
-  step is refused, the error names the missing permission. The default network
-  (VPC) of the Region must exist.
+- The AWS CLI, signed in as someone allowed to create the stack, with a Region
+  set. [A user made for the lab](#a-user-made-for-the-lab) keeps this apart from
+  anything else in the account. The default network (VPC) of the Region must
+  exist.
 - The commit you want to run pushed to the public repository. The host clones it.
 - Ports 8080 to 8083 free on the Mac. Stop the local lab if it is running.
 - The quickstart's first step done once: `uv sync` in the repository root.
 
 Run every block from the repository root unless it says otherwise.
+
+### A user made for the lab
+
+An administrator can run every step here, but a user that can do only what this
+page needs is cleaner, and is removed afterwards. In the AWS console, signed in as
+an administrator:
+
+1. IAM → Users → Create user. Name it `secure-claude-lab-operator`. Do not give it
+   console access.
+2. On the user's Permissions tab: Add permissions → Create inline policy → JSON.
+   Paste the contents of [`operator-policy.json`](operator-policy.json) and save.
+   It has not been proven complete: if a step is refused, the error names the
+   missing permission.
+3. On the user's Security credentials tab: Create access key, for the command
+   line. The secret is shown once.
+
+On the Mac, store the key under its own profile name. Type the two values when
+asked; do not paste them anywhere else.
+
+```sh
+aws configure --profile secure-claude-lab
+```
+
+Then, in every terminal you use for the steps below:
+
+```sh
+export AWS_PROFILE=secure-claude-lab
+```
+
+When you have finished and deleted the stack, delete the access key and the user in
+the console, and remove the profile's entries from `~/.aws/credentials` and
+`~/.aws/config`.
 
 ## 1. Make the session's keys on the Mac
 
