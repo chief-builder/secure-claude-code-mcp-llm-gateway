@@ -97,11 +97,28 @@ call that worked under 0.4.0 and fails under 0.5.0 for a reason the changelog do
 not give, an AWS resource the delete step leaves behind, or a secret found in the
 tagged history. For a defect, the normal course is a fix and a new release.
 
-**Ship.** The owner approved the ship on 2026-12-02. The merge of the release pull
-request on `main` is tagged `v0.5.0` once continuous integration has passed on it,
-and the GitHub release is published with the 0.5.0 changelog section. Its content
-is the verified commit `d819a5f` plus this record. Nothing is deployed.
+**Ship.** The owner approved the ship on 2026-12-02. Commit `82b30b6` on `main`,
+the merge of the release pull request, was tagged `v0.5.0` after continuous
+integration passed on it, and the GitHub release was published with the 0.5.0
+changelog section. Its content is the verified commit `d819a5f` plus this record.
+Nothing is deployed.
+
+**Hygiene pass, after the ship.** The roadmap's five rows all read shipped. The
+accepted decisions were listed; 0001 and 0002, the two this release's changes
+touch, still match what was built: one host, services apart by operating-system
+user, the AWS role kept from the identity processes, and the signing key a file,
+with the README saying so. No spec of an earlier release describes behavior this
+release changed, so none is marked superseded. The root README's documentation
+list gained the two explanation pages added in this release. The capability map
+gained one planned line, naming the matched stop sequence in a streamed Bedrock
+reply. No task folder has leftover notes, and no task branch remains. Nothing was
+dropped from the backlog or the debt register; this release added nine backlog
+lines, all from its verifiers' findings and its live runs.
+
+One thing is left with the owner: the AWS user made for the lab,
+`secure-claude-lab-operator`, still exists with its access key deactivated, and
+its policy with it. Deleting them is in `deploy/aws/README.md`.
 
 ## Next action
 
-Run the hygiene pass and record it here.
+None. The release is shipped. Next is planning the release after 0.5.0.
