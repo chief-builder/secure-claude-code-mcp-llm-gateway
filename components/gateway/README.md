@@ -99,7 +99,7 @@ credentials.
 
 With the Bedrock backend running, the probe can check that a matched stop sequence
 is reported. It asks the model alias `lab-claude-text` to count to ten and stop at
-`5`, plainly and as a stream, and prints `stop_sequence_check_succeeded`:
+`5`, plainly and as a stream, and prints what each reply said about stopping:
 
 ```sh
 uv run python lab_invoke.py "$as_work/exchanger" \
@@ -109,8 +109,11 @@ uv run python lab_invoke.py "$as_work/exchanger" \
   --dpop --stop-sequence-check
 ```
 
+Against live Bedrock the check currently ends with `stop_sequence_check_failed`:
+the plain reply names the matched sequence, and the streamed reply cannot, because
+Bedrock's streaming API does not supply it.
 [`deploy/aws`](../../deploy/aws/README.md#optional-use-amazon-bedrock) puts the
-gateway on an AWS host with that backend.
+gateway on an AWS host with that backend and shows the expected output.
 
 The gateway imports modules from `../oauth-as`. On another host, clone the
 repository and run `uv sync --locked --no-dev`, which puts that directory on the

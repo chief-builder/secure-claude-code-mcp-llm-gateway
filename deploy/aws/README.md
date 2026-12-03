@@ -318,8 +318,20 @@ uv run python lab_invoke.py "$aws_work/exchanger" \
   --dpop --stop-sequence-check
 ```
 
-It prints what each reply said about stopping, and then
-`stop_sequence_check_succeeded`.
+It prints what each reply said about stopping, and then its verdict. Expect this,
+and exit code 1:
+
+```text
+stop_sequence_check_failed
+plain: stop_reason=stop_sequence stop_sequence=5 text_ends_before_it=True
+streamed: stop_reason=stop_sequence stop_sequence=None text_ends_before_it=True
+```
+
+The plain reply names the matched sequence. The streamed one does not, because
+Bedrock's streaming API reports only that a stop sequence matched. That is a
+[known limitation](../../README.md#known-limitations), and the check fails until
+the gateway works around it. Both lines showing `stop_reason=stop_sequence` means
+Bedrock answered and stopped where asked.
 
 With the Bedrock backend the broker's MCP run in step 5 no longer calls a tool: the
 Bedrock backend is text only, and the tool call was the mock model's script.
