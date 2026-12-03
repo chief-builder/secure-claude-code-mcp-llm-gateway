@@ -111,8 +111,10 @@ class Trust:
                         checked_rsa_keys(jwks)
                         self.keys = signing_keys(jwks)
                     self.valid_until = time.monotonic() + TRUST_TTL
-                except (httpx.HTTPError, FoundationError, TimeoutError):
+                except (httpx.HTTPError, FoundationError, OSError):
                     # A previously validated cache may serve known keys up to its original expiry.
+                    # OSError covers a timeout and a broken connection the HTTP library did not
+                    # wrap; left alone, the request handler would take it for the replay store's.
                     pass
                 finally:
                     self.refresh_after = time.monotonic() + REFRESH_INTERVAL
@@ -254,7 +256,12 @@ class Invocation(Response):
             nonlocal started
             if message["type"] == "http.response.start":
                 started = True
-            await send(message)
+            try:
+                await send(message)
+            except OSError:
+                # Writing to a caller who has left. Every other operating-system error
+                # in the forwarding step is the model server's.
+                raise ClientDisconnect from None
 
         async def fail(failure):
             if not started:
@@ -277,7 +284,9 @@ class Invocation(Response):
             except Failure as failure:
                 event = failure.event
                 await fail(failure)
-            except (TimeoutError, httpx.HTTPError) as exc:
+            except ClientDisconnect:
+                event = "client_disconnected"
+            except (httpx.HTTPError, OSError) as exc:
                 status = 504 if isinstance(exc, (TimeoutError, httpx.TimeoutException)) else 502
                 event = f"{self.upstream_name}_timeout" if status == 504 else f"{self.upstream_name}_failed"
                 await fail(Failure(status, event))
@@ -294,8 +303,13 @@ class Invocation(Response):
                 await work
             else:
                 event = "client_disconnected"
-        except (asyncio.CancelledError, OSError):
+        except asyncio.CancelledError:
             event = "client_disconnected"
+            raise
+        except OSError:
+            # The reply to the caller could not be written. A failure already named keeps its name.
+            if event == "invocation_succeeded":
+                event = "client_disconnected"
             raise
         except Exception:
             # An error of no known kind is passed on, but never logged as a success.
@@ -442,6 +456,10 @@ def create_app(as_ca, mock_credential, *, trust_transport=None, mock_transport=N
         except ClientDisconnect:
             audit("client_disconnected", request_id)
             return Response(status_code=400)
+        except Exception:
+            # An error of no known kind is passed on, with a line that says the request failed.
+            audit("invocation_failed", request_id)
+            raise
         invocation = BedrockInvocation if adapter is not None else Invocation
         return invocation(app.state.mock, mock_credential, body, stream,
                           request.url.query, request_id)

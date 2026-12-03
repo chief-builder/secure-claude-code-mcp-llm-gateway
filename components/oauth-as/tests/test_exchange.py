@@ -1,11 +1,13 @@
 import asyncio
 import json
 import logging
+import re
 import secrets
 import sqlite3
 import time
 
 import certifi
+import httpx
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
@@ -891,3 +893,46 @@ def test_the_command_line_refuses_to_start_without_one_mode(options, starts, mon
     assert stopped.value.code == 2 and not started
     if not any(option in ("--allow", "--a") for option in options):
         assert "--allow-bearer" in message and "--dpop-nonce-key" in message
+
+
+@pytest.mark.parametrize("error", [RuntimeError("unplanned"), KeyError("unplanned")])
+def test_an_unexpected_error_is_logged_once_and_passed_on(profile, caplog, monkeypatch, error):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    app, form = profile
+
+    async def broken(*arguments):
+        raise error
+
+    async def check():
+        instance = app()
+        async with running(instance) as client:
+            monkeypatch.setattr(instance.state.exchange, "issue", broken)
+            with pytest.raises(type(error)):
+                await client.post("/token", data=form())
+    asyncio.run(check())
+    lines = [line for line in caplog.messages if line.startswith("token_exchange event=")]
+    assert len(lines) == 1 and re.fullmatch(r"token_exchange event=exchange_failed correlation_id=[0-9a-f]{32}", lines[0])
+
+
+@pytest.mark.parametrize("error", [ConnectionResetError("trust-canary"), OSError("trust-canary")])
+def test_a_broken_connection_to_the_sign_in_service_is_a_named_refusal(profile, upstream_key, caplog, error):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    app, form = profile
+    valid = issuer_transport(upstream_key).handler
+    offline = False
+
+    def request(req):
+        if offline:
+            raise error
+        return valid(req)
+
+    async def check():
+        nonlocal offline
+        instance = app(httpx.MockTransport(request))
+        async with running(instance) as client:
+            instance.state.trust.valid_until = 0
+            offline = True
+            rejected(await client.post("/token", data=form()), "temporarily_unavailable", 503)
+    asyncio.run(check())
+    assert [line.split()[1] for line in caplog.messages if line.startswith("token_exchange event=")] == [
+        "event=dependency_failed"]

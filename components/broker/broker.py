@@ -331,6 +331,10 @@ def create_app(session, gateway, host, mcp_gateway=None):
         except ClientDisconnect:
             audit("client_disconnected", request_id)
             return Response(status_code=400)
+        except Exception:
+            # An error of no known kind is passed on, with a line that says the request failed.
+            audit("invocation_failed", request_id)
+            raise
         return BrokerInvocation(gateway, session, body, stream, request.url.query, request_id)
 
     if mcp_gateway is None:
@@ -371,6 +375,10 @@ def create_app(session, gateway, host, mcp_gateway=None):
         except ClientDisconnect:
             audit("client_disconnected", request_id)
             return Response(status_code=400)
+        except Exception:
+            # An error of no known kind is passed on, with a line that says the request failed.
+            audit("mcp_request_failed", request_id)
+            raise
         finally:
             # However the request ended, also by an error nobody planned for.
             if tool_call and not succeeded:

@@ -192,3 +192,30 @@ def test_expired_trust_fails_closed_and_recovers(local, upstream_key):
             assert (await client.get("/jwks")).status_code == 200
             assert attempts == 5
     asyncio.run(check())
+
+
+@pytest.mark.parametrize("error", [ConnectionResetError("trust-canary"), OSError("trust-canary")])
+def test_a_broken_connection_the_http_library_did_not_wrap_also_fails_closed(local, upstream_key, error):
+    """It used to leave the handler as an error nobody had planned for."""
+    valid = issuer_transport(upstream_key).handler
+    offline = False
+
+    def request(req):
+        if offline:
+            raise error
+        return valid(req)
+
+    async def check():
+        nonlocal offline
+        app = lab_app(local, httpx.MockTransport(request))
+        async with running(app) as client:
+            assert (await client.get("/jwks")).status_code == 200
+            app.state.trust.valid_until = 0
+            offline = True
+            for path in ("/jwks", "/.well-known/oauth-authorization-server"):
+                refused = await client.get(path)
+                assert refused.status_code == 503 and "trust-canary" not in refused.text
+            offline = False
+            app.state.trust.retry_after = 0
+            assert (await client.get("/jwks")).status_code == 200
+    asyncio.run(check())

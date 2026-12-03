@@ -1,6 +1,6 @@
 # Plan: remaining-error-names
 
-Status: **awaiting approval** (part A changes token-validation code)
+Status: **approved** (2026-12-03; part A changes token-validation code)
 
 A bug fix, so no spec. The roadmap line lists the defects; this plan says what
 causes each and what changes. In every case the request already fails closed. What
