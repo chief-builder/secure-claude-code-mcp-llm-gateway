@@ -46,6 +46,9 @@ def stream_stop(stop, requested):
     ({"stop_sequence": "b"}, ["a", "b"], "b"),
     (None, ["stop"], "stop"), ({}, ["stop"], "stop"),
     (None, ["a", "b"], None), ({}, ["a", "b"], None),
+    (None, ["a", "b", "c"], None), (None, ["a", "b", "c", "d"], None),
+    # The same sequence twice counts as several: never a guess.
+    (None, ["a", "a"], None), ({"stop_sequence": "a"}, ["a", "a"], "a"),
     ({"stop_sequence": "unrequested"}, ["stop"], None),
     ({"stop_sequence": ["stop"]}, ["stop"], None),
     ({"stop_sequence": "unrequested"}, ["a", "b"], None),
@@ -165,14 +168,24 @@ class LiveShapedClient(Client):
                 "additionalModelResponseFields": {"stop_sequence": args["inferenceConfig"]["stopSequences"][-1]}}
 
 
-@pytest.mark.parametrize(("asked", "plain", "streamed"), [
-    (["5"], "5", "5"), (["4", "5"], "5", None),
+class UnnamingClient(LiveShapedClient):
+    """An ordinary reply that leaves the name out too. Not seen live; the same rule applies."""
+
+    def converse(self, **args):
+        reply = super().converse(**args)
+        del reply["additionalModelResponseFields"]
+        return reply
+
+
+@pytest.mark.parametrize(("kind", "asked", "plain", "streamed"), [
+    (LiveShapedClient, ["5"], "5", "5"), (LiveShapedClient, ["4", "5"], "5", None),
+    (UnnamingClient, ["5"], "5", "5"), (UnnamingClient, ["4", "5"], None, None),
 ])
-def test_the_whole_adapter_names_the_matched_stop_sequence(asked, plain, streamed):
+def test_the_whole_adapter_names_the_matched_stop_sequence(kind, asked, plain, streamed):
     clients = []
 
     def factory(region):
-        clients.append(LiveShapedClient())
+        clients.append(kind())
         return clients[-1]
 
     async def check():

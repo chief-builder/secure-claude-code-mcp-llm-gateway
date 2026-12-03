@@ -183,7 +183,8 @@ unsupported feature is rejected.
 - Request and response bodies are capped at 1 MB, and a call at 60 seconds.
 - A streamed Bedrock reply says that a stop sequence matched but not which one;
   an ordinary reply names it. Checked live with Claude Haiku 4.5 in December 2026.
-  For a stream the gateway names the sequence itself when the request gave exactly
-  one. With several it returns `stop_sequence: null`.
+  When Bedrock leaves the name out, the gateway names the sequence itself if the
+  request gave exactly one. With several, or the same one twice, it returns
+  `stop_sequence: null`.
 - The address, audience and scope are fixed in code.
 - No mutual TLS. The live Bedrock run reached the gateway through SSH forwarding.
