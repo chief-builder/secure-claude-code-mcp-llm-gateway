@@ -24,7 +24,7 @@ Target: not set · Theme: the identity services run on AWS, after the defects 0.
 | tool-failure-exit-code | MCP gateway | shipped | [workflow/releases/0.5.0/tool-failure-exit-code/](releases/0.5.0/tool-failure-exit-code/) |
 | tool-server-error-event | MCP gateway | shipped | [workflow/releases/0.5.0/tool-server-error-event/](releases/0.5.0/tool-server-error-event/) |
 | aws-single-host | Hosted identity services | shipped | [workflow/releases/0.5.0/aws-single-host/](releases/0.5.0/aws-single-host/) |
-| bedrock-stop-sequence-live | Gateway and inference | backlog | |
+| bedrock-stop-sequence-live | Gateway and inference | in-progress | [workflow/releases/0.5.0/bedrock-stop-sequence-live/](releases/0.5.0/bedrock-stop-sequence-live/) |
 
 What each task is, in the proposed build order. The three fixes come first because
 they are small and one of them makes a log line untrue. The AWS design the fourth
