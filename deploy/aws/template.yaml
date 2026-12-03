@@ -200,7 +200,7 @@ Resources:
 
 Outputs:
   PublicAddress:
-    Description: The host's public address, for the ssh and scp commands
+    Description: The host's public address, for the ssh command
     Value:
       Fn::GetAtt: [Instance, PublicIp]
   InstanceId:

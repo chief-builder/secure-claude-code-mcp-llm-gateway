@@ -234,8 +234,8 @@ ssh -N -i "$aws_work/tunnel" -o IdentitiesOnly=yes \
 ```
 
 In another terminal, fetch the four public certificate-authority files through the
-tunnel. Port 8090 is a small service on the host that hands out those files and
-nothing else. The request is plain HTTP, but it travels inside the SSH connection
+tunnel. Port 8090 is a small service on the host that hands out the host's public
+folder: those four files, and a marker saying when set-up finished. The request is plain HTTP, but it travels inside the SSH connection
 to the host whose identity you checked in step 3, and the files are public.
 
 ```sh
@@ -445,8 +445,8 @@ aws cloudformation update-stack --stack-name secure-claude-lab \
 
 The rules the host keeps are checked without AWS by a rehearsal. It runs
 `host-setup.sh` and `use-bedrock.sh` in an Amazon Linux 2023 container, as root, up
-to the point where a real host is needed, and then makes about 170 checks. It needs
-Docker and takes about a minute:
+to the point where a real host is needed, and then makes about 290 checks. It needs
+Docker and takes a few minutes:
 
 ```sh
 bash deploy/aws/rehearse.sh
@@ -468,8 +468,14 @@ What it holds:
   folder, write to the code, the units or the rule script, or use `sudo`.
 - **Secrets stay put.** Each of the twelve secret files exists once on the whole
   machine, and none appears in the set-up log, plainly or encoded.
-- **Listeners.** Four services, started from their units' commands, listen on
+- **Listeners.** Five services, started from their units' commands, listen on
   `127.0.0.1` only, each as its own user.
+- **The tunnel key, against a real SSH server.** With both limits, with the key's
+  options alone and with the server's settings alone, the key forwards to an
+  allowed port and is refused another port, the SSH server itself, a command, a
+  terminal and a port back toward the Mac. A run with neither limit shows the same
+  probes getting through, so a refusal means something. Every connection is closed
+  between runs.
 - **The rule that keeps the AWS role to the gateway's user.** The whole rule set is
   compared, also after being run twice and after a clean slate.
 - **Refusals.** A client key file holding a private key, and bad input to the
@@ -488,10 +494,16 @@ a live run.
 - **The Mac's key can only forward.** It signs in as `lab-tunnel`, a user with no
   shell, and may open five loopback ports on the host: the four services and the
   public certificate files. It cannot run a command, open a terminal, reach any
-  other port or forward anything back. That is set twice, on the key and in the
-  SSH server's settings, and each alone is enough. So whoever controls the Mac
-  during a session can use the services, as any program on the Mac can, but cannot
-  read the host's keys.
+  other port, or open a port back toward the Mac. Those limits are set twice, on
+  the key and in the SSH server's settings, and the rehearsal shows each alone
+  refusing every one of them, even with a shell given back to the user. One smaller
+  thing only the server's settings stop: with the key's options alone, the key's
+  holder could still make a socket file in a folder that user can write, which
+  nothing on the host listens for. So whoever controls the Mac during a session can
+  use the services, as any program on the Mac can, but cannot read the host's keys.
+- **The limits are in force before the key is.** Set-up puts the server's settings
+  in place, checks that the server will really apply them to that user, and only
+  then writes the key. It stops if the server would not apply them.
 - **No administrator's key unless you ask.** With none given, the stack makes no
   key pair and `ec2-user` accepts no key at all. Nobody can sign in to change the
   host or read its keys. If you do give one, whoever holds it controls the host;

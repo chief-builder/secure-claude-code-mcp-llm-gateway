@@ -136,6 +136,29 @@ def problems(template):
         allowed = {"Instance": {"CreationPolicy"}, "KeyPair": {"Condition"}}.get(name, set())
         if set(resource) - {"Type", "Properties"} - allowed:
             found.append(f"{name} carries a policy or attribute beyond its properties")
+    # The pieces that tie the pinned parts together. Without these, the host could be
+    # launched from other settings, another image, another role or another repository.
+    if set(template) != {"AWSTemplateFormatVersion", "Description", "Parameters", "Conditions", "Resources", "Outputs"}:
+        found.append("the template has a section it should not, such as a transform")
+    if instance.get("LaunchTemplate") != {"LaunchTemplateId": {"Ref": "LaunchTemplate"},
+                                          "Version": {"Fn::GetAtt": ["LaunchTemplate", "LatestVersionNumber"]}}:
+        found.append("the host is not launched from this template's own launch settings, at their latest version")
+    if data.get("IamInstanceProfile") != {"Arn": {"Fn::GetAtt": ["InstanceProfile", "Arn"]}}:
+        found.append("the host is given a role other than this template's own")
+    if data.get("ImageId") != {"Ref": "ImageId"} or data.get("InstanceType") != {"Ref": "InstanceType"}:
+        found.append("the image or the size is not the one named at creation")
+    if parameters.get("Repository", {}).get("Default") != (
+            "https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway.git"):
+        found.append("the host would clone a different repository by default")
+    types = {name: parameter.get("Type") for name, parameter in parameters.items()}
+    if types != {"OwnerAddress": "String", "TunnelPublicKey": "String", "AdminPublicKey": "String",
+                 "ClientPublicKey": "String", "Commit": "String", "Repository": "String",
+                 "ModelArns": "CommaDelimitedList", "InstanceType": "String", "ImageId": "AWS::EC2::Image::Id"}:
+        found.append("a parameter changed its type")
+    if {"Default"} & set(parameters.get("ImageId", {})) or {"Default"} & set(parameters.get("Commit", {})):
+        found.append("the image or the commit has a default and need not be named")
+    if by_type["AWS::EC2::KeyPair"][0].get("KeyName") != {"Fn::Sub": "${AWS::StackName}-admin"}:
+        found.append("the administrator's key pair is not named after the stack")
     if set(template.get("Outputs", {})) != {"PublicAddress", "InstanceId"}:
         found.append("the outputs are not exactly the address and the instance")
 
@@ -210,6 +233,16 @@ WEB = {"IpProtocol": "tcp", "FromPort": 8081, "ToPort": 8081, "CidrIp": {"Ref": 
     change([*DATA, "KeyName"], "some-existing-key"),
     change(["Conditions", "HasAdminKey"], {"Fn::Equals": [{"Ref": "AdminPublicKey"}, ""]}),
     change(["Resources", "SecurityGroup", "Condition"], "HasAdminKey"),
+    # Found by the verifier in tunnel-only-ssh-key: each of these once passed.
+    change(["Resources", "Instance", "Properties", "LaunchTemplate"], {"LaunchTemplateName": "someone-elses", "Version": "1"}),
+    change(["Resources", "Instance", "Properties", "LaunchTemplate", "Version"], "1"),
+    change(["Parameters", "Repository", "Default"], "https://github.com/someone/else.git"),
+    change([*DATA, "IamInstanceProfile"], {"Name": "admin-profile"}),
+    change([*DATA, "ImageId"], "ami-0123456789abcdef0"),
+    change(["Parameters", "ImageId", "Default"], "ami-0123456789abcdef0"),
+    change(["Parameters", "AdminPublicKey", "Type"], "CommaDelimitedList"),
+    change(["Transform"], "SomeMacro"),
+    change(["Resources", "KeyPair", "Properties", "KeyName"], "a-fixed-name"),
     change([*DATA, "UserData", "Fn::Base64", "Fn::Sub"],
            lambda script: script.replace('TUNNEL_PUBLIC_KEY="${TunnelPublicKey}" ', "")),
     change(["Parameters", "OwnerAddress", "AllowedPattern"], r"^0\.0\.0\.0/0|.*/32$"),

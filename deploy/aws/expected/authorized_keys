@@ -1,1 +1,1 @@
-restrict,port-forwarding,permitopen="127.0.0.1:8080",permitopen="127.0.0.1:8081",permitopen="127.0.0.1:8082",permitopen="127.0.0.1:8083",permitopen="127.0.0.1:8090" <the tunnel key>
+restrict,port-forwarding,command="/sbin/nologin",permitlisten="127.0.0.1:1",permitopen="127.0.0.1:8080",permitopen="127.0.0.1:8081",permitopen="127.0.0.1:8082",permitopen="127.0.0.1:8083",permitopen="127.0.0.1:8090" <the tunnel key>

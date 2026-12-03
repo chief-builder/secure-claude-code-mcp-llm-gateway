@@ -100,21 +100,21 @@ create_users() {
 
 # The Mac's way in: a user that can forward the lab's loopback ports and do nothing
 # else. The limits are set twice, on the key and in the SSH server's settings, so
-# that one mistake in either does not open a shell.
+# that one mistake in either does not open a shell or a way to other ports.
 TUNNEL_PORTS="8080 8081 8082 8083 8090"
 
 create_tunnel_user() {
   say "creating the tunnel-only user"
   useradd --system --home-dir "$LAB/tunnel" --create-home --shell /sbin/nologin lab-tunnel
   chmod 700 "$LAB/tunnel"
-  local port options="restrict,port-forwarding" allowed=""
+  # On the key: no terminal, no agent, no command but one that does nothing, local
+  # forwards to the listed ports only, and listening allowed only on a port this
+  # user cannot take, which is how a key says "no forwarding back".
+  local port options='restrict,port-forwarding,command="/sbin/nologin",permitlisten="127.0.0.1:1"' allowed=""
   for port in $TUNNEL_PORTS; do
     options="$options,permitopen=\"127.0.0.1:$port\""
     allowed="$allowed 127.0.0.1:$port"
   done
-  install -d -m 700 -o lab-tunnel -g lab-tunnel "$LAB/tunnel/.ssh"
-  install -m 600 -o lab-tunnel -g lab-tunnel /dev/null "$LAB/tunnel/.ssh/authorized_keys"
-  printf '%s %s\n' "$options" "$TUNNEL_PUBLIC_KEY" > "$LAB/tunnel/.ssh/authorized_keys"
   install -d -m 755 /etc/ssh/sshd_config.d
   cat > /etc/ssh/sshd_config.d/60-lab-tunnel.conf <<CONF
 # Written by deploy/aws/host-setup.sh. The tunnel user may forward to the lab's
@@ -134,6 +134,25 @@ CONF
   chmod 644 /etc/ssh/sshd_config.d/60-lab-tunnel.conf
   # A mistake here could stop the SSH server from starting. Check before it is used.
   sshd -t
+  # And check that the server really applies these to the user: a settings file it
+  # does not read, or one that an earlier file overrides, would pass the check above.
+  local effective wanted
+  effective="$(sshd -T -C user=lab-tunnel,host=localhost,addr=127.0.0.1)"
+  for wanted in "allowtcpforwarding local" "permitopen$allowed" "permitlisten none" "permittty no" \
+      "allowstreamlocalforwarding no" "allowagentforwarding no" "forcecommand /sbin/nologin"; do
+    if ! printf '%s\n' "$effective" | grep -qx "$wanted"; then
+      echo "The SSH server would not apply '$wanted' to the tunnel user" >&2
+      exit 1
+    fi
+  done
+  # The server takes up the settings before the key exists, so the key never works
+  # under the server's old settings. In a rehearsal there is no running server.
+  if [ "$MODE" != prepare ]; then
+    systemctl reload sshd
+  fi
+  install -d -m 700 -o lab-tunnel -g lab-tunnel "$LAB/tunnel/.ssh"
+  install -m 600 -o lab-tunnel -g lab-tunnel /dev/null "$LAB/tunnel/.ssh/authorized_keys"
+  printf '%s %s\n' "$options" "$TUNNEL_PUBLIC_KEY" > "$LAB/tunnel/.ssh/authorized_keys"
 }
 
 random_secret() {
@@ -319,7 +338,7 @@ fetch() { curl --fail --silent --max-time 5 "$@"; }
 
 # One systemd unit per service, with the command its README gives.
 write_units() {
-  say "writing the five service units"
+  say "writing the service units"
   install -d -m 755 /etc/systemd/system
   local oauth="$REPO/components/oauth-as" gateway="$REPO/components/gateway"
   unit as "$oauth" "$PYTHON" app.py serve --key-dir "$LAB/as/keys" \
@@ -348,7 +367,7 @@ start_services() {
   wait_for "Keycloak" fetch --cacert "$PUBLIC/keycloak-ca.pem" \
     https://127.0.0.1:8080/realms/claude-security-lab/.well-known/openid-configuration
 
-  say "starting the five services"
+  say "starting the six services"
   systemctl daemon-reload
   local name
   for name in as model gateway tools mcp public; do
@@ -363,11 +382,9 @@ start_services() {
   wait_for "the MCP gateway" fetch --cacert "$PUBLIC/mcp-ca.pem" https://127.0.0.1:8083/health
   wait_for "the mock tool server" sh -c 'ss -ltn | grep -q "127.0.0.1:8767 "'
   wait_for "the public folder's server" fetch http://127.0.0.1:8090/as-ca.pem
-  # The tunnel user's settings take effect for new connections from here on.
-  systemctl reload sshd
   date --utc +%FT%TZ > "$PUBLIC/ready"
   chmod 644 "$PUBLIC/ready"
-  say "all six services are up"
+  say "Keycloak and the six services are up"
 }
 
 if [ "$(id -u)" != 0 ]; then

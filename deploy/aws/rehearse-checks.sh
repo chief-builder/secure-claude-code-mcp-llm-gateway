@@ -259,64 +259,148 @@ check "the key file belongs to the tunnel user alone" test "$(stat -c '%a %U' "$
 check "the settings can be changed by root alone" test "$(stat -c '%a %U' /etc/ssh/sshd_config.d/60-lab-tunnel.conf)" = "644 root"
 refuse "the administrator account accepts no key" test -s /home/ec2-user/.ssh/authorized_keys
 
+echo "--- the SSH server would apply the settings to the tunnel user"
+effective="$(sshd -T -C user=lab-tunnel,host=localhost,addr=127.0.0.1 2> /dev/null)"
+for wanted in "allowtcpforwarding local" "permitopen 127.0.0.1:8080 127.0.0.1:8081 127.0.0.1:8082 127.0.0.1:8083 127.0.0.1:8090" \
+    "permitlisten none" "permittty no" "permittunnel no" "x11forwarding no" "allowagentforwarding no" \
+    "allowstreamlocalforwarding no" "forcecommand /sbin/nologin" "authenticationmethods publickey"; do
+  check "in effect: $wanted" sh -c "printf '%s\n' \"\$1\" | grep -qx \"\$2\"" sh "$effective" "$wanted"
+done
+
 echo "--- against a running SSH server: what the tunnel key can and cannot do"
 SSH_PORT=2222
-ssh_as() {
-  local key="$1"
-  shift
-  ssh -i "$key" -p "$SSH_PORT" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=no \
-    -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 "$@"
+PORT=19000
+ssh_options=(-p "$SSH_PORT" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=no
+  -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5)
+# Stop every SSH client and server, the per-connection processes included, so that
+# nothing opened under one set of limits is still there under the next.
+stop_ssh() {
+  pkill -x ssh
+  pkill -f 'sshd-session'
+  pkill -f '^sshd: '
+  pkill -x sshd
+  sleep 1
+  # The brackets keep each pattern from matching this check's own command line.
+  refuse "no SSH client or connection is left over" sh -c "pgrep -x ssh || pgrep -f '[s]shd-session' || pgrep -f '^[s]shd: '"
 }
 start_sshd() {
-  pkill -x sshd > /dev/null 2>&1
-  sleep 1
+  stop_ssh
   mkdir -p /run/sshd
   /usr/sbin/sshd -p "$SSH_PORT" -o ListenAddress=127.0.0.1 -E "$work/sshd.log"
   sleep 1
 }
-# Open a forward from a local port to a port on the "host", then try to fetch through it.
-# through LOCAL-PORT TARGET-PORT URL-ON-THE-LOCAL-PORT [curl options]
-through() {
-  local local_port="$1" target="$2" url="$3" result
-  shift 3
-  ssh_as "$work/tunnel" -N -L "127.0.0.1:$local_port:127.0.0.1:$target" lab-tunnel@127.0.0.1 &
-  local tunnel=$!
+# reaches KEY TARGET-PORT [https]: open a forward with the key on a local port never
+# used before, and say whether anything at all answered through it. Every target
+# here answers when asked directly, so no answer means the forward was refused.
+reaches() {
+  local key="$1" target="$2" scheme="${3:-http}" code client
+  PORT=$((PORT + 1))
+  ssh -i "$key" "${ssh_options[@]}" -N -L "127.0.0.1:$PORT:127.0.0.1:$target" lab-tunnel@127.0.0.1 &
+  client=$!
   sleep 2
-  curl --fail --silent --max-time 4 "$@" "$url" > /dev/null 2>&1
+  code="$(curl --silent --insecure --max-time 4 --output /dev/null --write-out '%{http_code}' "$scheme://127.0.0.1:$PORT/health")"
+  kill "$client" 2> /dev/null
+  wait "$client" 2> /dev/null
+  [ "$code" != 000 ]
+}
+answers_directly() {
+  [ "$(curl --silent --insecure --max-time 4 --output /dev/null --write-out '%{http_code}' "$1")" != 000 ]
+}
+# listens_back: ask for a forward back toward the Mac and say whether the server opened the port.
+listens_back() {
+  local client result
+  PORT=$((PORT + 1))
+  ssh -i "$work/tunnel" "${ssh_options[@]}" -N -R "127.0.0.1:$PORT:127.0.0.1:8090" lab-tunnel@127.0.0.1 &
+  client=$!
+  sleep 2
+  ss -ltnH | grep -q "127.0.0.1:$PORT "
   result=$?
-  kill "$tunnel" > /dev/null 2>&1
-  wait "$tunnel" 2> /dev/null
+  kill "$client" 2> /dev/null
+  wait "$client" 2> /dev/null
   return "$result"
+}
+socket_back() {
+  local client result
+  PORT=$((PORT + 1))
+  ssh -i "$work/tunnel" "${ssh_options[@]}" -N -R "/tmp/back.$PORT.sock:127.0.0.1:8090" lab-tunnel@127.0.0.1 &
+  client=$!
+  sleep 2
+  test -S "/tmp/back.$PORT.sock"
+  result=$?
+  kill "$client" 2> /dev/null
+  wait "$client" 2> /dev/null
+  return "$result"
+}
+runs_command() { ssh -i "$work/tunnel" "${ssh_options[@]}" lab-tunnel@127.0.0.1 id 2> /dev/null | grep -q 'uid='; }
+gets_terminal() { echo id | ssh -i "$work/tunnel" "${ssh_options[@]}" -tt lab-tunnel@127.0.0.1 2> /dev/null | grep -q 'uid='; }
+reaches_ssh_server() {
+  ssh -i "$work/tunnel" "${ssh_options[@]}" -W "127.0.0.1:$SSH_PORT" lab-tunnel@127.0.0.1 < /dev/null 2> /dev/null | grep -q 'SSH-2'
+}
+check "asked directly, the mock model, the tool server and the public folder all answer" sh -c \
+  "$(declare -f answers_directly); answers_directly http://127.0.0.1:8765/health && \
+   answers_directly http://127.0.0.1:8767/health && answers_directly http://127.0.0.1:8090/health"
+
+# The two limits, kept aside so that each can be taken away.
+cp -p "$LAB/tunnel/.ssh/authorized_keys" "$work/key-with-options"
+cp -p /etc/ssh/sshd_config.d/60-lab-tunnel.conf "$work/server-settings"
+limits() {
+  if [ "$1" = yes ]; then
+    cp -p "$work/key-with-options" "$LAB/tunnel/.ssh/authorized_keys"
+  else
+    printf '%s\n' "$TUNNEL_PUBLIC_KEY" > "$LAB/tunnel/.ssh/authorized_keys"
+  fi
+  if [ "$2" = yes ]; then
+    cp -p "$work/server-settings" /etc/ssh/sshd_config.d/60-lab-tunnel.conf
+  else
+    rm -f /etc/ssh/sshd_config.d/60-lab-tunnel.conf
+  fi
+  usermod -s "$3" lab-tunnel > /dev/null 2>&1
+  start_sshd
 }
 tunnel_checks() {
   local with="$1"
-  check "$with: the tunnel key forwards to the public folder's port" through 19090 8090 http://127.0.0.1:19090/as-ca.pem
-  check "$with: and to the LLM gateway's, which still shows its own certificate" through 18082 8082 \
-    https://127.0.0.1:18082/health --cacert "$LAB/public/gateway-ca.pem"
-  refuse "$with: no forward to the mock model, a port not on the list" through 18765 8765 http://127.0.0.1:18765/health
-  refuse "$with: no forward to the tool server either" through 18767 8767 http://127.0.0.1:18767/
-  refuse "$with: no forward to the SSH server itself" through 19022 "$SSH_PORT" http://127.0.0.1:19022/
-  refuse "$with: no command" sh -c "$(declare -f ssh_as); SSH_PORT=$SSH_PORT; ssh_as '$work/tunnel' lab-tunnel@127.0.0.1 id | grep -q uid="
-  refuse "$with: no shell" sh -c "$(declare -f ssh_as); SSH_PORT=$SSH_PORT; echo id | ssh_as '$work/tunnel' -tt lab-tunnel@127.0.0.1 | grep -q uid="
-  refuse "$with: no forward back toward the Mac" timeout 8 sh -c \
-    "$(declare -f ssh_as); SSH_PORT=$SSH_PORT; ssh_as '$work/tunnel' -N -o ExitOnForwardFailure=yes -R 127.0.0.1:19999:127.0.0.1:8090 lab-tunnel@127.0.0.1"
-  refuse "$with: a key the host was never given is refused" sh -c \
-    "$(declare -f ssh_as); SSH_PORT=$SSH_PORT; ssh_as '$work/stranger' -N -L 127.0.0.1:19091:127.0.0.1:8090 lab-tunnel@127.0.0.1 & sleep 2; curl --fail --silent --max-time 3 http://127.0.0.1:19091/as-ca.pem"
+  check "$with: the tunnel key forwards to the public folder's port" reaches "$work/tunnel" 8090
+  check "$with: and to the LLM gateway's" reaches "$work/tunnel" 8082 https
+  refuse "$with: no forward to the mock model, a port not on the list" reaches "$work/tunnel" 8765
+  refuse "$with: no forward to the tool server either" reaches "$work/tunnel" 8767
+  refuse "$with: no way through to the SSH server itself" reaches_ssh_server
+  refuse "$with: no command" runs_command
+  refuse "$with: no terminal" gets_terminal
+  refuse "$with: no port opened back toward the Mac" listens_back
+  refuse "$with: a key the host was never given gets nowhere" reaches "$work/stranger" 8090
 }
-start_sshd
+
+limits yes yes /sbin/nologin
 check "the SSH server accepts its settings and starts" sh -c "sshd -t && ss -ltnH | grep -q '127.0.0.1:$SSH_PORT '"
 tunnel_checks "both limits"
-# Each limit on its own must be enough, so that one mistake does not open a shell.
-mv /etc/ssh/sshd_config.d/60-lab-tunnel.conf "$work/60-lab-tunnel.conf"
-start_sshd
-tunnel_checks "the key's options alone"
-mv "$work/60-lab-tunnel.conf" /etc/ssh/sshd_config.d/60-lab-tunnel.conf
-cp -p "$LAB/tunnel/.ssh/authorized_keys" "$work/authorized_keys.kept"
-printf '%s\n' "$TUNNEL_PUBLIC_KEY" > "$LAB/tunnel/.ssh/authorized_keys"
-start_sshd
-tunnel_checks "the server's settings alone"
-cp -p "$work/authorized_keys.kept" "$LAB/tunnel/.ssh/authorized_keys"
-pkill -x sshd > /dev/null 2>&1
+refuse "both limits: no socket file made on the host" socket_back
+
+# With neither limit, and a shell, the same probes must show the opposite. If they
+# did not, the refusals above would prove nothing.
+limits no no /bin/bash
+check "control, no limits: the mock model is reachable" reaches "$work/tunnel" 8765
+check "control, no limits: the SSH server itself is reachable" reaches_ssh_server
+check "control, no limits: a command runs" runs_command
+check "control, no limits: a port is opened back toward the Mac" listens_back
+check "control, no limits: a socket file is made on the host" socket_back
+
+# Each limit on its own, and with the shell given back, so that the limit is what
+# refuses and not the missing shell.
+limits yes no /bin/bash
+tunnel_checks "the key's options alone, and a shell"
+limits no yes /bin/bash
+tunnel_checks "the server's settings alone, and a shell"
+refuse "the server's settings alone, and a shell: no socket file made on the host" socket_back
+# One thing only the server's settings stop: see the README.
+limits yes no /sbin/nologin
+check "known: the key's options alone do not stop a socket file being made" socket_back
+
+limits yes yes /sbin/nologin
+stop_ssh
+same "the key's options are back as set up" "$LAB/tunnel/.ssh/authorized_keys" "$work/key-with-options"
+same "the server's settings are back as set up" /etc/ssh/sshd_config.d/60-lab-tunnel.conf "$work/server-settings"
+check "the tunnel user has no shell again" test "$(getent passwd lab-tunnel | cut -d: -f7)" = /sbin/nologin
+rm -f /tmp/back.*.sock
 
 echo "--- the rule that keeps the AWS role to the gateway's user"
 gateway_uid="$(id -u lab-gateway)"
