@@ -3,7 +3,7 @@
 Date: 2026-12-03
 Playbook: feature (small: intent, spec and plan are this one page)
 Release: 0.6.0 · Roadmap line: tunnel-only-ssh-key · Capability: Hosted identity services
-Status: **waiting for approval** — this changes who holds which key
+Status: **approved** (2026-12-03)
 
 ## Intent
 
