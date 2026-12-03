@@ -1,0 +1,16 @@
+[Unit]
+Description=Secure Claude Code lab: gateway
+After=network-online.target docker.service
+
+[Service]
+User=lab-gateway
+WorkingDirectory=/opt/lab/repo/components/gateway
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/opt/lab/gateway/service.env
+ExecStart=/opt/lab/repo/.venv/bin/python gateway.py --as-ca /opt/lab/public/as-ca.pem --tls-cert /opt/lab/gateway/tls/server.pem --tls-key /opt/lab/gateway/tls/server.key --dpop-nonce-key /opt/lab/gateway/dpop/nonce.key --dpop-replay-dir /opt/lab/gateway/dpop
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

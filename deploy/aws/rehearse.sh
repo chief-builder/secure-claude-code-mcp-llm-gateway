@@ -12,7 +12,9 @@ cd "$(git rev-parse --show-toplevel)"
 
 # The tracked files as they are in the working tree, sent on standard input, so no
 # folder has to be shared with Docker. The video is left out: nothing here needs it.
-git ls-files -z | grep -zv '^docs/media/' | COPYFILE_DISABLE=1 tar --null -T - -cf - 2>/dev/null \
+# A new file must be added to git first, and a tracked file that was deleted must be
+# removed from git, or this stops with tar's message.
+git ls-files -z | grep -zv '^docs/media/' | COPYFILE_DISABLE=1 tar --null -T - -cf - \
   | docker run --rm -i --cap-add NET_ADMIN amazonlinux:2023 bash -c '
       set -euo pipefail
       dnf install -y -q tar gzip > /dev/null

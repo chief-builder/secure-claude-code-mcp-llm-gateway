@@ -1,0 +1,16 @@
+[Unit]
+Description=Secure Claude Code lab: mcp
+After=network-online.target docker.service
+
+[Service]
+User=lab-mcp
+WorkingDirectory=/opt/lab/repo/components/gateway
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/opt/lab/mcp/service.env
+ExecStart=/opt/lab/repo/.venv/bin/python mcp_gateway.py --as-ca /opt/lab/public/as-ca.pem --tls-cert /opt/lab/mcp/tls/server.pem --tls-key /opt/lab/mcp/tls/server.key --dpop-nonce-key /opt/lab/mcp/dpop/nonce.key --dpop-replay-dir /opt/lab/mcp/dpop --tool-policy /opt/lab/mcp/tool-policy.json
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

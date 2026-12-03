@@ -330,6 +330,12 @@ if [ "$(id -u)" != 0 ]; then
   exit 1
 fi
 : "${CLIENT_PUBLIC_KEY:?Set CLIENT_PUBLIC_KEY to the base64 of the public client key file}"
+# A first, quick refusal, before anything is installed or created. The fuller check
+# is in create_keys_and_policies.
+if printf '%s' "$CLIENT_PUBLIC_KEY" | base64 --decode 2> /dev/null | grep -Eq '"(d|p|q|dp|dq|qi)"[[:space:]]*:'; then
+  echo "The client key parameter holds a private key" >&2
+  exit 1
+fi
 install_software
 create_users
 create_keys_and_policies

@@ -1,0 +1,16 @@
+[Unit]
+Description=Secure Claude Code lab: tools
+After=network-online.target docker.service
+
+[Service]
+User=lab-tools
+WorkingDirectory=/opt/lab/repo/components/mock-mcp
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/opt/lab/tools/service.env
+ExecStart=/opt/lab/repo/.venv/bin/python mock_mcp.py
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
