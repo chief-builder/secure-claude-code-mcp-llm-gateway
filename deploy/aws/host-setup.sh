@@ -213,10 +213,23 @@ WantedBy=multi-user.target
 UNIT
 }
 
+# What to show when a service does not come up. The services log event names and
+# request IDs only, and Keycloak logs no secret, so this is safe in the start-up log.
+diagnose() {
+  say "--- containers"
+  docker ps --all --format '{{.Names}}: {{.Status}}' 2>&1 || true
+  (cd "$REPO/components/oauth-lab" && LAB_TLS_DIR="$LAB/keycloak/tls" docker compose logs --no-color --tail 25 2>&1) || true
+  say "--- service units"
+  systemctl --no-pager --lines 0 status 'lab-*' 2>&1 | grep -E "lab-|Active:" || true
+  journalctl --no-pager --lines 40 --unit 'lab-*' 2>&1 || true
+  say "--- listening"
+  ss -ltn 2>&1 || true
+}
+
 wait_for() {
   local what="$1"
   shift
-  for _ in $(seq 1 60); do
+  for _ in $(seq 1 100); do
     if "$@" > /dev/null 2>&1; then
       say "$what is up"
       return 0
@@ -224,6 +237,7 @@ wait_for() {
     sleep 3
   done
   say "$what did not come up"
+  diagnose
   return 1
 }
 
