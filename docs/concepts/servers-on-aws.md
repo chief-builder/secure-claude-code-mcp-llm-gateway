@@ -117,7 +117,8 @@ flowchart TD
     CEIL -.->|"limits, whatever the policy says"| ROLE
     ADMIN -.->|"creates; the lab user cannot edit it"| CEIL
     KEY -.-x|"direct EC2 changes refused"| EC2
-    KEY -.-x|"no permission"| OTHER
+    CFN -.-x|"cannot delete it, or add<br/>a firewall rule to it"| OTHER
+    CFN -.->|"can still place a host<br/>in its networks"| OTHER
     classDef limit fill:#fff3e0,stroke:#e65100,color:#000
     class CEIL,CFN limit
 ```
@@ -126,9 +127,14 @@ The ceiling is a [permissions boundary](../glossary.md#permissions-boundary): a
 second policy on the role that the role's own policy cannot exceed. The lab's user
 may create or edit a role only when the role carries it, and has no permission to
 change it. Its EC2 permissions that change something work only when CloudFormation
-makes the call for the lab's one stack. What is left is cost: with the key,
-someone could run hosts of the two sizes and call Bedrock models at the owner's
-expense. This is checked offline for its rules and has not yet been run on AWS.
+makes the call for the lab's one stack, and a firewall rule can be added only to
+a security group tagged for the lab.
+
+It is narrower, not safe. CloudFormation acts for whoever wrote the template, so
+someone with the key could still run hosts of their own design in the account's
+existing networks, call Bedrock models at the owner's expense, and leave behind
+a role, limited to Bedrock, that trusts someone else and outlives the key. This
+is checked offline for its rules and has not yet been run on AWS.
 
 **Worse, for now.** On the Mac the signing key and the AWS role were on different
 machines: the role was only ever on an AWS host. Here they share one host, together

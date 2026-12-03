@@ -45,8 +45,6 @@
       "Action": [
         "ec2:CreateSecurityGroup",
         "ec2:DeleteSecurityGroup",
-        "ec2:AuthorizeSecurityGroupIngress",
-        "ec2:RevokeSecurityGroupIngress",
         "ec2:ImportKeyPair",
         "ec2:DeleteKeyPair",
         "ec2:CreateLaunchTemplate",
@@ -57,6 +55,37 @@
         "ec2:CreateTags"
       ],
       "Resource": "*",
+      "Condition": {
+        "ForAnyValue:StringEquals": {
+          "aws:CalledVia": "cloudformation.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "FirewallRulesOnTheLabsOwnGroupOnly",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:AuthorizeSecurityGroupIngress",
+        "ec2:RevokeSecurityGroupIngress"
+      ],
+      "Resource": "arn:aws:ec2:*:*:security-group/*",
+      "Condition": {
+        "ForAnyValue:StringEquals": {
+          "aws:CalledVia": "cloudformation.amazonaws.com"
+        },
+        "StringEquals": {
+          "aws:ResourceTag/project": "secure-claude-lab"
+        }
+      }
+    },
+    {
+      "Sid": "TheRulesThemselves",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:AuthorizeSecurityGroupIngress",
+        "ec2:RevokeSecurityGroupIngress"
+      ],
+      "Resource": "arn:aws:ec2:*:*:security-group-rule/*",
       "Condition": {
         "ForAnyValue:StringEquals": {
           "aws:CalledVia": "cloudformation.amazonaws.com"
@@ -129,7 +158,12 @@
         "ssm:PutParameter",
         "ssm:DeleteParameter"
       ],
-      "Resource": "arn:aws:ssm:*:*:parameter/ec2/keypair/*"
+      "Resource": "arn:aws:ssm:*:*:parameter/ec2/keypair/*",
+      "Condition": {
+        "ForAnyValue:StringEquals": {
+          "aws:CalledVia": "cloudformation.amazonaws.com"
+        }
+      }
     },
     {
       "Sid": "TheNothingLeftCheck",

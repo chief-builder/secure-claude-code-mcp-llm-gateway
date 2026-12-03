@@ -60,14 +60,27 @@ worth less than an administrator's:
   nothing else, and no policy on the role can add to it. The user cannot edit the
   ceiling or take it off a role, and can hand a role to EC2 only.
 - **It changes EC2 only through the lab's stack.** Creating, changing and deleting
-  work only when CloudFormation does them for a stack named `secure-claude-lab`.
-  It cannot terminate another instance or open another security group directly.
+  work only when CloudFormation does them for a stack named `secure-claude-lab`,
+  and CloudFormation deletes only what that stack made. So it cannot terminate
+  another instance, or delete another security group or key pair.
+- **It adds a firewall rule only to a group tagged for the lab.**
 - **It starts only the lab's two instance sizes.**
 
-Someone holding the key can still spend money: a stack of their own design under
-the lab's name, with hosts of those two sizes in any number and Region, calling
-any Bedrock model. Keep the key only while you need it, and make it inactive
-between sessions. In the AWS console, signed in as an administrator:
+That is narrower, not safe. CloudFormation acts for whoever wrote the template,
+so someone holding the key can still:
+
+- **Run hosts of their own design** under the lab's stack name: of those two
+  sizes, but in any number and Region, with any disk, and placed in any network
+  or security group the account already has, next to whatever else is there.
+- **Call any Bedrock model** from such a host, at your expense.
+- **Leave a role behind.** A role under the ceiling may be written to trust
+  anyone, including another AWS account, and it keeps working after the key is
+  made inactive. It can do no more than call Bedrock models. The
+  [last check after deleting the stack](#6-delete-everything) lists roles for this
+  reason: it must print nothing.
+
+Keep the key only while you need it, and make it inactive between sessions. In
+the AWS console, signed in as an administrator:
 
 1. IAM → Policies → Create policy → JSON. Paste the contents of
    [`host-boundary.json`](host-boundary.json). Name it exactly
@@ -84,8 +97,11 @@ between sessions. In the AWS console, signed in as an administrator:
 4. On the user's Security credentials tab: Create access key, for the command
    line. The secret is shown once.
 
-If the user exists from an earlier version of this page, do step 1, then open its
-policy, choose Edit, replace the JSON with the current file and save.
+If the user exists from an earlier version of this page: first delete any stack
+made with the earlier version, and check that no role named `secure-claude-lab-`
+is left, because the new permissions cannot remove a role that has no ceiling.
+Then do step 1, open the user's policy, choose Edit, replace the JSON with the
+current file and save.
 
 When the lab is finished for good, delete the user, then both policies.
 
@@ -561,9 +577,10 @@ a live run.
   The lab's AWS user is such a someone while its key is active, and its profile is
   on the Mac: with it, the host could be replaced by one that accepts an
   administrator's key. The replaced host's own keys are gone with it, not handed
-  over. What that user cannot do is reach past the lab: its roles are held under
-  a [ceiling](#a-user-made-for-the-lab) and its EC2 changes go through the lab's
-  stack only. It can still spend money there.
+  over. That user is [held in several ways](#a-user-made-for-the-lab): its roles
+  sit under a ceiling and it cannot delete or re-open what the lab did not make.
+  It can still run hosts of its own design in the account's networks, call
+  Bedrock, and leave a Bedrock-only role behind.
 - **Not yet checked on a live host.** Amazon's image ships two services this page
   does not use: EC2 Instance Connect, which lets someone with the right AWS
   permission offer the SSH server a key, and the Systems Manager agent. The host's

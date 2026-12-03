@@ -38,6 +38,21 @@ STACK_ACTIONS = {"cloudformation:CreateStack", "cloudformation:UpdateStack", "cl
                  "cloudformation:DescribeStacks", "cloudformation:DescribeStackEvents",
                  "cloudformation:DescribeStackResources", "cloudformation:ValidateTemplate"}
 THE_STACK = "arn:aws:cloudformation:*:*:stack/secure-claude-lab/*"
+# Every EC2 action the lab's user has. CloudFormation acts for whoever wrote the
+# template, so each action here is one a stolen key could aim at the account.
+EC2_READS = {"ec2:DescribeImages", "ec2:DescribeInstances", "ec2:DescribeInstanceStatus", "ec2:DescribeVolumes",
+             "ec2:DescribeSecurityGroups", "ec2:DescribeKeyPairs", "ec2:DescribeLaunchTemplates",
+             "ec2:DescribeLaunchTemplateVersions", "ec2:DescribeVpcs", "ec2:DescribeSubnets", "ec2:DescribeTags",
+             "ec2:GetConsoleOutput"}
+EC2_CHANGES = {"ec2:CreateSecurityGroup", "ec2:DeleteSecurityGroup", "ec2:ImportKeyPair", "ec2:DeleteKeyPair",
+               "ec2:CreateLaunchTemplate", "ec2:CreateLaunchTemplateVersion", "ec2:DeleteLaunchTemplate",
+               "ec2:RunInstances", "ec2:TerminateInstances", "ec2:CreateTags"}
+# A firewall rule may be added or removed only on a group the lab tagged. The rule
+# itself is a second resource of the same call, new and so untagged.
+FIREWALL = {"ec2:AuthorizeSecurityGroupIngress", "ec2:RevokeSecurityGroupIngress"}
+ON_THE_LABS_GROUP = ("arn:aws:ec2:*:*:security-group/*",
+                     {**THROUGH_THE_STACK, "StringEquals": {"aws:ResourceTag/project": "secure-claude-lab"}})
+THE_RULE_ITSELF = ("arn:aws:ec2:*:*:security-group-rule/*", THROUGH_THE_STACK)
 KEY_PAIR_ACTIONS = {"ssm:PutParameter", "ssm:DeleteParameter"}
 KEY_PAIR_PATH = "arn:aws:ssm:*:*:parameter/ec2/keypair/*"
 BOUNDARY_STATEMENT = {"Effect": "Allow", "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
@@ -83,13 +98,18 @@ def problems(operator, boundary, template):
                 elif not set(resources) <= {ROLES, PROFILES}:
                     found.append(f"{action} reaches beyond the lab's own roles")
             elif service == "ec2":
-                if not name.startswith(("Describe", "Get")) and condition != THROUGH_THE_STACK:
+                if action in FIREWALL:
+                    if (statement["Resource"], condition) not in (ON_THE_LABS_GROUP, THE_RULE_ITSELF):
+                        found.append(f"{action} reaches a security group the lab did not make")
+                elif action not in EC2_READS | EC2_CHANGES:
+                    found.append(f"{action} is an EC2 action the lab's user did not have")
+                elif action in EC2_CHANGES and condition != THROUGH_THE_STACK:
                     found.append(f"{action} is allowed outside the stack")
             elif service == "cloudformation":
                 if action != "cloudformation:ValidateTemplate" and resources != [THE_STACK]:
                     found.append(f"{action} reaches a stack other than the lab's")
             elif service == "ssm":
-                if resources != [KEY_PAIR_PATH]:
+                if resources != [KEY_PAIR_PATH] or condition != THROUGH_THE_STACK:
                     found.append(f"{action} reaches beyond the key pair's own path")
             else:
                 found.append(f"{action} is from a service the lab's user does not need")
@@ -145,6 +165,8 @@ REST = statement("TheRestOfTheHostsRole")
 PASS = statement("HandTheRoleToEc2Only")
 MAKE = statement("MakeAndRemoveTheHostThroughTheStackOnly")
 LOOK = statement("LookAtEc2")
+GROUP = statement("FirewallRulesOnTheLabsOwnGroupOnly")
+RULE = statement("TheRulesThemselves")
 SIZE = statement("OnlyTheLabsInstanceSizes")
 STACK = statement("TheStackItself")
 KEYS = statement("WhatTheKeyPairResourceAsksFor")
@@ -185,6 +207,19 @@ def add(*actions):
     change([*LOOK, "Action"], add("ec2:Get*")),
     change([*MAKE, "Action"], add("ec2:*")),
     change([*MAKE, "Action"], add("ec2:Modify?nstanceAttribute")),
+    change([*LOOK, "Action"], add("ec2:DescribeInstanceAttribute")),
+    change([*LOOK, "Action"], add("ec2:GetPasswordData")),
+    change([*MAKE, "Action"], add("ec2:ModifyInstanceAttribute")),
+    change([*MAKE, "Action"], add("ec2:AuthorizeSecurityGroupIngress")),
+    change([*MAKE, "Action"], add("ec2:AuthorizeSecurityGroupEgress")),
+    change([*GROUP, "Condition", "StringEquals"], DELETE),
+    change([*GROUP, "Condition", "StringEquals", "aws:ResourceTag/project"], "*"),
+    change([*GROUP, "Condition", "ForAnyValue:StringEquals"], DELETE),
+    change([*GROUP, "Resource"], "*"),
+    change([*RULE, "Resource"], "*"),
+    change([*RULE, "Resource"], "arn:aws:ec2:*:*:security-group/*"),
+    change([*RULE, "Condition"], DELETE),
+    change([*KEYS, "Condition"], DELETE),
     change(SIZE, DELETE),
     change([*SIZE, "Effect"], "Allow"),
     change([*SIZE, "Condition", "StringNotEquals", "ec2:InstanceType"], add("p5.48xlarge")),

@@ -41,9 +41,16 @@ policy says.
 **EC2 changes only through the stack.** Every EC2 permission that changes
 something is allowed only when CloudFormation makes the call on the user's behalf
 (the AWS condition `aws:CalledVia`). The user's CloudFormation permissions cover
-one stack name, `secure-claude-lab`, so a change can only be to something that
-stack made. Read-only calls stay as they are: the README's own checks use them
-directly.
+one stack name, `secure-claude-lab`. CloudFormation deletes only what its stack
+made, so nothing else can be terminated or deleted. Read-only calls stay as they
+are: the README's own checks use them directly.
+
+*Changed after the verifier's pass (2026-12-03).* "Through the stack" does not by
+itself limit what a template may point at: a template of someone's own design
+could add a firewall rule to any existing security group. So a firewall rule may
+now be added or removed only on a group tagged `project=secure-claude-lab`. This
+is the one tag condition, where the non-goals below declined them in general. The
+key pair's two permissions also gained the CloudFormation condition.
 
 **Only the lab's instance sizes.** Starting an instance of any type other than
 `t3.medium` or `t3.large`, the two the template offers, is refused.
@@ -63,7 +70,10 @@ Stated in the README, not fixed here:
 - Someone holding the lab user's key can still create a stack of their own design
   under the lab's name: hosts of the two sizes, in any number and any Region, with
   a role that can call any Bedrock model. The key can spend money. It can no
-  longer take over the account or touch what the lab did not make.
+  longer take over the account, or delete or re-open what the lab did not make.
+- Found by the verifier: such a stack can place its hosts in any existing network
+  or security group, and a role under the boundary can be written to trust
+  another account and outlives the key.
 - The role's own policy names one model. The boundary names all Bedrock models, so
   that choosing a different model means changing one parameter, not a policy.
 
@@ -82,8 +92,7 @@ Stated in the README, not fixed here:
 - Limiting by tags. It needs a different condition for each EC2 action and depends
   on how CloudFormation tags each resource as it creates it; "only through the
   stack" gives the same protection with one condition.
-- Narrowing the two permissions the key pair resource needs. They already name one
-  path and exist only when an administrator's key is given.
+- (Dropped: the key pair's two permissions were narrowed after all, see above.)
 - Any AWS call by Claude, and any live run in this task.
 
 ## How it is proven
