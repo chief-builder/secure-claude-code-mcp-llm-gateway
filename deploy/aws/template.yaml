@@ -44,7 +44,7 @@ Resources:
   SecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: Secure Claude Code lab host - SSH from the owner's address only
+      GroupDescription: Secure Claude Code lab host - SSH from the owner address only
       SecurityGroupIngress:
         - IpProtocol: tcp
           FromPort: 22

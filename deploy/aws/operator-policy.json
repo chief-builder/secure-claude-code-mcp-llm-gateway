@@ -82,6 +82,15 @@
       ]
     },
     {
+      "Sid": "WhatTheKeyPairResourceAsksFor",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:PutParameter",
+        "ssm:DeleteParameter"
+      ],
+      "Resource": "arn:aws:ssm:*:*:parameter/ec2/keypair/*"
+    },
+    {
       "Sid": "TheNothingLeftCheck",
       "Effect": "Allow",
       "Action": "iam:ListRoles",

@@ -34,6 +34,9 @@ def problems(template):
     way_in = {"IpProtocol": "tcp", "FromPort": 22, "ToPort": 22, "CidrIp": {"Ref": "OwnerAddress"}}
     if group.get("SecurityGroupIngress") != [way_in]:
         found.append("the way in is not exactly SSH from the owner's address")
+    # EC2 refuses a description with any other character, an apostrophe included.
+    if not re.fullmatch(r"[a-zA-Z0-9. _\-:/()#,@\[\]+=&;{}!$*]{1,255}", group.get("GroupDescription", "")):
+        found.append("the security group's description has a character EC2 refuses")
     if "SecurityGroupEgress" in group or "VpcId" in group:
         found.append("the security group sets something it should leave alone")
     if not re.fullmatch(r"\^.*/32\$", parameters["OwnerAddress"]["AllowedPattern"]):
@@ -138,6 +141,7 @@ WEB = {"IpProtocol": "tcp", "FromPort": 8081, "ToPort": 8081, "CidrIp": {"Ref": 
     change(["Resources", "Instance", "Properties", "SecurityGroups"], ["default"]),
     change(["Resources", "Bucket"], {"Type": "AWS::S3::Bucket"}),
     change([*GROUP, "Tags"], []),
+    change([*GROUP, "GroupDescription"], "SSH from the owner's address"),
 ])
 def test_each_rule_is_really_checked(break_it):
     broken = copy.deepcopy(TEMPLATE)
