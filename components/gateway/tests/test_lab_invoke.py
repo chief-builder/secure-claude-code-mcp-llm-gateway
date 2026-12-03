@@ -1,6 +1,8 @@
 """The probe's stop-sequence check, against stand-in replies."""
 
 import json
+import re
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -83,7 +85,60 @@ def test_a_matched_stop_sequence_passes_and_only_the_facts_are_printed(capsys):
 ])
 def test_anything_else_fails(plain, streamed, capsys):
     verdict, _, printed = run(plain, streamed, capsys)
-    assert verdict is False and printed.count("\n") == 2
+    assert verdict is False
+    # Still two lines of facts and nothing else: a failing reply's text is not printed either.
+    lines = printed.splitlines()
+    assert [line.split(":")[0] for line in lines] == ["plain", "streamed"]
+    for line in lines:
+        assert re.fullmatch(r"\w+: stop_reason=\w+ stop_sequence=\w+ text_ends_before_it=(True|False)", line)
+
+
+@pytest.mark.parametrize(("text", "flag"), [("1, 2, 3, 4, ", "True"), ("1, 2, 3, 4, 5", "False"), ("", "False")])
+def test_the_printed_flag_says_whether_the_text_stopped_in_time(text, flag, capsys):
+    _, _, printed = run({**PLAIN, "content": [{"type": "text", "text": text}]}, stream(text=text), capsys)
+    assert printed.count(f"text_ends_before_it={flag}") == 2
+
+
+def test_the_first_reply_is_on_record_when_the_second_request_fails(capsys):
+    def gateway(request):
+        if json.loads(request.content).get("stream"):
+            return httpx.Response(429, stream=Chunks(b"{}"))
+        return httpx.Response(200, stream=Chunks(json.dumps(PLAIN).encode()))
+
+    with httpx.Client(transport=httpx.MockTransport(gateway)) as client:
+        with pytest.raises(httpx.HTTPStatusError):
+            lab_invoke.stop_sequence_check(client, "synthetic-token", None)
+    assert capsys.readouterr().out == "plain: stop_reason=stop_sequence stop_sequence=5 text_ends_before_it=True\n"
+
+
+def test_the_option_runs_the_check_with_the_dpop_token_and_returns_its_verdict(monkeypatch, capsys):
+    """From the option to the requests: a proof on each, within the route's limit, and the verdict back."""
+    sent = []
+
+    def gateway(request):
+        sent.append(request)
+        body = json.loads(request.content)
+        if "dpop-nonce-seen" not in request.headers and len(sent) == 1:
+            return httpx.Response(401, headers={"www-authenticate": 'DPoP error="use_dpop_nonce"',
+                                                "dpop-nonce": "N" * 75})
+        if body.get("stream"):
+            return httpx.Response(200, stream=Chunks(stream(sequence=None)), headers={"content-type": "text/event-stream"})
+        return httpx.Response(200, stream=Chunks(json.dumps(PLAIN).encode()))
+
+    monkeypatch.setattr(lab_invoke, "ExchangeLogin", lambda client: SimpleNamespace(subject_token="subject"))
+    monkeypatch.setattr(lab_invoke, "login", lambda keycloak: None)
+    monkeypatch.setattr(lab_invoke, "exchange_token", lambda args, subject, proof, **more: "bound-token")
+    monkeypatch.setattr(lab_invoke, "tls_client", lambda ca: httpx.Client(transport=httpx.MockTransport(gateway)))
+    args = SimpleNamespace(keycloak_ca="a", as_ca="b", gateway_ca="c", dpop=True, mcp=False,
+                           mcp_gateway_ca=None, stop_sequence_check=True)
+    # As live Bedrock answers today: the stream names no sequence, so the verdict is a failure.
+    assert lab_invoke.probe(args) is False
+    assert len(sent) == 3
+    for request in sent:
+        assert request.headers["authorization"] == "DPoP bound-token" and request.headers["dpop"].count(".") == 2
+        body = json.loads(request.content)
+        assert body["max_tokens"] <= 128 and body["model"] == "lab-claude-text"
+    assert "stop_sequence=None" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("arguments", [
@@ -109,3 +164,15 @@ def test_the_command_reports_the_verdict(monkeypatch, capsys, verdict, code, str
     printed = capsys.readouterr()
     assert getattr(printed, stream_name) == word + "\n"
     assert "component_05" not in printed.out + printed.err
+
+
+def test_a_request_that_does_not_complete_is_reported_as_the_checks_failure(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["lab_invoke.py", "client", "--keycloak-ca", "a", "--as-ca", "b",
+                                     "--gateway-ca", "c", "--dpop", "--stop-sequence-check"])
+
+    def refused(args):
+        raise KeyError("content")
+
+    monkeypatch.setattr(lab_invoke, "probe", refused)
+    assert lab_invoke.main() == 1
+    assert capsys.readouterr().err == "stop_sequence_check_failed: a request did not complete\n"

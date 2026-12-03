@@ -51,7 +51,7 @@ identity() {
     http://169.254.169.254/latest/dynamic/instance-identity/document
 }
 if [ -z "${LAB_ACCOUNT:-}" ] || [ -z "${LAB_REGION:-}" ]; then
-  document="$(identity)"
+  document="$(identity)" || { echo "Could not read this host's identity document" >&2; exit 1; }
   LAB_ACCOUNT="$(printf '%s' "$document" | "$REPO/.venv/bin/python" -c 'import json,sys; print(json.load(sys.stdin)["accountId"])')"
   LAB_REGION="$(printf '%s' "$document" | "$REPO/.venv/bin/python" -c 'import json,sys; print(json.load(sys.stdin)["region"])')"
 fi
@@ -64,6 +64,7 @@ runuser -u lab-gateway -- env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 sh
   "$ROUTES" "$LAB_ACCOUNT" "$LAB_REGION" "$MODEL_ID" "$FOUNDATION_MODEL" "$@" <<'PY'
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -71,6 +72,9 @@ from bedrock import validate_routes
 
 # argv: "-", then the two the shell wrapper passes through, then ours.
 routes_path, account, region, model_id, foundation, *regions = sys.argv[3:]
+place_form = re.compile(r"[a-z]{2}(-[a-z]+)+-[0-9]+")
+if not re.fullmatch(r"[0-9]{12}", account) or not all(place_form.fullmatch(place) for place in [region, *regions]):
+    raise SystemExit("use-bedrock: not an account number, or not a Region name")
 arns = [f"arn:aws:bedrock:{place}::foundation-model/{foundation}" for place in regions]
 if model_id != foundation:
     arns.insert(0, f"arn:aws:bedrock:{region}:{account}:inference-profile/{model_id}")

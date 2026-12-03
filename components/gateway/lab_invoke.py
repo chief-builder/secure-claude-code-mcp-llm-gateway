@@ -183,14 +183,17 @@ def stopped_as_asked(outcome):
 
 def stop_sequence_check(client, token, proof):
     """Ask twice, plain and streamed. Print what each reply said about stopping; never its text."""
-    with invoke(client, token, STOP_REQUEST, proof) as response:
-        plain = plain_outcome(json.loads(response.read()))
-    with invoke(client, token, {**STOP_REQUEST, "stream": True}, proof) as response:
-        streamed = stream_outcome(response.iter_lines())
-    for name, outcome in (("plain", plain), ("streamed", streamed)):
+    def report(name, outcome):
+        # As soon as each reply is in, so the first is on record if the second request fails.
         print(f"{name}: stop_reason={outcome[0]} stop_sequence={outcome[1]} "
-              f"text_ends_before_it={bool(outcome[2].strip()) and STOP_AT not in outcome[2]}")
-    return stopped_as_asked(plain) and stopped_as_asked(streamed)
+              f"text_ends_before_it={bool(outcome[2].strip()) and STOP_AT not in outcome[2]}", flush=True)
+        return stopped_as_asked(outcome)
+
+    with invoke(client, token, STOP_REQUEST, proof) as response:
+        plain = report("plain", plain_outcome(json.loads(response.read())))
+    with invoke(client, token, {**STOP_REQUEST, "stream": True}, proof) as response:
+        streamed = report("streamed", stream_outcome(response.iter_lines()))
+    return plain and streamed
 
 
 def probe(args):
@@ -266,7 +269,11 @@ def main():
         stopped = probe(args)
     except (httpx.HTTPError, jwt.PyJWTError, LoginError, OSError, ValueError, TypeError,
             KeyError, AttributeError):
-        print("component_05_failed" if args.dpop else "component_04_failed", file=sys.stderr)
+        if args.stop_sequence_check:
+            # A request that did not complete: refused, throttled, or not a reply at all.
+            print("stop_sequence_check_failed: a request did not complete", file=sys.stderr)
+        else:
+            print("component_05_failed" if args.dpop else "component_04_failed", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         return 130
