@@ -98,6 +98,44 @@ it the host could be replaced by another, though the first host's keys would be
 gone, not handed over. And if the owner asks for an administrator's key, to look at the host or to
 switch it to Bedrock, whoever holds that key controls the host.
 
+**Narrower since 0.6.0: what the lab's AWS profile can do.** That profile must be
+able to create the host's role, and a user who can create roles can usually give
+themselves anything. Two limits stop that here.
+
+```mermaid
+flowchart TD
+    KEY["Lab user's access key<br/><i>on the Mac while a session is prepared</i>"]
+    CFN["CloudFormation<br/>one stack name: secure-claude-lab"]
+    EC2["Host, firewall rule, launch settings<br/><i>two instance sizes only</i>"]
+    ROLE["Host's role<br/><i>its own policy: one named model</i>"]
+    CEIL["Ceiling on the role<br/><i>Bedrock model calls, nothing else</i>"]
+    ADMIN["Administrator, once, in the console"]
+    OTHER["Anything else in the account"]
+    KEY -->|"may create, change, delete"| CFN
+    CFN -->|"changes EC2 on the user's behalf"| EC2
+    CFN -->|"creates a role only<br/>if it carries the ceiling"| ROLE
+    CEIL -.->|"limits, whatever the policy says"| ROLE
+    ADMIN -.->|"creates; the lab user cannot edit it"| CEIL
+    KEY -.-x|"direct EC2 changes refused"| EC2
+    CFN -.-x|"cannot delete it, or add<br/>a firewall rule to it"| OTHER
+    CFN -.->|"can still place a host<br/>in its networks"| OTHER
+    classDef limit fill:#fff3e0,stroke:#e65100,color:#000
+    class CEIL,CFN limit
+```
+
+The ceiling is a [permissions boundary](../glossary.md#permissions-boundary): a
+second policy on the role that the role's own policy cannot exceed. The lab's user
+may create or edit a role only when the role carries it, and has no permission to
+change it. Its EC2 permissions that change something work only when CloudFormation
+makes the call for the lab's one stack, and a firewall rule can be added only to
+a security group tagged for the lab.
+
+It is narrower, not safe. CloudFormation acts for whoever wrote the template, so
+someone with the key could still run hosts of their own design in the account's
+existing networks, call Bedrock models at the owner's expense, and leave behind
+a role, limited to Bedrock, that trusts someone else and outlives the key. This
+is checked offline for its rules and has not yet been run on AWS.
+
 **Worse, for now.** On the Mac the signing key and the AWS role were on different
 machines: the role was only ever on an AWS host. Here they share one host, together
 with the sign-in service. Whoever becomes root on that host has all three. Two
