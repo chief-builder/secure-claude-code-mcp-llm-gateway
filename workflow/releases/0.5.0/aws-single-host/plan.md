@@ -94,8 +94,8 @@ with no comments is harder to review, and reviewing it is the point.
 | 2 | `host-setup.sh` | a rehearsal in a local `amazonlinux:2023` container proves the parts that need no AWS: installs, users, folders and their modes, key creation as the right users, policy files. `shellcheck` if installed. What the rehearsal cannot prove is listed in the record | **done** |
 | 3 | `deploy/aws/README.md` with the procedure | documentation check passes; the blocks that need no AWS are pasted into an interactive shell | **done** |
 | 4 | Concept page with a diagram of what moves and what stays; Known limitations; capability map | documentation check passes; the diagram is looked at as GitHub renders it | **done** |
-| 5 | Push the branch so the host can clone the commit; the owner runs `aws cloudformation validate-template` | the command reports the template valid | todo |
-| 6 | Live run, owner at the AWS commands: create, verify the host's identity, tunnels, health checks, the MCP run, the separation checks on the host, delete, the nothing-left check | each acceptance criterion of the spec, with its command and output in the record | todo |
+| 5 | Push the branch so the host can clone the commit; the owner runs `aws cloudformation validate-template` | the command reports the template valid | **done** |
+| 6 | Live run, owner at the AWS commands: create, verify the host's identity, tunnels, health checks, the MCP run, the separation checks on the host, delete, the nothing-left check | each acceptance criterion of the spec, with its command and output in the record | **done** |
 | 7 | Independent verification of the template, the script and the record; findings answered; roadmap row to `shipped`; pull request | verifier's findings answered; every CI line read | todo |
 
 ## Risks

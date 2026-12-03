@@ -63,7 +63,7 @@ holds only Claude Code, the broker and the signing helper. Decisions:
 [one host first, then split](decisions/0001-one-aws-host-reached-by-tunnels-first.md);
 [the signing key stays a file](decisions/0002-token-signing-key-stays-a-file.md).
 
-- One AWS host with all three services, created from a template and reached by tunnels, with no component code change — planned
+- One AWS host with the whole server side (Keycloak, the authorization server, both gateways and the two mocks), created from a template and reached by tunnels, with no component code change — done
 - Two synthetic users on two Macs using one deployment at the same time — planned
 - Addresses as configuration instead of pinned to `127.0.0.1`, in Python and in the Swift signer — planned
 - Identity services and the gateway on separate hosts — planned

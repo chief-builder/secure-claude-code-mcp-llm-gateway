@@ -49,6 +49,9 @@ component directories that are importable.
 - `components/broker` — Components 6 and 7: the local broker that launches Claude
   Code, and the Swift Secure Enclave signer under `native/`. In MCP mode the broker
   is also Claude Code's MCP server on loopback and relays to the MCP gateway.
+- `deploy/aws` — a CloudFormation template and a host set-up script that run the
+  whole server side on one short-lived AWS host, reached from the Mac by SSH
+  tunnels. No component code differs. The owner runs every `aws` command.
 - Boundaries that must hold: Claude Code never receives a gateway token (model or
   MCP), a key or any AWS credential; only the gateway host holds AWS credentials; every listener binds to
   IPv4 loopback.
@@ -164,6 +167,12 @@ joined by dashes and share one name; decision records are
   supported Python before pushing: clone under the home folder and run the suite
   in a `python:3.12-slim` container (`pip install uv`, `uv sync`, `uv run python -m
   pytest`).
+- On AWS, a security group's description allows only a fixed set of characters; an
+  apostrophe fails the stack. `tools/tests/test_deploy_template.py` checks it.
+- Keycloak's first start on a `t3.medium` takes more than three minutes. A wait
+  that suits the Mac is too short there.
+- Run a documented block by reading it, not by its position in the file: positions
+  shift when a block is added. This once ran AWS commands the owner had reserved.
 - A test stand-in for an HTTP reply must be a stream (`httpx.Response(stream=...)`),
   as live replies are; one built with `content=` or `json=` cannot be read in
   pieces and fails for the wrong reason.
