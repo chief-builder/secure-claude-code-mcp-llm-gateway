@@ -96,6 +96,13 @@ print("Allowed address:", values["OwnerAddress"], "- commit:", commit)
 PY
 ```
 
+Check that AWS accepts the template. This creates nothing.
+
+```sh
+aws cloudformation validate-template --template-body file://deploy/aws/template.yaml \
+  --query Description --output text
+```
+
 Create the stack and wait. It takes about ten minutes, most of it the host setting
 itself up. The stack is complete only when all six services have passed their
 health checks on the host.
