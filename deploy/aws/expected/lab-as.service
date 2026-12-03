@@ -1,0 +1,16 @@
+[Unit]
+Description=Secure Claude Code lab: as
+After=network-online.target docker.service
+
+[Service]
+User=lab-as
+WorkingDirectory=/opt/lab/repo/components/oauth-as
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/opt/lab/as/service.env
+ExecStart=/opt/lab/repo/.venv/bin/python app.py serve --key-dir /opt/lab/as/keys --upstream-ca /opt/lab/public/keycloak-ca.pem --tls-cert /opt/lab/as/tls/server.pem --tls-key /opt/lab/as/tls/server.key --exchange-policy /opt/lab/as/exchange-policy.json --dpop-nonce-key /opt/lab/as/keys/dpop-nonce.key
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

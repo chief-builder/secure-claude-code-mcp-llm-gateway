@@ -21,6 +21,7 @@ the idea with a diagram.
 | [`host-setup.sh`](host-setup.sh) | What the host runs once at first start to create its keys and start the services |
 | [`use-bedrock.sh`](use-bedrock.sh) | Run on the host to switch the LLM gateway from the mock model to Amazon Bedrock |
 | [`operator-policy.json`](operator-policy.json) | The AWS permissions the person running these steps needs |
+| [`rehearse.sh`](rehearse.sh), [`rehearse-checks.sh`](rehearse-checks.sh) | A rehearsal of the host's set-up in a local container, with the rules it must keep |
 
 ## Before you start
 
@@ -411,6 +412,46 @@ aws cloudformation update-stack --stack-name secure-claude-lab \
   ParameterKey=ModelArns,UsePreviousValue=true \
   ParameterKey=ImageId,UsePreviousValue=true
 ```
+
+## Changing the host scripts
+
+The rules the host keeps are checked without AWS by a rehearsal. It runs
+`host-setup.sh` and `use-bedrock.sh` in an Amazon Linux 2023 container, as root, up
+to the point where a real host is needed, and then makes about 170 checks. It needs
+Docker and takes about a minute:
+
+```sh
+bash deploy/aws/rehearse.sh
+```
+
+It ends with `REHEARSAL PASSED`, and continuous integration runs it on every pull
+request. It reads the files git tracks, as they are in your working folder, so add
+a new file to git before rehearsing.
+
+What it holds:
+
+- **The generated files, whole.** Each service's unit, the rule script, the
+  exchange policy and the Bedrock start command are compared with the copies in
+  [`expected/`](expected). A changed command line, user or protection shows as a
+  difference. To change one on purpose, change its expected copy in the same
+  commit, so the change is seen in review.
+- **Who can read and change what.** Every file in a service's folder is owned by
+  that service's user and closed to others; no service user can open another's
+  folder, write to the code, the units or the rule script, or use `sudo`.
+- **Secrets stay put.** Each of the twelve secret files exists once on the whole
+  machine, and none appears in the set-up log, plainly or encoded.
+- **Listeners.** Four services, started from their units' commands, listen on
+  `127.0.0.1` only, each as its own user.
+- **The rule that keeps the AWS role to the gateway's user.** The whole rule set is
+  compared, also after being run twice and after a clean slate.
+- **Refusals.** A client key file holding a private key, and bad input to the
+  switch to Bedrock, stop the scripts before anything is made.
+
+What it cannot show is what only a live host has: Keycloak and the authorization
+server starting, `systemd` running the units, the role's credentials really being
+refused, the stack's success signal, and Bedrock. Those parts of the script are
+read as text for a few fixed lines, which is weaker. A change to them still needs
+a live run.
 
 ## What this does and does not protect
 

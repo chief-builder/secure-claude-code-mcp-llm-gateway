@@ -1,0 +1,16 @@
+[Unit]
+Description=Secure Claude Code lab: model
+After=network-online.target docker.service
+
+[Service]
+User=lab-model
+WorkingDirectory=/opt/lab/repo/components/gateway
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=-/opt/lab/model/service.env
+ExecStart=/opt/lab/repo/.venv/bin/python -m uvicorn app.main:app --app-dir ../mock-llm --host 127.0.0.1 --port 8765 --no-access-log
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

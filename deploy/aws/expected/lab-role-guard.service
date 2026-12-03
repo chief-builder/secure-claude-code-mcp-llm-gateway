@@ -1,0 +1,13 @@
+[Unit]
+Description=Secure Claude Code lab: keep the AWS role to the gateway, and power off after 3 hours
+After=docker.service
+Before=lab-as.service lab-gateway.service lab-mcp.service lab-model.service lab-tools.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash /opt/lab/role-guard.sh
+ExecStart=/usr/sbin/shutdown -h +180
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,287 @@
+#!/bin/bash
+# The checks of rehearse.sh. Runs inside the container, as root, with the repository
+# at /opt/lab/repo. Every line it prints starts with "ok" or "FAILED".
+set -uo pipefail
+
+LAB=/opt/lab
+REPO="$LAB/repo"
+FAILED=0
+ok() { echo "ok      $1"; }
+bad() { echo "FAILED  $1"; FAILED=$((FAILED + 1)); }
+# check "what must be true" command...
+check() {
+  local what="$1"
+  shift
+  if "$@" > /dev/null 2>&1; then ok "$what"; else bad "$what"; fi
+}
+# The opposite: the command must fail.
+refuse() {
+  local what="$1"
+  shift
+  if "$@" > /dev/null 2>&1; then bad "$what"; else ok "$what"; fi
+}
+
+work="$(mktemp -d)"
+dnf install -y -q openssl shadow-utils util-linux findutils iproute procps-ng iptables-nft diffutils > /dev/null
+EXPECTED="$REPO/deploy/aws/expected"
+# same "what" generated-file expected-file: the two must be identical, and the difference is shown if not.
+same() {
+  if diff -u "$3" "$2" > "$work/diff" 2>&1; then
+    ok "$1"
+  else
+    bad "$1"
+    sed 's/^/        /' "$work/diff"
+  fi
+}
+# On the real host, numeric user 1000 is the administrator account.
+useradd -u 1000 ec2-user
+
+# A throwaway client key pair, made here. Only its public half is used.
+openssl genrsa -out "$work/client.pem" 2048 2> /dev/null
+url64() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+hex="$(openssl rsa -in "$work/client.pem" -noout -modulus 2> /dev/null | cut -d= -f2)"
+# The modulus as bytes, then as the unpadded URL-safe base64 a JWK uses.
+modulus="$(printf '%b' "$(printf '%s' "$hex" | sed 's/../\\x&/g')" | url64)"
+printf '{"keys":[{"kty":"RSA","n":"%s","e":"AQAB","kid":"rehearsal","alg":"RS256","use":"sig"}]}' "$modulus" \
+  > "$work/public.json"
+
+cd "$REPO" || exit 1
+echo "--- a private key given as the client key is refused, before anything is made"
+for field in d p q dp dq qi; do
+  private="$(printf '{"keys":[{"kty":"RSA","n":"AQAB","e":"AQAB", "%s" : "AQAB"}]}' "$field" | base64 -w0)"
+  refuse "a key file with the private field $field" env CLIENT_PUBLIC_KEY="$private" bash deploy/aws/host-setup.sh prepare
+done
+refuse "none of those created a user, a folder or an environment" sh -c \
+  "id lab-as || test -e '$LAB/as' || test -e '$LAB/public' || test -e '$REPO/.venv'"
+
+echo "--- set-up, first half"
+if CLIENT_PUBLIC_KEY="$(base64 -w0 "$work/public.json")" bash deploy/aws/host-setup.sh prepare > "$work/setup.log" 2>&1; then
+  ok "host-setup.sh prepare finishes"
+else
+  bad "host-setup.sh prepare finishes"
+  tail -n 20 "$work/setup.log"
+  echo "FAILED  1 or more checks; stopping, the rest depend on the set-up"
+  exit 1
+fi
+
+folders="as gateway mcp model tools keycloak"
+owner_of() { if [ "$1" = keycloak ]; then echo ec2-user; else echo "lab-$1"; fi; }
+# Every file the set-up made in a service's folder, apart from the shell's own dot files.
+service_files="$(for name in $folders; do find "$LAB/$name" -type f -not -name '.bash*'; done | sort)"
+# The ones that are secret: private keys, nonce keys and the shared secrets.
+secret_files="$(printf '%s\n' "$service_files" | grep -E '\.key$|/service\.env$')"
+
+echo "--- nothing secret in the set-up log"
+for file in $secret_files; do
+  # What to look for depends on the kind of secret. Never a short or empty pattern:
+  # one byte of a random key would match almost any log.
+  case "$file" in
+    */service.env) cut -d= -f2- "$file" ;;
+    *nonce.key) base64 -w0 "$file"; echo ;;
+    *) grep -E '^.{40,}$' "$file"; base64 -w0 "$file"; echo ;;
+  esac | grep -E '.{20,}' > "$work/patterns"
+  check "there is something to look for in ${file#"$LAB"/}" test -s "$work/patterns"
+  refuse "${file#"$LAB"/} is not in the log, plain or encoded" grep -q -F -f "$work/patterns" "$work/setup.log"
+done
+refuse "no private key text is in the log" grep -q "PRIVATE KEY" "$work/setup.log"
+
+echo "--- every file in a service's folder belongs to that service's user, and only that user can read it"
+count=0
+for file in $service_files; do
+  count=$((count + 1))
+  folder="${file#"$LAB"/}"
+  mode="$(stat -c '%a %U' "$file")"
+  [ "$mode" = "600 $(owner_of "${folder%%/*}")" ] || bad "$file is '$mode', expected '600 $(owner_of "${folder%%/*}")'"
+done
+check "exactly the 24 expected files, each checked for owner and mode" test "$count" = 24
+check "twelve of them are secret" test "$(printf '%s\n' "$secret_files" | wc -l)" = 12
+for name in $folders; do
+  check "the $name folder is closed to others" test "$(stat -c '%a %U' "$LAB/$name")" = "700 $(owner_of "$name")"
+done
+check "the signing key exists" test -s "$LAB/as/keys/signing.key"
+refuse "no certificate authority private key was left behind" \
+  sh -c "find / -xdev -name 'ca.key' -not -path '$REPO/*' | grep -q ."
+
+echo "--- no copy of a secret anywhere else on the machine"
+for file in $secret_files; do sha256sum < "$file" | cut -d' ' -f1; done > "$work/secret-sums"
+find / -xdev \( -path /proc -o -path /sys -o -path "$REPO" -o -path "$LAB/python" -o -path "$work" \) -prune \
+  -o -type f -size -64k -print0 2> /dev/null | xargs -0 sha256sum 2> /dev/null \
+  | grep -F -f "$work/secret-sums" | awk '{print $2}' | sort > "$work/secret-copies"
+check "each secret exists once, where it belongs" test "$(cat "$work/secret-copies")" = "$secret_files"
+
+echo "--- nothing here can be changed by someone who should not"
+# uv leaves two empty lock files open to all; nothing else may be.
+check "nothing under /opt/lab or among the units is writable by everyone" test \
+  "$(find "$LAB" /etc/systemd/system /etc/sudoers /etc/sudoers.d -xdev -not -type l -perm -002 2> /dev/null | sort | tr '\n' ' ')" \
+  = "$LAB/python/.lock $REPO/.venv/.lock "
+for name in as gateway mcp model tools; do
+  check "lab-$name has no login shell" test "$(getent passwd "lab-$name" | cut -d: -f7)" = /sbin/nologin
+  refuse "lab-$name is named in no sudo rule and no privileged group" sh -c \
+    "grep -rqs 'lab-' /etc/sudoers /etc/sudoers.d || id -nG lab-$name | grep -Eqw 'wheel|docker|root'"
+done
+
+echo "--- no service user can open another's folder"
+for a in as gateway mcp model tools; do
+  # First that the probe works at all: each user can list and write in its own folder.
+  check "lab-$a can list and write in its own folder" runuser -u "lab-$a" -- sh -c "ls '$LAB/$a' && touch '$LAB/$a/probe' && rm '$LAB/$a/probe'"
+  for b in as gateway mcp model tools keycloak; do
+    [ "$a" = "$b" ] && continue
+    refuse "lab-$a cannot list $b" runuser -u "lab-$a" -- ls "$LAB/$b"
+  done
+done
+for name in as gateway mcp model tools; do
+  for place in "$REPO/components" "$REPO/deploy/aws" "$LAB/public" "$LAB" /etc/systemd/system; do
+    refuse "lab-$name cannot write to $place" runuser -u "lab-$name" -- touch "$place/probe"
+  done
+  refuse "lab-$name cannot change the rule script" runuser -u "lab-$name" -- sh -c "echo >> '$LAB/role-guard.sh'"
+done
+
+echo "--- the public folder holds the four certificate-authority files and nothing private"
+check "exactly the four files" test "$(find "$LAB/public" -type f | sort | xargs -n1 basename | tr '\n' ' ')" \
+  = "as-ca.pem gateway-ca.pem keycloak-ca.pem mcp-ca.pem "
+refuse "no private key in the public folder" grep -rq "PRIVATE" "$LAB/public"
+refuse "no link out of the public folder" sh -c "find '$LAB/public' -type l | grep -q ."
+
+echo "--- the two shared secrets pair up and differ"
+secret() { cut -d= -f2 "$LAB/$1/service.env"; }
+check "gateway and model hold the same one" test "$(secret gateway)" = "$(secret model)"
+check "MCP gateway and tool server hold the same one" test "$(secret mcp)" = "$(secret tools)"
+refuse "the two secrets are different" test "$(secret gateway)" = "$(secret mcp)"
+for name in gateway mcp; do
+  check "the $name secret is 43 characters of random text" sh -c "printf '%s' '$(secret "$name")' | grep -Eqx '[A-Za-z0-9_-]{43}'"
+done
+
+echo "--- the policies are exactly the expected ones"
+same "the exchange policy: one synthetic subject, the lab's one client and target" \
+  "$LAB/as/exchange-policy.json" "$EXPECTED/exchange-policy.json"
+check "the tool policy allows that user lab_echo only" test "$(cat "$LAB/mcp/tool-policy.json")" \
+  = '{"tools": {"synthetic-gateway-subject-01": ["lab_echo"]}}'
+
+echo "--- the generated units and the rule script are exactly the expected ones"
+# Any change to a service's command line, user or protections shows up here as a difference.
+# To accept a change on purpose, change the file under deploy/aws/expected with it.
+for name in as gateway mcp model tools role-guard; do
+  same "lab-$name.service" "/etc/systemd/system/lab-$name.service" "$EXPECTED/lab-$name.service"
+done
+same "role-guard.sh" "$LAB/role-guard.sh" "$EXPECTED/role-guard.sh"
+check "no other lab unit and no drop-in exists" test \
+  "$(find /etc/systemd/system -name 'lab-*' | sort | xargs -n1 basename | tr '\n' ' ')" \
+  = "lab-as.service lab-gateway.service lab-mcp.service lab-model.service lab-role-guard.service lab-tools.service "
+
+echo "--- the parts of set-up a container cannot run, read as text"
+script="$REPO/deploy/aws/host-setup.sh"
+line_of() { grep -n -- "$1" "$script" | head -n 1 | cut -d: -f1; }
+check "start_services applies the rule before it starts Keycloak" test \
+  "$(sed -n '/^start_services()/,/^}/p' "$script" | grep -n -E '^  restrict_role$|docker compose up' | cut -d: -f2 | tr -s ' \n' ' ' | cut -c1-16)" \
+  = " restrict_role ("
+check "restrict_role runs the rule script and enables it for every boot" sh -c \
+  "sed -n '/^restrict_role()/,/^}/p' '$script' | grep -qx '  bash \"\$LAB/role-guard.sh\"' && \
+   sed -n '/^restrict_role()/,/^}/p' '$script' | grep -qx '  systemctl enable --quiet lab-role-guard'"
+check "every download is checked against its checksum before use" sh -c \
+  "sed -n '/^fetch_checked()/,/^}/p' '$script' | grep -qx '  echo \"\$sha  \$target\" | sha256sum --check --quiet'"
+check "commands run as a service user start from an empty environment" sh -c \
+  "sed -n '/^as_user()/,/^}/p' '$script' | grep -q 'runuser -u \"\$user\" -- env -i HOME='"
+
+echo "--- the units start each service as its own user, on loopback only"
+for name in as gateway mcp model tools; do
+  unit="/etc/systemd/system/lab-$name.service"
+  check "lab-$name runs as lab-$name with no new privileges" sh -c \
+    "grep -qx 'User=lab-$name' $unit && grep -qx 'NoNewPrivileges=yes' $unit"
+done
+start_from_unit() {
+  local name="$1" file="$2" user folder command
+  user="$(sed -n 's/^User=//p' "/etc/systemd/system/lab-$name.service")"
+  folder="$(sed -n 's/^WorkingDirectory=//p' "/etc/systemd/system/lab-$name.service")"
+  command="$(sed -n 's/^ExecStart=\(..*\)/\1/p' "$file" | tail -n 1)"
+  runuser -u "$user" -- sh -c "cd '$folder' && set -a && . '$LAB/$name/service.env' && set +a && umask 077 && \
+    PYTHONDONTWRITEBYTECODE=1 exec $command" > "$work/$name.log" 2>&1 &
+}
+for name in model gateway tools mcp; do start_from_unit "$name" "/etc/systemd/system/lab-$name.service"; done
+up() { curl --fail --silent --max-time 3 "$@" > /dev/null; }
+for _ in $(seq 1 20); do
+  up --cacert "$LAB/public/mcp-ca.pem" https://127.0.0.1:8083/health && \
+    up --cacert "$LAB/public/gateway-ca.pem" https://127.0.0.1:8082/health && up http://127.0.0.1:8765/health && break
+  sleep 1
+done
+check "the mock model answers" up http://127.0.0.1:8765/health
+check "the LLM gateway answers with its own certificate" up --cacert "$LAB/public/gateway-ca.pem" https://127.0.0.1:8082/health
+check "the MCP gateway answers with its own certificate" up --cacert "$LAB/public/mcp-ca.pem" https://127.0.0.1:8083/health
+check "listeners are exactly four, all on 127.0.0.1" test "$(ss -ltnH | awk '{print $4}' | sort | tr '\n' ' ')" \
+  = "127.0.0.1:8082 127.0.0.1:8083 127.0.0.1:8765 127.0.0.1:8767 "
+for pair in model:8765 gateway:8082 tools:8767 mcp:8083; do
+  name="${pair%%:*}"
+  # The socket's owner by number. In a container the socket tool cannot name the process.
+  holder="$(ss -ltneH | grep "127.0.0.1:${pair##*:} " | grep -o 'uid:[0-9]*' | cut -d: -f2)"
+  check "port ${pair##*:} is held by lab-$name" test "${holder:-0}" = "$(id -u "lab-$name")"
+done
+
+echo "--- the rule that keeps the AWS role to the gateway's user"
+gateway_uid="$(id -u lab-gateway)"
+expected="-A OUTPUT -d 169.254.169.254/32 -m owner --uid-owner 0 -j ACCEPT
+-A OUTPUT -d 169.254.169.254/32 -m owner --uid-owner $gateway_uid -j ACCEPT
+-A OUTPUT -d 169.254.169.254/32 -j REJECT --reject-with icmp-port-unreachable"
+rules() { iptables -S OUTPUT | grep 169.254; }
+# The whole rule set, so a rule that names no address cannot hide.
+all_rules="-P INPUT ACCEPT
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+-N DOCKER-USER
+$expected
+-A DOCKER-USER -d 169.254.169.254/32 -j REJECT --reject-with icmp-port-unreachable"
+check "before the script runs there are no rules" test "$(iptables -S | tr '\n' ' ')" = "-P INPUT ACCEPT -P FORWARD ACCEPT -P OUTPUT ACCEPT "
+check "the rule script runs" bash "$LAB/role-guard.sh"
+check "three rules, in order: root, the gateway's user, then refuse" test "$(rules)" = "$expected"
+iptables -N DOCKER-USER
+bash "$LAB/role-guard.sh" && bash "$LAB/role-guard.sh"
+check "run again with Docker's chain present: exactly these rules and no other" test "$(iptables -S)" = "$all_rules"
+iptables -F OUTPUT
+iptables -F DOCKER-USER
+bash "$LAB/role-guard.sh"
+check "after a restart's clean slate, one run restores exactly them" test "$(iptables -S)" = "$all_rules"
+
+echo "--- the switch to Bedrock"
+model="us.anthropic.claude-haiku-4-5-20251001-v1:0 anthropic.claude-haiku-4-5-20251001-v1:0"
+routes="$LAB/gateway/bedrock-routes.json"
+dropin=/etc/systemd/system/lab-gateway.service.d
+# shellcheck disable=SC2086  # the two model words are separate arguments on purpose
+{
+  refuse "no identity document, no switch" bash deploy/aws/use-bedrock.sh prepare $model us-east-1
+  refuse "a space in the model is refused" env LAB_ACCOUNT=000000000000 LAB_REGION=us-east-1 \
+    bash deploy/aws/use-bedrock.sh prepare 'bad id' x us-east-1
+  # Only the script's own character check stands between this one and the unit file.
+  refuse "a shell character in the model is refused" env LAB_ACCOUNT=000000000000 LAB_REGION=us-east-1 \
+    bash deploy/aws/use-bedrock.sh prepare 'a;b' 'a;b' us-east-1
+  refuse "a made-up Region for the host itself is refused" env LAB_ACCOUNT=000000000000 LAB_REGION=bogus \
+    bash deploy/aws/use-bedrock.sh prepare $model us-east-1
+  refuse "a made-up account is refused" env LAB_ACCOUNT='not an account' LAB_REGION=us-east-1 \
+    bash deploy/aws/use-bedrock.sh prepare $model us-east-1
+  refuse "a made-up Region is refused" env LAB_ACCOUNT=000000000000 LAB_REGION=us-east-1 \
+    bash deploy/aws/use-bedrock.sh prepare $model not-a-region
+  refuse "none of those left a routes file or changed the unit" sh -c "test -e '$routes' || test -e '$dropin'"
+  check "the documented case is accepted" env LAB_ACCOUNT=000000000000 LAB_REGION=us-east-1 \
+    bash deploy/aws/use-bedrock.sh prepare $model us-east-1 us-east-2 us-west-2
+}
+check "the routes file belongs to the gateway's user alone" test "$(stat -c '%a %U' "$routes")" = "600 lab-gateway"
+check "it names the profile and the model in three Regions" test "$(grep -c 'arn:aws:bedrock' "$routes")" = 4
+check "the changed start command can be altered by root alone" test "$(stat -c '%a %U' "$dropin/bedrock.conf")" = "644 root"
+same "the changed start command is the gateway's own, plus the backend and the routes file" \
+  "$dropin/bedrock.conf" "$EXPECTED/bedrock.conf"
+pkill -u lab-gateway -f gateway.py
+sleep 1
+start_from_unit gateway "$dropin/bedrock.conf"
+for _ in $(seq 1 15); do up --cacert "$LAB/public/gateway-ca.pem" https://127.0.0.1:8082/health && break; sleep 1; done
+check "the gateway starts with the Bedrock backend" up --cacert "$LAB/public/gateway-ca.pem" https://127.0.0.1:8082/health
+check "its command line names the backend and the routes file" sh -c \
+  "pgrep -u lab-gateway -af gateway.py | grep -q -- '--backend bedrock --bedrock-routes $routes'"
+
+echo
+echo "Not shown by a container, and proven only on a live host: Keycloak and the"
+echo "authorization server starting, systemd running the units, the role's credentials"
+echo "really being refused, the stack's success signal, and Bedrock itself."
+echo
+if [ "$FAILED" -eq 0 ]; then
+  echo "REHEARSAL PASSED"
+else
+  echo "REHEARSAL FAILED: $FAILED check(s)"
+  exit 1
+fi
