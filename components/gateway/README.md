@@ -110,8 +110,9 @@ uv run python lab_invoke.py "$as_work/exchanger" \
 ```
 
 Against live Bedrock the check currently ends with `stop_sequence_check_failed`:
-the plain reply names the matched sequence, and the streamed reply cannot, because
-Bedrock's streaming API does not supply it.
+the plain reply names the matched sequence, and the streamed reply does not,
+because Bedrock's streaming API did not supply it when this was checked with Claude
+Haiku 4.5 in December 2026.
 [`deploy/aws`](../../deploy/aws/README.md#optional-use-amazon-bedrock) puts the
 gateway on an AWS host with that backend and shows the expected output.
 
@@ -144,7 +145,7 @@ Expect the CLI to print `MOCK_OK`, followed by
 uv run python -m pytest -q
 ```
 
-Expect 215 passed: 132 for the LLM gateway and its probe, and 83 for the MCP gateway. All tests run
+Expect 221 passed: 138 for the LLM gateway and its probe, and 83 for the MCP gateway. All tests run
 offline. The Bedrock tests use injected SDK clients
 or the SDK's own stubber with synthetic credentials; they never resolve AWS
 credentials or call Bedrock.
@@ -179,6 +180,8 @@ unsupported feature is rejected.
   Bedrock adapter.
 - One Bedrock route, one request at a time, at most 128 output tokens.
 - Request and response bodies are capped at 1 MB, and a call at 60 seconds.
-- Returning the matched stop sequence from Bedrock is covered by offline tests only.
+- A streamed Bedrock reply says that a stop sequence matched but not which one;
+  an ordinary reply names it. Checked live with Claude Haiku 4.5 in December 2026.
+  The offline tests' stand-in for a stream still includes the name.
 - The address, audience and scope are fixed in code.
 - No mutual TLS. The live Bedrock run reached the gateway through SSH forwarding.

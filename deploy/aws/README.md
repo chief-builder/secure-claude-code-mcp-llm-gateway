@@ -322,19 +322,25 @@ It prints what each reply said about stopping, and then its verdict. Expect this
 and exit code 1:
 
 ```text
-stop_sequence_check_failed
 plain: stop_reason=stop_sequence stop_sequence=5 text_ends_before_it=True
 streamed: stop_reason=stop_sequence stop_sequence=None text_ends_before_it=True
+stop_sequence_check_failed
 ```
 
-The plain reply names the matched sequence. The streamed one does not, because
-Bedrock's streaming API reports only that a stop sequence matched. That is a
+The plain reply names the matched sequence. The streamed one does not: when this
+was checked, with Claude Haiku 4.5 in December 2026, Bedrock's streaming API
+reported only that a stop sequence had matched. That is a
 [known limitation](../../README.md#known-limitations), and the check fails until
 the gateway works around it. Both lines showing `stop_reason=stop_sequence` means
-Bedrock answered and stopped where asked.
+Bedrock answered and stopped where asked. If a request is refused, for example
+because the account may not use the model, the probe prints
+`stop_sequence_check_failed: a request did not complete`; the gateway's log on the
+host says why.
 
-With the Bedrock backend the broker's MCP run in step 5 no longer calls a tool: the
-Bedrock backend is text only, and the tool call was the mock model's script.
+After the switch the broker's run in step 5 fails. The Bedrock backend is text only
+and knows one model name, so it refuses a request that offers tools, as MCP mode
+always does. There is no command to switch back to the mock model: delete the stack
+and create a new host.
 
 ## 6. Delete everything
 
