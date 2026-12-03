@@ -1,0 +1,145 @@
+"""The AWS template's rules, checked without AWS.
+
+The template is the only thing between the lab's keys and the internet, so the
+rules that matter are pinned here: one way in, a role that can do one thing, an
+encrypted disk, and no secret among the parameters.
+"""
+
+import copy
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+DEPLOY = Path(__file__).resolve().parents[2] / "deploy" / "aws"
+TEMPLATE = yaml.safe_load((DEPLOY / "template.yaml").read_text())
+
+
+def problems(template):
+    """Every rule the template breaks, as a list of short sentences."""
+    found = []
+    resources, parameters = template["Resources"], template["Parameters"]
+    by_type = {}
+    for name, resource in resources.items():
+        by_type.setdefault(resource["Type"], []).append(resource.get("Properties", {}))
+
+    allowed_types = {"AWS::EC2::SecurityGroup", "AWS::IAM::Role", "AWS::IAM::InstanceProfile",
+                     "AWS::EC2::KeyPair", "AWS::EC2::LaunchTemplate", "AWS::EC2::Instance"}
+    if set(by_type) != allowed_types or any(len(items) != 1 for items in by_type.values()):
+        found.append("resources are not exactly one each of the six expected kinds")
+        return found
+
+    group, = by_type["AWS::EC2::SecurityGroup"]
+    way_in = {"IpProtocol": "tcp", "FromPort": 22, "ToPort": 22, "CidrIp": {"Ref": "OwnerAddress"}}
+    if group.get("SecurityGroupIngress") != [way_in]:
+        found.append("the way in is not exactly SSH from the owner's address")
+    if "SecurityGroupEgress" in group or "VpcId" in group:
+        found.append("the security group sets something it should leave alone")
+    if not re.fullmatch(r"\^.*/32\$", parameters["OwnerAddress"]["AllowedPattern"]):
+        found.append("the owner's address may be wider than one address")
+
+    role, = by_type["AWS::IAM::Role"]
+    trust = role["AssumeRolePolicyDocument"]["Statement"]
+    if trust != [{"Effect": "Allow", "Principal": {"Service": "ec2.amazonaws.com"}, "Action": "sts:AssumeRole"}]:
+        found.append("the role can be taken by something other than EC2")
+    statements = [statement for policy in role.get("Policies", []) for statement in policy["PolicyDocument"]["Statement"]]
+    invoke = {"Effect": "Allow", "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+              "Resource": {"Ref": "ModelArns"}}
+    if statements != [invoke] or "ManagedPolicyArns" in role:
+        found.append("the role allows more than calling the named model")
+    if by_type["AWS::IAM::InstanceProfile"][0].get("Roles") != [{"Ref": "Role"}]:
+        found.append("the instance profile does not hold exactly the one role")
+
+    data = by_type["AWS::EC2::LaunchTemplate"][0]["LaunchTemplateData"]
+    disks = data.get("BlockDeviceMappings", [])
+    if len(disks) != 1 or disks[0]["Ebs"].get("Encrypted") is not True or disks[0]["Ebs"].get("DeleteOnTermination") is not True:
+        found.append("the disk is not one encrypted disk that is deleted with the host")
+    if data.get("MetadataOptions") != {"HttpEndpoint": "enabled", "HttpTokens": "required", "HttpPutResponseHopLimit": 1}:
+        found.append("role credentials are not limited to the token method and one hop")
+    if data.get("SecurityGroupIds") != [{"Fn::GetAtt": ["SecurityGroup", "GroupId"]}] or "NetworkInterfaces" in data:
+        found.append("the host is not in exactly the one security group")
+    if data.get("InstanceInitiatedShutdownBehavior") != "stop":
+        found.append("a shutdown from inside would not simply stop the host")
+    if data.get("KeyName") != {"Ref": "KeyPair"}:
+        found.append("the host does not use the stack's own key pair")
+    start = data["UserData"]["Fn::Base64"]["Fn::Sub"]
+    if "shutdown -h +180" not in start.split("finish()")[0]:
+        found.append("the power-off is not scheduled before anything else")
+    if "set -x" in start or re.search(r"(?i)password|secret|token|private", start):
+        found.append("the start-up script may write a secret to the start-up log")
+
+    instance, = by_type["AWS::EC2::Instance"]
+    if set(instance) != {"LaunchTemplate"} or resources["Instance"].get("CreationPolicy", {}).get(
+            "ResourceSignal", {}).get("Count") != 1:
+        found.append("the host is not made from the launch template alone, or does not wait for its signal")
+
+    # Only public material and plain settings may be parameters.
+    expected = {"OwnerAddress", "SshPublicKey", "ClientPublicKey", "Commit", "Repository", "ModelArns",
+                "InstanceType", "ImageId"}
+    if set(parameters) != expected or any(parameter.get("NoEcho") for parameter in parameters.values()):
+        found.append("a parameter was added, removed or hidden")
+    if not parameters["SshPublicKey"]["AllowedPattern"].startswith("^ssh-ed25519 "):
+        found.append("the SSH parameter would accept something other than a public key")
+    for name in ("SshPublicKey", "ClientPublicKey", "Commit", "Repository", "OwnerAddress"):
+        if "AllowedPattern" not in parameters[name]:
+            found.append(f"{name} is not checked before it reaches the start-up script")
+
+    tagged = [group, role, by_type["AWS::EC2::KeyPair"][0]] + data.get("TagSpecifications", [])
+    if len(tagged) != 5 or not all({"Key": "project", "Value": "secure-claude-lab"} in item.get("Tags", []) for item in tagged):
+        found.append("something the stack makes is not tagged with the project")
+    return found
+
+
+def test_the_template_keeps_its_rules():
+    assert problems(TEMPLATE) == []
+
+
+def change(path, value):
+    def apply(template):
+        target = template
+        for key in path[:-1]:
+            target = target[key]
+        if value is DELETE:
+            del target[path[-1]]
+        elif callable(value):
+            target[path[-1]] = value(target[path[-1]])
+        else:
+            target[path[-1]] = value
+    return apply
+
+
+DELETE = object()
+GROUP = ["Resources", "SecurityGroup", "Properties"]
+ROLE = ["Resources", "Role", "Properties"]
+DATA = ["Resources", "LaunchTemplate", "Properties", "LaunchTemplateData"]
+WEB = {"IpProtocol": "tcp", "FromPort": 8081, "ToPort": 8081, "CidrIp": {"Ref": "OwnerAddress"}}
+
+
+@pytest.mark.parametrize("break_it", [
+    change([*GROUP, "SecurityGroupIngress"], lambda rules: [*rules, WEB]),
+    change([*GROUP, "SecurityGroupIngress", 0, "CidrIp"], "0.0.0.0/0"),
+    change([*GROUP, "SecurityGroupIngress", 0, "ToPort"], 65535),
+    change(["Parameters", "OwnerAddress", "AllowedPattern"], r"^.*$"),
+    change([*ROLE, "Policies", 0, "PolicyDocument", "Statement", 0, "Action"], "bedrock:*"),
+    change([*ROLE, "Policies", 0, "PolicyDocument", "Statement", 0, "Resource"], "*"),
+    change([*ROLE, "ManagedPolicyArns"], ["arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"]),
+    change([*ROLE, "AssumeRolePolicyDocument", "Statement", 0, "Principal"], {"AWS": "*"}),
+    change([*DATA, "BlockDeviceMappings", 0, "Ebs", "Encrypted"], False),
+    change([*DATA, "BlockDeviceMappings", 0, "Ebs", "DeleteOnTermination"], False),
+    change([*DATA, "MetadataOptions", "HttpTokens"], "optional"),
+    change([*DATA, "MetadataOptions", "HttpPutResponseHopLimit"], 2),
+    change([*DATA, "InstanceInitiatedShutdownBehavior"], "terminate"),
+    change([*DATA, "UserData", "Fn::Base64", "Fn::Sub"], lambda script: script.replace("shutdown -h +180\n", "")),
+    change([*DATA, "UserData", "Fn::Base64", "Fn::Sub"], lambda script: script.replace("set -uo", "set -xuo")),
+    change(["Parameters", "SigningKey"], {"Type": "String", "NoEcho": True}),
+    change(["Parameters", "ClientPublicKey", "AllowedPattern"], DELETE),
+    change(["Resources", "Instance", "CreationPolicy"], DELETE),
+    change(["Resources", "Instance", "Properties", "SecurityGroups"], ["default"]),
+    change(["Resources", "Bucket"], {"Type": "AWS::S3::Bucket"}),
+    change([*GROUP, "Tags"], []),
+])
+def test_each_rule_is_really_checked(break_it):
+    broken = copy.deepcopy(TEMPLATE)
+    break_it(broken)
+    assert problems(broken) != []

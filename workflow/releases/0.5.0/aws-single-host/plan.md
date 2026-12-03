@@ -1,8 +1,8 @@
 # Plan: aws-single-host
 
 Consumes: [spec.md](spec.md)
-Status: **waiting for approval** — this task decides where keys are created and who
-on the host can read them
+Status: **approved** (2026-12-02), including: Claude runs the `ssh`, `scp`, tunnel,
+health-check and broker commands; `pyyaml` as a development dependency
 
 ## Design summary
 
