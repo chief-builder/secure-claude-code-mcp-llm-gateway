@@ -80,6 +80,11 @@ Resources:
             Principal:
               Service: ec2.amazonaws.com
             Action: sts:AssumeRole
+      # A ceiling the role cannot exceed whatever its policy says. An administrator
+      # creates it once, from host-boundary.json; the lab's AWS user may only create
+      # a role that carries it. See README.md.
+      PermissionsBoundary:
+        Fn::Sub: "arn:aws:iam::${AWS::AccountId}:policy/secure-claude-lab-host-boundary"
       Policies:
         - PolicyName: invoke-one-model
           PolicyDocument:

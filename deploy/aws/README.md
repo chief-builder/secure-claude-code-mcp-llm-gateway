@@ -19,7 +19,9 @@ the idea with a diagram.
 > **Not yet run on AWS in this form.** The host was created and used on AWS twice
 > with one SSH key for everything. The tunnel-only key and the way the certificates
 > are fetched are newer; they are checked by the [rehearsal](#changing-the-host-scripts),
-> which runs a real SSH server, but not yet on a live host.
+> which runs a real SSH server, but not yet on a live host. The narrower permissions
+> for [the lab's AWS user](#a-user-made-for-the-lab) are newer too, and only AWS can
+> say whether they are enough: a refused step names the permission it wanted.
 
 | File | What it is |
 |---|---|
@@ -27,6 +29,7 @@ the idea with a diagram.
 | [`host-setup.sh`](host-setup.sh) | What the host runs once at first start to create its keys and start the services |
 | [`use-bedrock.sh`](use-bedrock.sh) | Run on the host to switch the LLM gateway from the mock model to Amazon Bedrock |
 | [`operator-policy.json`](operator-policy.json) | The AWS permissions the person running these steps needs |
+| [`host-boundary.json`](host-boundary.json) | The most the host's AWS role may ever do, whatever its own policy says |
 | [`rehearse.sh`](rehearse.sh), [`rehearse-checks.sh`](rehearse-checks.sh) | A rehearsal of the host's set-up in a local container, with the rules it must keep |
 
 ## Before you start
@@ -47,20 +50,44 @@ Run every block from the repository root unless it says otherwise.
 ### A user made for the lab
 
 An administrator can run every step here, but a user made for the lab is cleaner
-and is removed afterwards. Treat its access key as you would an administrator's
-all the same: to create the host's role it must be allowed to create roles, and
-someone holding the key could use that to give themselves more. Its EC2
-permissions are also not limited to the lab's own host. Keep the key only while
-you need it. In the AWS console, signed in as an administrator:
+and is removed afterwards. Its permissions are written so that its access key is
+worth less than an administrator's:
 
-1. IAM → Users → Create user. Name it `secure-claude-lab-operator`. Do not give it
-   console access.
-2. On the user's Permissions tab: Add permissions → Create inline policy → JSON.
-   Paste the contents of [`operator-policy.json`](operator-policy.json) and save.
-   It has not been proven complete: if a step is refused, the error names the
-   missing permission.
-3. On the user's Security credentials tab: Create access key, for the command
+- **It cannot make itself more powerful.** It must create the host's role, but only
+  a role that carries a ceiling, which AWS calls a
+  [permissions boundary](../../docs/glossary.md#permissions-boundary):
+  [`host-boundary.json`](host-boundary.json) allows calling Bedrock models and
+  nothing else, and no policy on the role can add to it. The user cannot edit the
+  ceiling or take it off a role, and can hand a role to EC2 only.
+- **It changes EC2 only through the lab's stack.** Creating, changing and deleting
+  work only when CloudFormation does them for a stack named `secure-claude-lab`.
+  It cannot terminate another instance or open another security group directly.
+- **It starts only the lab's two instance sizes.**
+
+Someone holding the key can still spend money: a stack of their own design under
+the lab's name, with hosts of those two sizes in any number and Region, calling
+any Bedrock model. Keep the key only while you need it, and make it inactive
+between sessions. In the AWS console, signed in as an administrator:
+
+1. IAM → Policies → Create policy → JSON. Paste the contents of
+   [`host-boundary.json`](host-boundary.json). Name it exactly
+   `secure-claude-lab-host-boundary`: the template and the user's policy both look
+   for that name.
+2. Create a second policy the same way from
+   [`operator-policy.json`](operator-policy.json), named
+   `secure-claude-lab-operator-policy`. It is too long to be typed into a user as
+   an inline policy. It has not been proven complete: if a step is refused, the
+   error names the missing permission.
+3. IAM → Users → Create user. Name it `secure-claude-lab-operator`. Do not give it
+   console access. Attach `secure-claude-lab-operator-policy` to it directly, and
+   nothing else.
+4. On the user's Security credentials tab: Create access key, for the command
    line. The secret is shown once.
+
+If the user exists from an earlier version of this page, do step 1, then open its
+policy, choose Edit, replace the JSON with the current file and save.
+
+When the lab is finished for good, delete the user, then both policies.
 
 On the Mac, store the key under its own profile name. Type the two values when
 asked; do not paste them anywhere else.
@@ -534,7 +561,9 @@ a live run.
   The lab's AWS user is such a someone while its key is active, and its profile is
   on the Mac: with it, the host could be replaced by one that accepts an
   administrator's key. The replaced host's own keys are gone with it, not handed
-  over.
+  over. What that user cannot do is reach past the lab: its roles are held under
+  a [ceiling](#a-user-made-for-the-lab) and its EC2 changes go through the lab's
+  stack only. It can still spend money there.
 - **Not yet checked on a live host.** Amazon's image ships two services this page
   does not use: EC2 Instance Connect, which lets someone with the right AWS
   permission offer the SSH server a key, and the Systems Manager agent. The host's

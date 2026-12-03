@@ -1,6 +1,6 @@
 # Spec: operator-permissions-boundary
 
-Status: **awaiting approval**
+Status: **approved** (2026-12-03)
 
 Intent and spec in one page: the problem is small and already stated on the roadmap.
 

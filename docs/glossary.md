@@ -228,6 +228,13 @@ converts Messages requests to Converse and the replies back again.
 Temporary AWS credentials given to a virtual machine by AWS
 itself. The gateway host uses one, so no long-lived AWS key exists anywhere.
 
+### Permissions boundary
+
+An AWS policy attached to a role as a ceiling: the role can do only what both the
+ceiling and its own policy allow. The lab's AWS user may create a role only under
+one, so it cannot grant itself more. See
+[the AWS procedure](../deploy/aws/README.md#a-user-made-for-the-lab).
+
 ### Loopback
 
 The address `127.0.0.1`, reachable only from the same machine. Every

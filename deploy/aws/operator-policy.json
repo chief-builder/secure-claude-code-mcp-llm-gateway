@@ -40,7 +40,7 @@
       "Resource": "*"
     },
     {
-      "Sid": "MakeAndRemoveTheHost",
+      "Sid": "MakeAndRemoveTheHostThroughTheStackOnly",
       "Effect": "Allow",
       "Action": [
         "ec2:CreateSecurityGroup",
@@ -56,30 +56,71 @@
         "ec2:TerminateInstances",
         "ec2:CreateTags"
       ],
-      "Resource": "*"
+      "Resource": "*",
+      "Condition": {
+        "ForAnyValue:StringEquals": {
+          "aws:CalledVia": "cloudformation.amazonaws.com"
+        }
+      }
     },
     {
-      "Sid": "TheHostsRole",
+      "Sid": "OnlyTheLabsInstanceSizes",
+      "Effect": "Deny",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:*:*:instance/*",
+      "Condition": {
+        "StringNotEquals": {
+          "ec2:InstanceType": [
+            "t3.medium",
+            "t3.large"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "ARoleOnlyUnderTheBoundary",
       "Effect": "Allow",
       "Action": [
         "iam:CreateRole",
+        "iam:PutRolePolicy",
+        "iam:DeleteRolePolicy"
+      ],
+      "Resource": "arn:aws:iam::*:role/secure-claude-lab-*",
+      "Condition": {
+        "ArnLike": {
+          "iam:PermissionsBoundary": "arn:aws:iam::*:policy/secure-claude-lab-host-boundary"
+        }
+      }
+    },
+    {
+      "Sid": "TheRestOfTheHostsRole",
+      "Effect": "Allow",
+      "Action": [
         "iam:DeleteRole",
         "iam:GetRole",
         "iam:TagRole",
-        "iam:PutRolePolicy",
         "iam:GetRolePolicy",
-        "iam:DeleteRolePolicy",
         "iam:CreateInstanceProfile",
         "iam:DeleteInstanceProfile",
         "iam:GetInstanceProfile",
         "iam:AddRoleToInstanceProfile",
-        "iam:RemoveRoleFromInstanceProfile",
-        "iam:PassRole"
+        "iam:RemoveRoleFromInstanceProfile"
       ],
       "Resource": [
         "arn:aws:iam::*:role/secure-claude-lab-*",
         "arn:aws:iam::*:instance-profile/secure-claude-lab-*"
       ]
+    },
+    {
+      "Sid": "HandTheRoleToEc2Only",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::*:role/secure-claude-lab-*",
+      "Condition": {
+        "StringEquals": {
+          "iam:PassedToService": "ec2.amazonaws.com"
+        }
+      }
     },
     {
       "Sid": "WhatTheKeyPairResourceAsksFor",

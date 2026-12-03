@@ -241,7 +241,9 @@ and a secret scan.
   file on the host's encrypted disk, not a key in AWS KMS. The Mac's SSH key can
   only open tunnels; an administrator's key exists only if asked for, and whoever
   holds it then controls the host. This arrangement is checked by a rehearsal with
-  a real SSH server but has not yet been run on AWS.
+  a real SSH server but has not yet been run on AWS. The AWS user that creates the
+  host is held to the lab's own stack and cannot give itself more, but its key can
+  still spend money; those permissions have not yet been run on AWS either.
 - **No mutual TLS.** The live Bedrock run reached the gateway through SSH
   forwarding with server-verified HTTPS inside it.
 - **Addresses and ports are fixed** to loopback: 8080 (Keycloak), 8081
