@@ -145,12 +145,63 @@ def mcp_probe(client, token, proof):
         raise ValueError("MCP gateway did not refuse a hidden tool")
 
 
+# For the Bedrock backend: a reply that a stop sequence must cut short. The model is
+# asked to count past a digit it is told to stop at.
+STOP_AT = "5"
+STOP_REQUEST = {"model": "lab-claude-text", "max_tokens": 64, "stop_sequences": [STOP_AT],
+                "messages": [{"role": "user", "content": "Count from 1 to 10. Write only the digits, "
+                              "separated by commas, on one line."}]}
+
+
+def plain_outcome(reply):
+    """From an ordinary reply: why it stopped, the sequence it names, and its text."""
+    text = "".join(block.get("text", "") for block in reply["content"] if block.get("type") == "text")
+    return reply.get("stop_reason"), reply.get("stop_sequence"), text
+
+
+def stream_outcome(lines):
+    """The same three facts from a streamed reply. A stream that does not finish has no outcome."""
+    reason = sequence = None
+    text, finished = "", False
+    for line in lines:
+        if not line.startswith("data: "):
+            continue
+        event = json.loads(line[6:])
+        if event.get("type") == "content_block_delta":
+            text += event["delta"].get("text", "")
+        elif event.get("type") == "message_delta":
+            reason, sequence = event["delta"].get("stop_reason"), event["delta"].get("stop_sequence")
+        finished |= event.get("type") == "message_stop"
+    return (reason, sequence, text) if finished else (None, None, text)
+
+
+def stopped_as_asked(outcome):
+    """The reply says a stop sequence matched, names ours, and its text ends before it."""
+    reason, sequence, text = outcome
+    return reason == "stop_sequence" and sequence == STOP_AT and bool(text.strip()) and STOP_AT not in text
+
+
+def stop_sequence_check(client, token, proof):
+    """Ask twice, plain and streamed. Print what each reply said about stopping; never its text."""
+    with invoke(client, token, STOP_REQUEST, proof) as response:
+        plain = plain_outcome(json.loads(response.read()))
+    with invoke(client, token, {**STOP_REQUEST, "stream": True}, proof) as response:
+        streamed = stream_outcome(response.iter_lines())
+    for name, outcome in (("plain", plain), ("streamed", streamed)):
+        print(f"{name}: stop_reason={outcome[0]} stop_sequence={outcome[1]} "
+              f"text_ends_before_it={bool(outcome[2].strip()) and STOP_AT not in outcome[2]}")
+    return stopped_as_asked(plain) and stopped_as_asked(streamed)
+
+
 def probe(args):
     with tls_client(args.keycloak_ca) as keycloak_client:
         keycloak = ExchangeLogin(keycloak_client)
         login(keycloak)
     proof = ProofClient() if args.dpop else None
     token = exchange_token(args, keycloak.subject_token, proof)
+    if args.stop_sequence_check:
+        with tls_client(args.gateway_ca) as client:
+            return stop_sequence_check(client, token, proof)
     mcp_token = None
     if args.mcp:
         # The same sign-in yields one token per target. Ask straight away: the
@@ -202,19 +253,27 @@ def main():
                         help="Also obtain an MCP token and check the model gateway refuses it")
     parser.add_argument("--mcp-gateway-ca",
                         help="Also use the MCP token at the MCP gateway; requires --mcp")
+    parser.add_argument("--stop-sequence-check", action="store_true",
+                        help="With the Bedrock backend: check that a matched stop sequence is reported")
     args = parser.parse_args()
+    if args.stop_sequence_check and (not args.dpop or args.mcp):
+        parser.error("--stop-sequence-check requires --dpop and cannot be combined with --mcp")
     if args.mcp and not args.dpop:
         parser.error("--mcp requires --dpop")
     if args.mcp_gateway_ca is not None and not args.mcp:
         parser.error("--mcp-gateway-ca requires --mcp")
     try:
-        probe(args)
+        stopped = probe(args)
     except (httpx.HTTPError, jwt.PyJWTError, LoginError, OSError, ValueError, TypeError,
             KeyError, AttributeError):
         print("component_05_failed" if args.dpop else "component_04_failed", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         return 130
+    if args.stop_sequence_check:
+        print("stop_sequence_check_succeeded" if stopped else "stop_sequence_check_failed",
+              file=sys.stdout if stopped else sys.stderr)
+        return 0 if stopped else 1
     print("component_05_succeeded" if args.dpop else "component_04_succeeded")
     if args.mcp:
         print("mcp_token_succeeded")
