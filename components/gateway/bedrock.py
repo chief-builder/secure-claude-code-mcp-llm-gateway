@@ -170,8 +170,14 @@ def sse(event, **fields):
 
 
 def matched_stop(reason, extra, requested):
+    if reason != "stop_sequence":
+        return None
     value = extra.get("stop_sequence") if isinstance(extra, dict) else None
-    return value if reason == "stop_sequence" and value in requested else None
+    if value is None and len(requested) == 1:
+        # Bedrock's streaming API says that a stop sequence matched but not which.
+        # With one asked for, it was that one. With several, it stays unnamed.
+        return requested[0]
+    return value if value in requested else None
 
 
 def message(alias, identity, content, stop, tokens, sequence=None):

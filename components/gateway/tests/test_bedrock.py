@@ -32,18 +32,34 @@ def test_mapping():
         json.dumps(payload()).encode(), routes())[1]
 
 
-@pytest.mark.parametrize(("extra", "expected"), [
-    ({"stop_sequence": "stop"}, "stop"), ({"stop_sequence": "unrequested"}, None),
-    ({"stop_sequence": ["stop"]}, None), ({}, None), (None, None),
-])
-def test_matched_stop_sequence(extra, expected):
-    stop = {"stopReason": "stop_sequence", "additionalModelResponseFields": extra}
+def stream_stop(stop, requested):
     chunks = b"".join(bedrock.stream_events(events()[:-2] + [{"messageStop": stop}, events()[-1]],
-                                            "alias", "id", ["stop"]))
-    delta = json.loads(chunks.split(b"event: message_delta\ndata: ")[1].split(b"\n")[0])
-    assert delta["delta"] == {"stop_reason": "stop_sequence", "stop_sequence": expected}
-    assert bedrock.matched_stop("stop_sequence", extra, ["stop"]) == expected
-    assert bedrock.matched_stop("end_turn", extra, ["stop"]) is None
+                                            "alias", "id", requested))
+    return json.loads(chunks.split(b"event: message_delta\ndata: ")[1].split(b"\n")[0])["delta"]
+
+
+# Live Bedrock names the matched sequence in an ordinary reply. In a streamed one its
+# last event holds only the stop reason (seen 2026-12-03, Claude Haiku 4.5), which is
+# the None row: with one sequence asked for, the adapter names it itself.
+@pytest.mark.parametrize(("extra", "requested", "expected"), [
+    ({"stop_sequence": "stop"}, ["stop"], "stop"),
+    ({"stop_sequence": "b"}, ["a", "b"], "b"),
+    (None, ["stop"], "stop"), ({}, ["stop"], "stop"),
+    (None, ["a", "b"], None), ({}, ["a", "b"], None),
+    ({"stop_sequence": "unrequested"}, ["stop"], None),
+    ({"stop_sequence": ["stop"]}, ["stop"], None),
+    ({"stop_sequence": "unrequested"}, ["a", "b"], None),
+    (None, [], None), (None, (), None),
+])
+def test_matched_stop_sequence(extra, requested, expected):
+    stop = {"stopReason": "stop_sequence"}
+    if extra is not None:
+        stop["additionalModelResponseFields"] = extra
+    assert stream_stop(stop, requested) == {"stop_reason": "stop_sequence", "stop_sequence": expected}
+    assert bedrock.matched_stop("stop_sequence", extra, requested) == expected
+    for other in ("end_turn", "max_tokens"):
+        assert bedrock.matched_stop(other, extra, requested) is None
+        assert stream_stop({**stop, "stopReason": other}, requested) == {"stop_reason": other, "stop_sequence": None}
 
 
 @pytest.mark.parametrize("streamed", [False, True])
@@ -136,6 +152,43 @@ def test_json_and_incremental_sse(caplog):
     assert "prompt-canary" not in caplog.text
     assert all(len(c.calls) == 1 and c.closed for c in clients)
     assert clients[-1].events.closed
+
+
+class LiveShapedClient(Client):
+    """Replies as live Bedrock did on 2026-12-03: the name in an ordinary reply only."""
+
+    def __init__(self):
+        super().__init__(events()[:-2] + [{"messageStop": {"stopReason": "stop_sequence"}}, events()[-1]])
+
+    def converse(self, **args):
+        return {**super().converse(**args), "stopReason": "stop_sequence",
+                "additionalModelResponseFields": {"stop_sequence": args["inferenceConfig"]["stopSequences"][-1]}}
+
+
+@pytest.mark.parametrize(("asked", "plain", "streamed"), [
+    (["5"], "5", "5"), (["4", "5"], "5", None),
+])
+def test_the_whole_adapter_names_the_matched_stop_sequence(asked, plain, streamed):
+    clients = []
+
+    def factory(region):
+        clients.append(LiveShapedClient())
+        return clients[-1]
+
+    async def check():
+        async with httpx.AsyncClient(transport=bedrock.BedrockTransport(routes(), factory)) as client:
+            response = await client.post("http://fixture", json=payload(stop_sequences=asked))
+            assert (response.json()["stop_reason"], response.json()["stop_sequence"]) == ("stop_sequence", plain)
+            while not clients[0].closed:
+                await asyncio.sleep(0.001)
+            async with client.stream("POST", "http://fixture",
+                                     json=payload(stop_sequences=asked, stream=True)) as response:
+                deltas = [json.loads(line[6:]) for line in [line async for line in response.aiter_lines()]
+                          if line.startswith("data: ") and '"message_delta"' in line]
+            assert [item["delta"] for item in deltas] == [{"stop_reason": "stop_sequence", "stop_sequence": streamed}]
+            while not clients[-1].closed:
+                await asyncio.sleep(0.001)
+    asyncio.run(check())
 
 
 @pytest.mark.parametrize("bad_events", [

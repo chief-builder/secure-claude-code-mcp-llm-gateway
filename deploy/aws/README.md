@@ -389,20 +389,20 @@ uv run python lab_invoke.py "$aws_work/exchanger" \
 ```
 
 It prints what each reply said about stopping, and then its verdict. Expect this,
-and exit code 1:
+and exit code 0:
 
 ```text
 plain: stop_reason=stop_sequence stop_sequence=5 text_ends_before_it=True
-streamed: stop_reason=stop_sequence stop_sequence=None text_ends_before_it=True
-stop_sequence_check_failed
+streamed: stop_reason=stop_sequence stop_sequence=5 text_ends_before_it=True
+stop_sequence_check_succeeded
 ```
 
-The plain reply names the matched sequence. The streamed one does not: when this
-was checked, with Claude Haiku 4.5 in December 2026, Bedrock's streaming API
-reported only that a stop sequence had matched. That is a
-[known limitation](../../README.md#known-limitations), and the check fails until
-the gateway works around it. Both lines showing `stop_reason=stop_sequence` means
-Bedrock answered and stopped where asked. If a request is refused, for example
+Bedrock itself names the matched sequence only in the plain reply. For the
+streamed one the gateway names it, because the request gave exactly one; with
+several it cannot ([known limitation](../../README.md#known-limitations)). This
+output has not yet been seen against live Bedrock: on the last live run, before
+the gateway did this, the streamed line read `stop_sequence=None` and the check
+failed. If a request is refused, for example
 because the account may not use the model, the probe prints
 `stop_sequence_check_failed: a request did not complete`; the gateway's log on the
 host says why.

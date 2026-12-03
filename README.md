@@ -222,12 +222,15 @@ and a secret scan.
   ([evidence](docs/component-06/debugger-extraction-verification.md)).
 - **The Secure Enclave helper is an unsigned local build** and detects screen
   lock by polling every 250 ms.
-- **A streamed Bedrock reply does not say which stop sequence matched.** For an
-  ordinary reply, live Bedrock names the matched sequence and the gateway passes it
-  on. For a streamed reply, Bedrock reports only that a stop sequence matched, so
-  the gateway's reply has the stop reason `stop_sequence` and a `stop_sequence` of
-  `null`. Checked live on 2026-12-03 with Claude Haiku 4.5
-  ([record](workflow/releases/0.5.0/bedrock-stop-sequence-live/outcome.md)).
+- **A streamed Bedrock reply with several stop sequences does not say which
+  matched.** For an ordinary reply, live Bedrock names the matched sequence and the
+  gateway passes it on. For a streamed reply, Bedrock reports only that a stop
+  sequence matched (checked live on 2026-12-03 with Claude Haiku 4.5,
+  [record](workflow/releases/0.5.0/bedrock-stop-sequence-live/outcome.md)). When
+  the request gave one stop sequence the gateway names it itself; when it gave
+  several, the reply has the stop reason `stop_sequence` and a `stop_sequence` of
+  `null`. The one-sequence case is covered by offline tests and has not yet been
+  run against live Bedrock.
 - **The MCP tool call is scripted.** Claude Code, through the broker, lists the
   tools a user is allowed and calls `lab_echo`, because the mock model is written
   to ask for that one tool once. No model in the lab chooses a tool: the Bedrock

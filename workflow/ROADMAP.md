@@ -23,7 +23,7 @@ Target: not set · Theme: harden the AWS host — close what 0.5.0's verificatio
 | host-rehearsal-script | Hosted identity services | shipped | [workflow/releases/0.6.0/host-rehearsal-script/](releases/0.6.0/host-rehearsal-script/) |
 | tunnel-only-ssh-key | Hosted identity services | shipped | [workflow/releases/0.6.0/tunnel-only-ssh-key/](releases/0.6.0/tunnel-only-ssh-key/) |
 | operator-permissions-boundary | Hosted identity services | shipped | [workflow/releases/0.6.0/operator-permissions-boundary/](releases/0.6.0/operator-permissions-boundary/) |
-| stream-stop-sequence-name | Gateway and inference | backlog | |
+| stream-stop-sequence-name | Gateway and inference | shipped | [workflow/releases/0.6.0/stream-stop-sequence-name/](releases/0.6.0/stream-stop-sequence-name/) |
 | remaining-error-names | Gateway and inference | backlog | |
 | aws-hardening-live-run | Hosted identity services | backlog | |
 

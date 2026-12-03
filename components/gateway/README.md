@@ -109,10 +109,11 @@ uv run python lab_invoke.py "$as_work/exchanger" \
   --dpop --stop-sequence-check
 ```
 
-Against live Bedrock the check currently ends with `stop_sequence_check_failed`:
-the plain reply names the matched sequence, and the streamed reply does not,
-because Bedrock's streaming API did not supply it when this was checked with Claude
-Haiku 4.5 in December 2026.
+Both replies should name `5` and the check should end with
+`stop_sequence_check_succeeded`. Bedrock's streaming API did not supply the name
+when this was checked with Claude Haiku 4.5 in December 2026, so for a stream the
+gateway names the sequence itself when the request gave exactly one, as this check
+does. That has passed offline and has not yet been run against live Bedrock.
 [`deploy/aws`](../../deploy/aws/README.md#optional-use-amazon-bedrock) puts the
 gateway on an AWS host with that backend and shows the expected output.
 
@@ -182,6 +183,7 @@ unsupported feature is rejected.
 - Request and response bodies are capped at 1 MB, and a call at 60 seconds.
 - A streamed Bedrock reply says that a stop sequence matched but not which one;
   an ordinary reply names it. Checked live with Claude Haiku 4.5 in December 2026.
-  The offline tests' stand-in for a stream still includes the name.
+  For a stream the gateway names the sequence itself when the request gave exactly
+  one. With several it returns `stop_sequence: null`.
 - The address, audience and scope are fixed in code.
 - No mutual TLS. The live Bedrock run reached the gateway through SSH forwarding.
