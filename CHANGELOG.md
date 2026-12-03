@@ -2,6 +2,95 @@
 
 What changed in each release, for someone using the lab. Newest first.
 
+## 0.5.0 — The server side runs on AWS, and failures are reported truthfully
+
+The whole server side of the lab can now run on one short-lived AWS host, with only
+Claude Code, the broker and the signer on the Mac. Three defects in how failures
+were reported are fixed, and one question open since 0.1.0 about live Bedrock is
+answered.
+
+### For someone running the lab
+
+- **The quickstart is unchanged,** and existing lab folders keep working. No
+  runtime dependency changed. `uv sync` installs one new package used only by a
+  test, `pyyaml`.
+- **The broker's exit code now tells you about tool calls.** In MCP mode, if a
+  tool call fails or is refused, the broker prints `A tool call failed or was
+  refused` and exits with code 1. Before, it exited with 0 because Claude Code
+  reports such a turn as a success. A script that ran the broker and ignored a
+  failed tool call will now see the failure.
+- **A stopped signer gives a proper error.** With `--secure-signer`, if the helper
+  dies or refuses during a request, the broker answers 503 with a request ID and
+  logs `signer_unavailable`. Before, it answered a bare 500, and on the model path
+  logged `invocation_succeeded`.
+- **Some log lines have new names.** A broken connection from the MCP gateway to
+  the tool server is now 502 `upstream_failed`; it could be 503
+  `replay_unavailable` before. An error nobody planned for on the model path is
+  logged as `invocation_failed`, never as a success. If you search logs for the old
+  names in these cases, search for the new ones.
+- **The Secure Enclave signer does not need rebuilding.** Its code did not change.
+
+### What is new
+
+- **The server side on one AWS host.** [`deploy/aws`](deploy/aws/README.md) holds a
+  CloudFormation template, the script the host runs to set itself up, and the
+  steps for the Mac. One command creates a host running Keycloak, the
+  authorization server, both gateways and the two mocks, each on the host's own
+  loopback; SSH tunnels make the same addresses work on the Mac, so no component
+  code differs. Private keys are created where they are used and never copied.
+  One command removes everything. It costs about 5 cents an hour.
+  [What moves to AWS and what stays](docs/concepts/servers-on-aws.md) explains it
+  with a diagram.
+- **Amazon Bedrock on that host.** `deploy/aws/use-bedrock.sh` switches the host's
+  LLM gateway from the mock model to Bedrock, using the host's own role.
+- **A probe for stop sequences.** `lab_invoke.py --stop-sequence-check` asks the
+  model to count and to stop at a digit, plainly and as a stream, and prints what
+  each reply said about stopping.
+- **A page on failures.** [When a request fails](docs/concepts/when-a-request-fails.md)
+  explains the rule every service follows: a vague reply, an exact log line, and a
+  request ID that joins them.
+- **The README's architecture diagram** now shows every part built so far and the
+  secret each one holds, and the README has a short explainer video.
+
+### What was found out
+
+- **A streamed Bedrock reply does not say which stop sequence matched.** Checked
+  live with Claude Haiku 4.5: an ordinary reply names the matched sequence and the
+  gateway passes it on; a streamed reply says only that one matched, so the
+  gateway returns `stop_sequence: null`. The adapter is unchanged; a fix is on the
+  backlog. Until then the new probe ends in `stop_sequence_check_failed` against
+  live Bedrock.
+
+### What it does not do yet
+
+- **On AWS, one host holds everything.** The token signing key, the sign-in
+  service and the AWS role share one machine, and the Mac holds that machine's
+  administrator SSH key for the session. Splitting the host in two and giving the
+  Mac a tunnel-only key are on the backlog.
+- **The AWS user for the lab is powerful.** To create the host's role it must be
+  allowed to create roles. Keep its key only while you use it.
+- **A restarted AWS host is not usable.** Its protections come back, but Keycloak
+  does not. Delete the stack and create a new one.
+- **A broken connection to the authorization server** can still be logged under
+  the replay store's name, and some unplanned errors outside the model path still
+  write no log line. None is logged as a success.
+- The three checks deferred since 0.2.0 remain deferred, and the lab is still for
+  synthetic identities only.
+
+### For someone reading or changing the code
+
+- `components/broker/broker.py`: one function, `sign`, is where both paths ask for
+  a proof; the `/mcp` handler notes how each tool call ends in
+  `Session.tool_failed`.
+- `components/gateway/gateway.py`: `Invocation.__call__` no longer assumes success
+  for an error it does not know.
+- `components/gateway/mcp_gateway.py`: `forward` maps operating-system and runtime
+  errors from the tool-server call to `upstream_failed`.
+- `tools/tests/test_deploy_template.py` holds the AWS template to its rules without
+  AWS. It pins the start-up script whole, so a change to it changes the test too.
+- New pitfalls in `workflow/PROJECT.md` from the AWS work, and the test counts in
+  the READMEs are current: gateway 221, broker 127 and 15 hardware tests, tools 65.
+
 ## 0.4.0 — Claude Code really calls a tool, also with the hardware key
 
 This release finishes MCP in the local lab. Claude Code, started by the broker, now
