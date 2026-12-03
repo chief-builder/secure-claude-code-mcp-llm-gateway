@@ -22,7 +22,10 @@ refuse() {
 }
 
 work="$(mktemp -d)"
-dnf install -y -q openssl shadow-utils util-linux findutils iproute procps-ng iptables-nft diffutils > /dev/null
+dnf install -y -q openssl shadow-utils util-linux findutils iproute procps-ng iptables-nft diffutils \
+  openssh-server openssh-clients > /dev/null
+# The real host has its SSH host keys already; the set-up checks the server's settings against them.
+ssh-keygen -A > /dev/null
 EXPECTED="$REPO/deploy/aws/expected"
 # same "what" generated-file expected-file: the two must be identical, and the difference is shown if not.
 same() {
@@ -45,17 +48,35 @@ modulus="$(printf '%b' "$(printf '%s' "$hex" | sed 's/../\\x&/g')" | url64)"
 printf '{"keys":[{"kty":"RSA","n":"%s","e":"AQAB","kid":"rehearsal","alg":"RS256","use":"sig"}]}' "$modulus" \
   > "$work/public.json"
 
+# Two throwaway SSH key pairs: the tunnel's, and a stranger's that the host was never given.
+ssh-keygen -q -t ed25519 -N '' -C rehearsal-tunnel -f "$work/tunnel"
+ssh-keygen -q -t ed25519 -N '' -C stranger -f "$work/stranger"
+TUNNEL_PUBLIC_KEY="$(cat "$work/tunnel.pub")"
+CLIENT="$(base64 -w0 "$work/public.json")"
+export TUNNEL_PUBLIC_KEY
+
 cd "$REPO" || exit 1
 echo "--- a private key given as the client key is refused, before anything is made"
 for field in d p q dp dq qi; do
   private="$(printf '{"keys":[{"kty":"RSA","n":"AQAB","e":"AQAB", "%s" : "AQAB"}]}' "$field" | base64 -w0)"
   refuse "a key file with the private field $field" env CLIENT_PUBLIC_KEY="$private" bash deploy/aws/host-setup.sh prepare
 done
+echo "--- a tunnel key that is not one plain public key is refused, before anything is made"
+body="$(cut -d' ' -f2 "$work/tunnel.pub")"
+refuse "no tunnel key at all" env -u TUNNEL_PUBLIC_KEY CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/aws/host-setup.sh prepare
+refuse "a key with a quote in its comment" env TUNNEL_PUBLIC_KEY="ssh-ed25519 $body a\"b" CLIENT_PUBLIC_KEY="$CLIENT" \
+  bash deploy/aws/host-setup.sh prepare
+refuse "a key with options in front of it" env TUNNEL_PUBLIC_KEY="pty ssh-ed25519 $body" CLIENT_PUBLIC_KEY="$CLIENT" \
+  bash deploy/aws/host-setup.sh prepare
+refuse "two keys on two lines" env TUNNEL_PUBLIC_KEY="$(cat "$work/tunnel.pub" "$work/stranger.pub")" CLIENT_PUBLIC_KEY="$CLIENT" \
+  bash deploy/aws/host-setup.sh prepare
+refuse "a key of another kind" env TUNNEL_PUBLIC_KEY="ssh-rsa $body" CLIENT_PUBLIC_KEY="$CLIENT" \
+  bash deploy/aws/host-setup.sh prepare
 refuse "none of those created a user, a folder or an environment" sh -c \
-  "id lab-as || test -e '$LAB/as' || test -e '$LAB/public' || test -e '$REPO/.venv'"
+  "id lab-as || id lab-tunnel || test -e '$LAB/as' || test -e '$LAB/tunnel' || test -e '$LAB/public' || test -e '$REPO/.venv'"
 
 echo "--- set-up, first half"
-if CLIENT_PUBLIC_KEY="$(base64 -w0 "$work/public.json")" bash deploy/aws/host-setup.sh prepare > "$work/setup.log" 2>&1; then
+if CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/aws/host-setup.sh prepare > "$work/setup.log" 2>&1; then
   ok "host-setup.sh prepare finishes"
 else
   bad "host-setup.sh prepare finishes"
@@ -64,7 +85,7 @@ else
   exit 1
 fi
 
-folders="as gateway mcp model tools keycloak"
+folders="as gateway mcp model tools keycloak tunnel"
 owner_of() { if [ "$1" = keycloak ]; then echo ec2-user; else echo "lab-$1"; fi; }
 # Every file the set-up made in a service's folder, apart from the shell's own dot files.
 service_files="$(for name in $folders; do find "$LAB/$name" -type f -not -name '.bash*'; done | sort)"
@@ -93,7 +114,7 @@ for file in $service_files; do
   mode="$(stat -c '%a %U' "$file")"
   [ "$mode" = "600 $(owner_of "${folder%%/*}")" ] || bad "$file is '$mode', expected '600 $(owner_of "${folder%%/*}")'"
 done
-check "exactly the 24 expected files, each checked for owner and mode" test "$count" = 24
+check "exactly the 25 expected files, each checked for owner and mode" test "$count" = 25
 check "twelve of them are secret" test "$(printf '%s\n' "$secret_files" | wc -l)" = 12
 for name in $folders; do
   check "the $name folder is closed to others" test "$(stat -c '%a %U' "$LAB/$name")" = "700 $(owner_of "$name")"
@@ -114,23 +135,25 @@ echo "--- nothing here can be changed by someone who should not"
 check "nothing under /opt/lab or among the units is writable by everyone" test \
   "$(find "$LAB" /etc/systemd/system /etc/sudoers /etc/sudoers.d -xdev -not -type l -perm -002 2> /dev/null | sort | tr '\n' ' ')" \
   = "$LAB/python/.lock $REPO/.venv/.lock "
-for name in as gateway mcp model tools; do
+for name in as gateway mcp model tools tunnel public; do
   check "lab-$name has no login shell" test "$(getent passwd "lab-$name" | cut -d: -f7)" = /sbin/nologin
   refuse "lab-$name is named in no sudo rule and no privileged group" sh -c \
     "grep -rqs 'lab-' /etc/sudoers /etc/sudoers.d || id -nG lab-$name | grep -Eqw 'wheel|docker|root'"
 done
 
 echo "--- no service user can open another's folder"
-for a in as gateway mcp model tools; do
+for a in as gateway mcp model tools tunnel public; do
   # First that the probe works at all: each user can list and write in its own folder.
-  check "lab-$a can list and write in its own folder" runuser -u "lab-$a" -- sh -c "ls '$LAB/$a' && touch '$LAB/$a/probe' && rm '$LAB/$a/probe'"
-  for b in as gateway mcp model tools keycloak; do
+  # The public folder's user has none of its own.
+  [ "$a" = public ] || check "lab-$a can list and write in its own folder" runuser -u "lab-$a" -- \
+    sh -c "ls '$LAB/$a' && touch '$LAB/$a/probe' && rm '$LAB/$a/probe'"
+  for b in as gateway mcp model tools keycloak tunnel; do
     [ "$a" = "$b" ] && continue
     refuse "lab-$a cannot list $b" runuser -u "lab-$a" -- ls "$LAB/$b"
   done
 done
-for name in as gateway mcp model tools; do
-  for place in "$REPO/components" "$REPO/deploy/aws" "$LAB/public" "$LAB" /etc/systemd/system; do
+for name in as gateway mcp model tools tunnel public; do
+  for place in "$REPO/components" "$REPO/deploy/aws" "$LAB/public" "$LAB" /etc/systemd/system /etc/ssh/sshd_config.d; do
     refuse "lab-$name cannot write to $place" runuser -u "lab-$name" -- touch "$place/probe"
   done
   refuse "lab-$name cannot change the rule script" runuser -u "lab-$name" -- sh -c "echo >> '$LAB/role-guard.sh'"
@@ -160,13 +183,13 @@ check "the tool policy allows that user lab_echo only" test "$(cat "$LAB/mcp/too
 echo "--- the generated units and the rule script are exactly the expected ones"
 # Any change to a service's command line, user or protections shows up here as a difference.
 # To accept a change on purpose, change the file under deploy/aws/expected with it.
-for name in as gateway mcp model tools role-guard; do
+for name in as gateway mcp model tools public role-guard; do
   same "lab-$name.service" "/etc/systemd/system/lab-$name.service" "$EXPECTED/lab-$name.service"
 done
 same "role-guard.sh" "$LAB/role-guard.sh" "$EXPECTED/role-guard.sh"
 check "no other lab unit and no drop-in exists" test \
   "$(find /etc/systemd/system -name 'lab-*' | sort | xargs -n1 basename | tr '\n' ' ')" \
-  = "lab-as.service lab-gateway.service lab-mcp.service lab-model.service lab-role-guard.service lab-tools.service "
+  = "lab-as.service lab-gateway.service lab-mcp.service lab-model.service lab-public.service lab-role-guard.service lab-tools.service "
 
 echo "--- the parts of set-up a container cannot run, read as text"
 script="$REPO/deploy/aws/host-setup.sh"
@@ -183,7 +206,7 @@ check "commands run as a service user start from an empty environment" sh -c \
   "sed -n '/^as_user()/,/^}/p' '$script' | grep -q 'runuser -u \"\$user\" -- env -i HOME='"
 
 echo "--- the units start each service as its own user, on loopback only"
-for name in as gateway mcp model tools; do
+for name in as gateway mcp model tools public; do
   unit="/etc/systemd/system/lab-$name.service"
   check "lab-$name runs as lab-$name with no new privileges" sh -c \
     "grep -qx 'User=lab-$name' $unit && grep -qx 'NoNewPrivileges=yes' $unit"
@@ -193,27 +216,107 @@ start_from_unit() {
   user="$(sed -n 's/^User=//p' "/etc/systemd/system/lab-$name.service")"
   folder="$(sed -n 's/^WorkingDirectory=//p' "/etc/systemd/system/lab-$name.service")"
   command="$(sed -n 's/^ExecStart=\(..*\)/\1/p' "$file" | tail -n 1)"
-  runuser -u "$user" -- sh -c "cd '$folder' && set -a && . '$LAB/$name/service.env' && set +a && umask 077 && \
-    PYTHONDONTWRITEBYTECODE=1 exec $command" > "$work/$name.log" 2>&1 &
+  # A unit's environment file is optional; the public folder's service has none.
+  runuser -u "$user" -- sh -c "cd '$folder' && set -a && { [ ! -r '$LAB/$name/service.env' ] || . '$LAB/$name/service.env'; } && \
+    set +a && umask 077 && PYTHONDONTWRITEBYTECODE=1 exec $command" > "$work/$name.log" 2>&1 &
 }
-for name in model gateway tools mcp; do start_from_unit "$name" "/etc/systemd/system/lab-$name.service"; done
+for name in model gateway tools mcp public; do start_from_unit "$name" "/etc/systemd/system/lab-$name.service"; done
 up() { curl --fail --silent --max-time 3 "$@" > /dev/null; }
 for _ in $(seq 1 20); do
   up --cacert "$LAB/public/mcp-ca.pem" https://127.0.0.1:8083/health && \
-    up --cacert "$LAB/public/gateway-ca.pem" https://127.0.0.1:8082/health && up http://127.0.0.1:8765/health && break
+    up --cacert "$LAB/public/gateway-ca.pem" https://127.0.0.1:8082/health && up http://127.0.0.1:8765/health && \
+    up http://127.0.0.1:8090/as-ca.pem && break
   sleep 1
 done
 check "the mock model answers" up http://127.0.0.1:8765/health
 check "the LLM gateway answers with its own certificate" up --cacert "$LAB/public/gateway-ca.pem" https://127.0.0.1:8082/health
 check "the MCP gateway answers with its own certificate" up --cacert "$LAB/public/mcp-ca.pem" https://127.0.0.1:8083/health
-check "listeners are exactly four, all on 127.0.0.1" test "$(ss -ltnH | awk '{print $4}' | sort | tr '\n' ' ')" \
-  = "127.0.0.1:8082 127.0.0.1:8083 127.0.0.1:8765 127.0.0.1:8767 "
-for pair in model:8765 gateway:8082 tools:8767 mcp:8083; do
+check "listeners are exactly five, all on 127.0.0.1" test "$(ss -ltnH | awk '{print $4}' | sort | tr '\n' ' ')" \
+  = "127.0.0.1:8082 127.0.0.1:8083 127.0.0.1:8090 127.0.0.1:8765 127.0.0.1:8767 "
+for pair in model:8765 gateway:8082 tools:8767 mcp:8083 public:8090; do
   name="${pair%%:*}"
   # The socket's owner by number. In a container the socket tool cannot name the process.
   holder="$(ss -ltneH | grep "127.0.0.1:${pair##*:} " | grep -o 'uid:[0-9]*' | cut -d: -f2)"
   check "port ${pair##*:} is held by lab-$name" test "${holder:-0}" = "$(id -u "lab-$name")"
 done
+
+echo "--- the public folder's service hands out the four certificate files and nothing else"
+for name in as gateway keycloak mcp; do
+  check "it serves $name-ca.pem as it is on disk" sh -c \
+    "curl --fail --silent --max-time 3 http://127.0.0.1:8090/$name-ca.pem | cmp -s - '$LAB/public/$name-ca.pem'"
+done
+check "its listing names exactly those four" test \
+  "$(curl --silent --max-time 3 http://127.0.0.1:8090/ | grep -o 'href="[^"]*"' | sort | tr '\n' ' ')" \
+  = 'href="as-ca.pem" href="gateway-ca.pem" href="keycloak-ca.pem" href="mcp-ca.pem" '
+refuse "it does not reach outside its folder" curl --fail --silent --max-time 3 --path-as-is \
+  http://127.0.0.1:8090/../as/keys/signing.key
+
+echo "--- the tunnel user's key and the SSH server's settings are exactly the expected ones"
+sed "s|$TUNNEL_PUBLIC_KEY|<the tunnel key>|" "$LAB/tunnel/.ssh/authorized_keys" > "$work/authorized_keys"
+same "the key's options" "$work/authorized_keys" "$EXPECTED/authorized_keys"
+same "the SSH server's settings for the tunnel user" /etc/ssh/sshd_config.d/60-lab-tunnel.conf "$EXPECTED/60-lab-tunnel.conf"
+check "the key file belongs to the tunnel user alone" test "$(stat -c '%a %U' "$LAB/tunnel/.ssh/authorized_keys")" = "600 lab-tunnel"
+check "the settings can be changed by root alone" test "$(stat -c '%a %U' /etc/ssh/sshd_config.d/60-lab-tunnel.conf)" = "644 root"
+refuse "the administrator account accepts no key" test -s /home/ec2-user/.ssh/authorized_keys
+
+echo "--- against a running SSH server: what the tunnel key can and cannot do"
+SSH_PORT=2222
+ssh_as() {
+  local key="$1"
+  shift
+  ssh -i "$key" -p "$SSH_PORT" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=no \
+    -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 "$@"
+}
+start_sshd() {
+  pkill -x sshd > /dev/null 2>&1
+  sleep 1
+  mkdir -p /run/sshd
+  /usr/sbin/sshd -p "$SSH_PORT" -o ListenAddress=127.0.0.1 -E "$work/sshd.log"
+  sleep 1
+}
+# Open a forward from a local port to a port on the "host", then try to fetch through it.
+# through LOCAL-PORT TARGET-PORT URL-ON-THE-LOCAL-PORT [curl options]
+through() {
+  local local_port="$1" target="$2" url="$3" result
+  shift 3
+  ssh_as "$work/tunnel" -N -L "127.0.0.1:$local_port:127.0.0.1:$target" lab-tunnel@127.0.0.1 &
+  local tunnel=$!
+  sleep 2
+  curl --fail --silent --max-time 4 "$@" "$url" > /dev/null 2>&1
+  result=$?
+  kill "$tunnel" > /dev/null 2>&1
+  wait "$tunnel" 2> /dev/null
+  return "$result"
+}
+tunnel_checks() {
+  local with="$1"
+  check "$with: the tunnel key forwards to the public folder's port" through 19090 8090 http://127.0.0.1:19090/as-ca.pem
+  check "$with: and to the LLM gateway's, which still shows its own certificate" through 18082 8082 \
+    https://127.0.0.1:18082/health --cacert "$LAB/public/gateway-ca.pem"
+  refuse "$with: no forward to the mock model, a port not on the list" through 18765 8765 http://127.0.0.1:18765/health
+  refuse "$with: no forward to the tool server either" through 18767 8767 http://127.0.0.1:18767/
+  refuse "$with: no forward to the SSH server itself" through 19022 "$SSH_PORT" http://127.0.0.1:19022/
+  refuse "$with: no command" sh -c "$(declare -f ssh_as); SSH_PORT=$SSH_PORT; ssh_as '$work/tunnel' lab-tunnel@127.0.0.1 id | grep -q uid="
+  refuse "$with: no shell" sh -c "$(declare -f ssh_as); SSH_PORT=$SSH_PORT; echo id | ssh_as '$work/tunnel' -tt lab-tunnel@127.0.0.1 | grep -q uid="
+  refuse "$with: no forward back toward the Mac" timeout 8 sh -c \
+    "$(declare -f ssh_as); SSH_PORT=$SSH_PORT; ssh_as '$work/tunnel' -N -o ExitOnForwardFailure=yes -R 127.0.0.1:19999:127.0.0.1:8090 lab-tunnel@127.0.0.1"
+  refuse "$with: a key the host was never given is refused" sh -c \
+    "$(declare -f ssh_as); SSH_PORT=$SSH_PORT; ssh_as '$work/stranger' -N -L 127.0.0.1:19091:127.0.0.1:8090 lab-tunnel@127.0.0.1 & sleep 2; curl --fail --silent --max-time 3 http://127.0.0.1:19091/as-ca.pem"
+}
+start_sshd
+check "the SSH server accepts its settings and starts" sh -c "sshd -t && ss -ltnH | grep -q '127.0.0.1:$SSH_PORT '"
+tunnel_checks "both limits"
+# Each limit on its own must be enough, so that one mistake does not open a shell.
+mv /etc/ssh/sshd_config.d/60-lab-tunnel.conf "$work/60-lab-tunnel.conf"
+start_sshd
+tunnel_checks "the key's options alone"
+mv "$work/60-lab-tunnel.conf" /etc/ssh/sshd_config.d/60-lab-tunnel.conf
+cp -p "$LAB/tunnel/.ssh/authorized_keys" "$work/authorized_keys.kept"
+printf '%s\n' "$TUNNEL_PUBLIC_KEY" > "$LAB/tunnel/.ssh/authorized_keys"
+start_sshd
+tunnel_checks "the server's settings alone"
+cp -p "$work/authorized_keys.kept" "$LAB/tunnel/.ssh/authorized_keys"
+pkill -x sshd > /dev/null 2>&1
 
 echo "--- the rule that keeps the AWS role to the gateway's user"
 gateway_uid="$(id -u lab-gateway)"

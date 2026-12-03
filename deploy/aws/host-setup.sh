@@ -3,6 +3,7 @@
 # from the cloned repository, by the start-up script in template.yaml.
 #
 #   bash deploy/aws/host-setup.sh            everything
+#   (CLIENT_PUBLIC_KEY and TUNNEL_PUBLIC_KEY must be set; both are public keys)
 #   bash deploy/aws/host-setup.sh prepare    only the steps that need no AWS, no
 #                                            Docker daemon and no systemd, for a
 #                                            rehearsal in a container
@@ -64,7 +65,7 @@ fetch_checked() {
 
 install_software() {
   say "installing packages"
-  dnf install -y -q docker git openssl tar gzip shadow-utils util-linux iptables-nft
+  dnf install -y -q docker git openssl tar gzip shadow-utils util-linux iptables-nft openssh-server
   local work
   work="$(mktemp -d)"
   fetch_checked "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/$UV_FILE.tar.gz" \
@@ -93,6 +94,46 @@ create_users() {
     chmod 700 "$LAB/$name"
   done
   install -d -m 755 "$PUBLIC"
+  # Serves the public folder to the Mac through the tunnel. It owns nothing.
+  useradd --system --no-create-home --home-dir "$PUBLIC" --shell /sbin/nologin lab-public
+}
+
+# The Mac's way in: a user that can forward the lab's loopback ports and do nothing
+# else. The limits are set twice, on the key and in the SSH server's settings, so
+# that one mistake in either does not open a shell.
+TUNNEL_PORTS="8080 8081 8082 8083 8090"
+
+create_tunnel_user() {
+  say "creating the tunnel-only user"
+  useradd --system --home-dir "$LAB/tunnel" --create-home --shell /sbin/nologin lab-tunnel
+  chmod 700 "$LAB/tunnel"
+  local port options="restrict,port-forwarding" allowed=""
+  for port in $TUNNEL_PORTS; do
+    options="$options,permitopen=\"127.0.0.1:$port\""
+    allowed="$allowed 127.0.0.1:$port"
+  done
+  install -d -m 700 -o lab-tunnel -g lab-tunnel "$LAB/tunnel/.ssh"
+  install -m 600 -o lab-tunnel -g lab-tunnel /dev/null "$LAB/tunnel/.ssh/authorized_keys"
+  printf '%s %s\n' "$options" "$TUNNEL_PUBLIC_KEY" > "$LAB/tunnel/.ssh/authorized_keys"
+  install -d -m 755 /etc/ssh/sshd_config.d
+  cat > /etc/ssh/sshd_config.d/60-lab-tunnel.conf <<CONF
+# Written by deploy/aws/host-setup.sh. The tunnel user may forward to the lab's
+# loopback ports and nothing else.
+Match User lab-tunnel
+    AuthenticationMethods publickey
+    AllowTcpForwarding local
+    PermitOpen$allowed
+    PermitListen none
+    PermitTTY no
+    PermitTunnel no
+    X11Forwarding no
+    AllowAgentForwarding no
+    AllowStreamLocalForwarding no
+    ForceCommand /sbin/nologin
+CONF
+  chmod 644 /etc/ssh/sshd_config.d/60-lab-tunnel.conf
+  # A mistake here could stop the SSH server from starting. Check before it is used.
+  sshd -t
 }
 
 random_secret() {
@@ -295,6 +336,7 @@ write_units() {
     --tls-cert "$LAB/mcp/tls/server.pem" --tls-key "$LAB/mcp/tls/server.key" \
     --dpop-nonce-key "$LAB/mcp/dpop/nonce.key" --dpop-replay-dir "$LAB/mcp/dpop" \
     --tool-policy "$LAB/mcp/tool-policy.json"
+  unit public "$PUBLIC" "$PYTHON" -m http.server 8090 --bind 127.0.0.1 --directory "$PUBLIC"
   write_role_guard
 }
 
@@ -309,7 +351,7 @@ start_services() {
   say "starting the five services"
   systemctl daemon-reload
   local name
-  for name in as model gateway tools mcp; do
+  for name in as model gateway tools mcp public; do
     systemctl enable --now --quiet "lab-$name"
   done
 
@@ -320,6 +362,9 @@ start_services() {
   wait_for "the LLM gateway" fetch --cacert "$PUBLIC/gateway-ca.pem" https://127.0.0.1:8082/health
   wait_for "the MCP gateway" fetch --cacert "$PUBLIC/mcp-ca.pem" https://127.0.0.1:8083/health
   wait_for "the mock tool server" sh -c 'ss -ltn | grep -q "127.0.0.1:8767 "'
+  wait_for "the public folder's server" fetch http://127.0.0.1:8090/as-ca.pem
+  # The tunnel user's settings take effect for new connections from here on.
+  systemctl reload sshd
   date --utc +%FT%TZ > "$PUBLIC/ready"
   chmod 644 "$PUBLIC/ready"
   say "all six services are up"
@@ -330,6 +375,14 @@ if [ "$(id -u)" != 0 ]; then
   exit 1
 fi
 : "${CLIENT_PUBLIC_KEY:?Set CLIENT_PUBLIC_KEY to the base64 of the public client key file}"
+: "${TUNNEL_PUBLIC_KEY:?Set TUNNEL_PUBLIC_KEY to the public SSH key for the tunnels}"
+# It is written into a file the SSH server reads as options, so its form is held exactly.
+# The whole value is matched, not each line: a second line would be a second key with no limits on it.
+tunnel_key_form='^ssh-ed25519 [A-Za-z0-9+/=]+( [A-Za-z0-9@._-]+)?$'
+if ! [[ "$TUNNEL_PUBLIC_KEY" =~ $tunnel_key_form ]]; then
+  echo "The tunnel key parameter is not one public SSH key" >&2
+  exit 1
+fi
 # A first, quick refusal, before anything is installed or created. The fuller check
 # is in create_keys_and_policies.
 if printf '%s' "$CLIENT_PUBLIC_KEY" | base64 --decode 2> /dev/null | grep -Eq '"(d|p|q|dp|dq|qi)"[[:space:]]*:'; then
@@ -338,6 +391,7 @@ if printf '%s' "$CLIENT_PUBLIC_KEY" | base64 --decode 2> /dev/null | grep -Eq '"
 fi
 install_software
 create_users
+create_tunnel_user
 create_keys_and_policies
 write_units
 if [ "$MODE" = prepare ]; then
