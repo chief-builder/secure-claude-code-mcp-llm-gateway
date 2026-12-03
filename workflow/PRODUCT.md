@@ -33,7 +33,7 @@ file says why it matters. Grown by the shape playbook; statuses kept true by hyg
 - Gateway authentication and authorization — done
 - Mock LLM backend — done
 - AWS Bedrock Converse backend, text only — done
-- Naming the matched stop sequence in a streamed Bedrock reply, which live Bedrock does not do itself — planned
+- Naming the matched stop sequence in a streamed Bedrock reply, which live Bedrock does not do itself — done for a request with one stop sequence, not yet run against live Bedrock
 - Tool use in the Bedrock adapter — planned
 - Images and thinking — idea
 

@@ -181,6 +181,12 @@ joined by dashes and share one name; decision records are
 - An AWS permission limited to calls made through CloudFormation is not limited to
   what the stack made: whoever holds the key writes the template, and a template can
   point at existing resources. Limit the target as well, or say what stays open.
+- A continuous-integration runner can have a working metadata address
+  (`169.254.169.254`). A check that expects none must block it itself; the host
+  rehearsal failed once on one of a commit's two runs for this reason.
+- An empty folder satisfies the docs check on this Mac and is not in the commit, so a
+  link to a task folder fails in CI until a file is committed there. Write the
+  task's first file before linking the folder.
 - A test stand-in for an HTTP reply must be a stream (`httpx.Response(stream=...)`),
   as live replies are; one built with `content=` or `json=` cannot be read in
   pieces and fails for the wrong reason.

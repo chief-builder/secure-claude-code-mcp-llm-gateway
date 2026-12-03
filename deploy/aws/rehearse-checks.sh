@@ -439,7 +439,11 @@ routes="$LAB/gateway/bedrock-routes.json"
 dropin=/etc/systemd/system/lab-gateway.service.d
 # shellcheck disable=SC2086  # the two model words are separate arguments on purpose
 {
+  # Wherever the rehearsal runs, there must be no identity document to find: a
+  # continuous-integration runner once had an address that served one.
+  iptables -I OUTPUT 1 -d 169.254.169.254 -j REJECT
   refuse "no identity document, no switch" bash deploy/aws/use-bedrock.sh prepare $model us-east-1
+  iptables -D OUTPUT -d 169.254.169.254 -j REJECT
   refuse "a space in the model is refused" env LAB_ACCOUNT=000000000000 LAB_REGION=us-east-1 \
     bash deploy/aws/use-bedrock.sh prepare 'bad id' x us-east-1
   # Only the script's own character check stands between this one and the unit file.
