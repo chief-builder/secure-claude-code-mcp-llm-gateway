@@ -59,3 +59,11 @@ that passed, answered below.
 
 Other fields in the offline stand-ins were also written from documentation, not
 from a live reply. None is known to be wrong.
+
+## Found on the way: the host rehearsal depended on where it ran
+
+One of this pull request's two `host-rehearsal` runs failed on a commit that
+changes nothing under `deploy/aws`; the other passed. The failing check expects
+`use-bedrock.sh` to stop when the host has no identity document, and on that runner
+the metadata address answered with one. *Fixed here:* the rehearsal now blocks that
+address for the one check. A pitfall line is added.
