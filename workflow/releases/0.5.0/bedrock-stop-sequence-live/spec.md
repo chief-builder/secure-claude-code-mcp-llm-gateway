@@ -3,7 +3,7 @@
 Date: 2026-12-03
 Playbook: feature (small: intent, spec and plan are this one page)
 Release: 0.5.0 · Roadmap line: bedrock-stop-sequence-live · Capability: Gateway and inference
-Status: draft
+Status: **approved** (2026-12-03)
 
 ## Intent
 

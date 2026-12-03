@@ -66,6 +66,7 @@ def test_a_matched_stop_sequence_passes_and_only_the_facts_are_printed(capsys):
 @pytest.mark.parametrize(("plain", "streamed"), [
     # The plain reply ended on its own, or names no sequence, or another, or ran past the digit.
     ({**PLAIN, "stop_reason": "end_turn", "stop_sequence": None}, stream()),
+    ({**PLAIN, "stop_reason": "end_turn"}, stream()),
     ({**PLAIN, "stop_sequence": None}, stream()),
     ({**PLAIN, "stop_sequence": "6"}, stream()),
     ({**PLAIN, "content": [{"type": "text", "text": "1, 2, 3, 4, 5"}]}, stream()),
@@ -73,6 +74,7 @@ def test_a_matched_stop_sequence_passes_and_only_the_facts_are_printed(capsys):
     ({**PLAIN, "content": []}, stream()),
     # The same four faults in the stream, and a stream that never finishes.
     (PLAIN, stream(reason="end_turn", sequence=None)),
+    (PLAIN, stream(reason="max_tokens")),
     (PLAIN, stream(sequence=None)),
     (PLAIN, stream(sequence="6")),
     (PLAIN, stream(text="1, 2, 3, 4, 5, 6")),

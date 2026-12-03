@@ -19,6 +19,7 @@ the idea with a diagram.
 |---|---|
 | [`template.yaml`](template.yaml) | The CloudFormation template: the host, its firewall rule, its AWS role and a key pair |
 | [`host-setup.sh`](host-setup.sh) | What the host runs once at first start to create its keys and start the services |
+| [`use-bedrock.sh`](use-bedrock.sh) | Run on the host to switch the LLM gateway from the mock model to Amazon Bedrock |
 | [`operator-policy.json`](operator-policy.json) | The AWS permissions the person running these steps needs |
 
 ## Before you start
@@ -280,6 +281,48 @@ ssh -i "$aws_work/session" -o IdentitiesOnly=yes \
 ```
 
 The units are `lab-as`, `lab-gateway`, `lab-mcp`, `lab-model` and `lab-tools`.
+
+## Optional: use Amazon Bedrock
+
+Until now the mock model has answered. This switches the LLM gateway on the host to
+Amazon Bedrock, using the role the stack gave the host. Each request then costs a
+little: the route allows at most 128 output tokens. Your account must be allowed to
+use the model, and it must be the one you named in `model_arns` in step 2.
+
+The script takes what the gateway asks Bedrock for, the model behind it, and every
+Region a request may be served from. For Claude Haiku 4.5 through the `us.`
+inference profile:
+
+```sh
+ssh -i "$aws_work/session" -o IdentitiesOnly=yes \
+  -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
+  "ec2-user@$host" 'sudo bash /opt/lab/repo/deploy/aws/use-bedrock.sh \
+    us.anthropic.claude-haiku-4-5-20251001-v1:0 anthropic.claude-haiku-4-5-20251001-v1:0 \
+    us-east-1 us-east-2 us-west-2'
+```
+
+It writes the gateway's routes file as the gateway's own user, restarts that one
+service with `--backend bedrock`, and ends with `the gateway is up with the Bedrock
+backend`. Nothing else on the host changes.
+
+Check a real reply, and that a stop sequence is reported, with the gateway's probe.
+It signs in through the browser like the broker does, then asks the model to count
+to ten and to stop at `5`, once plainly and once as a stream:
+
+```sh
+cd "$repo/components/gateway"
+uv run python lab_invoke.py "$aws_work/exchanger" \
+  --keycloak-ca "$aws_work/ca/keycloak-ca.pem" \
+  --as-ca "$aws_work/ca/as-ca.pem" \
+  --gateway-ca "$aws_work/ca/gateway-ca.pem" \
+  --dpop --stop-sequence-check
+```
+
+It prints what each reply said about stopping, and then
+`stop_sequence_check_succeeded`.
+
+With the Bedrock backend the broker's MCP run in step 5 no longer calls a tool: the
+Bedrock backend is text only, and the tool call was the mock model's script.
 
 ## 6. Delete everything
 

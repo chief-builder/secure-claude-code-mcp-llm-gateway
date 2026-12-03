@@ -97,6 +97,21 @@ and its cost plan are described in the
 repository calls AWS unless you start the gateway this way on a host with AWS
 credentials.
 
+With the Bedrock backend running, the probe can check that a matched stop sequence
+is reported. It asks the model alias `lab-claude-text` to count to ten and stop at
+`5`, plainly and as a stream, and prints `stop_sequence_check_succeeded`:
+
+```sh
+uv run python lab_invoke.py "$as_work/exchanger" \
+  --keycloak-ca "$LAB_TLS_DIR/ca.pem" \
+  --as-ca "$as_work/tls/ca.pem" \
+  --gateway-ca "$gateway_work/tls/ca.pem" \
+  --dpop --stop-sequence-check
+```
+
+[`deploy/aws`](../../deploy/aws/README.md#optional-use-amazon-bedrock) puts the
+gateway on an AWS host with that backend.
+
 The gateway imports modules from `../oauth-as`. On another host, clone the
 repository and run `uv sync --locked --no-dev`, which puts that directory on the
 import path. If you copy only the `gateway` and `oauth-as` directories into a plain
@@ -126,7 +141,7 @@ Expect the CLI to print `MOCK_OK`, followed by
 uv run python -m pytest -q
 ```
 
-Expect 196 passed: 113 for the LLM gateway and 83 for the MCP gateway. All tests run
+Expect 215 passed: 132 for the LLM gateway and its probe, and 83 for the MCP gateway. All tests run
 offline. The Bedrock tests use injected SDK clients
 or the SDK's own stubber with synthetic credentials; they never resolve AWS
 credentials or call Bedrock.
