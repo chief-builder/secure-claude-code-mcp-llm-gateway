@@ -2,3 +2,6 @@
 # An example curl command in the mock README used the placeholder credential
 # "local-mock-only". It is not a secret. The example now uses a variable.
 20d732bbdd1e025594b1cb885b1d60b49e2cce59:components/mock-llm/README.md:curl-auth-header:23
+# The AWS host script names the synthetic user's Keycloak subject, a fixed
+# identifier that docs/quickstart.md also prints. It is an ID, not a credential.
+b2b71313aff2bd842eb84eeab6015413d2f3d811:deploy/aws/host-setup.sh:generic-api-key:42

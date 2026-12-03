@@ -1,0 +1,190 @@
+# One AWS host that runs the whole server side of the lab, each service on the
+# host's own loopback. Reached from the Mac by SSH tunnels. See README.md here.
+#
+# Written without CloudFormation's short tags (!Ref, !Sub) so that an ordinary YAML
+# reader, and the offline test in tools/tests, can load it.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Secure Claude Code lab - one short-lived host for the identity services and gateways
+
+Parameters:
+  OwnerAddress:
+    Type: String
+    Description: The one public IPv4 address allowed to reach SSH, written as a.b.c.d/32
+    AllowedPattern: '^([0-9]{1,3}\.){3}[0-9]{1,3}/32$'
+  SshPublicKey:
+    Type: String
+    Description: Public half of an SSH key made on the Mac for this session
+    AllowedPattern: '^ssh-ed25519 [A-Za-z0-9+/=]+( [ -~]*)?$'
+  ClientPublicKey:
+    Type: String
+    Description: The broker's public client key file (exchange-client-jwks.json), base64-encoded
+    AllowedPattern: '^[A-Za-z0-9+/=]{100,3000}$'
+  Commit:
+    Type: String
+    Description: The repository commit the host clones, as a full 40-character hash
+    AllowedPattern: '^[0-9a-f]{40}$'
+  Repository:
+    Type: String
+    Description: The public repository the host clones
+    Default: https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway.git
+    AllowedPattern: '^https://github\.com/[A-Za-z0-9._/-]+\.git$'
+  ModelArns:
+    Type: CommaDelimitedList
+    Description: The Bedrock model or inference-profile ARNs the host's role may call
+  InstanceType:
+    Type: String
+    Default: t3.medium
+    AllowedValues: [t3.medium, t3.large]
+  ImageId:
+    Type: AWS::EC2::Image::Id
+    Description: The current Amazon Linux 2023 image for x86_64, looked up by the README's command
+
+Resources:
+  # The only way in: SSH from one address. Every service listens on loopback.
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Secure Claude Code lab host - SSH from the owner address only
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp:
+            Ref: OwnerAddress
+      Tags:
+        - Key: project
+          Value: secure-claude-lab
+
+  # What the host may do in AWS: call the named Bedrock model. Nothing else.
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: invoke-one-model
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                  - bedrock:InvokeModelWithResponseStream
+                Resource:
+                  Ref: ModelArns
+      Tags:
+        - Key: project
+          Value: secure-claude-lab
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - Ref: Role
+
+  # Made from the public half, so the stack owns it and deletes it.
+  KeyPair:
+    Type: AWS::EC2::KeyPair
+    Properties:
+      KeyName:
+        Fn::Sub: "${AWS::StackName}-session"
+      PublicKeyMaterial:
+        Ref: SshPublicKey
+      Tags:
+        - Key: project
+          Value: secure-claude-lab
+
+  LaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        ImageId:
+          Ref: ImageId
+        InstanceType:
+          Ref: InstanceType
+        KeyName:
+          Ref: KeyPair
+        IamInstanceProfile:
+          Arn:
+            Fn::GetAtt: [InstanceProfile, Arn]
+        SecurityGroupIds:
+          - Fn::GetAtt: [SecurityGroup, GroupId]
+        # A shutdown from inside the host stops it; only deleting the stack removes it.
+        InstanceInitiatedShutdownBehavior: stop
+        CreditSpecification:
+          CpuCredits: standard
+        # Role credentials only by the token-based method, and not from inside a container.
+        MetadataOptions:
+          HttpEndpoint: enabled
+          HttpTokens: required
+          HttpPutResponseHopLimit: 1
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs:
+              VolumeSize: 16
+              VolumeType: gp3
+              Encrypted: true
+              DeleteOnTermination: true
+        TagSpecifications:
+          - ResourceType: instance
+            Tags:
+              - Key: project
+                Value: secure-claude-lab
+              - Key: Name
+                Value:
+                  Ref: AWS::StackName
+          - ResourceType: volume
+            Tags:
+              - Key: project
+                Value: secure-claude-lab
+        # Kept short: clone the commit, then run the script that is in it. The
+        # script signals the stack, so CREATE_COMPLETE means the services are up.
+        UserData:
+          Fn::Base64:
+            Fn::Sub: |
+              #!/bin/bash
+              set -uo pipefail
+              shutdown -h +180
+              finish() {
+                /opt/aws/bin/cfn-signal --exit-code "$1" --stack "${AWS::StackName}" --resource Instance --region "${AWS::Region}"
+              }
+              (
+                set -e
+                dnf install -y -q git aws-cfn-bootstrap
+                mkdir -p /opt/lab/repo
+                cd /opt/lab/repo
+                git init -q
+                git remote add origin "${Repository}"
+                git fetch -q --depth 1 origin "${Commit}"
+                git checkout -q FETCH_HEAD
+                CLIENT_PUBLIC_KEY="${ClientPublicKey}" bash deploy/aws/host-setup.sh
+              )
+              finish $?
+
+  Instance:
+    Type: AWS::EC2::Instance
+    CreationPolicy:
+      ResourceSignal:
+        Count: 1
+        Timeout: PT20M
+    Properties:
+      LaunchTemplate:
+        LaunchTemplateId:
+          Ref: LaunchTemplate
+        Version:
+          Fn::GetAtt: [LaunchTemplate, LatestVersionNumber]
+
+Outputs:
+  PublicAddress:
+    Description: The host's public address, for the ssh and scp commands
+    Value:
+      Fn::GetAtt: [Instance, PublicIp]
+  InstanceId:
+    Description: The host, for reading its console output
+    Value:
+      Ref: Instance

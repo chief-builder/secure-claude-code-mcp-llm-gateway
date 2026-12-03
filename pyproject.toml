@@ -19,6 +19,8 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest==9.2.0",
+    # Only the test of the AWS template reads YAML.
+    "pyyaml==6.0.4",
     "ruff==0.17.6",
 ]
 
