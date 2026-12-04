@@ -33,7 +33,7 @@ file says why it matters. Grown by the shape playbook; statuses kept true by hyg
 - Gateway authentication and authorization — done
 - Mock LLM backend — done
 - AWS Bedrock Converse backend, text only — done
-- Naming the matched stop sequence in a streamed Bedrock reply, which live Bedrock does not do itself — done for a request with one stop sequence, not yet run against live Bedrock
+- Naming the matched stop sequence in a streamed Bedrock reply, which live Bedrock does not do itself — done for a request with one stop sequence
 - Tool use in the Bedrock adapter — planned
 - Images and thinking — idea
 
@@ -65,7 +65,7 @@ holds only Claude Code, the broker and the signing helper. Decisions:
 [the signing key stays a file](decisions/0002-token-signing-key-stays-a-file.md).
 
 - One AWS host with the whole server side (Keycloak, the authorization server, both gateways and the two mocks), created from a template and reached by tunnels, with no component code change — done
-- The AWS user that creates the host held to the lab's own stack, with a ceiling on any role it creates — built, not yet run on AWS
+- The AWS user that creates the host held to the lab's own stack, with a ceiling on any role it creates — done
 - Two synthetic users on two Macs using one deployment at the same time — planned
 - Addresses as configuration instead of pinned to `127.0.0.1`, in Python and in the Swift signer — planned
 - Identity services and the gateway on separate hosts — planned

@@ -25,7 +25,7 @@ Target: not set · Theme: harden the AWS host — close what 0.5.0's verificatio
 | operator-permissions-boundary | Hosted identity services | shipped | [workflow/releases/0.6.0/operator-permissions-boundary/](releases/0.6.0/operator-permissions-boundary/) |
 | stream-stop-sequence-name | Gateway and inference | shipped | [workflow/releases/0.6.0/stream-stop-sequence-name/](releases/0.6.0/stream-stop-sequence-name/) |
 | remaining-error-names | Gateway and inference | shipped | [workflow/releases/0.6.0/remaining-error-names/](releases/0.6.0/remaining-error-names/) |
-| aws-hardening-live-run | Hosted identity services | in-progress | [workflow/releases/0.6.0/aws-hardening-live-run/](releases/0.6.0/aws-hardening-live-run/) |
+| aws-hardening-live-run | Hosted identity services | shipped | [workflow/releases/0.6.0/aws-hardening-live-run/](releases/0.6.0/aws-hardening-live-run/) |
 
 What each task is, in the proposed build order. The first makes later changes to
 the host script checkable; the last is one AWS session that proves the others live.
@@ -51,6 +51,8 @@ being lost in a conversation. Each line ends with the release it was filed in, s
 release planning can tell how long it has waited. Reviewed when planning each release;
 pruned without guilt.
 
+- Tag the launch template and the instance profile that the AWS stack makes; the stack's own tags do not reach them, so a leftover one would not be found by tag. Both are removed with the stack today. Found in `aws-hardening-live-run` (Hosted identity services, filed: 0.6.0)
+- Remove or switch off EC2 Instance Connect and the Systems Manager agent on the AWS host. Both are in Amazon's image; on the live host neither had any effect, but only because the host's firewall rule keeps Instance Connect's user from the metadata address and the host's role allows the agent nothing. A change to the host script: rehearsal and a live run. Found in `aws-hardening-live-run` (Hosted identity services, filed: 0.6.0)
 - Token refresh so the broker can serve an interactive Claude Code session longer than five minutes (Local credential broker, filed: 0.1.0)
 - Reword the `component_03_succeeded` message that `lab_exchange.py init-client` prints during setup, where it reads like a test result (Sign-in and token issuance, filed: 0.1.0)
 - Add a type checker; the linter added in 0.2.0 covers names and imports only (Gateway and inference, filed: 0.2.0)

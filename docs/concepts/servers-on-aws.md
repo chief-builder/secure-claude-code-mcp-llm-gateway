@@ -133,8 +133,9 @@ a security group tagged for the lab.
 It is narrower, not safe. CloudFormation acts for whoever wrote the template, so
 someone with the key could still run hosts of their own design in the account's
 existing networks, call Bedrock models at the owner's expense, and leave behind
-a role, limited to Bedrock, that trusts someone else and outlives the key. This
-is checked offline for its rules and has not yet been run on AWS.
+a role, limited to Bedrock, that trusts someone else and outlives the key. The
+refusals were seen on AWS on 2026-12-04
+([record](../../workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)).
 
 **Worse, for now.** On the Mac the signing key and the AWS role were on different
 machines: the role was only ever on an AWS host. Here they share one host, together

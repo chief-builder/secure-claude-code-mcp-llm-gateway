@@ -113,7 +113,7 @@ Both replies should name `5` and the check should end with
 `stop_sequence_check_succeeded`. Bedrock's streaming API did not supply the name
 when this was checked with Claude Haiku 4.5 in December 2026, so for a stream the
 gateway names the sequence itself when the request gave exactly one, as this check
-does. That has passed offline and has not yet been run against live Bedrock.
+does. It passed against live Bedrock on 2026-12-04.
 [`deploy/aws`](../../deploy/aws/README.md#optional-use-amazon-bedrock) puts the
 gateway on an AWS host with that backend and shows the expected output.
 
