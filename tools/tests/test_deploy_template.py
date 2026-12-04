@@ -64,7 +64,7 @@ def problems(template):
 
     group, = by_type["AWS::EC2::SecurityGroup"]
     way_in = {"IpProtocol": "tcp", "FromPort": 22, "ToPort": 22, "CidrIp": {"Ref": "OwnerAddress"}}
-    second_way_in = {"Fn::If": ["HasSecondMac", {**way_in, "CidrIp": {"Ref": "SecondAddress"}}, {"Ref": "AWS::NoValue"}]}
+    second_way_in = {"Fn::If": ["HasSecondAddress", {**way_in, "CidrIp": {"Ref": "SecondAddress"}}, {"Ref": "AWS::NoValue"}]}
     if group.get("SecurityGroupIngress") != [way_in, second_way_in]:
         found.append("the way in is not exactly SSH from the owner's address, and from a second Mac's when one is named")
     for name in ("SecondAddress", "SecondTunnelPublicKey", "SecondClientPublicKey"):
@@ -106,9 +106,11 @@ def problems(template):
     # An administrator's key exists only when one is given. With none, there is no key
     # pair and the host is launched without one, so ec2-user accepts no key.
     given = {"Fn::Not": [{"Fn::Equals": [{"Ref": "AdminPublicKey"}, ""]}]}
-    second = {"Fn::Not": [{"Fn::Equals": [{"Ref": "SecondAddress"}, ""]}]}
-    if template.get("Conditions") != {"HasAdminKey": given, "HasSecondMac": second}:
-        found.append("the conditions are not 'an administrator's key was given' and 'a second Mac's address was given'")
+    # Two Macs behind one router have one address, and EC2 refuses the same rule twice.
+    second = {"Fn::And": [{"Fn::Not": [{"Fn::Equals": [{"Ref": "SecondAddress"}, ""]}]},
+                          {"Fn::Not": [{"Fn::Equals": [{"Ref": "SecondAddress"}, {"Ref": "OwnerAddress"}]}]}]}
+    if template.get("Conditions") != {"HasAdminKey": given, "HasSecondAddress": second}:
+        found.append("the conditions are not 'an administrator's key was given' and 'a second, different address was given'")
     if resources["KeyPair"].get("Condition") != "HasAdminKey":
         found.append("a key pair is made even when no administrator's key is given")
     if by_type["AWS::EC2::KeyPair"][0].get("PublicKeyMaterial") != {"Ref": "AdminPublicKey"}:
@@ -274,8 +276,10 @@ WEB = {"IpProtocol": "tcp", "FromPort": 8081, "ToPort": 8081, "CidrIp": {"Ref": 
     change([*GROUP, "SecurityGroupIngress", 1, "Fn::If", 0], "HasAdminKey"),
     change([*GROUP, "SecurityGroupIngress", 1, "Fn::If", 2], WEB),
     change([*GROUP, "SecurityGroupIngress"], lambda rules: rules[:1]),
-    change(["Conditions", "HasSecondMac"], {"Fn::Equals": [{"Ref": "SecondAddress"}, ""]}),
-    change(["Conditions", "HasSecondMac", "Fn::Not", 0, "Fn::Equals", 0], {"Ref": "SecondTunnelPublicKey"}),
+    change(["Conditions", "HasSecondAddress"], {"Fn::Equals": [{"Ref": "SecondAddress"}, ""]}),
+    change(["Conditions", "HasSecondAddress"], {"Fn::Not": [{"Fn::Equals": [{"Ref": "SecondAddress"}, ""]}]}),
+    change(["Conditions", "HasSecondAddress", "Fn::And", 0, "Fn::Not", 0, "Fn::Equals", 0], {"Ref": "SecondTunnelPublicKey"}),
+    change(["Conditions", "HasSecondAddress", "Fn::And", 1, "Fn::Not", 0, "Fn::Equals", 1], {"Ref": "SecondAddress"}),
     change(["Parameters", "SecondAddress", "AllowedPattern"], r"^$|^.*$"),
     change(["Parameters", "SecondAddress", "AllowedPattern"], r"^$|^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]+$"),
     change(["Parameters", "SecondAddress", "Default"], "0.0.0.0/0"),

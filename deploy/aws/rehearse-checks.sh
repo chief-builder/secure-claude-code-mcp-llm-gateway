@@ -103,6 +103,10 @@ if [ "$MACS" = 2 ]; then
   refuse "a second client key file holding two keys" two "$SECOND" \
     "$(printf '{"keys":[{"kty":"RSA","n":"AQAB","e":"AQAB","kid":"x"},{"kty":"RSA","n":"AQAC","e":"AQAB","kid":"y"}]}' | base64 -w0)"
   refuse "a second client key that is not a key file" two "$SECOND" "$(printf 'not a key file' | base64 -w0)"
+  refuse "a second client key file that starts with a byte-order mark" two "$SECOND" \
+    "$( (printf '\357\273\277'; printf '%s' "$CLIENT_2" | base64 --decode) | base64 -w0)"
+  refuse "a second client key the authorization server would skip, having no stated use" two "$SECOND" \
+    "$(printf '{"keys":[{"kty":"RSA","n":"%s","e":"AQAB","kid":"rehearsal-2"}]}' "$modulus_2" | base64 -w0)"
   refuse "the first Mac's client key given again" two "$SECOND" "$CLIENT"
   refuse "a different client key under the first one's key ID" two "$SECOND" "$(second_client "$modulus_2" rehearsal)"
   refuse "the same client key under another key ID" two "$SECOND" "$(second_client "$modulus" rehearsal-2)"
@@ -305,6 +309,13 @@ check "the key file holds each Mac's key once and no other" test \
 check "the authorization server holds each Mac's public client key and no other" test \
   "$("$REPO/.venv/bin/python" -c 'import json,sys; keys=json.load(open(sys.argv[1]))["keys"]; print(*[k["kid"] for k in keys], *sorted({f for k in keys for f in k}))' "$LAB/as/keys/exchange-client-jwks.json")" \
   = "$([ "$MACS" = 2 ] && echo 'rehearsal rehearsal-2' || echo rehearsal) alg e kid kty n use"
+if [ "$MACS" = 2 ]; then
+  check "and it holds the two keys that were given, in order" test \
+    "$("$REPO/.venv/bin/python" -c 'import json,sys; print(*[k["n"] for k in json.load(open(sys.argv[1]))["keys"]])' "$LAB/as/keys/exchange-client-jwks.json")" \
+    = "$modulus $modulus_2"
+else
+  check "with one Mac, the registered file is the given file, byte for byte" cmp "$LAB/as/keys/exchange-client-jwks.json" "$work/public.json"
+fi
 same "the SSH server's settings for the tunnel user" /etc/ssh/sshd_config.d/60-lab-tunnel.conf "$EXPECTED/60-lab-tunnel.conf"
 check "the key file belongs to the tunnel user alone" test "$(stat -c '%a %U' "$LAB/tunnel/.ssh/authorized_keys")" = "600 lab-tunnel"
 check "the settings can be changed by root alone" test "$(stat -c '%a %U' /etc/ssh/sshd_config.d/60-lab-tunnel.conf)" = "644 root"
@@ -384,8 +395,9 @@ socket_back() {
   wait "$client" 2> /dev/null
   return "$result"
 }
-runs_command() { ssh -i "$KEY" "${ssh_options[@]}" lab-tunnel@127.0.0.1 id 2> /dev/null | grep -q 'uid='; }
-gets_terminal() { echo id | ssh -i "$KEY" "${ssh_options[@]}" -tt lab-tunnel@127.0.0.1 2> /dev/null | grep -q 'uid='; }
+# With a time limit: a key that is given a shell would otherwise leave these waiting for ever.
+runs_command() { timeout 15 ssh -i "$KEY" "${ssh_options[@]}" lab-tunnel@127.0.0.1 id 2> /dev/null | grep -q 'uid='; }
+gets_terminal() { echo id | timeout 15 ssh -i "$KEY" "${ssh_options[@]}" -tt lab-tunnel@127.0.0.1 2> /dev/null | grep -q 'uid='; }
 reaches_ssh_server() {
   ssh -i "$KEY" "${ssh_options[@]}" -W "127.0.0.1:$SSH_PORT" lab-tunnel@127.0.0.1 < /dev/null 2> /dev/null | grep -q 'SSH-2'
 }

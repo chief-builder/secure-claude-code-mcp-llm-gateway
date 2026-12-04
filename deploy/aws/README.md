@@ -456,7 +456,10 @@ key that arrived:
 ssh-keygen -l -f "$aws_work/second/tunnel.pub"
 ```
 
-It must be the one the second person read out. Then do step 2: the parameters
+It must be the one the second person read out. Give all three values or none:
+the folder as it arrived has all three. Two Macs behind one router have the same
+public address; that is fine, and the host then keeps its one firewall rule. Then
+do step 2: the parameters
 block now ends its line with `second Mac:` and that Mac's address. After
 [step 3](#3-check-the-hosts-identity), give the second person the host's address
 and the `SHA256:` fingerprint you compared there.
@@ -467,6 +470,11 @@ key:
 ```sh
 printf "The host's address: "
 read -r host
+```
+
+Type the address the owner gave you and press Return. Then:
+
+```sh
 printf 'export host=%q\n' "$host" >> "${LAB_HOME:-$HOME/secure-claude-lab}/aws.env"
 ssh-keyscan -t ed25519 "$host" 2>/dev/null > "$aws_work/known_hosts"
 ssh-keygen -l -f "$aws_work/known_hosts"
@@ -565,8 +573,9 @@ aws cloudformation update-stack --stack-name secure-claude-lab \
   ParameterKey=InstanceType,UsePreviousValue=true
 ```
 
-If it is the second Mac's address that changed, give `SecondAddress` the new value
-in the same way and keep `OwnerAddress` with `UsePreviousValue=true`. The keys
+If it is the second Mac's address that changed, write that Mac's new address,
+ending in `/32`, as the value of `SecondAddress`, and give `OwnerAddress`
+`UsePreviousValue=true` instead of a value. The keys
 cannot be changed this way: the host reads them once, when it is created.
 
 The change decides who may open a new connection. A connection that is already
@@ -578,7 +587,7 @@ cut it.
 The rules the host keeps are checked without AWS by a rehearsal. It runs
 `host-setup.sh` and `use-bedrock.sh` in an Amazon Linux 2023 container, as root, up
 to the point where a real host is needed, and then makes about 290 checks. It does this twice, once as one Mac and once
-with a second Mac's keys, where it makes about 330. It needs
+with a second Mac's keys, where it makes about 335. It needs
 Docker and takes a few minutes:
 
 ```sh
@@ -644,8 +653,9 @@ a live run.
   server two client keys. Neither says who is signed in: either Mac's keys work
   for either synthetic user, if that user signs in to Keycloak on that Mac. What
   is personal is the token. It carries the identity of whoever signed in, and it
-  works only with the key of the broker it was issued to. The host does not
-  record which Mac's key a request came through.
+  works only with the key of the broker it was issued to. The services do not
+  record which Mac's key a request came through. The SSH server's own log does
+  name the key that opened each connection.
 - **The limits are in force before the key is.** Set-up puts the server's settings
   in place, checks that the server will really apply them to that user, and only
   then writes the key. It stops if the server would not apply them.

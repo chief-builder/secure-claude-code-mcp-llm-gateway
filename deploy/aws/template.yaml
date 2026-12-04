@@ -66,12 +66,19 @@ Conditions:
       - Fn::Equals:
           - Ref: AdminPublicKey
           - ""
-  # A second way in only when a second Mac's address is given.
-  HasSecondMac:
-    Fn::Not:
-      - Fn::Equals:
-          - Ref: SecondAddress
-          - ""
+  # A second way in only when a second Mac's address is given and is not the
+  # first one again: two Macs behind one router share an address, and EC2 refuses
+  # the same rule twice.
+  HasSecondAddress:
+    Fn::And:
+      - Fn::Not:
+          - Fn::Equals:
+              - Ref: SecondAddress
+              - ""
+      - Fn::Not:
+          - Fn::Equals:
+              - Ref: SecondAddress
+              - Ref: OwnerAddress
 
 Resources:
   # The only way in: SSH from one address, or from two when a second Mac is named.
@@ -88,7 +95,7 @@ Resources:
           CidrIp:
             Ref: OwnerAddress
         - Fn::If:
-            - HasSecondMac
+            - HasSecondAddress
             - IpProtocol: tcp
               FromPort: 22
               ToPort: 22

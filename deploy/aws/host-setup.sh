@@ -468,9 +468,11 @@ import sys
 keys = []
 for value in sys.argv[1:]:
     try:
-        found = json.loads(base64.b64decode(value, validate=True))["keys"]
+        # As text, so that a file the later check could not read is refused here.
+        found = json.loads(base64.b64decode(value, validate=True).decode("ascii"))["keys"]
         key, = found
-        public = key["kty"] == "RSA" and not {"d", "p", "q", "dp", "dq", "qi"} & set(key)
+        public = (key["kty"] == "RSA" and not {"d", "p", "q", "dp", "dq", "qi"} & set(key)
+                  and isinstance(key["kid"], str) and (key["use"], key["alg"]) == ("sig", "RS256"))
     except Exception:
         public = False
     if not public:
