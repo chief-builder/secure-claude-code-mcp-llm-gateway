@@ -32,9 +32,16 @@ dnf install -y -q ec2-instance-connect amazon-ssm-agent > /dev/null
 # On the image, a package the lab needs may have arrived as another's dependency.
 # Marked so here, so that a removal that also takes "unused dependencies" is seen.
 dnf mark remove openssh-server > /dev/null
-# The agent runs on the host from its first start. Started here so that set-up has it to stop.
-(/usr/bin/amazon-ssm-agent > /dev/null 2>&1 &)
-sleep 3
+# The agent runs on the host from its first start, with a worker beside it. The real
+# one does not stay up everywhere a container runs, so two stand-ins carry its
+# names here: processes that do nothing, for set-up to find and stop.
+mkdir "$work/standin"
+for name in amazon-ssm-agent ssm-agent-worker; do
+  printf '#!/bin/bash\nsleep 3600\n' > "$work/standin/$name"
+  chmod 755 "$work/standin/$name"
+  ("$work/standin/$name" > /dev/null 2>&1 &)
+done
+sleep 1
 # The real host has its SSH host keys already; the set-up checks the server's settings against them.
 ssh-keygen -A > /dev/null
 EXPECTED="$REPO/deploy/aws/expected"
@@ -127,7 +134,8 @@ echo "--- as on the AWS image, before set-up: the two unused services are there"
 check "EC2 Instance Connect and the Systems Manager agent are installed" rpm -q ec2-instance-connect amazon-ssm-agent
 check "the SSH server asks Instance Connect's program for keys" sh -c \
   "sshd -T 2> /dev/null | grep -qx 'authorizedkeyscommand /opt/aws/bin/eic_run_authorized_keys %u %f'"
-check "the Systems Manager agent is running" pgrep -f '(^|/)([a]mazon-ssm-agent|[s]sm-agent-worker)( |$)'
+check "something runs under the agent's name" pgrep -f '(^|/)[a]mazon-ssm-agent( |$)'
+check "and under its worker's" pgrep -f '(^|/)[s]sm-agent-worker( |$)'
 
 echo "--- set-up, first half"
 if CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/aws/host-setup.sh prepare > "$work/setup.log" 2>&1; then
@@ -346,7 +354,7 @@ for account in "" lab-tunnel ec2-user root; do
   check "the SSH server asks no program for keys${account:+, for $account}" sh -c \
     "sshd -T \${1:+-C user=\$1,host=localhost,addr=127.0.0.1} 2> /dev/null | grep -qx 'authorizedkeyscommand none'" sh "$account"
 done
-refuse "the Systems Manager agent is not running" pgrep -f '(^|/)([a]mazon-ssm-agent|[s]sm-agent-worker)( |$)'
+refuse "nothing runs under the agent's name or its worker's" pgrep -f '(^|/)([a]mazon-ssm-agent|[s]sm-agent-worker)( |$)'
 check "the SSH server itself, marked as a dependency, was not taken with them" rpm -q openssh-server
 # The two stops that the removal working makes unreachable here, held as text.
 # shellcheck disable=SC2016  # the dollar signs are part of the text looked for

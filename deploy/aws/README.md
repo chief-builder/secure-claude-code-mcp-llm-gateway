@@ -617,8 +617,8 @@ What it holds:
 - **Listeners.** Five services, started from their units' commands, listen on
   `127.0.0.1` only, each as its own user.
 - **The two unused services.** They are installed first, as the AWS image has
-  them, with the agent running. After set-up both are gone, the agent has
-  stopped, and the SSH server asks no program for keys.
+  them, with stand-ins running under the agent's names. After set-up both are
+  gone, the stand-ins have been stopped, and the SSH server asks no program for keys.
 - **A second Mac's keys.** With one Mac every generated file is exactly as before.
   With two, each tunnel key has the same limits on its own line and is probed in
   the same way, both client keys are registered, and a second Mac's keys that

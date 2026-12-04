@@ -40,14 +40,15 @@ Connect takes its two lines out of the SSH server's settings and removes its
 user.
 
 **Rehearsal.** `bash deploy/aws/rehearse.sh`, both passes `REHEARSAL PASSED`: 312
-checks as one Mac and 353 as two, on the final scripts. The container image does not ship the two
+checks as one Mac and 353 as two; one more of each after the change described
+under "What continuous integration found". The container image does not ship the two
 services, so the rehearsal installs them first and shows, before set-up, that
 both are installed and that the SSH server asks Instance Connect's program for
 keys. After set-up: neither package nor Instance Connect's policy package is
 installed; its programs and its user are gone; no file of the SSH server's names
 a program for keys; the server asks none for the default, the tunnel user, the
-administrator and root; and no agent process runs, where one was running
-before set-up. The SSH server's own package, marked beforehand as a mere
+administrator and root; and nothing runs under the agent's name or its worker's, where a stand-in for
+each was running before set-up. The SSH server's own package, marked beforehand as a mere
 dependency, is still installed. The tunnel keys' probes pass as before.
 
 **Checks tried.**
@@ -70,11 +71,16 @@ dependency, is still installed. The tunnel keys' probes pass as before.
 6. Three weakenings of the listing permission (removed, narrowed to roles,
    limited to calls through the stack), inside the policy test.
 
-One thing these rounds did not show: with the script's own stopping of the agent
-taken out, the agent was still not running after set-up. In a separate container
-it did keep running after its package was removed. So the stopping is in the
-script on that evidence, and the rehearsal shows the end state, not that the
-script's own step was needed.
+7. *After the first run in continuous integration.* The script's own stopping of
+   the agent taken out, its check kept: set-up stopped with "The Systems Manager
+   agent is still running".
+
+**What continuous integration found.** The first push failed there, in both
+runs, on one line: the rehearsal started the real agent and expected to find it
+running, and on that machine the agent did not stay up. On this Mac it did. The
+rehearsal now starts two stand-ins instead, do-nothing processes under the
+agent's name and its worker's. Removing a package does not stop a stand-in, so
+only the script's own step does, which round 7 shows.
 
 ## The verifier's pass
 
@@ -97,7 +103,7 @@ image. Its verdict was "does not hold", for the first finding:
    as a dependency to show it survives; see round 5.
 4. *Nothing checked that the agent's processes stop,* and the rehearsal's line for
    it could not fail, the agent never having been started. The script now stops
-   them and checks; the rehearsal starts the agent first.
+   them and checks; the rehearsal starts stand-ins for them first.
 5. *Smaller:* the rehearsal's search of the SSH server's files ignored a setting
    written in lower case, now covered; the policy test did not require the new
    permission, now it does. Not changed: an extra tag on the launch template is
@@ -111,5 +117,5 @@ image. Its verdict was "does not hold", for the first finding:
   its log. `two-mac-live-run` shows it.
 - The launch template's tag as AWS applies it, and the two new "nothing left"
   lines with the lab user's replaced policy. The same run.
-- The agent as a service that `systemd` runs, with its worker process. In the
-  container it is started by hand.
+- The real agent as a service that `systemd` runs, with its worker process. The
+  rehearsal uses stand-ins.
