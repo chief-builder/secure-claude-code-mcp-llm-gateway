@@ -3,7 +3,8 @@
 # from the cloned repository, by the start-up script in template.yaml.
 #
 #   bash deploy/aws/host-setup.sh            everything
-#   (CLIENT_PUBLIC_KEY and TUNNEL_PUBLIC_KEY must be set; both are public keys)
+#   (CLIENT_PUBLIC_KEY and TUNNEL_PUBLIC_KEY must be set; both are public keys.
+#   CLIENT_PUBLIC_KEY_2 and TUNNEL_PUBLIC_KEY_2 are a second Mac's: both or neither)
 #   bash deploy/aws/host-setup.sh prepare    only the steps that need no AWS, no
 #                                            Docker daemon and no systemd, for a
 #                                            rehearsal in a container
@@ -155,7 +156,15 @@ CONF
   fi
   install -d -m 700 -o lab-tunnel -g lab-tunnel "$LAB/tunnel/.ssh"
   install -m 600 -o lab-tunnel -g lab-tunnel /dev/null "$LAB/tunnel/.ssh/authorized_keys"
-  printf '%s %s\n' "$options" "$TUNNEL_PUBLIC_KEY" > "$LAB/tunnel/.ssh/authorized_keys"
+  # One line per Mac, each with every limit: a key without them would be held by
+  # the server's settings alone.
+  local key
+  # shellcheck disable=SC2153  # set by the caller, checked at the bottom of this file
+  for key in "$TUNNEL_PUBLIC_KEY" "$TUNNEL_PUBLIC_KEY_2"; do
+    if [ -n "$key" ]; then
+      printf '%s %s\n' "$options" "$key"
+    fi
+  done > "$LAB/tunnel/.ssh/authorized_keys"
 }
 
 random_secret() {
@@ -187,21 +196,38 @@ create_keys_and_policies() {
     "$REPO/components/oauth-lab/make-lab-tls.sh" "$LAB/keycloak/tls"
   install -m 644 "$LAB/keycloak/tls/ca.pem" "$PUBLIC/keycloak-ca.pem"
 
-  # The authorization server: its signing key, the broker's public client key, a
+  # The authorization server: its signing key, each Mac's public client key, a
   # nonce key, and who may have which token.
   as_user as "$REPO/components/oauth-as" "$PYTHON" app.py init-keys "$LAB/as/keys"
+  local given="$LAB/client-public-key.json"
+  # shellcheck disable=SC2153  # set by the caller, checked at the bottom of this file
   printf '%s' "$CLIENT_PUBLIC_KEY" | base64 --decode > "$LAB/client-public-key.json"
-  "$PYTHON" - "$LAB/client-public-key.json" <<'PY'
+  if [ -n "$CLIENT_PUBLIC_KEY_2" ]; then
+    printf '%s' "$CLIENT_PUBLIC_KEY_2" | base64 --decode > "$LAB/client-public-key-2.json"
+    given="$given $LAB/client-public-key-2.json"
+  fi
+  # shellcheck disable=SC2086  # one or two file names, on purpose
+  "$PYTHON" - $given <<'PY'
 import json
 import sys
 
-# A public key file and nothing else: one RSA key with only its public numbers.
-keys = json.load(open(sys.argv[1]))["keys"]
-if len(keys) != 1 or keys[0].get("kty") != "RSA" or {"d", "p", "q", "dp", "dq", "qi"} & set(keys[0]):
-    raise SystemExit("The client key parameter is not one public RSA key")
+# Each file is a public key file and nothing else: one RSA key with only its public numbers.
+keys = []
+for path in sys.argv[1:]:
+    found = json.load(open(path))["keys"]
+    if len(found) != 1 or found[0].get("kty") != "RSA" or {"d", "p", "q", "dp", "dq", "qi"} & set(found[0]):
+        raise SystemExit("A client key parameter is not one public RSA key")
+    keys += found
+# The authorization server tells the Macs' keys apart by their key ID.
+if len({key.get("kid") for key in keys}) != len(keys) or len({key.get("n") for key in keys}) != len(keys):
+    raise SystemExit("The two Macs' client keys are the same key, or have the same key ID")
+# With one Mac the file stays exactly as it was given.
+if len(keys) > 1:
+    with open(sys.argv[1], "w") as merged:
+        json.dump({"keys": keys}, merged)
 PY
   install -m 600 -o lab-as -g lab-as "$LAB/client-public-key.json" "$LAB/as/keys/exchange-client-jwks.json"
-  rm "$LAB/client-public-key.json"
+  rm -f "$LAB/client-public-key.json" "$LAB/client-public-key-2.json"
   as_user as "$REPO/components/oauth-as" "$PYTHON" -c \
     'import secrets,sys; open(sys.argv[1], "xb").write(secrets.token_bytes(32))' "$LAB/as/keys/dpop-nonce.key"
   as_user as "$REPO/components/oauth-as" "$PYTHON" - "$LAB/as/exchange-policy.json" \
@@ -408,6 +434,53 @@ fi
 if printf '%s' "$CLIENT_PUBLIC_KEY" | base64 --decode 2> /dev/null | grep -Eq '"(d|p|q|dp|dq|qi)"[[:space:]]*:'; then
   echo "The client key parameter holds a private key" >&2
   exit 1
+fi
+# A second Mac is optional. It brings both of its keys or neither, each held to the
+# same form as the first Mac's.
+: "${TUNNEL_PUBLIC_KEY_2:=}" "${CLIENT_PUBLIC_KEY_2:=}"
+if [ -n "$TUNNEL_PUBLIC_KEY_2$CLIENT_PUBLIC_KEY_2" ]; then
+  if [ -z "$TUNNEL_PUBLIC_KEY_2" ] || [ -z "$CLIENT_PUBLIC_KEY_2" ]; then
+    echo "A second Mac needs both its tunnel key and its client key" >&2
+    exit 1
+  fi
+  if ! [[ "$TUNNEL_PUBLIC_KEY_2" =~ $tunnel_key_form ]]; then
+    echo "The second tunnel key parameter is not one public SSH key" >&2
+    exit 1
+  fi
+  first_key="${TUNNEL_PUBLIC_KEY#ssh-ed25519 }"
+  second_key="${TUNNEL_PUBLIC_KEY_2#ssh-ed25519 }"
+  if [ "${first_key%% *}" = "${second_key%% *}" ]; then
+    echo "The two Macs' tunnel keys are the same key" >&2
+    exit 1
+  fi
+  if printf '%s' "$CLIENT_PUBLIC_KEY_2" | base64 --decode 2> /dev/null | grep -Eq '"(d|p|q|dp|dq|qi)"[[:space:]]*:'; then
+    echo "The second client key parameter holds a private key" >&2
+    exit 1
+  fi
+  # Two Macs must not bring the same client key or the same key ID: the
+  # authorization server tells them apart by it. Checked here with the system's
+  # Python, before anything is made, and again when the keys are installed.
+  python3 - "$CLIENT_PUBLIC_KEY" "$CLIENT_PUBLIC_KEY_2" <<'PY'
+import base64
+import json
+import sys
+
+keys = []
+for value in sys.argv[1:]:
+    try:
+        # As text, so that a file the later check could not read is refused here.
+        found = json.loads(base64.b64decode(value, validate=True).decode("ascii"))["keys"]
+        key, = found
+        public = (key["kty"] == "RSA" and not {"d", "p", "q", "dp", "dq", "qi"} & set(key)
+                  and isinstance(key["kid"], str) and (key["use"], key["alg"]) == ("sig", "RS256"))
+    except Exception:
+        public = False
+    if not public:
+        raise SystemExit("A client key parameter is not one public RSA key")
+    keys.append(key)
+if len({key.get("kid") for key in keys}) != len(keys) or len({key.get("n") for key in keys}) != len(keys):
+    raise SystemExit("The two Macs' client keys are the same key, or have the same key ID")
+PY
 fi
 install_software
 create_users

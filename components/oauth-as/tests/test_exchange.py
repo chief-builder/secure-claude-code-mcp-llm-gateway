@@ -41,7 +41,7 @@ def profile(local, upstream_key):
                           transport=transport or issuer_transport(upstream_key))
 
     def form(subject=None, *, source_claims=None, client_claims=None, client_key=key,
-             client_type=ASSERTION_TYPE):
+             client_type=ASSERTION_TYPE, client_kid=registered["kid"]):
         now = int(time.time())
         if subject is None:
             subject = jwt.encode({
@@ -53,7 +53,7 @@ def profile(local, upstream_key):
         assertion = jwt.encode({
             "iss": CLIENT, "sub": CLIENT, "aud": ISSUER, "iat": now,
             "exp": now + 30, "jti": secrets.token_urlsafe(24), **(client_claims or {}),
-        }, client_key, algorithm="RS256", headers={"kid": registered["kid"], "typ": client_type})
+        }, client_key, algorithm="RS256", headers={"kid": client_kid, "typ": client_type})
         return {"grant_type": GRANT, "audience": TARGET, "scope": SCOPE,
                 "client_assertion_type": ASSERTION, "client_assertion": assertion,
                 "subject_token": subject, "subject_token_type": CANDIDATE["subject_token_type"]}
@@ -719,6 +719,36 @@ def dpop_session(local):
     path, verifier, key, public = setup_dpop(local[0])
     nonce = verifier.new_nonce(thumbprint(public), int(time.time()))
     return path, public, lambda: {"DPoP": sign_proof(key, public, nonce=nonce)}
+
+
+def test_two_registered_client_keys_each_work_and_cannot_stand_in_for_each_other(profile, local, caplog):
+    """Two Macs, each with a client key of its own, told apart by key ID."""
+    app, form = profile
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    jwks_path = local[0] / "exchange-client-jwks.json"
+    first = json.loads(jwks_path.read_text())["keys"][0]
+    second_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    second = public_jwk(second_key.public_key())
+    assert second["kid"] != first["kid"]
+    jwks_path.write_text(json.dumps({"keys": [first, second]}))
+    stranger = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+    async def check():
+        async with running(app()) as client:
+            assert (await client.post("/token", data=form())).status_code == 200
+            ours = form(client_key=second_key, client_kid=second["kid"])
+            assert (await client.post("/token", data=ours)).status_code == 200
+            # Signed by one Mac's key, presented under the other's key ID, either way round.
+            rejected(await client.post("/token", data=form(client_key=second_key)), "invalid_client")
+            rejected(await client.post("/token", data=form(client_kid=second["kid"])), "invalid_client")
+            # A key that was never registered, under either ID or its own.
+            for kid in (first["kid"], second["kid"], public_jwk(stranger.public_key())["kid"]):
+                rejected(await client.post("/token", data=form(client_key=stranger, client_kid=kid)),
+                         "invalid_client")
+
+    asyncio.run(check())
+    assert caplog.text.count("event=exchange_succeeded") == 2
+    assert caplog.text.count("event=client_rejected") == 5
 
 
 def test_two_users_each_get_tokens_under_their_own_identity(profile, local):

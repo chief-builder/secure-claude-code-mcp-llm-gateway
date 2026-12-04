@@ -95,5 +95,7 @@ after the first has signed in.
 - A lab folder created before the second user existed does not know them. The
   second user can sign in there, and the authorization server then refuses to
   issue a token. Create a new lab.
-- Both brokers on one Mac use the same client key. A key for each Mac is the next
-  step.
+- Both brokers on one Mac use the same client key. On the AWS host a second Mac
+  brings a client key of its own
+  ([a second Mac](servers-on-aws.md#a-second-mac)); a key belongs to a Mac, not to
+  a user.

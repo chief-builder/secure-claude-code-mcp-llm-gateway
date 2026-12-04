@@ -249,6 +249,11 @@ and a secret scan.
   host cannot give itself more and cannot delete what the lab did not make, but its
   key can still run hosts in the account and call Bedrock. Both were run on AWS on
   2026-12-04 ([record](workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)).
+- **On AWS, a key belongs to a Mac, not to a person.** A second Mac can use the
+  host with a tunnel key and a client key of its own, but neither key says who
+  is signed in: either Mac's keys work for either synthetic user. Only the token
+  is personal. The second Mac is checked by a rehearsal and has not yet been run
+  on AWS.
 - **No mutual TLS.** The live Bedrock run reached the gateway through SSH
   forwarding with server-verified HTTPS inside it.
 - **Addresses and ports are fixed** to loopback: 8080 (Keycloak), 8081

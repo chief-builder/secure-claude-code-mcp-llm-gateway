@@ -64,6 +64,48 @@ its own certificate inside it, and the Mac still checks that certificate against
 the service's own certificate authority. The tunnel adds a second layer and a single
 door; it does not replace the first layer.
 
+## A second Mac
+
+A second Mac can use the same host at the same time. It brings three public
+values of its own, given to the host when it is created: its address, its tunnel
+key and its client key.
+
+```mermaid
+flowchart LR
+    subgraph M1["The owner's Mac"]
+        B1["Broker, signed in as<br/>synthetic-employee"]
+    end
+    subgraph M2["A second Mac"]
+        B2["Broker, signed in as<br/>synthetic-analyst"]
+    end
+    subgraph H["The AWS host"]
+        F["Firewall: SSH from<br/>the two named addresses"]
+        T["lab-tunnel: two keys,<br/>the same limits on each"]
+        S["The services, on loopback.<br/>The authorization server holds<br/>both Macs' client keys"]
+        F --> T --> S
+    end
+    B1 -->|"its own tunnel key"| F
+    B2 -->|"its own tunnel key"| F
+    classDef one fill:#1e3a8a,stroke:#60a5fa,color:#fff
+    classDef two fill:#14532d,stroke:#4ade80,color:#fff
+    classDef host fill:#3f3f46,stroke:#a1a1aa,color:#fff
+    class B1 one
+    class B2 two
+    class F,T,S host
+```
+
+Each Mac makes its own keys and keeps the private halves. The second Mac needs no
+AWS access: its person sends the owner three public values, and gets back the
+host's address and the fingerprint to check it by.
+
+A key belongs to a Mac, not to a person. Neither the tunnel key nor the client
+key says who is signed in, so either Mac's keys work for either user. What is
+personal is the token: it carries the identity of whoever signed in to Keycloak,
+and it works only with the key of the broker it was issued to.
+[Two users, one set of services](two-users.md) shows that part. The steps are in
+[`deploy/aws`](../../deploy/aws/README.md#a-second-mac). This arrangement is held
+by the rehearsal and has not yet been run on AWS.
+
 ## Where each secret is made
 
 Nothing private is copied between the machines, in either direction.

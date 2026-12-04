@@ -14,10 +14,15 @@ cd "$(git rev-parse --show-toplevel)"
 # folder has to be shared with Docker. The video is left out: nothing here needs it.
 # A new file must be added to git first, and a tracked file that was deleted must be
 # removed from git, or this stops with tar's message.
-git ls-files -z | grep -zv '^docs/media/' | COPYFILE_DISABLE=1 tar --null -T - -cf - \
-  | docker run --rm -i --cap-add NET_ADMIN amazonlinux:2023 bash -c '
-      set -euo pipefail
-      dnf install -y -q tar gzip > /dev/null
-      mkdir -p /opt/lab/repo
-      tar -xf - -C /opt/lab/repo 2>/dev/null
-      exec bash /opt/lab/repo/deploy/aws/rehearse-checks.sh'
+# Twice, each in a fresh container: once as today's single Mac, where every
+# generated file must be exactly the expected one, and once with a second Mac's keys.
+for macs in 1 2; do
+  echo "=== rehearsal with $macs Mac(s)"
+  git ls-files -z | grep -zv '^docs/media/' | COPYFILE_DISABLE=1 tar --null -T - -cf - \
+    | docker run --rm -i --cap-add NET_ADMIN -e REHEARSE_MACS="$macs" amazonlinux:2023 bash -c '
+        set -euo pipefail
+        dnf install -y -q tar gzip > /dev/null
+        mkdir -p /opt/lab/repo
+        tar -xf - -C /opt/lab/repo 2>/dev/null
+        exec bash /opt/lab/repo/deploy/aws/rehearse-checks.sh'
+done

@@ -1,7 +1,9 @@
 #!/bin/bash
 # The checks of rehearse.sh. Runs inside the container, as root, with the repository
 # at /opt/lab/repo. Every line it prints starts with "ok" or "FAILED".
+# REHEARSE_MACS is 1 (the default) or 2: with 2, a second Mac's keys are given too.
 set -uo pipefail
+MACS="${REHEARSE_MACS:-1}"
 
 LAB=/opt/lab
 REPO="$LAB/repo"
@@ -54,6 +56,21 @@ ssh-keygen -q -t ed25519 -N '' -C stranger -f "$work/stranger"
 TUNNEL_PUBLIC_KEY="$(cat "$work/tunnel.pub")"
 CLIENT="$(base64 -w0 "$work/public.json")"
 export TUNNEL_PUBLIC_KEY
+# A second Mac's two public keys, used only when rehearsing two Macs.
+openssl genrsa -out "$work/client-2.pem" 2048 2> /dev/null
+hex="$(openssl rsa -in "$work/client-2.pem" -noout -modulus 2> /dev/null | cut -d= -f2)"
+modulus_2="$(printf '%b' "$(printf '%s' "$hex" | sed 's/../\\x&/g')" | url64)"
+second_client() { printf '{"keys":[{"kty":"RSA","n":"%s","e":"AQAB","kid":"%s","alg":"RS256","use":"sig"}]}' "$1" "$2" | base64 -w0; }
+CLIENT_2="$(second_client "$modulus_2" rehearsal-2)"
+ssh-keygen -q -t ed25519 -N '' -C rehearsal-second -f "$work/second"
+SECOND="$(cat "$work/second.pub")"
+TUNNEL_PUBLIC_KEY_2=""
+CLIENT_PUBLIC_KEY_2=""
+if [ "$MACS" = 2 ]; then
+  TUNNEL_PUBLIC_KEY_2="$SECOND"
+  CLIENT_PUBLIC_KEY_2="$CLIENT_2"
+fi
+export TUNNEL_PUBLIC_KEY_2 CLIENT_PUBLIC_KEY_2
 
 cd "$REPO" || exit 1
 echo "--- a private key given as the client key is refused, before anything is made"
@@ -72,6 +89,28 @@ refuse "two keys on two lines" env TUNNEL_PUBLIC_KEY="$(cat "$work/tunnel.pub" "
   bash deploy/aws/host-setup.sh prepare
 refuse "a key of another kind" env TUNNEL_PUBLIC_KEY="ssh-rsa $body" CLIENT_PUBLIC_KEY="$CLIENT" \
   bash deploy/aws/host-setup.sh prepare
+if [ "$MACS" = 2 ]; then
+  echo "--- a second Mac's keys that are incomplete, repeated or not public are refused, before anything is made"
+  two() { env CLIENT_PUBLIC_KEY="$CLIENT" TUNNEL_PUBLIC_KEY_2="$1" CLIENT_PUBLIC_KEY_2="$2" bash deploy/aws/host-setup.sh prepare; }
+  refuse "a second tunnel key without a second client key" two "$SECOND" ""
+  refuse "a second client key without a second tunnel key" two "" "$CLIENT_2"
+  refuse "the first Mac's tunnel key given again, under another name" two "ssh-ed25519 $body other-name" "$CLIENT_2"
+  refuse "a second tunnel key with options in front of it" two "pty $SECOND" "$CLIENT_2"
+  refuse "a second tunnel key of another kind" two "ssh-rsa $(cut -d' ' -f2 "$work/second.pub")" "$CLIENT_2"
+  refuse "two keys on two lines as the second tunnel key" two "$(cat "$work/second.pub" "$work/stranger.pub")" "$CLIENT_2"
+  refuse "a second client key file holding a private field" two "$SECOND" \
+    "$(printf '{"keys":[{"kty":"RSA","n":"AQAB","e":"AQAB","kid":"x", "d" : "AQAB"}]}' | base64 -w0)"
+  refuse "a second client key file holding two keys" two "$SECOND" \
+    "$(printf '{"keys":[{"kty":"RSA","n":"AQAB","e":"AQAB","kid":"x"},{"kty":"RSA","n":"AQAC","e":"AQAB","kid":"y"}]}' | base64 -w0)"
+  refuse "a second client key that is not a key file" two "$SECOND" "$(printf 'not a key file' | base64 -w0)"
+  refuse "a second client key file that starts with a byte-order mark" two "$SECOND" \
+    "$( (printf '\357\273\277'; printf '%s' "$CLIENT_2" | base64 --decode) | base64 -w0)"
+  refuse "a second client key the authorization server would skip, having no stated use" two "$SECOND" \
+    "$(printf '{"keys":[{"kty":"RSA","n":"%s","e":"AQAB","kid":"rehearsal-2"}]}' "$modulus_2" | base64 -w0)"
+  refuse "the first Mac's client key given again" two "$SECOND" "$CLIENT"
+  refuse "a different client key under the first one's key ID" two "$SECOND" "$(second_client "$modulus_2" rehearsal)"
+  refuse "the same client key under another key ID" two "$SECOND" "$(second_client "$modulus" rehearsal-2)"
+fi
 refuse "none of those created a user, a folder or an environment" sh -c \
   "id lab-as || id lab-tunnel || test -e '$LAB/as' || test -e '$LAB/tunnel' || test -e '$LAB/public' || test -e '$REPO/.venv'"
 
@@ -208,7 +247,7 @@ check "set-up stops if the server would not apply a setting to the tunnel user" 
   "sed -n '/^create_tunnel_user()/,/^}/p' '$script' | grep -A2 -F 'if ! printf '\\''%s\\n'\\'' \"\$effective\" | grep -qx \"\$wanted\"; then' | grep -qx '      exit 1'"
 # shellcheck disable=SC2016  # the dollar sign is part of the text looked for
 check "the tunnel user's key is written only after the server has taken up its settings" test \
-  "$(sed -n '/^create_tunnel_user()/,/^}/p' "$script" | grep -n -E 'sshd -t$|sshd -T -C user=lab-tunnel|systemctl reload sshd|> "\$LAB/tunnel/.ssh/authorized_keys"' | cut -d: -f2- | sed -E 's/^ +//; s/^(effective=.*sshd -T).*/sshd -T/; s/^printf.*/write the key/' | tr '\n' '|')" \
+  "$(sed -n '/^create_tunnel_user()/,/^}/p' "$script" | grep -n -E 'sshd -t$|sshd -T -C user=lab-tunnel|systemctl reload sshd|> "\$LAB/tunnel/.ssh/authorized_keys"' | cut -d: -f2- | sed -E 's/^ +//; s/^(effective=.*sshd -T).*/sshd -T/; s/^done > .*/write the key/' | tr '\n' '|')" \
   = 'sshd -t|sshd -T|systemctl reload sshd|write the key|'
 check "commands run as a service user start from an empty environment" sh -c \
   "sed -n '/^as_user()/,/^}/p' '$script' | grep -q 'runuser -u \"\$user\" -- env -i HOME='"
@@ -260,8 +299,23 @@ refuse "it does not reach outside its folder" curl --fail --silent --max-time 3 
   http://127.0.0.1:8090/../as/keys/signing.key
 
 echo "--- the tunnel user's key and the SSH server's settings are exactly the expected ones"
-sed "s|$TUNNEL_PUBLIC_KEY|<the tunnel key>|" "$LAB/tunnel/.ssh/authorized_keys" > "$work/authorized_keys"
-same "the key's options" "$work/authorized_keys" "$EXPECTED/authorized_keys"
+# One line per Mac, each exactly the expected line: the same limits on every key.
+sed -e "s|$TUNNEL_PUBLIC_KEY|<the tunnel key>|" -e "s|${TUNNEL_PUBLIC_KEY_2:-no second key}|<the tunnel key>|" \
+  "$LAB/tunnel/.ssh/authorized_keys" > "$work/authorized_keys"
+for _ in $(seq "$MACS"); do cat "$EXPECTED/authorized_keys"; done > "$work/expected_keys"
+same "the key's options, one line for each Mac" "$work/authorized_keys" "$work/expected_keys"
+check "the key file holds each Mac's key once and no other" test \
+  "$(cut -d' ' -f2- "$LAB/tunnel/.ssh/authorized_keys")" = "$(printf '%s\n' "$TUNNEL_PUBLIC_KEY" "$TUNNEL_PUBLIC_KEY_2" | sed '/^$/d')"
+check "the authorization server holds each Mac's public client key and no other" test \
+  "$("$REPO/.venv/bin/python" -c 'import json,sys; keys=json.load(open(sys.argv[1]))["keys"]; print(*[k["kid"] for k in keys], *sorted({f for k in keys for f in k}))' "$LAB/as/keys/exchange-client-jwks.json")" \
+  = "$([ "$MACS" = 2 ] && echo 'rehearsal rehearsal-2' || echo rehearsal) alg e kid kty n use"
+if [ "$MACS" = 2 ]; then
+  check "and it holds the two keys that were given, in order" test \
+    "$("$REPO/.venv/bin/python" -c 'import json,sys; print(*[k["n"] for k in json.load(open(sys.argv[1]))["keys"]])' "$LAB/as/keys/exchange-client-jwks.json")" \
+    = "$modulus $modulus_2"
+else
+  check "with one Mac, the registered file is the given file, byte for byte" cmp "$LAB/as/keys/exchange-client-jwks.json" "$work/public.json"
+fi
 same "the SSH server's settings for the tunnel user" /etc/ssh/sshd_config.d/60-lab-tunnel.conf "$EXPECTED/60-lab-tunnel.conf"
 check "the key file belongs to the tunnel user alone" test "$(stat -c '%a %U' "$LAB/tunnel/.ssh/authorized_keys")" = "600 lab-tunnel"
 check "the settings can be changed by root alone" test "$(stat -c '%a %U' /etc/ssh/sshd_config.d/60-lab-tunnel.conf)" = "644 root"
@@ -276,6 +330,8 @@ for wanted in "allowtcpforwarding local" "permitopen 127.0.0.1:8080 127.0.0.1:80
 done
 
 echo "--- against a running SSH server: what the tunnel key can and cannot do"
+# The key the probes use: the first Mac's, and in turn the second's when there is one.
+KEY="$work/tunnel"
 SSH_PORT=2222
 PORT=19000
 ssh_options=(-p "$SSH_PORT" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=no
@@ -318,7 +374,7 @@ answers_directly() {
 listens_back() {
   local client result
   PORT=$((PORT + 1))
-  ssh -i "$work/tunnel" "${ssh_options[@]}" -N -R "127.0.0.1:$PORT:127.0.0.1:8090" lab-tunnel@127.0.0.1 &
+  ssh -i "$KEY" "${ssh_options[@]}" -N -R "127.0.0.1:$PORT:127.0.0.1:8090" lab-tunnel@127.0.0.1 &
   client=$!
   sleep 2
   ss -ltnH | grep -q "127.0.0.1:$PORT "
@@ -330,7 +386,7 @@ listens_back() {
 socket_back() {
   local client result
   PORT=$((PORT + 1))
-  ssh -i "$work/tunnel" "${ssh_options[@]}" -N -R "/tmp/back.$PORT.sock:127.0.0.1:8090" lab-tunnel@127.0.0.1 &
+  ssh -i "$KEY" "${ssh_options[@]}" -N -R "/tmp/back.$PORT.sock:127.0.0.1:8090" lab-tunnel@127.0.0.1 &
   client=$!
   sleep 2
   test -S "/tmp/back.$PORT.sock"
@@ -339,10 +395,11 @@ socket_back() {
   wait "$client" 2> /dev/null
   return "$result"
 }
-runs_command() { ssh -i "$work/tunnel" "${ssh_options[@]}" lab-tunnel@127.0.0.1 id 2> /dev/null | grep -q 'uid='; }
-gets_terminal() { echo id | ssh -i "$work/tunnel" "${ssh_options[@]}" -tt lab-tunnel@127.0.0.1 2> /dev/null | grep -q 'uid='; }
+# With a time limit: a key that is given a shell would otherwise leave these waiting for ever.
+runs_command() { timeout 15 ssh -i "$KEY" "${ssh_options[@]}" lab-tunnel@127.0.0.1 id 2> /dev/null | grep -q 'uid='; }
+gets_terminal() { echo id | timeout 15 ssh -i "$KEY" "${ssh_options[@]}" -tt lab-tunnel@127.0.0.1 2> /dev/null | grep -q 'uid='; }
 reaches_ssh_server() {
-  ssh -i "$work/tunnel" "${ssh_options[@]}" -W "127.0.0.1:$SSH_PORT" lab-tunnel@127.0.0.1 < /dev/null 2> /dev/null | grep -q 'SSH-2'
+  ssh -i "$KEY" "${ssh_options[@]}" -W "127.0.0.1:$SSH_PORT" lab-tunnel@127.0.0.1 < /dev/null 2> /dev/null | grep -q 'SSH-2'
 }
 check "asked directly, the mock model, the tool server and the public folder all answer" sh -c \
   "$(declare -f answers_directly); answers_directly http://127.0.0.1:8765/health && \
@@ -355,7 +412,7 @@ limits() {
   if [ "$1" = yes ]; then
     cp -p "$work/key-with-options" "$LAB/tunnel/.ssh/authorized_keys"
   else
-    printf '%s\n' "$TUNNEL_PUBLIC_KEY" > "$LAB/tunnel/.ssh/authorized_keys"
+    printf '%s\n' "$TUNNEL_PUBLIC_KEY" "$TUNNEL_PUBLIC_KEY_2" | sed '/^$/d' > "$LAB/tunnel/.ssh/authorized_keys"
   fi
   if [ "$2" = yes ]; then
     cp -p "$work/server-settings" /etc/ssh/sshd_config.d/60-lab-tunnel.conf
@@ -367,15 +424,18 @@ limits() {
 }
 tunnel_checks() {
   local with="$1"
-  check "$with: the tunnel key forwards to the public folder's port" reaches "$work/tunnel" 8090
-  check "$with: and to the LLM gateway's" reaches "$work/tunnel" 8082 https
-  refuse "$with: no forward to the mock model, a port not on the list" reaches "$work/tunnel" 8765
-  refuse "$with: no forward to the tool server either" reaches "$work/tunnel" 8767
+  check "$with: the tunnel key forwards to the public folder's port" reaches "$KEY" 8090
+  check "$with: and to the LLM gateway's" reaches "$KEY" 8082 https
+  refuse "$with: no forward to the mock model, a port not on the list" reaches "$KEY" 8765
+  refuse "$with: no forward to the tool server either" reaches "$KEY" 8767
   refuse "$with: no way through to the SSH server itself" reaches_ssh_server
   refuse "$with: no command" runs_command
   refuse "$with: no terminal" gets_terminal
   refuse "$with: no port opened back toward the Mac" listens_back
   refuse "$with: a key the host was never given gets nowhere" reaches "$work/stranger" 8090
+  if [ "$MACS" = 2 ] && [ "$KEY" = "$work/tunnel" ]; then
+    KEY="$work/second" tunnel_checks "$with, the second Mac's key"
+  fi
 }
 
 limits yes yes /sbin/nologin
@@ -386,7 +446,12 @@ refuse "both limits: no socket file made on the host" socket_back
 # With neither limit, and a shell, the same probes must show the opposite. If they
 # did not, the refusals above would prove nothing.
 limits no no /bin/bash
-check "control, no limits: the mock model is reachable" reaches "$work/tunnel" 8765
+check "control, no limits: the mock model is reachable" reaches "$KEY" 8765
+if [ "$MACS" = 2 ]; then
+  check "control, no limits: the second Mac's key reaches the mock model too" reaches "$work/second" 8765
+else
+  refuse "with one Mac, the second key was never installed and gets nowhere" reaches "$work/second" 8090
+fi
 check "control, no limits: the SSH server itself is reachable" reaches_ssh_server
 check "control, no limits: a command runs" runs_command
 check "control, no limits: a port is opened back toward the Mac" listens_back
