@@ -2,6 +2,100 @@
 
 What changed in each release, for someone using the lab. Newest first.
 
+## 0.6.0 — The AWS host is hardened, and proven that way on AWS
+
+Everything 0.5.0's checks found weak about the AWS host is closed or stated: the
+Mac's SSH key can now only open tunnels, the AWS user that creates the host can no
+longer make itself more powerful, and the host's set-up is rehearsed in a container
+on every change. Two defects in the gateways are fixed. All of it was run on AWS
+on 2026-12-04.
+
+### For someone running the lab
+
+- **The quickstart is unchanged,** and existing lab folders keep working. No
+  dependency changed, and the Secure Enclave signer does not need rebuilding.
+- **The AWS procedure changed; follow [`deploy/aws`](deploy/aws/README.md) from
+  the top.** Delete a stack made with 0.5.0 before updating. The template takes
+  different parameters: the one SSH key is replaced by a tunnel key and an
+  optional administrator's key. The certificate files are now fetched through
+  the tunnel, not copied with `scp`.
+- **If you made the lab's AWS user for 0.5.0,** an administrator creates one more
+  policy, `secure-claude-lab-host-boundary`, and replaces the user's policy with
+  the current file. The template fails without the first. The README's section
+  "A user made for the lab" has the steps.
+- **A streamed Bedrock reply now names the stop sequence it matched,** when the
+  request gave exactly one. Before, `stop_sequence` was `null` in a stream. With
+  several stop sequences it is still `null`: Bedrock's streaming API does not say
+  which matched.
+- **Some failures are logged under different names.** If you search logs:
+  - A broken connection to the authorization server is 503 `trust_unavailable`
+    on both gateways. One kind of it was logged `replay_unavailable` before.
+  - A broken connection to the model server is 502 `mock_failed` or
+    `bedrock_failed`, or 504 with `_timeout`. One kind of it was logged
+    `client_disconnected` before.
+  - An error nobody planned for now writes an audit line everywhere:
+    `request_failed` in the MCP gateway, `mcp_request_failed` and
+    `invocation_failed` in the broker, `exchange_failed` in the authorization
+    server. Before, only the model path wrote one.
+- **One change in what is accepted.** When the authorization server cannot be
+  reached, a gateway keeps using the signing keys it has already checked until
+  they expire. That was already so for most connection errors and is now so for
+  all of them. No token is accepted that a healthy connection would refuse.
+
+### What is new
+
+- **A tunnel-only SSH key for the AWS host.** The Mac's key signs in as a user
+  with no shell and can forward five loopback ports on the host: the four
+  services and a small one that hands out the public certificate files. It
+  cannot run a command, open a terminal, reach another port or open a port back
+  toward the Mac. The limits are set twice, on the key and in the SSH server's
+  settings, and are in force before the key is. Controlling the Mac during a
+  session no longer means controlling the host.
+- **No administrator's key unless you ask.** By default nobody can sign in to the
+  host as an administrator. Looking at the host, the switch to Bedrock and
+  reading why a creation failed need one, and the README says how to give it.
+- **A ceiling on what the lab's AWS user can create.** The host's role carries a
+  permissions boundary that allows calling Bedrock models and nothing else, and
+  the user may only create a role that carries it. Its EC2 permissions that
+  change something work only through the lab's own stack, a firewall rule only
+  on a group tagged for the lab, and only the lab's two instance sizes start.
+  [What moves to AWS and what stays](docs/concepts/servers-on-aws.md) has a
+  diagram of the two layers.
+- **A rehearsal of the host's set-up.** `bash deploy/aws/rehearse.sh` runs the
+  host's scripts in an Amazon Linux container and makes about 290 checks: who
+  owns which key, what listens where, the tunnel key's limits against a real SSH
+  server, and the rule that keeps the AWS role to the gateway. It needs Docker
+  and no AWS, and continuous integration runs it on every pull request.
+
+### Fixed
+
+- A streamed Bedrock reply did not name the matched stop sequence, so
+  `lab_invoke.py --stop-sequence-check` failed against live Bedrock. It now
+  passes there.
+- Three kinds of failure were logged under a wrong name or not at all; see the
+  list above. None was ever logged as a success.
+
+### Proven, and how
+
+- On AWS, on 2026-12-04: a stack whose role had no ceiling was refused; two hosts
+  were created and deleted by the lab's user; the tunnel key's refusals; the
+  broker's run through the tunnels; the README's command for a changed address;
+  and the stop-sequence check against Bedrock
+  ([record](workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)).
+- That run found one fault in the new permissions, fixed in this release: a
+  stack whose role was refused could not roll back.
+
+### Still open, and said so
+
+- Someone holding the lab AWS user's key can still run hosts of their own design
+  in the account's existing networks, call any Bedrock model at your expense, and
+  leave behind a role, limited to Bedrock, that outlives the key. Keep the key
+  inactive between sessions.
+- EC2 Instance Connect and the Systems Manager agent are installed on the host
+  and had no effect there. They are not removed.
+- An error nobody planned for is still answered with a bare 500 and no request
+  ID, though it is now logged.
+
 ## 0.5.0 — The server side runs on AWS, and failures are reported truthfully
 
 The whole server side of the lab can now run on one short-lived AWS host, with only
