@@ -1,7 +1,10 @@
 # Spec: aws-single-host
 
 Consumes: [intent.md](intent.md)
-Status: **approved** (2026-12-02)
+Status: **superseded in part** (2026-12-03). Release 0.6.0 replaced the one SSH key
+with a tunnel-only key and an optional administrator's key, changed how the
+certificates are fetched, and narrowed the AWS user's permissions. The current
+procedure is `deploy/aws/README.md`. Approved 2026-12-02.
 
 ## Decisions already made
 

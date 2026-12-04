@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: waiting for ship approval
+Status: shipped 2026-12-03
 
 **Scope.** All six planned tasks shipped and nothing slipped:
 `host-rehearsal-script`, `tunnel-only-ssh-key`, `operator-permissions-boundary`,
@@ -95,10 +95,30 @@ changelog does not give, an AWS resource the delete step leaves behind, or a
 secret found in the tagged history. For a defect, the normal course is a fix and
 a new release.
 
-**Ship.** Not yet approved.
+**Ship.** The owner approved the ship on 2026-12-03. Commit `01c68e6` on `main`,
+the merge of the release pull request, was tagged `v0.6.0` after continuous
+integration passed on it, and the GitHub release was published with the 0.6.0
+changelog section. Its content is the verified commit `0535e6e` plus this record.
+Nothing is deployed.
+
+**Hygiene pass, after the ship.** The roadmap's six rows all read shipped. The
+accepted decisions were listed; 0001 and 0002, the two this release's changes
+touch, still match what was built: one host reached by tunnels, and the signing
+key a file. The spec of `aws-single-host` in 0.5.0 describes one SSH key for
+everything, which this release replaced, and is marked superseded in part. The
+capability map gained two done lines, the tunnel-only key and the rehearsal. One
+diagram said an unplanned error is logged on the model path only, which this
+release changed, and was corrected. No task folder has leftover notes, and no
+task branch remains. Nothing was dropped from the backlog or the debt register;
+this release added three backlog lines from its live run.
+
+Left with the owner:
+
+- The lab's AWS user, `secure-claude-lab-operator`, still exists with its access
+  key inactive, and so do its two policies. Deleting them is in
+  `deploy/aws/README.md`.
+- The bills, to read and add to the live run's record. On the backlog.
 
 ## Next action
 
-Waiting for the owner's approval to ship. Then: merge the release pull request,
-tag the merge commit `v0.6.0` once continuous integration passes on it, publish
-the GitHub release with the 0.6.0 changelog section, and run the hygiene pass.
+None. The release is shipped. Next is planning the release after 0.6.0.
