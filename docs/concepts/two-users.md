@@ -63,7 +63,7 @@ MCP tools: mcp__lab__lab_echo
 for `synthetic-employee`, and for `synthetic-analyst`:
 
 ```text
-MCP tools: mcp__lab__lab_echo, mcp__lab__lab_add
+MCP tools: mcp__lab__lab_add, mcp__lab__lab_echo
 ```
 
 Both runs end in `MOCK_TOOL_OK`, because the mock model asks for `lab_echo`. In
@@ -75,8 +75,14 @@ nobody: it carries event names and request IDs only.
 
 Keycloak remembers in the browser who signed in. A second sign-in from the same
 browser is answered at once, as the first user, without a form. To be the other
-user, open the sign-in page in a private window, or use a second browser. On two
-Macs this does not arise.
+user, sign out first: open
+`https://127.0.0.1:8080/realms/claude-security-lab/protocol/openid-connect/logout`
+and confirm. The next sign-in shows the form again. On two Macs this does not
+arise.
+
+Only one sign-in can be waiting at a time on one Mac, because every broker
+listens for Keycloak's answer on the same local port. Start the second broker
+after the first has signed in.
 
 ## Limits
 
