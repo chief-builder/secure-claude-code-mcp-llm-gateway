@@ -175,10 +175,11 @@ for name in gateway mcp; do
 done
 
 echo "--- the policies are exactly the expected ones"
-same "the exchange policy: one synthetic subject, the lab's one client and target" \
+same "the exchange policy: the two synthetic subjects, the lab's one client and target" \
   "$LAB/as/exchange-policy.json" "$EXPECTED/exchange-policy.json"
-check "the tool policy allows that user lab_echo only" test "$(cat "$LAB/mcp/tool-policy.json")" \
-  = '{"tools": {"synthetic-gateway-subject-01": ["lab_echo"]}}'
+check "the tool policy allows the first user lab_echo only and the second lab_add as well" \
+  test "$(cat "$LAB/mcp/tool-policy.json")" \
+  = '{"tools": {"synthetic-gateway-subject-01": ["lab_echo"], "synthetic-gateway-subject-02": ["lab_echo", "lab_add"]}}'
 
 echo "--- the generated units and the rule script are exactly the expected ones"
 # Any change to a service's command line, user or protections shows up here as a difference.

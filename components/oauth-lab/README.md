@@ -3,7 +3,7 @@
 ## What it is
 
 The lab's identity provider and a small native client for it. Keycloak runs in
-Docker with one synthetic user. The client opens the system browser, signs the user
+Docker with two synthetic users. The client opens the system browser, signs the user
 in with OpenID Connect and PKCE, and validates the ID token that comes back. It
 reports only whether sign-in succeeded. This is Component 2A of the build.
 
@@ -53,7 +53,7 @@ the tests during an interactive sign-in, because both use callback port 8766.
   validation.
 - [`login.py`](login.py) — the one-time loopback callback listener and the checks on
   what the browser returns.
-- [`realm.json`](realm.json) — the realm, the public client and the synthetic user.
+- [`realm.json`](realm.json) — the realm, the public client and the two synthetic users.
 - [`compose.yaml`](compose.yaml) and [`make-lab-tls.sh`](make-lab-tls.sh) — Keycloak
   over HTTPS with a throwaway certificate authority.
 - [Design spec](../../docs/component-02/design-spec.md) and the
@@ -62,6 +62,7 @@ the tests during an interactive sign-in, because both use callback port 8766.
 ## Limits
 
 - Fixed addresses: Keycloak on `127.0.0.1:8080`, the callback on `127.0.0.1:8766`.
-- One synthetic user whose password is in the repository. Never add real accounts.
+- Two synthetic users, `synthetic-employee` and `synthetic-analyst`, whose one
+  password is in the repository. Never add real accounts.
 - Keycloak runs in development mode with a disposable database.
 - Certificates last seven days.

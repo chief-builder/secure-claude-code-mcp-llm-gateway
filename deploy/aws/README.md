@@ -304,7 +304,9 @@ curl --fail --silent --cacert "$aws_work/ca/mcp-ca.pem" https://127.0.0.1:8083/h
 The broker command is the one from the
 [MCP gateway's README](../../components/gateway/README-mcp.md), pointed at this
 session's files. Sign in as `synthetic-employee` with password
-`synthetic-local-only` when the browser opens.
+`synthetic-local-only` when the browser opens. The second user,
+`synthetic-analyst`, has the same password and one more tool
+([what differs](../../docs/concepts/two-users.md)).
 
 ```sh
 cd "$repo/components/broker"

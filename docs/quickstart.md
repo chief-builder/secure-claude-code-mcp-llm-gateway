@@ -35,16 +35,17 @@ uv sync
 Still in the repository root, run this block once. It creates a private directory
 under `~/secure-claude-lab`, gives each service its own certificate authority and
 HTTPS certificate, creates the authorization server's signing key and the exchange
-client's key, and writes a policy that maps the synthetic user to a gateway identity.
+client's key, and writes a policy that maps each of the two synthetic users to a
+gateway identity of their own.
 Nothing is written inside the repository.
 
 In order, the block:
 
 1. creates one throwaway certificate authority and HTTPS certificate per service;
 2. creates the authorization server's signing key and the exchange client's key pair;
-3. writes the policy — the synthetic Keycloak user, whose ID is fixed in
-   `realm.json`, may exchange and appears to the gateway under a separate opaque
-   identity;
+3. writes the policy — each of the two synthetic Keycloak users, whose IDs are
+   fixed in `realm.json`, may exchange and appears to the gateway under a separate
+   opaque identity of their own;
 4. creates a credential between gateway and mock, and one DPoP nonce key per service;
 5. saves the paths in `lab.env` so every terminal can load them.
 
@@ -69,7 +70,8 @@ pasted.
   uv run python app.py init-keys "$as_work/keys"
   uv run python lab_exchange.py init-client "$as_work/exchanger" "$as_work/keys"
   uv run python - "$as_work/exchange-policy.json" \
-    9ae7b8d8-cb6a-49f3-924c-2d73c8bd5b95 synthetic-gateway-subject-01 <<'PY'
+    9ae7b8d8-cb6a-49f3-924c-2d73c8bd5b95 synthetic-gateway-subject-01 \
+    4c1f0e52-7b3a-4d86-9e2f-6a8d5c3b1f70 synthetic-gateway-subject-02 <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -79,7 +81,7 @@ Path(sys.argv[1]).write_text(json.dumps({
     "exchange_enabled": True,
     "issuance_enabled": True,
     "candidate": EXCHANGE_CANDIDATE,
-    "subjects": {sys.argv[2]: sys.argv[3]},
+    "subjects": dict(zip(sys.argv[2::2], sys.argv[3::2])),
 }))
 PY
 
@@ -195,7 +197,9 @@ Your browser opens the Keycloak sign-in page.
   so it warns about `127.0.0.1:8080`. Continue past the warning, or add
   `$LAB_TLS_DIR/ca.pem` to a dedicated browser profile for a clean run.
 - **Sign in** as `synthetic-employee` with the password `synthetic-local-only`. You
-  have five minutes.
+  have five minutes. The lab has a second user, `synthetic-analyst`, with the same
+  password; [Two users, one set of services](concepts/two-users.md) shows what
+  differs.
 
 The broker then exchanges the token, launches Claude Code with one fixed prompt, and
 exits. A successful run ends like this:

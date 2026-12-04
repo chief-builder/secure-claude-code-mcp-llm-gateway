@@ -35,14 +35,14 @@ def authorize(client, transaction, **changes):
                       params={key: value for key, value in params.items() if value is not None})
 
 
-def obtain_code(client, transaction):
+def obtain_code(client, transaction, username="synthetic-employee"):
     response = authorize(client, transaction)
     if response.status_code == 200:
         form = LoginForm()
         form.feed(response.text)
         assert form.action and form.action.startswith(ISSUER + "/login-actions/authenticate?")
         response = client.post(form.action, data={
-            "username": "synthetic-employee", "password": "synthetic-local-only",
+            "username": username, "password": "synthetic-local-only",
         })
     assert response.status_code == 302
     destination = urlsplit(response.headers["location"])
@@ -104,3 +104,16 @@ def test_live_token_and_code_replay(client):
     assert keycloak.redeem(code, transaction)[0] == ISSUER
     with pytest.raises(LoginError, match="Issuer request failed"):
         keycloak.redeem(code, transaction)
+
+
+@pytest.mark.parametrize(("username", "subject"), [
+    ("synthetic-employee", "9ae7b8d8-cb6a-49f3-924c-2d73c8bd5b95"),
+    ("synthetic-analyst", "4c1f0e52-7b3a-4d86-9e2f-6a8d5c3b1f70"),
+])
+def test_live_each_user_signs_in_as_themselves(username, subject):
+    # A client of its own, so that one user's browser session is not reused for the other.
+    with tls_client(os.path.join(LAB_TLS_DIR, "ca.pem")) as client:
+        keycloak = Keycloak(client)
+        keycloak.discover()
+        transaction = Transaction()
+        assert keycloak.redeem(obtain_code(client, transaction, username), transaction) == (ISSUER, subject)

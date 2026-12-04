@@ -5,3 +5,9 @@
 # The AWS host script names the synthetic user's Keycloak subject, a fixed
 # identifier that docs/quickstart.md also prints. It is an ID, not a credential.
 b2b71313aff2bd842eb84eeab6015413d2f3d811:deploy/aws/host-setup.sh:generic-api-key:42
+# The same for the second synthetic user: its fixed Keycloak ID in the host
+# script, and in the test that checks every copy of it agrees. Not a secret; it
+# is in realm.json and the quickstart.
+f1a32022a6f6df829f9d7d0f2cd9137dc2998256:deploy/aws/host-setup.sh:generic-api-key:46
+f1a32022a6f6df829f9d7d0f2cd9137dc2998256:tools/tests/test_lab_users.py:generic-api-key:85
+f1a32022a6f6df829f9d7d0f2cd9137dc2998256:tools/tests/test_lab_users.py:generic-api-key:86

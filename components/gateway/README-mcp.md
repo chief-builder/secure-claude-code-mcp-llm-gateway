@@ -23,8 +23,10 @@ and `lab.env` exists. Ports 8083 and 8767 must be free.
 
 In a terminal with the paths loaded, create what the MCP gateway needs. This makes
 a certificate, a nonce key, a credential shared with the mock tool server, and a
-tool policy that allows the synthetic user `lab_echo` only. It also adds the
-synthetic user to the authorization server's list of users who may have MCP tokens.
+tool policy that allows `synthetic-employee` the tool `lab_echo`, and
+`synthetic-analyst` both `lab_echo` and `lab_add`. It also adds both users to the
+authorization server's list of users who may have MCP tokens.
+[Two users, one set of services](../../docs/concepts/two-users.md) has the picture.
 
 ```sh
 (
@@ -37,7 +39,8 @@ synthetic user to the authorization server's list of users who may have MCP toke
   uv run python -c 'import secrets,sys; sys.stdout.buffer.write(secrets.token_bytes(32))' \
     > "$mcp_work/dpop/nonce.key"
   uv run python -c 'import secrets; print(secrets.token_urlsafe(32))' > "$mcp_work/upstream.token"
-  printf '{"tools": {"synthetic-gateway-subject-01": ["lab_echo"]}}' > "$mcp_work/tool-policy.json"
+  printf '{"tools": {"synthetic-gateway-subject-01": ["lab_echo"], "synthetic-gateway-subject-02": ["lab_echo", "lab_add"]}}' \
+    > "$mcp_work/tool-policy.json"
   uv run python - "$as_work/exchange-policy.json" <<'PY'
 import json
 import sys
@@ -91,7 +94,10 @@ curl --fail --silent --cacert "$mcp_work/tls/ca.pem" \
 ```
 
 Then run the test client. It opens the Keycloak sign-in page; sign in as
-`synthetic-employee` with the password `synthetic-local-only`.
+`synthetic-employee` with the password `synthetic-local-only`. The test client
+expects that user's one tool. If the browser is still signed in as
+`synthetic-analyst`, no form appears and the check fails with `Unexpected MCP tool
+list`: [sign out first](../../docs/concepts/two-users.md#being-the-second-user-on-one-mac).
 
 ```sh
 cd "$repo/components/gateway"

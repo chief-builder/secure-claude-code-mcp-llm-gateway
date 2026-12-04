@@ -721,6 +721,32 @@ def dpop_session(local):
     return path, public, lambda: {"DPoP": sign_proof(key, public, nonce=nonce)}
 
 
+def test_two_users_each_get_tokens_under_their_own_identity(profile, local):
+    app, form = profile
+    people = {SUBJECT: MAPPED, "synthetic-analyst-id": "opaque-synthetic-gateway-id-2"}
+    local[1].write_text(json.dumps({
+        "exchange_enabled": True, "issuance_enabled": True, "candidate": CANDIDATE,
+        "subjects": people, "mcp_subjects": list(people),
+    }))
+    path, public, proof = dpop_session(local)
+
+    async def check():
+        async with running(app(dpop_nonce_key=path)) as client:
+            verification_key = jwt.PyJWK.from_dict((await client.get("/jwks")).json()["keys"][0]).key
+            for source, mapped in people.items():
+                sign_in = form(source_claims={"sub": source})["subject_token"]
+                for request, audience in ((form(sign_in), TARGET), (for_mcp(form(sign_in)), MCP_RESOURCE)):
+                    response = await client.post("/token", data=request, headers=proof())
+                    assert response.status_code == 200
+                    claims = jwt.decode(response.json()["access_token"], verification_key,
+                                        algorithms=["RS256"], issuer=ISSUER, audience=audience)
+                    assert claims["sub"] == mapped
+            stranger = form(source_claims={"sub": "someone-else-id"})
+            rejected(await client.post("/token", data=stranger, headers=proof()))
+
+    asyncio.run(check())
+
+
 def test_one_sign_in_yields_one_token_per_target(profile, local):
     app, form = profile
     allow_mcp(local)
@@ -825,6 +851,26 @@ def test_policy_with_malformed_mcp_subjects_is_refused_at_startup(profile, local
     local[1].write_text(json.dumps({
         "exchange_enabled": True, "issuance_enabled": True, "candidate": CANDIDATE,
         "subjects": {SUBJECT: MAPPED}, "mcp_subjects": value,
+    }))
+
+    async def start():
+        async with running(app()):
+            pass
+
+    with pytest.raises(FoundationError):
+        asyncio.run(start())
+
+
+@pytest.mark.parametrize("subjects", [
+    {SUBJECT: MAPPED, "synthetic-analyst-id": MAPPED},
+    {SUBJECT: MAPPED, "synthetic-analyst-id": "synthetic-analyst-id"},
+    {SUBJECT: MAPPED, "synthetic-analyst-id": "short"},
+    {},
+])
+def test_policy_that_does_not_give_each_user_an_identity_of_their_own_is_refused(profile, local, subjects):
+    app, _ = profile
+    local[1].write_text(json.dumps({
+        "exchange_enabled": True, "issuance_enabled": True, "candidate": CANDIDATE, "subjects": subjects,
     }))
 
     async def start():
