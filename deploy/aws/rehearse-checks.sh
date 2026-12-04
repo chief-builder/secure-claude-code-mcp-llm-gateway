@@ -26,6 +26,9 @@ refuse() {
 work="$(mktemp -d)"
 dnf install -y -q openssl shadow-utils util-linux findutils iproute procps-ng iptables-nft diffutils \
   openssh-server openssh-clients > /dev/null
+# The AWS image ships two services this container image does not. Installed here so
+# that set-up has them to remove, as it will on the host.
+dnf install -y -q ec2-instance-connect amazon-ssm-agent > /dev/null
 # The real host has its SSH host keys already; the set-up checks the server's settings against them.
 ssh-keygen -A > /dev/null
 EXPECTED="$REPO/deploy/aws/expected"
@@ -113,6 +116,11 @@ if [ "$MACS" = 2 ]; then
 fi
 refuse "none of those created a user, a folder or an environment" sh -c \
   "id lab-as || id lab-tunnel || test -e '$LAB/as' || test -e '$LAB/tunnel' || test -e '$LAB/public' || test -e '$REPO/.venv'"
+
+echo "--- as on the AWS image, before set-up: the two unused services are there"
+check "EC2 Instance Connect and the Systems Manager agent are installed" rpm -q ec2-instance-connect amazon-ssm-agent
+check "the SSH server asks Instance Connect's program for keys" sh -c \
+  "sshd -T 2> /dev/null | grep -qx 'authorizedkeyscommand /opt/aws/bin/eic_run_authorized_keys %u %f'"
 
 echo "--- set-up, first half"
 if CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/aws/host-setup.sh prepare > "$work/setup.log" 2>&1; then
@@ -321,11 +329,24 @@ check "the key file belongs to the tunnel user alone" test "$(stat -c '%a %U' "$
 check "the settings can be changed by root alone" test "$(stat -c '%a %U' /etc/ssh/sshd_config.d/60-lab-tunnel.conf)" = "644 root"
 refuse "the administrator account accepts no key" test -s /home/ec2-user/.ssh/authorized_keys
 
+echo "--- the two unused services are gone"
+refuse "EC2 Instance Connect is not installed" rpm -q ec2-instance-connect
+refuse "nor its policy package" rpm -q ec2-instance-connect-selinux
+refuse "the Systems Manager agent is not installed" rpm -q amazon-ssm-agent
+refuse "Instance Connect's programs and user are gone" sh -c "ls /opt/aws/bin/eic_* || id ec2-instance-connect"
+refuse "no file of the SSH server's names a program for keys" grep -rEq '^[[:space:]]*AuthorizedKeysCommand[[:space:]]' /etc/ssh
+for account in "" lab-tunnel ec2-user root; do
+  check "the SSH server asks no program for keys${account:+, for $account}" sh -c \
+    "sshd -T \${1:+-C user=\$1,host=localhost,addr=127.0.0.1} 2> /dev/null | grep -qx 'authorizedkeyscommand none'" sh "$account"
+done
+refuse "the Systems Manager agent is not running" pgrep -f amazon-ssm-agent
+
 echo "--- the SSH server would apply the settings to the tunnel user"
 effective="$(sshd -T -C user=lab-tunnel,host=localhost,addr=127.0.0.1 2> /dev/null)"
 for wanted in "allowtcpforwarding local" "permitopen 127.0.0.1:8080 127.0.0.1:8081 127.0.0.1:8082 127.0.0.1:8083 127.0.0.1:8090" \
     "permitlisten none" "permittty no" "permittunnel no" "x11forwarding no" "allowagentforwarding no" \
-    "allowstreamlocalforwarding no" "forcecommand /sbin/nologin" "authenticationmethods publickey"; do
+    "allowstreamlocalforwarding no" "forcecommand /sbin/nologin" "authenticationmethods publickey" \
+    "authorizedkeyscommand none"; do
   check "in effect: $wanted" sh -c "printf '%s\n' \"\$1\" | grep -qx \"\$2\"" sh "$effective" "$wanted"
 done
 

@@ -32,7 +32,7 @@ SIZES = {"Effect": "Deny", "Action": "ec2:RunInstances", "Resource": "arn:aws:ec
 IAM_ACTIONS = {"iam:CreateRole", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:DeleteRole", "iam:GetRole",
                "iam:TagRole", "iam:GetRolePolicy", "iam:CreateInstanceProfile", "iam:DeleteInstanceProfile",
                "iam:GetInstanceProfile", "iam:AddRoleToInstanceProfile", "iam:RemoveRoleFromInstanceProfile",
-               "iam:PassRole", "iam:ListRoles"}
+               "iam:PassRole", "iam:ListRoles", "iam:ListInstanceProfiles"}
 # Removing a role's policy must NOT need the boundary: with it, the removal was refused
 # for a role that was never made, and a failed stack could not roll back (seen on AWS).
 # The lab's user can only make roles under the boundary, so this reaches further only
@@ -97,7 +97,7 @@ def problems(operator, boundary, template):
                     found.append(f"{action} is allowed for a role without the boundary")
                 elif action == "iam:PassRole" and (condition != TO_EC2 or resources != [ROLES]):
                     found.append("a role may be handed to something other than EC2")
-                elif action == "iam:ListRoles":
+                elif action in ("iam:ListRoles", "iam:ListInstanceProfiles"):
                     pass
                 elif action == "iam:DeleteRolePolicy" and condition is not None:
                     found.append("removing a role's policy has a condition, so a failed stack cannot roll back")

@@ -1,6 +1,6 @@
 # Spec: host-unused-services
 
-Status: **proposed** (2026-12-04)
+Status: **approved** (2026-12-04)
 
 Intent and spec in one page: both problems were found on the 0.6.0 live host and
 are stated on the roadmap. It serves "Hosted identity services" in
