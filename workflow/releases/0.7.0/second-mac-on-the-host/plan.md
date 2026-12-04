@@ -1,6 +1,6 @@
 # Plan: second-mac-on-the-host
 
-Status: **proposed** (2026-12-03). Needs approval: it changes who holds which key.
+Status: **approved** (2026-12-03). It changes who holds which key.
 
 The roadmap line says what is wanted: a second Mac can use the AWS host, with a
 client key, a tunnel key and an allowed address of its own. This plan says how,

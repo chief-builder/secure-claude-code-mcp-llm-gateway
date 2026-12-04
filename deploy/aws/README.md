@@ -19,6 +19,8 @@ the idea with a diagram.
 > **Last run on AWS on 2026-12-04**: steps 1 to 6, the switch to Bedrock and the
 > change of address, as [the lab's AWS user](#a-user-made-for-the-lab). Not run
 > then: a failed creation kept for reading, and the 3-hour power-off.
+> [A second Mac](#a-second-mac) is newer and has not yet been run on AWS; it is
+> checked by the [rehearsal](#changing-the-host-scripts).
 > [record](../../workflow/releases/0.6.0/aws-hardening-live-run/outcome.md).
 
 | File | What it is |
@@ -196,14 +198,21 @@ values = {
     "TunnelPublicKey": (work / "tunnel.pub").read_text().strip(),
     "AdminPublicKey": (work / "admin.pub").read_text().strip() if (work / "admin.pub").exists() else "",
     "ClientPublicKey": base64.b64encode((work / "as-public" / "exchange-client-jwks.json").read_bytes()).decode(),
+    "SecondAddress": "", "SecondTunnelPublicKey": "", "SecondClientPublicKey": "",
     "Commit": commit,
     "ModelArns": models,
     "ImageId": sys.argv[5],
 }
+second = work / "second"
+if second.exists():
+    values["SecondAddress"] = (second / "address").read_text().strip() + "/32"
+    values["SecondTunnelPublicKey"] = (second / "tunnel.pub").read_text().strip()
+    values["SecondClientPublicKey"] = base64.b64encode((second / "exchange-client-jwks.json").read_bytes()).decode()
 (work / "parameters.json").write_text(json.dumps(
     [{"ParameterKey": key, "ParameterValue": value} for key, value in values.items()]))
 print("Allowed address:", values["OwnerAddress"], "- commit:", commit,
-      "- administrator's key:", "given" if values["AdminPublicKey"] else "none")
+      "- administrator's key:", "given" if values["AdminPublicKey"] else "none",
+      "- second Mac:", values["SecondAddress"] or "none")
 PY
 ```
 
@@ -409,6 +418,77 @@ and knows one model name, so it refuses a request that offers tools, as MCP mode
 always does. There is no command to switch back to the mock model: delete the stack
 and create a new host.
 
+## A second Mac
+
+Optional. A second Mac can use the same host at the same time, with a tunnel key,
+a client key and an allowed address of its own. Its person signs in as the lab's
+second user, `synthetic-analyst`
+([what differs between the two users](../../docs/concepts/two-users.md)). The
+person who creates the host is called the owner here.
+
+The second Mac's public values are given when the host is created, so do the
+first two parts below before [step 2](#2-create-the-host). Nothing secret
+travels in either direction. What matters is that nothing is swapped on the way:
+whoever's keys the host is given can use the lab. Carry the files by a means you
+trust.
+
+**On the second Mac**, with the repository at the same commit and `uv sync` done,
+do [step 1](#1-make-the-sessions-keys-on-the-mac) as written, load the paths, and
+collect what the owner needs:
+
+```sh
+mkdir "$aws_work/for-the-owner"
+cp "$aws_work/tunnel.pub" "$aws_work/as-public/exchange-client-jwks.json" "$aws_work/for-the-owner/"
+curl --silent --fail https://checkip.amazonaws.com > "$aws_work/for-the-owner/address"
+ssh-keygen -l -f "$aws_work/tunnel.pub"
+echo "Give the owner the folder $aws_work/for-the-owner"
+```
+
+The folder holds the tunnel key's public half, the client key's public file and
+this Mac's public address. The line starting `256 SHA256:` is the tunnel key's
+fingerprint; tell it to the owner separately from the folder.
+
+**On the owner's Mac**, before writing the parameters in step 2, put that folder
+in the session's folder under the name `second`, and print the fingerprint of the
+key that arrived:
+
+```sh
+ssh-keygen -l -f "$aws_work/second/tunnel.pub"
+```
+
+It must be the one the second person read out. Then do step 2: the parameters
+block now ends its line with `second Mac:` and that Mac's address. After
+[step 3](#3-check-the-hosts-identity), give the second person the host's address
+and the `SHA256:` fingerprint you compared there.
+
+**On the second Mac again**, save the host's address and ask the host for its
+key:
+
+```sh
+printf "The host's address: "
+read -r host
+printf 'export host=%q\n' "$host" >> "${LAB_HOME:-$HOME/secure-claude-lab}/aws.env"
+ssh-keyscan -t ed25519 "$host" 2>/dev/null > "$aws_work/known_hosts"
+ssh-keygen -l -f "$aws_work/known_hosts"
+```
+
+The `SHA256:` value must be the one the owner gave you. If it is not, stop. Then
+do [step 4](#4-open-the-tunnels) and
+[step 5](#5-run-claude-code-through-the-broker) as written, signing in as
+`synthetic-analyst`. The broker's run lists two tools for this user:
+
+```text
+MCP tools: mcp__lab__lab_add, mcp__lab__lab_echo
+MOCK_TOOL_OK — lab_echo returned: {"result":"MOCK_TOOL_CALL"}
+```
+
+The second Mac needs no AWS access and runs no `aws` command. When the owner
+deletes the stack, remove the session's files there too, with the last block of
+[step 6](#6-delete-everything).
+
+A key belongs to a Mac, not to a person: see
+[what this does and does not protect](#what-this-does-and-does-not-protect).
+
 ## 6. Delete everything
 
 Stop the tunnel with Ctrl-C, then:
@@ -477,8 +557,17 @@ aws cloudformation update-stack --stack-name secure-claude-lab \
   ParameterKey=ClientPublicKey,UsePreviousValue=true \
   ParameterKey=Commit,UsePreviousValue=true \
   ParameterKey=ModelArns,UsePreviousValue=true \
-  ParameterKey=ImageId,UsePreviousValue=true
+  ParameterKey=ImageId,UsePreviousValue=true \
+  ParameterKey=SecondAddress,UsePreviousValue=true \
+  ParameterKey=SecondTunnelPublicKey,UsePreviousValue=true \
+  ParameterKey=SecondClientPublicKey,UsePreviousValue=true \
+  ParameterKey=Repository,UsePreviousValue=true \
+  ParameterKey=InstanceType,UsePreviousValue=true
 ```
+
+If it is the second Mac's address that changed, give `SecondAddress` the new value
+in the same way and keep `OwnerAddress` with `UsePreviousValue=true`. The keys
+cannot be changed this way: the host reads them once, when it is created.
 
 The change decides who may open a new connection. A connection that is already
 open, from the old address, keeps working until it ends: AWS's firewall does not
@@ -488,7 +577,8 @@ cut it.
 
 The rules the host keeps are checked without AWS by a rehearsal. It runs
 `host-setup.sh` and `use-bedrock.sh` in an Amazon Linux 2023 container, as root, up
-to the point where a real host is needed, and then makes about 290 checks. It needs
+to the point where a real host is needed, and then makes about 290 checks. It does this twice, once as one Mac and once
+with a second Mac's keys, where it makes about 330. It needs
 Docker and takes a few minutes:
 
 ```sh
@@ -513,6 +603,10 @@ What it holds:
   machine, and none appears in the set-up log, plainly or encoded.
 - **Listeners.** Five services, started from their units' commands, listen on
   `127.0.0.1` only, each as its own user.
+- **A second Mac's keys.** With one Mac every generated file is exactly as before.
+  With two, each tunnel key has the same limits on its own line and is probed in
+  the same way, both client keys are registered, and a second Mac's keys that
+  are incomplete, repeated or not public stop the script before anything is made.
 - **The tunnel key, against a real SSH server.** With both limits, with the key's
   options alone and with the server's settings alone, the key forwards to an
   allowed port and is refused another port, the SSH server itself, a command, a
@@ -532,7 +626,8 @@ a live run.
 
 ## What this does and does not protect
 
-- **One way in.** The host accepts SSH from one address and nothing else. No
+- **One way in.** The host accepts SSH from one address, or from two when a
+  second Mac is named, and nothing else. No
   service has a public port, and there is no password sign-in.
 - **The Mac's key can only forward.** It signs in as `lab-tunnel`, a user with no
   shell, and may open five loopback ports on the host: the four services and the
@@ -544,6 +639,13 @@ a live run.
   holder could still make a socket file in a folder that user can write, which
   nothing on the host listens for. So whoever controls the Mac during a session can
   use the services, as any program on the Mac can, but cannot read the host's keys.
+- **A key belongs to a Mac, not to a person.** With [a second Mac](#a-second-mac)
+  the host holds two tunnel keys, each with the same limits, and the authorization
+  server two client keys. Neither says who is signed in: either Mac's keys work
+  for either synthetic user, if that user signs in to Keycloak on that Mac. What
+  is personal is the token. It carries the identity of whoever signed in, and it
+  works only with the key of the broker it was issued to. The host does not
+  record which Mac's key a request came through.
 - **The limits are in force before the key is.** Set-up puts the server's settings
   in place, checks that the server will really apply them to that user, and only
   then writes the key. It stops if the server would not apply them.

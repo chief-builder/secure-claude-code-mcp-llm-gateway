@@ -25,11 +25,15 @@ PATTERNS = {'AdminPublicKey': '^$|^ssh-ed25519 [A-Za-z0-9+/=]+( [A-Za-z0-9@._-]+
  'Commit': '^[0-9a-f]{40}$',
  'OwnerAddress': '^([0-9]{1,3}\\.){3}[0-9]{1,3}/32$',
  'Repository': '^https://github\\.com/[A-Za-z0-9._/-]+\\.git$',
- 'TunnelPublicKey': '^ssh-ed25519 [A-Za-z0-9+/=]+( [A-Za-z0-9@._-]+)?$'}
+ 'TunnelPublicKey': '^ssh-ed25519 [A-Za-z0-9+/=]+( [A-Za-z0-9@._-]+)?$',
+ # A second Mac's three values: each its twin's pattern, or empty.
+ 'SecondAddress': '^$|^([0-9]{1,3}\\.){3}[0-9]{1,3}/32$',
+ 'SecondClientPublicKey': '^$|^[A-Za-z0-9+/=]{100,3000}$',
+ 'SecondTunnelPublicKey': '^$|^ssh-ed25519 [A-Za-z0-9+/=]+( [A-Za-z0-9@._-]+)?$'}
 
 # The start-up script, pinned whole. It runs as root and decides what CREATE_COMPLETE
 # means, so any change to it is made on purpose and this value changed with it.
-START_UP_SHA256 = "2d8df8f000fffea71a248f353ed59b11fe3ecb10fe9a2370cb8ea29a8bca31d2"
+START_UP_SHA256 = "8b215729abae9287d5b95241233439c1ad6bb7ddc54a682d654d134f792c10f7"
 
 LAUNCH_SETTINGS = ['BlockDeviceMappings',
  'CreditSpecification',
@@ -60,8 +64,15 @@ def problems(template):
 
     group, = by_type["AWS::EC2::SecurityGroup"]
     way_in = {"IpProtocol": "tcp", "FromPort": 22, "ToPort": 22, "CidrIp": {"Ref": "OwnerAddress"}}
-    if group.get("SecurityGroupIngress") != [way_in]:
-        found.append("the way in is not exactly SSH from the owner's address")
+    second_way_in = {"Fn::If": ["HasSecondMac", {**way_in, "CidrIp": {"Ref": "SecondAddress"}}, {"Ref": "AWS::NoValue"}]}
+    if group.get("SecurityGroupIngress") != [way_in, second_way_in]:
+        found.append("the way in is not exactly SSH from the owner's address, and from a second Mac's when one is named")
+    for name in ("SecondAddress", "SecondTunnelPublicKey", "SecondClientPublicKey"):
+        if parameters.get(name, {}).get("Default") != "":
+            found.append(f"{name} is not optional")
+    for line in ('CLIENT_PUBLIC_KEY_2="${SecondClientPublicKey}"', 'TUNNEL_PUBLIC_KEY_2="${SecondTunnelPublicKey}"'):
+        if line not in by_type["AWS::EC2::LaunchTemplate"][0]["LaunchTemplateData"]["UserData"]["Fn::Base64"]["Fn::Sub"]:
+            found.append("a second Mac's key does not reach the host script")
     # EC2 refuses a description with any other character, an apostrophe included.
     if not re.fullmatch(r"[a-zA-Z0-9. _\-:/()#,@\[\]+=&;{}!$*]{1,255}", group.get("GroupDescription", "")):
         found.append("the security group's description has a character EC2 refuses")
@@ -95,8 +106,9 @@ def problems(template):
     # An administrator's key exists only when one is given. With none, there is no key
     # pair and the host is launched without one, so ec2-user accepts no key.
     given = {"Fn::Not": [{"Fn::Equals": [{"Ref": "AdminPublicKey"}, ""]}]}
-    if template.get("Conditions") != {"HasAdminKey": given}:
-        found.append("the condition for an administrator's key is not 'one was given'")
+    second = {"Fn::Not": [{"Fn::Equals": [{"Ref": "SecondAddress"}, ""]}]}
+    if template.get("Conditions") != {"HasAdminKey": given, "HasSecondMac": second}:
+        found.append("the conditions are not 'an administrator's key was given' and 'a second Mac's address was given'")
     if resources["KeyPair"].get("Condition") != "HasAdminKey":
         found.append("a key pair is made even when no administrator's key is given")
     if by_type["AWS::EC2::KeyPair"][0].get("PublicKeyMaterial") != {"Ref": "AdminPublicKey"}:
@@ -118,7 +130,8 @@ def problems(template):
 
     # Only public material and plain settings may be parameters.
     expected = {"OwnerAddress", "TunnelPublicKey", "AdminPublicKey", "ClientPublicKey", "Commit", "Repository",
-                "ModelArns", "InstanceType", "ImageId"}
+                "ModelArns", "InstanceType", "ImageId", "SecondAddress", "SecondTunnelPublicKey",
+                "SecondClientPublicKey"}
     if set(parameters) != expected or any(parameter.get("NoEcho") for parameter in parameters.values()):
         found.append("a parameter was added, removed or hidden")
     for name, pattern in PATTERNS.items():
@@ -153,7 +166,8 @@ def problems(template):
     types = {name: parameter.get("Type") for name, parameter in parameters.items()}
     if types != {"OwnerAddress": "String", "TunnelPublicKey": "String", "AdminPublicKey": "String",
                  "ClientPublicKey": "String", "Commit": "String", "Repository": "String",
-                 "ModelArns": "CommaDelimitedList", "InstanceType": "String", "ImageId": "AWS::EC2::Image::Id"}:
+                 "ModelArns": "CommaDelimitedList", "InstanceType": "String", "ImageId": "AWS::EC2::Image::Id",
+                 "SecondAddress": "String", "SecondTunnelPublicKey": "String", "SecondClientPublicKey": "String"}:
         found.append("a parameter changed its type")
     if {"Default"} & set(parameters.get("ImageId", {})) or {"Default"} & set(parameters.get("Commit", {})):
         found.append("the image or the commit has a default and need not be named")
@@ -253,6 +267,25 @@ WEB = {"IpProtocol": "tcp", "FromPort": 8081, "ToPort": 8081, "CidrIp": {"Ref": 
     change([*DATA, "UserData", "Fn::Base64", "Fn::Sub"], lambda script: script.replace("  set -e\n", "")),
     change([*DATA, "UserData", "Fn::Base64", "Fn::Sub"], lambda script: script + "shutdown -c\n"),
     change([*DATA, "SecurityGroups"], ["default"]),
+    # A second Mac: optional, one address, the same port, and its keys held to their twins' patterns.
+    change([*GROUP, "SecurityGroupIngress", 1], lambda rule: rule["Fn::If"][1]),
+    change([*GROUP, "SecurityGroupIngress", 1, "Fn::If", 1, "CidrIp"], "0.0.0.0/0"),
+    change([*GROUP, "SecurityGroupIngress", 1, "Fn::If", 1, "ToPort"], 8083),
+    change([*GROUP, "SecurityGroupIngress", 1, "Fn::If", 0], "HasAdminKey"),
+    change([*GROUP, "SecurityGroupIngress", 1, "Fn::If", 2], WEB),
+    change([*GROUP, "SecurityGroupIngress"], lambda rules: rules[:1]),
+    change(["Conditions", "HasSecondMac"], {"Fn::Equals": [{"Ref": "SecondAddress"}, ""]}),
+    change(["Conditions", "HasSecondMac", "Fn::Not", 0, "Fn::Equals", 0], {"Ref": "SecondTunnelPublicKey"}),
+    change(["Parameters", "SecondAddress", "AllowedPattern"], r"^$|^.*$"),
+    change(["Parameters", "SecondAddress", "AllowedPattern"], r"^$|^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]+$"),
+    change(["Parameters", "SecondAddress", "Default"], "0.0.0.0/0"),
+    change(["Parameters", "SecondAddress", "Default"], DELETE),
+    change(["Parameters", "SecondTunnelPublicKey", "AllowedPattern"], "^$|^ssh-ed25519 .*"),
+    change(["Parameters", "SecondTunnelPublicKey", "Default"], DELETE),
+    change(["Parameters", "SecondClientPublicKey", "AllowedPattern"], ".*"),
+    change(["Parameters", "SecondClientPublicKey", "Default"], DELETE),
+    change([*DATA, "UserData", "Fn::Base64", "Fn::Sub"],
+           lambda script: script.replace('TUNNEL_PUBLIC_KEY_2="${SecondTunnelPublicKey}"', 'TUNNEL_PUBLIC_KEY_2="${TunnelPublicKey}"')),
     change(["Resources", "Role", "DeletionPolicy"], "Retain"),
     change(["Outputs", "Extra"], {"Value": {"Ref": "Role"}}),
 ])
@@ -260,3 +293,50 @@ def test_each_rule_is_really_checked(break_it):
     broken = copy.deepcopy(TEMPLATE)
     break_it(broken)
     assert problems(broken) != []
+
+
+def written_parameters(tmp_path, second):
+    """Run the README's own parameters block on made-up public files and return what it writes."""
+    import json
+    import subprocess
+    import sys
+
+    code = re.search(r'"\$model_arns" "\$image_id" <<\'PY\'\n(.*?)\nPY\n', (DEPLOY / "README.md").read_text(), re.S).group(1)
+    jwks = json.dumps({"keys": [{"kty": "RSA", "n": "A" * 342, "e": "AQAB", "kid": "made-up", "alg": "RS256", "use": "sig"}]})
+    (tmp_path / "as-public").mkdir()
+    (tmp_path / "as-public" / "exchange-client-jwks.json").write_text(jwks)
+    (tmp_path / "tunnel.pub").write_text("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFirst secure-claude-lab-tunnel\n")
+    if second:
+        (tmp_path / "second").mkdir()
+        (tmp_path / "second" / "exchange-client-jwks.json").write_text(jwks.replace("made-up", "made-up-2"))
+        (tmp_path / "second" / "tunnel.pub").write_text("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAISecond secure-claude-lab-tunnel\n")
+        (tmp_path / "second" / "address").write_text("198.51.100.7\n")
+    subprocess.run([sys.executable, "-c", code, str(tmp_path), "203.0.113.5\n", "0" * 40, "arn:made:up", "ami-0123456789abcdef0"],
+                   check=True, capture_output=True)
+    return {item["ParameterKey"]: item["ParameterValue"] for item in json.loads((tmp_path / "parameters.json").read_text())}
+
+
+@pytest.mark.parametrize("second", [False, True])
+def test_the_readme_writes_parameters_the_template_accepts(tmp_path, second):
+    values = written_parameters(tmp_path, second)
+    parameters = TEMPLATE["Parameters"]
+    assert set(values) <= set(parameters)
+    assert {name for name, parameter in parameters.items() if "Default" not in parameter} <= set(values)
+    for name, value in values.items():
+        pattern = parameters[name].get("AllowedPattern")
+        assert pattern is None or re.search(pattern, value), name
+    given = [values[name] != "" for name in ("SecondAddress", "SecondTunnelPublicKey", "SecondClientPublicKey")]
+    assert given == [second] * 3
+    assert values["SecondAddress"] == ("198.51.100.7/32" if second else "")
+    assert values["OwnerAddress"] == "203.0.113.5/32"
+    if second:
+        assert values["SecondTunnelPublicKey"] != values["TunnelPublicKey"]
+        assert values["SecondClientPublicKey"] != values["ClientPublicKey"]
+
+
+def test_the_address_command_names_every_parameter():
+    """update-stack resets a parameter it does not name to its default: a second Mac would lose its
+    way in, and a host made larger would be replaced by a smaller one."""
+    command = re.search(r"aws cloudformation update-stack.*?\n```", (DEPLOY / "README.md").read_text(), re.S).group(0)
+    named = set(re.findall(r"ParameterKey=(\w+)", command))
+    assert named == set(TEMPLATE["Parameters"])

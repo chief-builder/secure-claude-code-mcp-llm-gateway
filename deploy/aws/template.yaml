@@ -24,6 +24,21 @@ Parameters:
     Type: String
     Description: The broker's public client key file (exchange-client-jwks.json), base64-encoded
     AllowedPattern: '^[A-Za-z0-9+/=]{100,3000}$'
+  SecondAddress:
+    Type: String
+    Description: Optional, for a second Mac. Its public IPv4 address, written as a.b.c.d/32. Give all three Second values or none
+    Default: ""
+    AllowedPattern: '^$|^([0-9]{1,3}\.){3}[0-9]{1,3}/32$'
+  SecondTunnelPublicKey:
+    Type: String
+    Description: Optional, for a second Mac. Public half of its tunnel SSH key, with the same limits as the first
+    Default: ""
+    AllowedPattern: '^$|^ssh-ed25519 [A-Za-z0-9+/=]+( [A-Za-z0-9@._-]+)?$'
+  SecondClientPublicKey:
+    Type: String
+    Description: Optional, for a second Mac. Its broker's public client key file, base64-encoded
+    Default: ""
+    AllowedPattern: '^$|^[A-Za-z0-9+/=]{100,3000}$'
   Commit:
     Type: String
     Description: The repository commit the host clones, as a full 40-character hash
@@ -51,20 +66,35 @@ Conditions:
       - Fn::Equals:
           - Ref: AdminPublicKey
           - ""
+  # A second way in only when a second Mac's address is given.
+  HasSecondMac:
+    Fn::Not:
+      - Fn::Equals:
+          - Ref: SecondAddress
+          - ""
 
 Resources:
-  # The only way in: SSH from one address. Every service listens on loopback, and the
-  # Mac's key can only forward to five of those loopback ports.
+  # The only way in: SSH from one address, or from two when a second Mac is named.
+  # Every service listens on loopback, and a Mac's key can only forward to five of
+  # those loopback ports.
   SecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: Secure Claude Code lab host - SSH from the owner address only
+      GroupDescription: Secure Claude Code lab host - SSH from the named addresses only
       SecurityGroupIngress:
         - IpProtocol: tcp
           FromPort: 22
           ToPort: 22
           CidrIp:
             Ref: OwnerAddress
+        - Fn::If:
+            - HasSecondMac
+            - IpProtocol: tcp
+              FromPort: 22
+              ToPort: 22
+              CidrIp:
+                Ref: SecondAddress
+            - Ref: AWS::NoValue
       Tags:
         - Key: project
           Value: secure-claude-lab
@@ -186,7 +216,9 @@ Resources:
                 git remote add origin "${Repository}"
                 git fetch -q --depth 1 origin "${Commit}"
                 git checkout -q FETCH_HEAD
-                CLIENT_PUBLIC_KEY="${ClientPublicKey}" TUNNEL_PUBLIC_KEY="${TunnelPublicKey}" bash deploy/aws/host-setup.sh
+                CLIENT_PUBLIC_KEY="${ClientPublicKey}" TUNNEL_PUBLIC_KEY="${TunnelPublicKey}" \
+                  CLIENT_PUBLIC_KEY_2="${SecondClientPublicKey}" TUNNEL_PUBLIC_KEY_2="${SecondTunnelPublicKey}" \
+                  bash deploy/aws/host-setup.sh
               )
               finish $?
 
