@@ -39,9 +39,12 @@ case "$(uname -m)" in
   *) echo "Unsupported machine type" >&2; exit 1 ;;
 esac
 
-# The synthetic user, as in docs/quickstart.md.
+# The two synthetic users, as in docs/quickstart.md: each one's ID in Keycloak and
+# the identity the gateways see for them.
 KEYCLOAK_SUBJECT=9ae7b8d8-cb6a-49f3-924c-2d73c8bd5b95
 GATEWAY_SUBJECT=synthetic-gateway-subject-01
+KEYCLOAK_SUBJECT_2=4c1f0e52-7b3a-4d86-9e2f-6a8d5c3b1f70
+GATEWAY_SUBJECT_2=synthetic-gateway-subject-02
 
 # One user per service. Keycloak runs in a container and is handled separately.
 SERVICES="as gateway mcp model tools"
@@ -202,7 +205,7 @@ PY
   as_user as "$REPO/components/oauth-as" "$PYTHON" -c \
     'import secrets,sys; open(sys.argv[1], "xb").write(secrets.token_bytes(32))' "$LAB/as/keys/dpop-nonce.key"
   as_user as "$REPO/components/oauth-as" "$PYTHON" - "$LAB/as/exchange-policy.json" \
-    "$KEYCLOAK_SUBJECT" "$GATEWAY_SUBJECT" <<'PY'
+    "$KEYCLOAK_SUBJECT" "$GATEWAY_SUBJECT" "$KEYCLOAK_SUBJECT_2" "$GATEWAY_SUBJECT_2" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -213,8 +216,8 @@ Path(sys.argv[1]).write_text(json.dumps({
     "exchange_enabled": True,
     "issuance_enabled": True,
     "candidate": EXCHANGE_CANDIDATE,
-    "subjects": {sys.argv[2]: sys.argv[3]},
-    "mcp_subjects": [sys.argv[2]],
+    "subjects": dict(zip(sys.argv[2::2], sys.argv[3::2])),
+    "mcp_subjects": sys.argv[2::2],
 }))
 PY
 
@@ -225,8 +228,8 @@ PY
       'import secrets,sys; open(sys.argv[1], "xb").write(secrets.token_bytes(32))' "$LAB/$name/dpop/nonce.key"
   done
   as_user mcp "$REPO" "$PYTHON" -c \
-    'import json,sys; open(sys.argv[1], "x").write(json.dumps({"tools": {sys.argv[2]: ["lab_echo"]}}))' \
-    "$LAB/mcp/tool-policy.json" "$GATEWAY_SUBJECT"
+    'import json,sys; open(sys.argv[1], "x").write(json.dumps({"tools": {sys.argv[2]: ["lab_echo"], sys.argv[3]: ["lab_echo", "lab_add"]}}))' \
+    "$LAB/mcp/tool-policy.json" "$GATEWAY_SUBJECT" "$GATEWAY_SUBJECT_2"
 
   # A shared secret between each gateway and the mock behind it. Root makes each
   # once and gives a copy to the two users that need it.

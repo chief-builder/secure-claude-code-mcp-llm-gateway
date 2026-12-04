@@ -39,6 +39,15 @@
       "email": "employee@example.invalid",
       "enabled": true,
       "credentials": [{"type": "password", "value": "synthetic-local-only", "temporary": false}]
+    },
+    {
+      "id": "4c1f0e52-7b3a-4d86-9e2f-6a8d5c3b1f70",
+      "username": "synthetic-analyst",
+      "firstName": "Synthetic",
+      "lastName": "Analyst",
+      "email": "analyst@example.invalid",
+      "enabled": true,
+      "credentials": [{"type": "password", "value": "synthetic-local-only", "temporary": false}]
     }
   ]
 }

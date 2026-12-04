@@ -194,6 +194,28 @@ def test_a_hidden_tool_and_a_missing_tool_are_refused_identically(lab, caplog):
     assert "lab_add" not in caplog.text and "no_such_tool" not in caplog.text
 
 
+def test_two_users_each_get_their_own_tools(tmp_path, caplog):
+    second = "synthetic-gateway-subject-02"
+    lab = Lab(tmp_path, {SUBJECT: frozenset({"lab_echo"}), second: frozenset({"lab_echo", "lab_add"})})
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    async def tools_of(client, subject):
+        listed = await lab.post(client, *rpc("tools/list"), token=lab.token(sub=subject))
+        return sorted(tool["name"] for tool in listed.json()["result"]["tools"])
+
+    async def check(client):
+        assert await tools_of(client, SUBJECT) == ["lab_echo"]
+        assert await tools_of(client, second) == ["lab_add", "lab_echo"]
+        added = await lab.post(client, *call("lab_add", {"a": 1, "b": 2}), token=lab.token(sub=second))
+        assert added.status_code == 200 and "error" not in added.json()
+        assert error_of(await lab.post(client, *call("lab_add", {"a": 1, "b": 2}))) == (200, -32602)
+
+    lab.run(check)
+    lines = [record.getMessage() for record in caplog.records]
+    assert any("event=tool_called" in line and line.endswith(f"subject={second} tool=lab_add") for line in lines)
+    assert not any("event=tool_called" in line and f"subject={SUBJECT}" in line for line in lines)
+
+
 def test_a_user_the_policy_does_not_name_has_no_tools(tmp_path):
     lab = Lab(tmp_path, {"someone-else": frozenset({"lab_echo", "lab_add"})})
 

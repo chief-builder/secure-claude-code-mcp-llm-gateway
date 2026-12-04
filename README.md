@@ -157,6 +157,8 @@ Keys, certificates and replay databases are created under
   fit together.
 - [Tokens and modes](docs/concepts/tokens-and-modes.md) — Bearer against DPoP, and the
   two kinds of token, in diagrams.
+- [Two users, one set of services](docs/concepts/two-users.md) — what tells the
+  lab's two synthetic users apart, from sign-in to a tool call.
 - [When a request fails](docs/concepts/when-a-request-fails.md) — how every service
   reports a refusal or a breakdown, and how to trace one.
 - [What moves to AWS and what stays](docs/concepts/servers-on-aws.md) — the server

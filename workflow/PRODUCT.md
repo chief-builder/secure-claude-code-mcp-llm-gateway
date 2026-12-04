@@ -22,6 +22,7 @@ file says why it matters. Grown by the shape playbook; statuses kept true by hyg
 - Authorization server metadata and signing keys — done
 - RFC 8693 token exchange with one-time use — done
 - Client assertions that follow RFC 10070: issuer-only audience and explicit type — done
+- Two synthetic users, each with their own identity in every token and their own tools — done
 - An exchange service that keeps the exchange client's key off laptops — idea
 
 ### Sender-constrained access
