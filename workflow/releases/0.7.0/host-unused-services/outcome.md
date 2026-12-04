@@ -21,11 +21,16 @@ Date: 2026-12-04
 - The README's limit about the two services is rewritten: they are removed, and
   the removal has not yet been run on AWS.
 
-No difference from the spec.
+## Differences from the spec
+
+Three additions, all from the verifier's pass below: the removal takes only the
+packages it names; the host script stops the agent's processes itself and stops
+set-up if one is still running; and the check for the administrator's account
+reads the server's answer whole before searching it.
 
 ## What was run
 
-Offline, on the final branch: tools 182 passed (the template and policy tests
+Offline, on the final branch: tools 185 passed (the template and policy tests
 among them); lint, `shellcheck` and the documentation check clean. No component
 changed, so the component suites were not rerun.
 
@@ -34,15 +39,16 @@ install from Amazon's repository; nothing requires either; removing Instance
 Connect takes its two lines out of the SSH server's settings and removes its
 user.
 
-**Rehearsal.** `bash deploy/aws/rehearse.sh`, both passes `REHEARSAL PASSED`: 307
-checks as one Mac and 348 as two. The container image does not ship the two
+**Rehearsal.** `bash deploy/aws/rehearse.sh`, both passes `REHEARSAL PASSED`: 312
+checks as one Mac and 353 as two, on the final scripts. The container image does not ship the two
 services, so the rehearsal installs them first and shows, before set-up, that
 both are installed and that the SSH server asks Instance Connect's program for
 keys. After set-up: neither package nor Instance Connect's policy package is
 installed; its programs and its user are gone; no file of the SSH server's names
 a program for keys; the server asks none for the default, the tunnel user, the
-administrator and root; and no agent process runs. The tunnel keys' probes pass
-as before.
+administrator and root; and no agent process runs, where one was running
+before set-up. The SSH server's own package, marked beforehand as a mere
+dependency, is still installed. The tunnel keys' probes pass as before.
 
 **Checks tried.**
 
@@ -54,6 +60,50 @@ as before.
 3. A new IAM action for the lab's user that is not on the test's list is reported
    by the existing policy test.
 
+4. *After the verifier's pass.* The three stops inside the host script (a package
+   still installed, the agent still running, a program asked for keys for the
+   administrator) and the agent's stopping taken out together: three rehearsal
+   checks failed, one for each stop. These three are checks of the script's
+   text, because a removal that works never reaches them.
+5. *After the verifier's pass.* The removal allowed to take unused dependencies:
+   it took the SSH server, and set-up stopped.
+6. Three weakenings of the listing permission (removed, narrowed to roles,
+   limited to calls through the stack), inside the policy test.
+
+One thing these rounds did not show: with the script's own stopping of the agent
+taken out, the agent was still not running after set-up. In a separate container
+it did keep running after its package was removed. So the stopping is in the
+script on that evidence, and the rehearsal shows the end state, not that the
+script's own step was needed.
+
+## The verifier's pass
+
+An independent verifier agent tried the changed lines in containers of the same
+image. Its verdict was "does not hold", for the first finding:
+
+1. *The new check for the administrator's account failed at random on a correctly
+   set-up host:* 9 times in 4,000 on an idle machine and half the time on a busy
+   one. The script searched the SSH server's answer while the server was still
+   writing it; the search stopped at the first match, the server was cut off, and
+   the script took that for a failure. On AWS this would have rolled back good
+   stacks with a misleading message. Fixed by reading the answer whole first, as
+   the tunnel user's check always did. Added to the pitfalls in
+   `workflow/PROJECT.md`.
+2. *Two of the three new stops had no test that would notice their removal.* Each
+   now has one; see round 4 above.
+3. *The removal also took "unused dependencies",* which on the AWS image could be
+   packages the lab needs; the rehearsal hid it by installing those by name. The
+   removal now takes only what it names, and the rehearsal marks the SSH server
+   as a dependency to show it survives; see round 5.
+4. *Nothing checked that the agent's processes stop,* and the rehearsal's line for
+   it could not fail, the agent never having been started. The script now stops
+   them and checks; the rehearsal starts the agent first.
+5. *Smaller:* the rehearsal's search of the SSH server's files ignored a setting
+   written in lower case, now covered; the policy test did not require the new
+   permission, now it does. Not changed: an extra tag on the launch template is
+   accepted by its test, and a host with no user numbered 1000 would pass the
+   administrator's check, which cannot happen on the AWS image.
+
 ## Not proven here
 
 - The removal on the AWS image, whose packages may differ from the container's:
@@ -61,5 +111,5 @@ as before.
   its log. `two-mac-live-run` shows it.
 - The launch template's tag as AWS applies it, and the two new "nothing left"
   lines with the lab user's replaced policy. The same run.
-- The agent as a running service. In the container it is installed but not
-  started; on AWS it runs, and removing the package is expected to stop it.
+- The agent as a service that `systemd` runs, with its worker process. In the
+  container it is started by hand.

@@ -590,8 +590,8 @@ cut it.
 
 The rules the host keeps are checked without AWS by a rehearsal. It runs
 `host-setup.sh` and `use-bedrock.sh` in an Amazon Linux 2023 container, as root, up
-to the point where a real host is needed, and then makes about 290 checks. It does this twice, once as one Mac and once
-with a second Mac's keys, where it makes about 335. It needs
+to the point where a real host is needed, and then makes about 310 checks. It does this twice, once as one Mac and once
+with a second Mac's keys, where it makes about 350. It needs
 Docker and takes a few minutes:
 
 ```sh
@@ -616,6 +616,9 @@ What it holds:
   machine, and none appears in the set-up log, plainly or encoded.
 - **Listeners.** Five services, started from their units' commands, listen on
   `127.0.0.1` only, each as its own user.
+- **The two unused services.** They are installed first, as the AWS image has
+  them, with the agent running. After set-up both are gone, the agent has
+  stopped, and the SSH server asks no program for keys.
 - **A second Mac's keys.** With one Mac every generated file is exactly as before.
   With two, each tunnel key has the same limits on its own line and is probed in
   the same way, both client keys are registered, and a second Mac's keys that

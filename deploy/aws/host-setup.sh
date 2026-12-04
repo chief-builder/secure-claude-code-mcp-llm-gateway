@@ -99,7 +99,9 @@ remove_unused_services() {
   local package
   for package in ec2-instance-connect-selinux ec2-instance-connect amazon-ssm-agent; do
     if rpm -q "$package" > /dev/null 2>&1; then
-      dnf remove -y -q "$package" > /dev/null
+      # Only what is named: without the option, dnf also takes packages that came
+      # in as someone's dependency and now look unused, which may be ones the lab needs.
+      dnf remove -y -q --noautoremove "$package" > /dev/null
     fi
   done
   for package in ec2-instance-connect amazon-ssm-agent; do
@@ -108,6 +110,16 @@ remove_unused_services() {
       exit 1
     fi
   done
+  # Removing the package does not always stop the agent that is already running.
+  local agent='(^|/)(amazon-ssm-agent|ssm-agent-worker)( |$)'
+  pkill -f "$agent" || true
+  sleep 2
+  pkill -KILL -f "$agent" || true
+  sleep 1
+  if pgrep -f "$agent" > /dev/null; then
+    echo "The Systems Manager agent is still running" >&2
+    exit 1
+  fi
 }
 
 create_users() {
@@ -172,7 +184,11 @@ CONF
   done
   # Nor may it ask a program for keys for anyone else: the administrator's account
   # must accept the key it was given, or none.
-  if ! sshd -T -C "user=$(id -nu 1000),host=localhost,addr=127.0.0.1" | grep -qx "authorizedkeyscommand none"; then
+  # Read whole before it is searched: a search that stops at the first match can
+  # end the command that feeds it, and the script would take that for a failure.
+  local for_admin
+  for_admin="$(sshd -T -C "user=$(id -nu 1000),host=localhost,addr=127.0.0.1")"
+  if ! printf '%s\n' "$for_admin" | grep -qx "authorizedkeyscommand none"; then
     echo "The SSH server would still ask a program for keys" >&2
     exit 1
   fi

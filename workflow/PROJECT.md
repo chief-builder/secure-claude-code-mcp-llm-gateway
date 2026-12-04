@@ -192,6 +192,10 @@ joined by dashes and share one name; decision records are
   was never made, so such a condition on a delete action leaves a failed stack
   stuck. Before putting such a condition on a delete action, ask what the roll-back
   of a failed stack will call.
+- In a script with `set -o pipefail`, `command | grep -q` fails at random when the
+  command prints more than fits in one write: the search stops at the first match
+  and the command is cut off. Put the output in a variable first. This stopped a
+  correct host's set-up 9 times in 4,000, and half the time on a busy machine.
 - The HTTP library does not wrap every connection error: an operating-system error
   can come through as it is. Catch `OSError` next to `httpx.HTTPError` where the call
   is made, or a clause further up, written for something else, will name it. This

@@ -29,6 +29,12 @@ dnf install -y -q openssl shadow-utils util-linux findutils iproute procps-ng ip
 # The AWS image ships two services this container image does not. Installed here so
 # that set-up has them to remove, as it will on the host.
 dnf install -y -q ec2-instance-connect amazon-ssm-agent > /dev/null
+# On the image, a package the lab needs may have arrived as another's dependency.
+# Marked so here, so that a removal that also takes "unused dependencies" is seen.
+dnf mark remove openssh-server > /dev/null
+# The agent runs on the host from its first start. Started here so that set-up has it to stop.
+(/usr/bin/amazon-ssm-agent > /dev/null 2>&1 &)
+sleep 3
 # The real host has its SSH host keys already; the set-up checks the server's settings against them.
 ssh-keygen -A > /dev/null
 EXPECTED="$REPO/deploy/aws/expected"
@@ -121,6 +127,7 @@ echo "--- as on the AWS image, before set-up: the two unused services are there"
 check "EC2 Instance Connect and the Systems Manager agent are installed" rpm -q ec2-instance-connect amazon-ssm-agent
 check "the SSH server asks Instance Connect's program for keys" sh -c \
   "sshd -T 2> /dev/null | grep -qx 'authorizedkeyscommand /opt/aws/bin/eic_run_authorized_keys %u %f'"
+check "the Systems Manager agent is running" pgrep -f '(^|/)([a]mazon-ssm-agent|[s]sm-agent-worker)( |$)'
 
 echo "--- set-up, first half"
 if CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/aws/host-setup.sh prepare > "$work/setup.log" 2>&1; then
@@ -334,12 +341,24 @@ refuse "EC2 Instance Connect is not installed" rpm -q ec2-instance-connect
 refuse "nor its policy package" rpm -q ec2-instance-connect-selinux
 refuse "the Systems Manager agent is not installed" rpm -q amazon-ssm-agent
 refuse "Instance Connect's programs and user are gone" sh -c "ls /opt/aws/bin/eic_* || id ec2-instance-connect"
-refuse "no file of the SSH server's names a program for keys" grep -rEq '^[[:space:]]*AuthorizedKeysCommand[[:space:]]' /etc/ssh
+refuse "no file of the SSH server's names a program for keys" grep -rEqi '^[[:space:]]*AuthorizedKeysCommand[[:space:]]' /etc/ssh
 for account in "" lab-tunnel ec2-user root; do
   check "the SSH server asks no program for keys${account:+, for $account}" sh -c \
     "sshd -T \${1:+-C user=\$1,host=localhost,addr=127.0.0.1} 2> /dev/null | grep -qx 'authorizedkeyscommand none'" sh "$account"
 done
-refuse "the Systems Manager agent is not running" pgrep -f amazon-ssm-agent
+refuse "the Systems Manager agent is not running" pgrep -f '(^|/)([a]mazon-ssm-agent|[s]sm-agent-worker)( |$)'
+check "the SSH server itself, marked as a dependency, was not taken with them" rpm -q openssh-server
+# The two stops that the removal working makes unreachable here, held as text.
+# shellcheck disable=SC2016  # the dollar signs are part of the text looked for
+check "set-up stops if either package is still installed" sh -c \
+  "sed -n '/^remove_unused_services()/,/^}/p' '$REPO/deploy/aws/host-setup.sh' | grep -A2 -F 'if rpm -q \"\$package\" > /dev/null 2>&1; then' | grep -c '      exit 1' | grep -qx 1"
+# shellcheck disable=SC2016
+check "and if the agent is still running" sh -c \
+  "sed -n '/^remove_unused_services()/,/^}/p' '$REPO/deploy/aws/host-setup.sh' | grep -A2 -F 'if pgrep -f \"\$agent\" > /dev/null; then' | grep -qx '    exit 1'"
+# shellcheck disable=SC2016
+check "and if the server would ask a program for keys for the administrator, before the key is written" test \
+  "$(sed -n '/^create_tunnel_user()/,/^}/p' "$REPO/deploy/aws/host-setup.sh" | grep -n -E 'grep -qx "authorizedkeyscommand none"; then|^    exit 1|systemctl reload sshd' | tail -n 3 | cut -d: -f2- | sed -E 's/^ +//; s/^if .*/the check/' | tr '\n' '|')" \
+  = 'the check|exit 1|systemctl reload sshd|'
 
 echo "--- the SSH server would apply the settings to the tunnel user"
 effective="$(sshd -T -C user=lab-tunnel,host=localhost,addr=127.0.0.1 2> /dev/null)"
