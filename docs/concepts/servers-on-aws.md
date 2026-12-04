@@ -125,8 +125,8 @@ flowchart TD
 
 The ceiling is a [permissions boundary](../glossary.md#permissions-boundary): a
 second policy on the role that the role's own policy cannot exceed. The lab's user
-may create or edit a role only when the role carries it, and has no permission to
-change it. Its EC2 permissions that change something work only when CloudFormation
+may create a role, or write its policy, only when the role carries it, and has no
+permission to change it. Its EC2 permissions that change something work only when CloudFormation
 makes the call for the lab's one stack, and a firewall rule can be added only to
 a security group tagged for the lab.
 

@@ -1,6 +1,6 @@
 # Plan: aws-hardening-live-run
 
-Status: **in progress** (2026-12-03). No spec: the roadmap line says what must be
+Status: **done** (2026-12-04; see [outcome.md](outcome.md)). Written on 2026-12-03. No spec: the roadmap line says what must be
 shown. The owner runs every `aws` command, so nothing is created or billed without
 the owner typing it; that stands in for a separate approval.
 

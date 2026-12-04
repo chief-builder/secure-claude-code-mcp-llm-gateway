@@ -33,8 +33,10 @@ IAM_ACTIONS = {"iam:CreateRole", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "i
                "iam:TagRole", "iam:GetRolePolicy", "iam:CreateInstanceProfile", "iam:DeleteInstanceProfile",
                "iam:GetInstanceProfile", "iam:AddRoleToInstanceProfile", "iam:RemoveRoleFromInstanceProfile",
                "iam:PassRole", "iam:ListRoles"}
-# Removing a role's policy only takes power away, so it needs no boundary. With one
-# it was refused for a role that was never made, and a failed stack could not roll back.
+# Removing a role's policy must NOT need the boundary: with it, the removal was refused
+# for a role that was never made, and a failed stack could not roll back (seen on AWS).
+# The lab's user can only make roles under the boundary, so this reaches further only
+# for a role an administrator made under the lab's name.
 NEED_THE_BOUNDARY = {"iam:CreateRole", "iam:PutRolePolicy"}
 STACK_ACTIONS = {"cloudformation:CreateStack", "cloudformation:UpdateStack", "cloudformation:DeleteStack",
                  "cloudformation:DescribeStacks", "cloudformation:DescribeStackEvents",
@@ -97,6 +99,8 @@ def problems(operator, boundary, template):
                     found.append("a role may be handed to something other than EC2")
                 elif action == "iam:ListRoles":
                     pass
+                elif action == "iam:DeleteRolePolicy" and condition is not None:
+                    found.append("removing a role's policy has a condition, so a failed stack cannot roll back")
                 elif not set(resources) <= {ROLES, PROFILES}:
                     found.append(f"{action} reaches beyond the lab's own roles")
             elif service == "ec2":
@@ -117,6 +121,8 @@ def problems(operator, boundary, template):
                 found.append(f"{action} is from a service the lab's user does not need")
     by_service = {service: {action for action in seen if action.startswith(service + ":")}
                   for service in ("iam", "cloudformation", "ssm")}
+    if "iam:DeleteRolePolicy" not in seen:
+        found.append("a role's policy cannot be removed, so a stack cannot be deleted")
     if not by_service["iam"] <= IAM_ACTIONS:
         found.append("an IAM action was added: " + ", ".join(sorted(by_service["iam"] - IAM_ACTIONS)))
     if not by_service["cloudformation"] <= STACK_ACTIONS:
@@ -188,6 +194,9 @@ def add(*actions):
     change([*BOUND, "Action"], add("iam:AttachRolePolicy")),
     change([*BOUND, "Action"], add("iam:PutRolePermissionsBoundary")),
     change([*BOUND, "Action"], add("iam:DeleteRolePermissionsBoundary")),
+    change([*BOUND, "Action"], add("iam:DeleteRolePolicy")),
+    change([*REST, "Action"], lambda actions: [action for action in actions if action != "iam:DeleteRolePolicy"]),
+    change([*REST, "Condition"], UNDER_THE_BOUNDARY),
     change([*REST, "Action"], add("iam:CreateRole")),
     change([*REST, "Action"], add("iam:PutRolePolicy")),
     change([*REST, "Action"], add("iam:CreatePolicyVersion")),

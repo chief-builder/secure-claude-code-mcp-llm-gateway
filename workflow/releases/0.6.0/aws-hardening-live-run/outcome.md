@@ -34,9 +34,12 @@ created, for example by skipping the step that creates the ceiling policy.
 - *Cleared* with `delete-stack --retain-resources Role`, which the lab user may
   do. Nothing real was left.
 - *Fixed* in `deploy/aws/operator-policy.json`: `iam:DeleteRolePolicy` moved to
-  the statement without the ceiling condition. Removing a role's policy only takes
-  power away, and deleting the role was already allowed without the condition.
-  The policy test's list of actions that need the ceiling changed with it. This
+  the statement without the ceiling condition. For a role under the ceiling
+  nothing changes. What the key's holder gains: it can remove the policies of, and
+  then delete, a role named `secure-claude-lab-` that has no ceiling. It cannot
+  make such a role, so that means one an administrator made under the lab's name,
+  or one left by the 0.5.0 version of the procedure. The policy test now fails if
+  the condition comes back or the permission goes. This
   departs from the spec of `operator-permissions-boundary`, which put the
   condition on all three actions.
 - *Proven*: the owner replaced the policy in the console and ran the same stack
@@ -157,9 +160,31 @@ inference profile.
 - **`--secure-signer`** was not used; the software signer was. Nothing about the
   signer changed in 0.6.0.
 
+## The verifier's pass
+
+An independent verifier agent, with no AWS access, read the branch. It ran the
+policy test, the documentation check and the linter, and tried fifteen weakened
+policies against the test; all were reported. Its findings:
+
+1. *"Every step on this page" said more than this record holds.* The README's note
+   now lists what was run and what was not.
+2. *"Removing a role's policy only takes power away" is not true in general:* a
+   policy can hold a refusal, and a role with a policy could not be deleted
+   before. Reworded here, in the test and in the pitfall, with what the key's
+   holder really gains.
+3. *The concept page said the lab's user may "edit" a role only under the
+   ceiling.* Corrected.
+4. *The bills were owed with no line on the roadmap.* Filed on the backlog.
+5. *The test did not hold the fix.* It now fails if the condition is put back on
+   `iam:DeleteRolePolicy`, on its statement, or the permission is removed; all
+   three were tried.
+6. *The agent's lack of effect rests on the role alone, and an administrator
+   could switch Systems Manager on for the account.* The README says so, and that
+   nobody with the permission tried Instance Connect.
+
 ## What was run offline
 
-On the final branch: `tools` 151 passed (the policy test with its broken
+On the final branch: `tools` 154 passed (the policy test with its broken
 variants); lint and the documentation check clean. No file under `components/`
 and no host script changed in this task, so the other suites and the rehearsal
 were not rerun.

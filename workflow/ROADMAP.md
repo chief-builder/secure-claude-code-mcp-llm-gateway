@@ -51,6 +51,7 @@ being lost in a conversation. Each line ends with the release it was filed in, s
 release planning can tell how long it has waited. Reviewed when planning each release;
 pruned without guilt.
 
+- Read the bills and add the figures to the `aws-hardening-live-run` record: what AWS charged for the 0.5.0 runs and the 0.6.0 run, and the November 2026 bill for the 0.2.0 run. The owner's to read in the billing console (Hosted identity services, filed: 0.6.0)
 - Tag the launch template and the instance profile that the AWS stack makes; the stack's own tags do not reach them, so a leftover one would not be found by tag. Both are removed with the stack today. Found in `aws-hardening-live-run` (Hosted identity services, filed: 0.6.0)
 - Remove or switch off EC2 Instance Connect and the Systems Manager agent on the AWS host. Both are in Amazon's image; on the live host neither had any effect, but only because the host's firewall rule keeps Instance Connect's user from the metadata address and the host's role allows the agent nothing. A change to the host script: rehearsal and a live run. Found in `aws-hardening-live-run` (Hosted identity services, filed: 0.6.0)
 - Token refresh so the broker can serve an interactive Claude Code session longer than five minutes (Local credential broker, filed: 0.1.0)

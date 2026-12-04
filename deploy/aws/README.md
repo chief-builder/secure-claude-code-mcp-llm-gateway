@@ -16,8 +16,9 @@ the idea with a diagram.
 > that is off still costs a few cents a day for its disk. Only
 > [deleting the stack](#6-delete-everything) removes it. Do that step every time.
 
-> **Last run on AWS on 2026-12-04**, every step on this page, as
-> [the lab's AWS user](#a-user-made-for-the-lab):
+> **Last run on AWS on 2026-12-04**: steps 1 to 6, the switch to Bedrock and the
+> change of address, as [the lab's AWS user](#a-user-made-for-the-lab). Not run
+> then: a failed creation kept for reading, and the 3-hour power-off.
 > [record](../../workflow/releases/0.6.0/aws-hardening-live-run/outcome.md).
 
 | File | What it is |
@@ -86,8 +87,8 @@ the AWS console, signed in as an administrator:
 2. Create a second policy the same way from
    [`operator-policy.json`](operator-policy.json), named
    `secure-claude-lab-operator-policy`. It is too long to be typed into a user as
-   an inline policy. It was enough for every step on this page when last
-   run. If AWS changes what a step needs, the refusal names the missing
+   an inline policy. It was enough for what was last run on AWS, which the
+   note at the top lists. If a step is refused, the error names the missing
    permission.
 3. IAM → Users → Create user. Name it `secure-claude-lab-operator`. Do not give it
    console access. Attach `secure-claude-lab-operator-policy` to it directly, and
@@ -583,8 +584,10 @@ a live run.
   It is installed, and the SSH server asks it for keys for every user. On this
   host it cannot answer: it runs as a user of its own, and the firewall rule
   above refuses that user the address it would fetch a key from. The lab's AWS
-  user is refused the permission as well. The Systems Manager agent runs, finds
-  no credentials it may use, and registers nowhere. Neither is removed or
-  switched off, so both rest on that rule and on the host's role staying as they
-  are. Seen on a live host on 2026-12-04.
+  user is refused the permission as well. The Systems Manager agent runs as root,
+  finds no credentials it may use, and registers nowhere. Neither is removed or
+  switched off. Instance Connect rests on that rule, and the agent on the host's
+  role and on nobody switching Systems Manager on for the whole account, which
+  an administrator of the account can do. Seen on a live host on 2026-12-04;
+  nobody holding the permission tried to offer a key.
 - **Synthetic identities only**, as everywhere in this lab.
