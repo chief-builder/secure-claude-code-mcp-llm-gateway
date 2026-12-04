@@ -33,7 +33,9 @@ IAM_ACTIONS = {"iam:CreateRole", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "i
                "iam:TagRole", "iam:GetRolePolicy", "iam:CreateInstanceProfile", "iam:DeleteInstanceProfile",
                "iam:GetInstanceProfile", "iam:AddRoleToInstanceProfile", "iam:RemoveRoleFromInstanceProfile",
                "iam:PassRole", "iam:ListRoles"}
-NEED_THE_BOUNDARY = {"iam:CreateRole", "iam:PutRolePolicy", "iam:DeleteRolePolicy"}
+# Removing a role's policy only takes power away, so it needs no boundary. With one
+# it was refused for a role that was never made, and a failed stack could not roll back.
+NEED_THE_BOUNDARY = {"iam:CreateRole", "iam:PutRolePolicy"}
 STACK_ACTIONS = {"cloudformation:CreateStack", "cloudformation:UpdateStack", "cloudformation:DeleteStack",
                  "cloudformation:DescribeStacks", "cloudformation:DescribeStackEvents",
                  "cloudformation:DescribeStackResources", "cloudformation:ValidateTemplate"}

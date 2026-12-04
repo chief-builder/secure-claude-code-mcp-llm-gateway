@@ -97,11 +97,9 @@ the AWS console, signed in as an administrator:
 4. On the user's Security credentials tab: Create access key, for the command
    line. The secret is shown once.
 
-If the user exists from an earlier version of this page: first delete any stack
-made with the earlier version, and check that no role named `secure-claude-lab-`
-is left, because the new permissions cannot remove a role that has no ceiling.
-Then do step 1, open the user's policy, choose Edit, replace the JSON with the
-current file and save.
+If the user exists from an earlier version of this page: do step 1, then
+open the user's policy, choose Edit, replace the JSON with the current file and
+save.
 
 When the lab is finished for good, delete the user, then both policies.
 

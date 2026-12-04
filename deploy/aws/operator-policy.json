@@ -111,8 +111,7 @@
       "Effect": "Allow",
       "Action": [
         "iam:CreateRole",
-        "iam:PutRolePolicy",
-        "iam:DeleteRolePolicy"
+        "iam:PutRolePolicy"
       ],
       "Resource": "arn:aws:iam::*:role/secure-claude-lab-*",
       "Condition": {
@@ -126,6 +125,7 @@
       "Effect": "Allow",
       "Action": [
         "iam:DeleteRole",
+        "iam:DeleteRolePolicy",
         "iam:GetRole",
         "iam:TagRole",
         "iam:GetRolePolicy",
