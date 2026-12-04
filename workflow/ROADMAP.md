@@ -21,7 +21,7 @@ Target: not set · Theme: two users, one host — a second synthetic user on a s
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
 | second-synthetic-user | Sign-in and token issuance | shipped | [workflow/releases/0.7.0/second-synthetic-user/](releases/0.7.0/second-synthetic-user/) |
-| second-mac-on-the-host | Hosted identity services | backlog | |
+| second-mac-on-the-host | Hosted identity services | in-progress | [workflow/releases/0.7.0/second-mac-on-the-host/](releases/0.7.0/second-mac-on-the-host/) |
 | host-unused-services | Hosted identity services | backlog | |
 | two-mac-live-run | Hosted identity services | backlog | |
 
