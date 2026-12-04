@@ -229,8 +229,8 @@ and a secret scan.
   [record](workflow/releases/0.5.0/bedrock-stop-sequence-live/outcome.md)). When
   the request gave one stop sequence the gateway names it itself; when it gave
   several, the reply has the stop reason `stop_sequence` and a `stop_sequence` of
-  `null`. The one-sequence case is covered by offline tests and has not yet been
-  run against live Bedrock.
+  `null`. The one-sequence case was seen against live Bedrock on 2026-12-04
+  ([record](workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)).
 - **The MCP tool call is scripted.** Claude Code, through the broker, lists the
   tools a user is allowed and calls `lab_echo`, because the mock model is written
   to ask for that one tool once. No model in the lab chooses a tool: the Bedrock
@@ -243,11 +243,10 @@ and a secret scan.
   runs as its own user there, and the host lives for hours. The signing key is a
   file on the host's encrypted disk, not a key in AWS KMS. The Mac's SSH key can
   only open tunnels; an administrator's key exists only if asked for, and whoever
-  holds it then controls the host. This arrangement is checked by a rehearsal with
-  a real SSH server but has not yet been run on AWS. The AWS user that creates the
+  holds it then controls the host. The AWS user that creates the
   host cannot give itself more and cannot delete what the lab did not make, but its
-  key can still run hosts in the account and call Bedrock; those permissions have
-  not yet been run on AWS either.
+  key can still run hosts in the account and call Bedrock. Both were run on AWS on
+  2026-12-04 ([record](workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)).
 - **No mutual TLS.** The live Bedrock run reached the gateway through SSH
   forwarding with server-verified HTTPS inside it.
 - **Addresses and ports are fixed** to loopback: 8080 (Keycloak), 8081

@@ -16,12 +16,10 @@ the idea with a diagram.
 > that is off still costs a few cents a day for its disk. Only
 > [deleting the stack](#6-delete-everything) removes it. Do that step every time.
 
-> **Not yet run on AWS in this form.** The host was created and used on AWS twice
-> with one SSH key for everything. The tunnel-only key and the way the certificates
-> are fetched are newer; they are checked by the [rehearsal](#changing-the-host-scripts),
-> which runs a real SSH server, but not yet on a live host. The narrower permissions
-> for [the lab's AWS user](#a-user-made-for-the-lab) are newer too, and only AWS can
-> say whether they are enough: a refused step names the permission it wanted.
+> **Last run on AWS on 2026-12-04**: steps 1 to 6, the switch to Bedrock and the
+> change of address, as [the lab's AWS user](#a-user-made-for-the-lab). Not run
+> then: a failed creation kept for reading, and the 3-hour power-off.
+> [record](../../workflow/releases/0.6.0/aws-hardening-live-run/outcome.md).
 
 | File | What it is |
 |---|---|
@@ -89,19 +87,18 @@ the AWS console, signed in as an administrator:
 2. Create a second policy the same way from
    [`operator-policy.json`](operator-policy.json), named
    `secure-claude-lab-operator-policy`. It is too long to be typed into a user as
-   an inline policy. It has not been proven complete: if a step is refused, the
-   error names the missing permission.
+   an inline policy. It was enough for what was last run on AWS, which the
+   note at the top lists. If a step is refused, the error names the missing
+   permission.
 3. IAM → Users → Create user. Name it `secure-claude-lab-operator`. Do not give it
    console access. Attach `secure-claude-lab-operator-policy` to it directly, and
    nothing else.
 4. On the user's Security credentials tab: Create access key, for the command
    line. The secret is shown once.
 
-If the user exists from an earlier version of this page: first delete any stack
-made with the earlier version, and check that no role named `secure-claude-lab-`
-is left, because the new permissions cannot remove a role that has no ceiling.
-Then do step 1, open the user's policy, choose Edit, replace the JSON with the
-current file and save.
+If the user exists from an earlier version of this page: do step 1, then
+open the user's policy, choose Edit, replace the JSON with the current file and
+save.
 
 When the lab is finished for good, delete the user, then both policies.
 
@@ -257,8 +254,9 @@ ssh-keygen -l -f "$aws_work/known_hosts"
 ```
 
 The `SHA256:` value must be the same in both outputs. If it is not, stop: something
-other than your host answered. If the first command printed nothing, the console
-output is not ready; wait a minute and run it again.
+other than your host answered. If the first command printed no line with
+`SHA256:` in it, the console output is not complete yet; wait a minute and run it
+again.
 
 ## 4. Open the tunnels
 
@@ -399,10 +397,7 @@ stop_sequence_check_succeeded
 
 Bedrock itself names the matched sequence only in the plain reply. For the
 streamed one the gateway names it, because the request gave exactly one; with
-several it cannot ([known limitation](../../README.md#known-limitations)). This
-output has not yet been seen against live Bedrock: on the last live run, before
-the gateway did this, the streamed line read `stop_sequence=None` and the check
-failed. If a request is refused, for example
+several it cannot ([known limitation](../../README.md#known-limitations)). If a request is refused, for example
 because the account may not use the model, the probe prints
 `stop_sequence_check_failed: a request did not complete`; the gateway's log on the
 host says why.
@@ -469,8 +464,7 @@ again.
 
 If SSH stops answering part way through a session, your public address has probably
 changed. The simple fix is to delete the stack and create it again. To keep the
-host, change only the allowed address and leave every other value as it is. This
-command has not been tried on a live stack:
+host, change only the allowed address and leave every other value as it is:
 
 ```sh
 aws cloudformation update-stack --stack-name secure-claude-lab \
@@ -483,6 +477,10 @@ aws cloudformation update-stack --stack-name secure-claude-lab \
   ParameterKey=ModelArns,UsePreviousValue=true \
   ParameterKey=ImageId,UsePreviousValue=true
 ```
+
+The change decides who may open a new connection. A connection that is already
+open, from the old address, keeps working until it ends: AWS's firewall does not
+cut it.
 
 ## Changing the host scripts
 
@@ -581,9 +579,15 @@ a live run.
   sit under a ceiling and it cannot delete or re-open what the lab did not make.
   It can still run hosts of its own design in the account's networks, call
   Bedrock, and leave a Bedrock-only role behind.
-- **Not yet checked on a live host.** Amazon's image ships two services this page
-  does not use: EC2 Instance Connect, which lets someone with the right AWS
-  permission offer the SSH server a key, and the Systems Manager agent. The host's
-  role allows neither, and the lab's AWS user is not given the permission. Whether
-  they are otherwise inert there is on the list for the next live run.
+- **Two services of Amazon's image, present and without effect.** EC2 Instance
+  Connect lets someone with the right AWS permission offer the SSH server a key.
+  It is installed, and the SSH server asks it for keys for every user. On this
+  host it cannot answer: it runs as a user of its own, and the firewall rule
+  above refuses that user the address it would fetch a key from. The lab's AWS
+  user is refused the permission as well. The Systems Manager agent runs as root,
+  finds no credentials it may use, and registers nowhere. Neither is removed or
+  switched off. Instance Connect rests on that rule, and the agent on the host's
+  role and on nobody switching Systems Manager on for the whole account, which
+  an administrator of the account can do. Seen on a live host on 2026-12-04;
+  nobody holding the permission tried to offer a key.
 - **Synthetic identities only**, as everywhere in this lab.

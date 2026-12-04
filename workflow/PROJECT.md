@@ -187,6 +187,11 @@ joined by dashes and share one name; decision records are
 - An empty folder satisfies the docs check on this Mac and is not in the commit, so a
   link to a task folder fails in CI until a file is committed there. Write the
   task's first file before linking the folder.
+- An AWS permission that depends on a property of the thing it acts on is refused
+  when that thing does not exist. CloudFormation's roll-back asks to delete what
+  was never made, so such a condition on a delete action leaves a failed stack
+  stuck. Before putting such a condition on a delete action, ask what the roll-back
+  of a failed stack will call.
 - The HTTP library does not wrap every connection error: an operating-system error
   can come through as it is. Catch `OSError` next to `httpx.HTTPError` where the call
   is made, or a clause further up, written for something else, will name it. This
