@@ -25,7 +25,7 @@ Target: not set · Theme: harden the AWS host — close what 0.5.0's verificatio
 | operator-permissions-boundary | Hosted identity services | shipped | [workflow/releases/0.6.0/operator-permissions-boundary/](releases/0.6.0/operator-permissions-boundary/) |
 | stream-stop-sequence-name | Gateway and inference | shipped | [workflow/releases/0.6.0/stream-stop-sequence-name/](releases/0.6.0/stream-stop-sequence-name/) |
 | remaining-error-names | Gateway and inference | shipped | [workflow/releases/0.6.0/remaining-error-names/](releases/0.6.0/remaining-error-names/) |
-| aws-hardening-live-run | Hosted identity services | backlog | |
+| aws-hardening-live-run | Hosted identity services | in-progress | [workflow/releases/0.6.0/aws-hardening-live-run/](releases/0.6.0/aws-hardening-live-run/) |
 
 What each task is, in the proposed build order. The first makes later changes to
 the host script checkable; the last is one AWS session that proves the others live.
