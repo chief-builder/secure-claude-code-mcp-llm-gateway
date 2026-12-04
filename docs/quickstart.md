@@ -43,9 +43,9 @@ In order, the block:
 
 1. creates one throwaway certificate authority and HTTPS certificate per service;
 2. creates the authorization server's signing key and the exchange client's key pair;
-3. writes the policy — the synthetic Keycloak user, whose ID is fixed in
-   `realm.json`, may exchange and appears to the gateway under a separate opaque
-   identity;
+3. writes the policy — each of the two synthetic Keycloak users, whose IDs are
+   fixed in `realm.json`, may exchange and appears to the gateway under a separate
+   opaque identity of their own;
 4. creates a credential between gateway and mock, and one DPoP nonce key per service;
 5. saves the paths in `lab.env` so every terminal can load them.
 

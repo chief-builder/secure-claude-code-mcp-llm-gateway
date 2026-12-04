@@ -80,6 +80,10 @@ user, sign out first: open
 and confirm. The next sign-in shows the form again. On two Macs this does not
 arise.
 
+The lab's two test clients, `lab_invoke.py --mcp` and `lab_exchange.py probe`,
+are written for `synthetic-employee` and fail when the browser is signed in as
+the other user. Sign out before running them.
+
 Only one sign-in can be waiting at a time on one Mac, because every broker
 listens for Keycloak's answer on the same local port. Start the second broker
 after the first has signed in.

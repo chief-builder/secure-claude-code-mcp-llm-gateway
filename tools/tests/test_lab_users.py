@@ -2,6 +2,8 @@
 
 import json
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 from mcp_gateway import load_tool_policy
@@ -32,10 +34,25 @@ def problems(realm, quickstart, mcp_readme, host_script, expected_policy, tmp_pa
     mapping = dict(zip((user["id"] for user in users), (EMPLOYEE, ANALYST)))
     if any(not user["email"].endswith("@example.invalid") for user in users):
         found.append("a user has an address that could be real")
-    written = re.search(r'exchange-policy\.json" \\\n((?: +\S+ \S+(?: \\\n| <<))+)', quickstart)
-    pairs = dict(re.findall(r"(\S+) (synthetic-gateway-subject-\d+)", written.group(1))) if written else {}
-    if pairs != mapping:
+    # Run the two documented blocks' own code, in order, and read what they wrote.
+    policy_path = tmp_path / "exchange-policy.json"
+    policy_path.unlink(missing_ok=True)
+    first = re.search(r'exchange-policy\.json" \\\n((?:[^\n]*\\\n)*[^\n]*) <<\'PY\'\n(.*?)\nPY\n', quickstart, re.S)
+    second = re.search(r'exchange-policy\.json" <<\'PY\'\n(.*?)\nPY\n', mcp_readme, re.S)
+    written = {}
+    if first and second:
+        arguments = first.group(1).replace("\\\n", " ").split()
+        for code, extra in ((first.group(2), arguments), (second.group(1), [])):
+            done = subprocess.run([sys.executable, "-c", code, str(policy_path), *extra],
+                                  cwd=ROOT / "components/oauth-as", capture_output=True)
+            if done.returncode:
+                break
+        else:
+            written = json.loads(policy_path.read_text())
+    if written.get("subjects") != mapping:
         found.append("the quickstart does not map each user to their own identity")
+    if sorted(written.get("mcp_subjects", [])) != sorted(mapping):
+        found.append("the MCP README does not let both users have MCP tokens")
     printed = re.search(r"printf '(\{\"tools\".*?)' ", mcp_readme)
     policy_file = tmp_path / "tool-policy.json"
     policy_file.write_text(printed.group(1) if printed else "{}")
@@ -77,6 +94,8 @@ BROKEN = [
     ("quickstart", "    4c1f0e52-7b3a-4d86-9e2f-6a8d5c3b1f70 synthetic-gateway-subject-02 <<",
      "    4c1f0e52-7b3a-4d86-9e2f-6a8d5c3b1f70 synthetic-gateway-subject-01 <<"),
     ("quickstart", " \\\n    4c1f0e52-7b3a-4d86-9e2f-6a8d5c3b1f70 synthetic-gateway-subject-02", ""),
+    ("quickstart", '"subjects": dict(zip(sys.argv[2::2], sys.argv[3::2])),', '"subjects": {sys.argv[2]: sys.argv[3]},'),
+    ("mcp_readme", 'list(policy["subjects"])', 'list(policy["subjects"])[:1]'),
     ("mcp_readme", '"synthetic-gateway-subject-01": ["lab_echo"], "synthetic-gateway-subject-02": ["lab_echo", "lab_add"]',
      '"synthetic-gateway-subject-01": ["lab_echo", "lab_add"], "synthetic-gateway-subject-02": ["lab_echo"]'),
     ("mcp_readme", ', "synthetic-gateway-subject-02": ["lab_echo", "lab_add"]', ""),

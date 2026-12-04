@@ -60,7 +60,8 @@ uv run python app.py serve \
   --allow-bearer
 ```
 
-Then run the probe from another terminal and sign in with the synthetic user:
+Then run the probe from another terminal and sign in as `synthetic-employee`. The
+probe expects that user's identity; signed in as the second user it fails:
 
 ```sh
 uv run python lab_exchange.py probe "$as_work/exchanger" \
@@ -87,7 +88,7 @@ running with DPoP, and only for subjects the policy lists. Add the list to the
 policy file next to `subjects`:
 
 ```json
-"mcp_subjects": ["9ae7b8d8-cb6a-49f3-924c-2d73c8bd5b95"]
+"mcp_subjects": ["9ae7b8d8-cb6a-49f3-924c-2d73c8bd5b95", "4c1f0e52-7b3a-4d86-9e2f-6a8d5c3b1f70"]
 ```
 
 A policy without the list issues no MCP tokens. A request asks for one with

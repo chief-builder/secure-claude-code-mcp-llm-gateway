@@ -33,7 +33,7 @@ users, and only the lab's set-up wrote one.
 ## What was run
 
 Offline, on the final branch: sign-in 34 passed and 13 skipped (need Keycloak);
-authorization server 106 passed; gateway 260 passed; broker 135 passed and 15
+authorization server 110 passed; gateway 260 passed; broker 135 passed and 15
 skipped (need the hardware signer); tools 156 passed; lint and the documentation
 check clean. The mock model and mock tool server did not change and were not
 rerun.
@@ -56,7 +56,7 @@ rerun.
 1. The exchange made to give every user the first user's identity.
 2. The MCP gateway made to give every user every listed tool.
 3. The MCP gateway made to give every user the first user's tools.
-4. Twelve broken copies of the five files, inside `test_lab_users.py` itself:
+4. Fourteen broken copies of the five files, inside `test_lab_users.py` itself:
    the second user renamed to the first, given the first's ID or a real-looking
    address; mapped to the first's identity or left out, in the quickstart, the
    host script and the expected policy; the two tool lists swapped, the second
@@ -86,6 +86,29 @@ interactive shell, the six services started with the documented commands.
 
 Not run live: a call to `lab_add` by either user (the mock model asks only for
 `lab_echo`; covered offline), and the AWS host with two users.
+
+## The verifier's pass
+
+An independent verifier agent ran the documented blocks' code through the real
+loaders, tried five ways of mixing the two users up in the code (all caught), and
+checked the new page sentence by sentence. It found no way for one user to get
+the other's identity or tools. Its findings:
+
+1. *No test held the authorization server's refusal of a policy that maps two
+   users to one identity,* which the new page states. A test now does, for that
+   and three other bad mappings; removing the check makes it fail.
+2. *The two test clients, `lab_invoke.py --mcp` and `lab_exchange.py probe`,
+   expect the first user and fail for the second,* with nothing saying why when
+   the browser is still signed in. Both READMEs and the new page now say so.
+   The clients were not changed.
+3. *`test_lab_users.py` read the blocks' arguments but not what their code does
+   with them.* It now runs the quickstart's and the MCP README's own code and
+   checks the policy they write; two more broken copies were added, fourteen in
+   all. The host script's code is held by the rehearsal, which continuous
+   integration runs.
+4. *Three stale sentences:* the quickstart's step list, the count of skipped
+   live tests in `workflow/PROJECT.md` (13, not 11), and an example in the
+   authorization server's README. Corrected.
 
 Afterwards the services and Keycloak were stopped, and the lab's files and the
 clone removed.

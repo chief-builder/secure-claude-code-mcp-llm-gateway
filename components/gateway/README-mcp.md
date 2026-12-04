@@ -94,7 +94,10 @@ curl --fail --silent --cacert "$mcp_work/tls/ca.pem" \
 ```
 
 Then run the test client. It opens the Keycloak sign-in page; sign in as
-`synthetic-employee` with the password `synthetic-local-only`.
+`synthetic-employee` with the password `synthetic-local-only`. The test client
+expects that user's one tool. If the browser is still signed in as
+`synthetic-analyst`, no form appears and the check fails with `Unexpected MCP tool
+list`: [sign out first](../../docs/concepts/two-users.md#being-the-second-user-on-one-mac).
 
 ```sh
 cd "$repo/components/gateway"

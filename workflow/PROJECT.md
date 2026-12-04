@@ -139,7 +139,7 @@ joined by dashes and share one name; decision records are
   installed packages are found before these directories; `tools/tests` fails if a
   dependency ever shadows one. A host without the editable install needs
   `PYTHONPATH` set to the directories a component imports from.
-- Without `LAB_TLS_DIR`, 11 live Keycloak tests skip; without
+- Without `LAB_TLS_DIR`, 13 live Keycloak tests skip; without
   `SECURE_SIGNER_TEST_BINARY`, 15 hardware signer tests skip. A green run does not
   cover them.
 - The permission rules deny the Read tool on `~/secure-claude-lab` and on key and

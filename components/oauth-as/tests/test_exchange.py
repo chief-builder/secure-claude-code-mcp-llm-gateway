@@ -861,6 +861,26 @@ def test_policy_with_malformed_mcp_subjects_is_refused_at_startup(profile, local
         asyncio.run(start())
 
 
+@pytest.mark.parametrize("subjects", [
+    {SUBJECT: MAPPED, "synthetic-analyst-id": MAPPED},
+    {SUBJECT: MAPPED, "synthetic-analyst-id": "synthetic-analyst-id"},
+    {SUBJECT: MAPPED, "synthetic-analyst-id": "short"},
+    {},
+])
+def test_policy_that_does_not_give_each_user_an_identity_of_their_own_is_refused(profile, local, subjects):
+    app, _ = profile
+    local[1].write_text(json.dumps({
+        "exchange_enabled": True, "issuance_enabled": True, "candidate": CANDIDATE, "subjects": subjects,
+    }))
+
+    async def start():
+        async with running(app()):
+            pass
+
+    with pytest.raises(FoundationError):
+        asyncio.run(start())
+
+
 def test_policy_rejects_unknown_fields_alongside_mcp_subjects(profile, local):
     app, _ = profile
     allow_mcp(local, other=True)
