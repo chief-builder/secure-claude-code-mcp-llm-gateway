@@ -30,7 +30,7 @@ flowchart TD
     C -->|"no"| K["A known failure:<br/>a status and an event name"]
     K --> KR["Reply: status, fixed message,<br/>request ID"]
     K --> KL["Log: the exact event name,<br/>same request ID"]
-    F -.->|"an error nobody<br/>planned for"| X["Reply 500<br/>log: invocation_failed,<br/>on the model path"]
+    F -.->|"an error nobody<br/>planned for"| X["Reply 500<br/>log: that service's name<br/>for an unplanned error"]
     classDef good fill:#14532d,stroke:#4ade80,color:#fff
     classDef bad fill:#7f1d1d,stroke:#f87171,color:#fff
     classDef odd fill:#3f3f46,stroke:#a1a1aa,color:#fff

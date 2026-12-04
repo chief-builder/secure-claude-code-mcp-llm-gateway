@@ -65,7 +65,9 @@ holds only Claude Code, the broker and the signing helper. Decisions:
 [the signing key stays a file](decisions/0002-token-signing-key-stays-a-file.md).
 
 - One AWS host with the whole server side (Keycloak, the authorization server, both gateways and the two mocks), created from a template and reached by tunnels, with no component code change — done
+- The Mac's SSH key limited to opening tunnels, and no administrator's key on the host unless asked for — done
 - The AWS user that creates the host held to the lab's own stack, with a ceiling on any role it creates — done
+- The host's set-up rehearsed in a container without AWS, on every pull request — done
 - Two synthetic users on two Macs using one deployment at the same time — planned
 - Addresses as configuration instead of pinned to `127.0.0.1`, in Python and in the Swift signer — planned
 - Identity services and the gateway on separate hosts — planned
