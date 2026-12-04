@@ -32,7 +32,7 @@ SIZES = {"Effect": "Deny", "Action": "ec2:RunInstances", "Resource": "arn:aws:ec
 IAM_ACTIONS = {"iam:CreateRole", "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:DeleteRole", "iam:GetRole",
                "iam:TagRole", "iam:GetRolePolicy", "iam:CreateInstanceProfile", "iam:DeleteInstanceProfile",
                "iam:GetInstanceProfile", "iam:AddRoleToInstanceProfile", "iam:RemoveRoleFromInstanceProfile",
-               "iam:PassRole", "iam:ListRoles"}
+               "iam:PassRole", "iam:ListRoles", "iam:ListInstanceProfiles"}
 # Removing a role's policy must NOT need the boundary: with it, the removal was refused
 # for a role that was never made, and a failed stack could not roll back (seen on AWS).
 # The lab's user can only make roles under the boundary, so this reaches further only
@@ -97,7 +97,7 @@ def problems(operator, boundary, template):
                     found.append(f"{action} is allowed for a role without the boundary")
                 elif action == "iam:PassRole" and (condition != TO_EC2 or resources != [ROLES]):
                     found.append("a role may be handed to something other than EC2")
-                elif action == "iam:ListRoles":
+                elif action in ("iam:ListRoles", "iam:ListInstanceProfiles"):
                     pass
                 elif action == "iam:DeleteRolePolicy" and condition is not None:
                     found.append("removing a role's policy has a condition, so a failed stack cannot roll back")
@@ -121,6 +121,10 @@ def problems(operator, boundary, template):
                 found.append(f"{action} is from a service the lab's user does not need")
     by_service = {service: {action for action in seen if action.startswith(service + ":")}
                   for service in ("iam", "cloudformation", "ssm")}
+    listing = [(as_list(s["Action"]), s.get("Resource"), s.get("Condition")) for s in statements
+               if "iam:ListInstanceProfiles" in as_list(s.get("Action", []))]
+    if listing != [(["iam:ListRoles", "iam:ListInstanceProfiles"], "*", None)]:
+        found.append("the nothing-left check cannot list roles and instance profiles")
     if "iam:DeleteRolePolicy" not in seen:
         found.append("a role's policy cannot be removed, so a stack cannot be deleted")
     if not by_service["iam"] <= IAM_ACTIONS:
@@ -178,6 +182,7 @@ RULE = statement("TheRulesThemselves")
 SIZE = statement("OnlyTheLabsInstanceSizes")
 STACK = statement("TheStackItself")
 KEYS = statement("WhatTheKeyPairResourceAsksFor")
+LEFT = statement("TheNothingLeftCheck")
 ROLE = ["template", "Resources", "Role", "Properties"]
 ANYTHING = {"Sid": "Extra", "Effect": "Allow", "Action": "s3:GetObject", "Resource": "*"}
 
@@ -188,6 +193,10 @@ def add(*actions):
 
 @pytest.mark.parametrize("break_it", [
     change([*BOUND, "Condition"], DELETE),
+    # The nothing-left check must keep working: found missing by a verifier.
+    change([*LEFT, "Action"], "iam:ListRoles"),
+    change([*LEFT, "Resource"], "arn:aws:iam::*:role/secure-claude-lab-*"),
+    change([*LEFT, "Condition"], THROUGH_THE_STACK),
     change([*BOUND, "Condition"], {"ArnLike": {"iam:PermissionsBoundary": "arn:aws:iam::*:policy/*"}}),
     change([*BOUND, "Condition"], {"ArnNotLike": UNDER_THE_BOUNDARY["ArnLike"]}),
     change([*BOUND, "Resource"], "*"),

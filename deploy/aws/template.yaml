@@ -160,6 +160,12 @@ Resources:
   LaunchTemplate:
     Type: AWS::EC2::LaunchTemplate
     Properties:
+      # On the launch template itself, so that a leftover one is found by its tag.
+      TagSpecifications:
+        - ResourceType: launch-template
+          Tags:
+            - Key: project
+              Value: secure-claude-lab
       LaunchTemplateData:
         ImageId:
           Ref: ImageId

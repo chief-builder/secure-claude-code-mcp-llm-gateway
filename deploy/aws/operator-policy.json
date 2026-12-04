@@ -168,7 +168,10 @@
     {
       "Sid": "TheNothingLeftCheck",
       "Effect": "Allow",
-      "Action": "iam:ListRoles",
+      "Action": [
+        "iam:ListRoles",
+        "iam:ListInstanceProfiles"
+      ],
       "Resource": "*"
     }
   ]

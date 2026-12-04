@@ -90,6 +90,38 @@ install_software() {
   chmod 755 "$LAB"
 }
 
+# Two services of Amazon's image that the lab does not use. Each is a way in from
+# the AWS side: EC2 Instance Connect makes the SSH server ask a program for extra
+# keys, and the Systems Manager agent takes commands from AWS as root. Removed, not
+# switched off, so that no setting can bring them back.
+remove_unused_services() {
+  say "removing EC2 Instance Connect and the Systems Manager agent"
+  local package
+  for package in ec2-instance-connect-selinux ec2-instance-connect amazon-ssm-agent; do
+    if rpm -q "$package" > /dev/null 2>&1; then
+      # Only what is named: without the option, dnf also takes packages that came
+      # in as someone's dependency and now look unused, which may be ones the lab needs.
+      dnf remove -y -q --noautoremove "$package" > /dev/null
+    fi
+  done
+  for package in ec2-instance-connect amazon-ssm-agent; do
+    if rpm -q "$package" > /dev/null 2>&1; then
+      echo "$package is still installed" >&2
+      exit 1
+    fi
+  done
+  # Removing the package does not always stop the agent that is already running.
+  local agent='(^|/)(amazon-ssm-agent|ssm-agent-worker)( |$)'
+  pkill -f "$agent" || true
+  sleep 2
+  pkill -KILL -f "$agent" || true
+  sleep 1
+  if pgrep -f "$agent" > /dev/null; then
+    echo "The Systems Manager agent is still running" >&2
+    exit 1
+  fi
+}
+
 create_users() {
   say "creating one user per service"
   local name
@@ -143,12 +175,23 @@ CONF
   local effective wanted
   effective="$(sshd -T -C user=lab-tunnel,host=localhost,addr=127.0.0.1)"
   for wanted in "allowtcpforwarding local" "permitopen$allowed" "permitlisten none" "permittty no" \
-      "allowstreamlocalforwarding no" "allowagentforwarding no" "forcecommand /sbin/nologin"; do
+      "allowstreamlocalforwarding no" "allowagentforwarding no" "forcecommand /sbin/nologin" \
+      "authorizedkeyscommand none"; do
     if ! printf '%s\n' "$effective" | grep -qx "$wanted"; then
       echo "The SSH server would not apply '$wanted' to the tunnel user" >&2
       exit 1
     fi
   done
+  # Nor may it ask a program for keys for anyone else: the administrator's account
+  # must accept the key it was given, or none.
+  # Read whole before it is searched: a search that stops at the first match can
+  # end the command that feeds it, and the script would take that for a failure.
+  local for_admin
+  for_admin="$(sshd -T -C "user=$(id -nu 1000),host=localhost,addr=127.0.0.1")"
+  if ! printf '%s\n' "$for_admin" | grep -qx "authorizedkeyscommand none"; then
+    echo "The SSH server would still ask a program for keys" >&2
+    exit 1
+  fi
   # The server takes up the settings before the key exists, so the key never works
   # under the server's old settings. In a rehearsal there is no running server.
   if [ "$MODE" != prepare ]; then
@@ -483,6 +526,7 @@ if len({key.get("kid") for key in keys}) != len(keys) or len({key.get("n") for k
 PY
 fi
 install_software
+remove_unused_services
 create_users
 create_tunnel_user
 create_keys_and_policies

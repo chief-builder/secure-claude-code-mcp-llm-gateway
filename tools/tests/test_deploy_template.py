@@ -178,8 +178,13 @@ def problems(template):
     if set(template.get("Outputs", {})) != {"PublicAddress", "InstanceId"}:
         found.append("the outputs are not exactly the address and the instance")
 
-    tagged = [group, role, by_type["AWS::EC2::KeyPair"][0]] + data.get("TagSpecifications", [])
-    if len(tagged) != 5 or not all({"Key": "project", "Value": "secure-claude-lab"} in item.get("Tags", []) for item in tagged):
+    own = by_type["AWS::EC2::LaunchTemplate"][0].get("TagSpecifications", [])
+    if [item.get("ResourceType") for item in own] != ["launch-template"]:
+        found.append("the launch template itself is not tagged")
+    if set(by_type["AWS::EC2::LaunchTemplate"][0]) != {"TagSpecifications", "LaunchTemplateData"}:
+        found.append("the launch template has a property beyond its tag and its settings")
+    tagged = [group, role, by_type["AWS::EC2::KeyPair"][0]] + data.get("TagSpecifications", []) + own
+    if len(tagged) != 6 or not all({"Key": "project", "Value": "secure-claude-lab"} in item.get("Tags", []) for item in tagged):
         found.append("something the stack makes is not tagged with the project")
     return found
 
@@ -231,6 +236,10 @@ WEB = {"IpProtocol": "tcp", "FromPort": 8081, "ToPort": 8081, "CidrIp": {"Ref": 
     change(["Resources", "Instance", "Properties", "SecurityGroups"], ["default"]),
     change(["Resources", "Bucket"], {"Type": "AWS::S3::Bucket"}),
     change([*GROUP, "Tags"], []),
+    change(["Resources", "LaunchTemplate", "Properties", "TagSpecifications"], DELETE),
+    change(["Resources", "LaunchTemplate", "Properties", "TagSpecifications", 0, "ResourceType"], "instance"),
+    change(["Resources", "LaunchTemplate", "Properties", "TagSpecifications", 0, "Tags"], []),
+    change(["Resources", "LaunchTemplate", "Properties", "LaunchTemplateName"], "a-fixed-name"),
     change([*GROUP, "GroupDescription"], "SSH from the owner's address"),
     # Found by the verifier: each of these once passed.
     change(["Parameters", "ClientPublicKey", "AllowedPattern"], ".*"),

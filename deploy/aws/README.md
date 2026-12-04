@@ -520,6 +520,10 @@ aws ec2 describe-security-groups --filters Name=tag:project,Values=secure-claude
 aws ec2 describe-key-pairs --filters Name=tag:project,Values=secure-claude-lab \
   --query 'KeyPairs[].KeyName' --output text
 aws iam list-roles --query "Roles[?starts_with(RoleName, 'secure-claude-lab-')].RoleName" --output text
+aws ec2 describe-launch-templates --filters Name=tag:project,Values=secure-claude-lab \
+  --query 'LaunchTemplates[].LaunchTemplateId' --output text
+aws iam list-instance-profiles \
+  --query "InstanceProfiles[?starts_with(InstanceProfileName, 'secure-claude-lab-')].InstanceProfileName" --output text
 ```
 
 Then remove the session's files from the Mac:
@@ -586,8 +590,8 @@ cut it.
 
 The rules the host keeps are checked without AWS by a rehearsal. It runs
 `host-setup.sh` and `use-bedrock.sh` in an Amazon Linux 2023 container, as root, up
-to the point where a real host is needed, and then makes about 290 checks. It does this twice, once as one Mac and once
-with a second Mac's keys, where it makes about 335. It needs
+to the point where a real host is needed, and then makes about 310 checks. It does this twice, once as one Mac and once
+with a second Mac's keys, where it makes about 350. It needs
 Docker and takes a few minutes:
 
 ```sh
@@ -612,6 +616,9 @@ What it holds:
   machine, and none appears in the set-up log, plainly or encoded.
 - **Listeners.** Five services, started from their units' commands, listen on
   `127.0.0.1` only, each as its own user.
+- **The two unused services.** They are installed first, as the AWS image has
+  them, with stand-ins running under the agent's names. After set-up both are
+  gone, the stand-ins have been stopped, and the SSH server asks no program for keys.
 - **A second Mac's keys.** With one Mac every generated file is exactly as before.
   With two, each tunnel key has the same limits on its own line and is probed in
   the same way, both client keys are registered, and a second Mac's keys that
@@ -693,15 +700,12 @@ a live run.
   sit under a ceiling and it cannot delete or re-open what the lab did not make.
   It can still run hosts of its own design in the account's networks, call
   Bedrock, and leave a Bedrock-only role behind.
-- **Two services of Amazon's image, present and without effect.** EC2 Instance
-  Connect lets someone with the right AWS permission offer the SSH server a key.
-  It is installed, and the SSH server asks it for keys for every user. On this
-  host it cannot answer: it runs as a user of its own, and the firewall rule
-  above refuses that user the address it would fetch a key from. The lab's AWS
-  user is refused the permission as well. The Systems Manager agent runs as root,
-  finds no credentials it may use, and registers nowhere. Neither is removed or
-  switched off. Instance Connect rests on that rule, and the agent on the host's
-  role and on nobody switching Systems Manager on for the whole account, which
-  an administrator of the account can do. Seen on a live host on 2026-12-04;
-  nobody holding the permission tried to offer a key.
+- **Two services of Amazon's image are removed.** The image ships EC2 Instance
+  Connect, which makes the SSH server ask a program for extra keys for every
+  user, and the Systems Manager agent, which runs as root and takes commands
+  from AWS. The lab uses neither. Set-up removes both before the tunnel user
+  exists, and stops if either is still installed or the SSH server would still
+  ask a program for keys. The removal is held by the rehearsal and has not yet
+  been run on AWS. On the last live host, before this, both were present and
+  had no effect.
 - **Synthetic identities only**, as everywhere in this lab.
