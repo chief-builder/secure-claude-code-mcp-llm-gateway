@@ -1,7 +1,7 @@
 # Spec: verify-properties
 
 Release: 0.8.0 · Roadmap line: `verify-properties` · Capability: Verification evidence
-Status: draft
+Status: **approved** (by the owner, 2026-12-06)
 
 ## Intent
 
