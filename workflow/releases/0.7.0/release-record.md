@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: waiting for ship approval
+Status: shipped 2026-12-06
 
 **Scope.** All four planned tasks shipped and nothing slipped:
 `second-synthetic-user`, `second-mac-on-the-host`, `host-unused-services` and
@@ -104,11 +104,33 @@ the other user's identity or tools, an AWS resource the delete step leaves
 behind, or a secret found in the tagged history. For a defect, the normal
 course is a fix and a new release.
 
-**Ship.** Not yet approved.
+**Ship.** The owner approved the ship on 2026-12-06. Commit `031ea25` on `main`,
+the merge of the release pull request, was tagged `v0.7.0` after continuous
+integration passed on it, and the GitHub release was published with the 0.7.0
+changelog section. Its content is the verified commit `7f8685d` plus this record.
+Nothing is deployed.
+
+**Hygiene pass, after the ship.** The roadmap's four rows all read shipped. The
+accepted decisions were listed; 0001, the one this release's changes touch, still
+holds: one host reached by tunnels. Its consequences list four things two people
+on two Macs would need "that the lab does not have yet"; this release built all
+four. A decision record is not edited silently, so this was put to the owner,
+who agreed on 2026-12-06 to a dated line under that sentence saying so. The spec of `aws-single-host` in 0.5.0 describes SSH
+from one address, to which this release added an optional second, and its
+status note says so now. The capability map already carried this release's
+three done lines. The pitfalls in `workflow/PROJECT.md` were read and none is
+out of date. The notes taken during `two-mac-live-run` are deleted; what they
+held is in that task's outcome, and the file is in the history at `031ea25`. No
+task branch remains. Nothing was dropped from the backlog or the debt register;
+this release added three backlog lines from its live run.
+
+Left with the owner:
+
+- The lab's AWS user, `secure-claude-lab-operator`, still exists with its access
+  key inactive, and so do its two policies. Deleting them is in
+  `deploy/aws/README.md`.
+- The bills, to read and add to the live runs' records. On the backlog.
 
 ## Next action
 
-Waiting for the owner: merge the release pull request, then approve the ship.
-After that, tag the merge commit `v0.7.0` once continuous integration passes on
-it, publish the GitHub release with the 0.7.0 changelog section, fill in "Ship"
-above, and run the hygiene pass.
+None. The release is shipped. Next is planning the release after 0.7.0.

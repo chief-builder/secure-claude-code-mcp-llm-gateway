@@ -50,6 +50,9 @@ template, runs only for a working session, and is removed with one command.
   exchange client key for the second Mac. The server already accepts several
   registered client keys, so each Mac can have its own; the setup command creates
   only one today.
+  *Added 2026-12-06:* release 0.7.0 built all four, and two Macs used one host
+  at the same time
+  ([record](../releases/0.7.0/two-mac-live-run/outcome.md)).
 - Where this still differs from a company: the second person reaches the services
   through a tunnel into the owner's AWS account instead of through real host names,
   and both Macs hold a client key. A deployment that stays up for people who are
