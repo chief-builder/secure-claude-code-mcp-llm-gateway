@@ -200,6 +200,10 @@ joined by dashes and share one name; decision records are
   can come through as it is. Catch `OSError` next to `httpx.HTTPError` where the call
   is made, or a clause further up, written for something else, will name it. This
   was found in four places across 0.5.0 and 0.6.0.
+- A check that expects "no connection" between two machines needs a control: a
+  listener opened on purpose that the other machine must reach. Some Wi-Fi networks
+  keep their devices apart, and then every port looks closed. This voided a
+  reachability check once; a phone's hotspot let the two Macs through.
 - A test stand-in for an HTTP reply must be a stream (`httpx.Response(stream=...)`),
   as live replies are; one built with `content=` or `json=` cannot be read in
   pieces and fails for the wrong reason.

@@ -1,6 +1,6 @@
 # Plan: two-mac-live-run
 
-Status: **proposed** (2026-12-06). No spec: the roadmap line says what must be
+Status: **done** (2026-12-06; see [outcome.md](outcome.md)). No spec: the roadmap line says what must be
 shown. The owner runs every `aws` command, so nothing is created or billed without
 the owner typing it; that stands in for a separate approval. It serves "Hosted
 identity services" in `workflow/PRODUCT.md`.
