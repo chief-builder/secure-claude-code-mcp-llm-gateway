@@ -114,8 +114,8 @@ Nothing is deployed.
 accepted decisions were listed; 0001, the one this release's changes touch, still
 holds: one host reached by tunnels. Its consequences list four things two people
 on two Macs would need "that the lab does not have yet"; this release built all
-four. A decision record is not edited silently, so that sentence is left as it
-is and put to the owner. The spec of `aws-single-host` in 0.5.0 describes SSH
+four. A decision record is not edited silently, so this was put to the owner,
+who agreed on 2026-12-06 to a dated line under that sentence saying so. The spec of `aws-single-host` in 0.5.0 describes SSH
 from one address, to which this release added an optional second, and its
 status note says so now. The capability map already carried this release's
 three done lines. The pitfalls in `workflow/PROJECT.md` were read and none is
@@ -126,8 +126,6 @@ this release added three backlog lines from its live run.
 
 Left with the owner:
 
-- Whether to add a dated line to decision 0001 saying that its four missing
-  things were built in 0.7.0.
 - The lab's AWS user, `secure-claude-lab-operator`, still exists with its access
   key inactive, and so do its two policies. Deleting them is in
   `deploy/aws/README.md`.
