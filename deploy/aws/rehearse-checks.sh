@@ -295,7 +295,7 @@ up() { curl --fail --silent --max-time 3 "$@" > /dev/null; }
 for _ in $(seq 1 20); do
   up --cacert "$LAB/public/mcp-ca.pem" https://127.0.0.1:8083/health && \
     up --cacert "$LAB/public/gateway-ca.pem" https://127.0.0.1:8082/health && up http://127.0.0.1:8765/health && \
-    up http://127.0.0.1:8090/as-ca.pem && break
+    up http://127.0.0.1:8767/health && up http://127.0.0.1:8090/as-ca.pem && break
   sleep 1
 done
 check "the mock model answers" up http://127.0.0.1:8765/health

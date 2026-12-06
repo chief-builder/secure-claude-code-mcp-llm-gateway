@@ -175,6 +175,24 @@ first Mac; the owner removes the second Mac's.
    run, and was corrected; both runs got the same three answers. A line on the
    backlog asks that the gateway's README say which name means what.
 
+## A fault in the rehearsal, found by this pull request's checks
+
+Not part of the live run. On this branch's pull request the host rehearsal
+failed on one of the two runs of each of two pushes, with the same two lines:
+`listeners are exactly five, all on 127.0.0.1` and `port 8767 is held by
+lab-tools`; once as one Mac and once as two. The branch had changed no script.
+
+- *Cause:* before counting listeners, `deploy/aws/rehearse-checks.sh` waited for
+  four of the five services to answer and not for the mock tool server on port
+  8767, so on a slow machine that one was still starting.
+- *Fix:* the wait now includes the tool server's health address. One line; the
+  host's own scripts are untouched.
+- *Shown:* `bash deploy/aws/rehearse.sh` passes both ways round on this Mac.
+  With the tool server delayed by six seconds on purpose it also passes; the
+  delay was then taken out. The old wait with the same delay was not run here:
+  its failure is the two runs in continuous integration.
+- The verifier's pass below was before this change and did not see this line.
+
 ## What was not done
 
 - **The bills.** What AWS charged for the 0.5.0 and 0.6.0 runs and this one, and
@@ -202,9 +220,10 @@ first Mac; the owner removes the second Mac's.
 
 ## What was run offline
 
-On the final branch: `tools` 185 passed; lint and the documentation check
-clean. No file under `components/` and no host script
-changed in this task, so the component suites and the rehearsal were not rerun.
+On the final branch: `tools` 185 passed; lint, `shellcheck` on the AWS scripts
+and the documentation check clean; `bash deploy/aws/rehearse.sh` ended with
+`REHEARSAL PASSED` as one Mac and as two. No file under `components/` changed,
+so the component suites were not rerun.
 
 ## The verifier's pass
 
