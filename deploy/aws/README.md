@@ -16,12 +16,14 @@ the idea with a diagram.
 > that is off still costs a few cents a day for its disk. Only
 > [deleting the stack](#6-delete-everything) removes it. Do that step every time.
 
-> **Last run on AWS on 2026-12-04**: steps 1 to 6, the switch to Bedrock and the
-> change of address, as [the lab's AWS user](#a-user-made-for-the-lab). Not run
-> then: a failed creation kept for reading, and the 3-hour power-off.
-> [A second Mac](#a-second-mac) is newer and has not yet been run on AWS; it is
-> checked by the [rehearsal](#changing-the-host-scripts).
-> [record](../../workflow/releases/0.6.0/aws-hardening-live-run/outcome.md).
+> **Last run on AWS on 2026-12-06**: steps 1 to 6 with
+> [a second Mac](#a-second-mac) and the change of the second Mac's address, as
+> [the lab's AWS user](#a-user-made-for-the-lab)
+> ([record](../../workflow/releases/0.7.0/two-mac-live-run/outcome.md)). The
+> switch to Bedrock was last run on 2026-12-04
+> ([record](../../workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)).
+> The change of the owner's own address was also last run then. Never run: a
+> failed creation kept for reading, and the 3-hour power-off.
 
 | File | What it is |
 |---|---|
@@ -445,7 +447,9 @@ echo "Give the owner the folder $aws_work/for-the-owner"
 ```
 
 The folder holds the tunnel key's public half, the client key's public file and
-this Mac's public address. The line starting `256 SHA256:` is the tunnel key's
+this Mac's public address. Run the block on the network the Mac will use for
+the session: the address is that network's, and a phone's hotspot can give a
+different one each time it is joined. The line starting `256 SHA256:` is the tunnel key's
 fingerprint; tell it to the owner separately from the folder.
 
 **On the owner's Mac**, before writing the parameters in step 2, put that folder
@@ -705,7 +709,7 @@ a live run.
   user, and the Systems Manager agent, which runs as root and takes commands
   from AWS. The lab uses neither. Set-up removes both before the tunnel user
   exists, and stops if either is still installed or the SSH server would still
-  ask a program for keys. The removal is held by the rehearsal and has not yet
-  been run on AWS. On the last live host, before this, both were present and
-  had no effect.
+  ask a program for keys. The removal is held by the rehearsal and was seen on
+  a live host on 2026-12-06: neither package installed, no agent running, and
+  the SSH server asking no program for keys.
 - **Synthetic identities only**, as everywhere in this lab.

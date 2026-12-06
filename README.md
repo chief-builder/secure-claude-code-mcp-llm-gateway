@@ -252,8 +252,8 @@ and a secret scan.
 - **On AWS, a key belongs to a Mac, not to a person.** A second Mac can use the
   host with a tunnel key and a client key of its own, but neither key says who
   is signed in: either Mac's keys work for either synthetic user. Only the token
-  is personal. The second Mac is checked by a rehearsal and has not yet been run
-  on AWS.
+  is personal. Run on AWS with two Macs on 2026-12-06
+  ([record](workflow/releases/0.7.0/two-mac-live-run/outcome.md)).
 - **No mutual TLS.** The live Bedrock run reached the gateway through SSH
   forwarding with server-verified HTTPS inside it.
 - **Addresses and ports are fixed** to loopback: 8080 (Keycloak), 8081
@@ -262,7 +262,11 @@ and a secret scan.
 
 Checks that were planned but not completed:
 
-- Reachability from a second device (all components).
+- Reachability of the local lab's own services from a second device. With the
+  servers on AWS it was checked on 2026-12-06: nothing on the Mac's tunnel
+  ports, or on the host's service ports, answered another machine. The
+  broker's own listener was not part of that check
+  ([record](workflow/releases/0.7.0/two-mac-live-run/outcome.md)).
 - Calling the gateway with a debugger-recovered token and key (Component 6).
 - Observing the operating system refuse signing during screen lock,
   independently of the helper's own lock check (Component 7).

@@ -23,7 +23,7 @@ Target: not set · Theme: two users, one host — a second synthetic user on a s
 | second-synthetic-user | Sign-in and token issuance | shipped | [workflow/releases/0.7.0/second-synthetic-user/](releases/0.7.0/second-synthetic-user/) |
 | second-mac-on-the-host | Hosted identity services | shipped | [workflow/releases/0.7.0/second-mac-on-the-host/](releases/0.7.0/second-mac-on-the-host/) |
 | host-unused-services | Hosted identity services | shipped | [workflow/releases/0.7.0/host-unused-services/](releases/0.7.0/host-unused-services/) |
-| two-mac-live-run | Hosted identity services | backlog | |
+| two-mac-live-run | Hosted identity services | shipped | [workflow/releases/0.7.0/two-mac-live-run/](releases/0.7.0/two-mac-live-run/) |
 
 What each task is, in the proposed build order. The first is provable in the local
 lab; the second and third change the AWS template and host script and are held by
@@ -38,7 +38,7 @@ The owner runs every `aws` command and the second Mac's steps.
 ## Next release (tentative)
 
 - Make the issuer, Keycloak, gateway and callback addresses configuration instead of constants, the step needed before the services can sit on separate hosts (Hosted identity services)
-- Two checks slipped from 0.2.0 because the owner will do them later, left out of every release since by the owner's choice, last confirmed on 2026-12-01: a gateway call with a debugger-recovered token and software key, and the operating system refusing to sign during screen lock. The third, reachability from a second device, is in 0.7.0's live run (Sender-constrained access)
+- Two checks slipped from 0.2.0 because the owner will do them later, left out of every release since by the owner's choice, last confirmed on 2026-12-01: a gateway call with a debugger-recovered token and software key, and the operating system refusing to sign during screen lock. The third, reachability from a second device, was done in 0.7.0's live run for the arrangement on AWS; its local-lab half is on the backlog (Sender-constrained access)
 
 ## Backlog
 
@@ -63,6 +63,10 @@ pruned without guilt.
 - When the Secure Enclave helper answers with a line that is not valid JSON, `HardwareProofClient.request` lets the error out without closing the helper, because that error is not one of the two kinds it catches. Since `signer-failure-reporting` the broker ends the session and reports the request as failed, so nothing is signed again; the helper process is left running until the broker exits. A one-line change to key-handling code, so it needs plan approval. Found by the verifier in `signer-failure-reporting` (Sender-constrained access, filed: 0.5.0)
 - Sign the Secure Enclave helper and decide how it authorizes its caller (Sender-constrained access, filed: 0.1.0)
 - Stronger verification than examples, in this order; low priority by the owner's choice on 2026-11-30. First, property-based tests with the Hypothesis library: state a rule, such as "no proof is accepted twice" or "no service is built without a named mode", and let the tool generate inputs that try to break it. Second, an automated mutation tool such as mutmut, to do the break-it-on-purpose step across a whole file. Third, one small TLA+ model of the replay and one-time-use logic, where two requests race; it checks the design, not the code, and needs shaping first. A protocol verifier (Tamarin or ProVerif) only if more is wanted after that; Lean was considered and judged out of proportion for a lab (Sender-constrained access, filed: 0.4.0)
+
+- Read the bills, in the AWS billing console: what AWS charged for the 0.5.0, 0.6.0 and 0.7.0 runs, and the November 2026 bill for the 0.2.0 run. Owed since 0.6.0; the owner's to read, and each run's charge appears a day after it (Hosted identity services, filed: 0.7.0)
+- Reachability of the local lab's own services from a second device, the half of the 0.2.0 check that `two-mac-live-run` did not do: the lab running on one Mac, a second Mac on a network that lets devices reach each other, and a listener opened on purpose as a control. Left for later by the owner's choice on 2026-12-06 (Sender-constrained access, filed: 0.7.0)
+- The gateway's README does not say what a wrong proof key gets: a model token presented with a proof key other than its own is refused with `invalid_dpop_proof`, where a reader may expect `invalid_token`. The walkthrough page shows it; say which name means what in the gateway's README too. Noticed in `two-mac-live-run` (Sender-constrained access, filed: 0.7.0)
 
 ## Debt register
 

@@ -104,7 +104,8 @@ personal is the token: it carries the identity of whoever signed in to Keycloak,
 and it works only with the key of the broker it was issued to.
 [Two users, one set of services](two-users.md) shows that part. The steps are in
 [`deploy/aws`](../../deploy/aws/README.md#a-second-mac). This arrangement is held
-by the rehearsal and has not yet been run on AWS.
+by the rehearsal and was run on AWS with two Macs on 2026-12-06
+([record](../../workflow/releases/0.7.0/two-mac-live-run/outcome.md)).
 
 ## Where each secret is made
 
