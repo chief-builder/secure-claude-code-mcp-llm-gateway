@@ -66,7 +66,7 @@ pruned without guilt.
 
 - Read the bills, in the AWS billing console: what AWS charged for the 0.5.0, 0.6.0 and 0.7.0 runs, and the November 2026 bill for the 0.2.0 run. Owed since 0.6.0; the owner's to read, and each run's charge appears a day after it (Hosted identity services, filed: 0.7.0)
 - Reachability of the local lab's own services from a second device, the half of the 0.2.0 check that `two-mac-live-run` did not do: the lab running on one Mac, a second Mac on a network that lets devices reach each other, and a listener opened on purpose as a control. Left for later by the owner's choice on 2026-12-06 (Sender-constrained access, filed: 0.7.0)
-- The gateway's wrong-key refusal has no named place in the documentation: a model token presented with a proof key other than its own is refused with `invalid_dpop_proof`, where a reader may expect `invalid_token`. Say which name means what in the gateway's README. Noticed in `two-mac-live-run` (Sender-constrained access, filed: 0.7.0)
+- The gateway's README does not say what a wrong proof key gets: a model token presented with a proof key other than its own is refused with `invalid_dpop_proof`, where a reader may expect `invalid_token`. The walkthrough page shows it; say which name means what in the gateway's README too. Noticed in `two-mac-live-run` (Sender-constrained access, filed: 0.7.0)
 
 ## Debt register
 

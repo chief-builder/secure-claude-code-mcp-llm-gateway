@@ -128,3 +128,17 @@ These are the notes taken as it happened.
   First Mac's session files and clone removed. The owner confirmed the second
   Mac's first run listed two tools, and chose to file the local lab's half of the
   second-device check.
+
+## Added after the verifier's pass, from the conversation
+
+- The second Mac's folder gave its address as `71.224.141.43` while the first
+  Mac was on the hotspot (`69.239.114.60`, about 16:40). The owner then said the
+  second Mac had moved to the hotspot too; both were moved to the Wi-Fi before
+  the stack was made.
+- The second Mac's probe outputs (17:19:39, 17:23:43, 17:34:10) were pasted by
+  the owner in full. Its broker lines and health checks were reported in the
+  owner's words. Whether the second Mac compared the host's fingerprint was not
+  reported.
+- The tunnel key file's options, both lines: `restrict`, `port-forwarding`,
+  `command="/sbin/nologin"`, `permitlisten="127.0.0.1:1"`, and `permitopen` for
+  `127.0.0.1` ports 8080, 8081, 8082, 8083 and 8090.

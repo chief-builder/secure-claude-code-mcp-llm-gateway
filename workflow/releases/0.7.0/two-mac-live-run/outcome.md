@@ -6,7 +6,7 @@ Date: 2026-12-06 (times in this record are UTC)
 ## The answer
 
 Two Macs used one AWS host at the same time, each with its own tunnel key and
-client key, and each user's tokens carried that user's own identity. What the
+client key, and each user was served under their own identity. What the
 three earlier tasks of 0.7.0 could only rehearse works on AWS: the second
 synthetic user, the second Mac's keys and address, and the removal of the two
 unused services. No fault was found in the lab. Three smaller things were found,
@@ -28,9 +28,9 @@ the published README. Claude ran the first Mac's side. One stack was made,
 | Before the stack: the seven nothing-left commands | All empty. The seventh, `iam list-instance-profiles`, was not refused, so the replaced policy works |
 | The second Mac's folder, carried by AirDrop | Three public files; the tunnel key's fingerprint was the one the second Mac printed |
 | The stack, with both Macs behind one router (`71.224.141.43`) | Created at the first attempt. One firewall rule for port 22 |
-| The host's fingerprint | The same on its console and over the network, from both Macs |
+| The host's fingerprint | The same on its console and over the network, from the first Mac. The owner was given the value to compare on the second Mac and went on to connect; the comparison there was not reported back |
 | `python3` on the image, which the script needs when a second Mac is given | `/usr/bin/python3`, Python 3.9.25 |
-| The tunnel user's key file | Two lines, one per Mac, with identical limits |
+| The tunnel user's key file | Two lines, one per Mac, each with the same options: `restrict`, `port-forwarding`, `nologin` as the command, no useful listening address, and the five allowed ports |
 | With the stack up, the two new nothing-left lines | Printed the launch template and the instance profile |
 
 ### The two unused services, on the real image
@@ -49,8 +49,9 @@ as `synthetic-analyst` on the second Mac and as `synthetic-employee` on the
 first.
 
 - First Mac: `MCP tools: mcp__lab__lab_echo`, then `MOCK_TOOL_OK`, exit code 0.
-- Second Mac, as the owner read it out: two tools, `mcp__lab__lab_add` and
-  `mcp__lab__lab_echo`.
+- Second Mac: not seen by Claude. Asked half an hour later, the owner confirmed
+  that its tools line had listed two tools. The host's log shows the run under
+  the second user's identity but does not say how many tools were listed.
 - The authorization server logged both brokers' four exchanges within two
   seconds, 17:09:26 to 17:09:27.
 - The MCP gateway's audit lines name `synthetic-gateway-subject-01` at 17:09:28
@@ -59,6 +60,13 @@ first.
   apart, not interleaved line by line.
 - The SSH server's log names a different key for each Mac's connection, both
   from the same address.
+
+**Which tokens were seen to carry which identity.** The MCP gateway names the
+identity in its audit lines, so each MCP token's subject was seen, for both
+users on both Macs. The model gateway and the authorization server log no
+identity. The one model token whose subject was read is the probe's, below.
+That every model token carried its user's identity is inferred: the broker asks
+for both tokens with one sign-in, and the offline tests hold it.
 
 ### A key belongs to a Mac, not to a person
 
@@ -89,22 +97,35 @@ sees a key, not a machine.
 
 On the first Mac, with the tunnel open and a broker waiting at sign-in, six lab
 ports were listening, all on `127.0.0.1`: 8080 to 8083 and 8090 (the tunnel) and
-8766 (the broker). A do-nothing listener was opened on purpose on port 8099 of
+8766 (where the broker waits for Keycloak's answer). A do-nothing listener was opened on purpose on port 8099 of
 the Mac's network address as a control.
 
 | From | To | Result |
 |---|---|---|
 | Second Mac, on the phone's hotspot | First Mac's six lab ports | No connection on all six |
 | Second Mac | The control, port 8099 | Open |
-| First Mac | Second Mac's same six ports | No connection; that Mac answered a ping |
+| First Mac | Second Mac's same six port numbers | No connection. No control on that side, so this shows only that nothing answered |
 | Second Mac | The host's public address, port 22 | Open |
 | Second Mac | The host's public address, ports 8080 to 8083 and 8090 | No connection (seen on both networks) |
 
-Two limits on this evidence. The first Mac's own firewall is on and may itself
-refuse a connection to the broker's port, so for that port the listing of bound
-addresses is the stronger half. And the check owed since 0.2.0 was written for
-the local lab's own services on one Mac, which were not running today; that
-half is filed.
+The limits of this evidence:
+
+- **The five tunnel ports are the solid part.** `ssh` held them throughout, they
+  were listed as bound to `127.0.0.1`, and the control shows the second Mac
+  could have reached them otherwise.
+- **Port 8766 is weak.** It was listed at 17:29:51 and the broker waited until
+  17:34:46. The second Mac's probes started at 17:34:10 and reached that port
+  sixth, about twenty seconds in, so with little time to spare. The first Mac's
+  own firewall is on and may also refuse a connection to the broker's Python.
+  The listing of its bound address is what counts.
+- **The broker's own listener was not checked.** The port Claude Code talks to
+  is opened only after sign-in, for the seconds a run lasts, on `127.0.0.1` and
+  a port chosen at that moment. The plan named it; no probe could be timed to
+  it. Its binding is held by the code and the offline tests, not by this run.
+- **The other direction has no control.** What was listening on the second Mac,
+  and its firewall, were not recorded.
+- The check owed since 0.2.0 was written for the local lab's own services on
+  one Mac, which were not running today; that half is filed.
 
 ### An address that is not allowed, and the change of address
 
@@ -142,8 +163,10 @@ first Mac; the owner removes the second Mac's.
    ports would have been recorded as a pass. The check was repeated on the
    hotspot. Now a pitfall in `workflow/PROJECT.md`.
 2. **The second Mac's address was read on one network and the Mac then moved to
-   another.** Caught before the stack was made. The same hotspot also gave two
-   different public addresses an hour apart. The README's second-Mac section now
+   another.** Its folder said `71.224.141.43`, the Wi-Fi's, and the owner then
+   put it on the hotspot. Caught before the stack was made, when the owner said
+   so; both Macs went to the Wi-Fi. The same hotspot also gave two different
+   public addresses within the session. The README's second-Mac section now
    says to read the address on the network the session will use.
 3. **The probe's first run called a correct refusal a failure.** It expected the
    name `invalid_token`; the gateway names a proof key that does not match the
@@ -162,9 +185,13 @@ first Mac; the owner removes the second Mac's.
 - **A call to `lab_add`.** The mock model asks only for `lab_echo`. The second
   user's extra tool was seen listed, not called; the call is covered offline.
 - **Bedrock and `--secure-signer`.** Neither changed in 0.7.0.
-- Nothing on the second Mac was seen by Claude. Its results are the owner's
-  pastes of the probe output and the owner's reading of the broker's lines; the
-  host's logs agree with them wherever they can.
+- Nothing on the second Mac was seen by Claude. Its results are the probe
+  output, which the owner pasted, and the owner's word for the broker's lines
+  and the health checks; the host's logs agree with them wherever they can.
+- **Not confirmed when this was written:** that the lab user's access key is
+  inactive again, and that the second Mac's session files are removed. Both
+  are the owner's, asked for at the end of the session. An active key for the
+  user that can create the stack is the one that matters.
 
 ## Decided on the owner's behalf
 
@@ -174,16 +201,47 @@ first Mac; the owner removes the second Mac's.
 
 ## What was run offline
 
-On the final branch: `tools` suite, lint and the documentation check; see the
-pull request for the counts. No file under `components/` and no host script
+On the final branch: `tools` 185 passed; lint and the documentation check
+clean. No file under `components/` and no host script
 changed in this task, so the component suites and the rehearsal were not rerun.
 
 ## The verifier's pass
 
-Recorded below once it has run.
+An independent verifier agent, with no AWS or network access, read the branch
+against the notes taken during the run and against the code. Its verdict was
+"holds with corrections". It found the main results supported: the template and
+the host script do make a created stack mean what is claimed, the event counts
+do add up to four broker runs and two probe runs, and the probe's refusal can
+only have been for the key, not for a nonce or a replay. Its findings, all
+corrected above:
+
+1. *The broker's own listener was never part of the reachability check,* and the
+   record and the root README read as if it was. Port 8766 is where the broker
+   waits for Keycloak's answer; the port Claude Code talks to opens only after
+   sign-in. Both now say so.
+2. *The check from the first Mac toward the second had no control,* and a ping
+   is not one. The row now says it shows only that nothing answered.
+3. *Port 8766 was probed in the last half minute of the waiting broker's life.*
+   Now stated, with the listing of its bound address named as what counts.
+4. *"From both Macs" for the host's fingerprint said more than was seen.* The
+   second Mac's comparison was not reported back; the row says so.
+5. *The second Mac's first tools line was written as if read out at the time.*
+   It was confirmed by the owner half an hour later; reworded.
+6. *"Each user's tokens carried that user's own identity" was seen for MCP
+   tokens and one model token only.* A paragraph now says what was seen and
+   what is inferred.
+7. *Making the access key inactive again was mentioned only in passing.* It is
+   now listed as not confirmed.
+8. *Smaller:* the README's note at the top had lost the 2026-12-04 run of the
+   owner's own change of address; the backlog line said the refusal's name was
+   documented nowhere, and the walkthrough page shows it; the key file's limits
+   are now listed, not called identical; the story of the address read on the
+   wrong network is added to the notes from the conversation.
+
+Left as they are, and said plainly above: the two runs were two seconds apart
+at the MCP gateway, not interleaved; and the wrong-key probe used two fresh
+keys in one process, not two brokers' keys.
 
 ## Afterwards
 
-The stack is deleted and the seven checks are empty. The owner makes the lab
-user's access key inactive again and removes the session's files from the
-second Mac.
+The stack is deleted and the seven checks are empty.

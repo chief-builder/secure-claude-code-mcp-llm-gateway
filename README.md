@@ -263,8 +263,9 @@ and a secret scan.
 Checks that were planned but not completed:
 
 - Reachability of the local lab's own services from a second device. With the
-  servers on AWS it was checked on 2026-12-06: nothing on the Mac's tunnel and
-  broker ports, or on the host's service ports, answered another machine
+  servers on AWS it was checked on 2026-12-06: nothing on the Mac's tunnel
+  ports, or on the host's service ports, answered another machine. The
+  broker's own listener was not part of that check
   ([record](workflow/releases/0.7.0/two-mac-live-run/outcome.md)).
 - Calling the gateway with a debugger-recovered token and key (Component 6).
 - Observing the operating system refuse signing during screen lock,

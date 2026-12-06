@@ -22,7 +22,8 @@ the idea with a diagram.
 > ([record](../../workflow/releases/0.7.0/two-mac-live-run/outcome.md)). The
 > switch to Bedrock was last run on 2026-12-04
 > ([record](../../workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)).
-> Never run: a failed creation kept for reading, and the 3-hour power-off.
+> The change of the owner's own address was also last run then. Never run: a
+> failed creation kept for reading, and the 3-hour power-off.
 
 | File | What it is |
 |---|---|
