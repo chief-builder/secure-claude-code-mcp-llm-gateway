@@ -2,6 +2,105 @@
 
 What changed in each release, for someone using the lab. Newest first.
 
+## 0.7.0 — Two users, one host
+
+The lab has a second synthetic user, and a second Mac can use the same AWS host
+at the same time, with its own keys. Each user is served under their own
+identity and gets their own tools. The two services the AWS host never needed
+are removed from it. All of it was run on AWS with two Macs on 2026-12-06. No
+component's code changed in this release: the services already told users and
+keys apart, and only the lab's set-up knew one of each.
+
+### For someone running the lab
+
+- **Existing lab folders keep working for the first user,**
+  `synthetic-employee`. Their policy files do not know the second user, who is
+  refused there. To use both, create a new lab with the
+  [quickstart](docs/quickstart.md)'s set-up block. No dependency changed, and
+  the Secure Enclave signer does not need rebuilding.
+- **The first user is unchanged:** the same ID, the same identity at the
+  gateways (`synthetic-gateway-subject-01`) and the same one tool.
+- **On AWS, nothing changes unless you name a second Mac.** Without one, the
+  stack and every file the host generates are as in 0.6.0, apart from the two
+  removed services and one more tag. Delete a stack made with 0.6.0 before
+  updating, as after every session.
+- **If you made the lab's AWS user for 0.6.0,** replace its policy with the
+  current [`operator-policy.json`](deploy/aws/operator-policy.json). It gained
+  one permission, to list instance profiles, which one of the "nothing left"
+  checks needs.
+- **The command for a changed address now names every parameter.** An update
+  resets any parameter it does not name to its default, so 0.6.0's command would
+  have replaced a host created with the larger size by the smaller one. Use the
+  current command in [`deploy/aws`](deploy/aws/README.md).
+- **The host rehearsal takes about four minutes,** twice as long as before: it
+  runs once as one Mac and once as two.
+
+### What is new
+
+- **A second synthetic user, `synthetic-analyst`.** Same password as the first.
+  The gateways see it as `synthetic-gateway-subject-02`. At the MCP gateway it
+  has two tools, `lab_echo` and `lab_add`, where the first user has `lab_echo`
+  alone, so the difference between the two shows in the broker's `MCP tools:`
+  line and in the MCP gateway's audit lines. Neither user can get a token
+  carrying the other's identity.
+  [Two users, one set of services](docs/concepts/two-users.md) has a diagram
+  and says how to be the second user on one Mac: sign out at Keycloak's logout
+  address first, because the broker opens the browser that is already signed
+  in.
+- **A second Mac on the AWS host.** Three optional parameters name it: an
+  address allowed to reach SSH, a tunnel key and a client key, all public. Both
+  Macs' tunnel keys carry the same limits, and each Mac's client key is
+  registered with the authorization server. The host refuses, before it makes
+  anything, a second Mac given by halves, a repeated key or key ID, and a key
+  file with a private field. The README's section
+  [A second Mac](deploy/aws/README.md#a-second-mac) says what each of the two
+  people does and how each checks what they received.
+- **EC2 Instance Connect and the Systems Manager agent are removed from the
+  host,** before any user exists. Set-up stops if either is still installed, if
+  the agent is still running, or if the SSH server would ask a program for the
+  tunnel user's or the administrator's keys.
+- **Two more "nothing left" checks** after deleting the stack: launch templates,
+  which now carry the lab's tag, and instance profiles.
+
+### Fixed
+
+- The host rehearsal failed now and then on a slow machine: it counted the
+  host's listeners without first waiting for the mock tool server. It now
+  waits for all five services.
+- Two rehearsal probes could wait for ever where they should have failed. They
+  now give up after 15 seconds.
+
+### Proven, and how
+
+- On AWS, on 2026-12-06, with two Macs behind one host: both users signed in at
+  the same time, each through their own Mac's tunnel, and the MCP gateway's
+  audit lines named each user's own identity. The users then swapped Macs and
+  it still worked. A model token was accepted with the key it was issued to and
+  refused with another. The second Mac was refused from an address that was
+  not allowed and let in after the address was changed. On the real image both
+  removed services were gone
+  ([record](workflow/releases/0.7.0/two-mac-live-run/outcome.md)).
+- The same run did part of a check owed since 0.2.0: from a second Mac, none of
+  the first Mac's tunnel ports could be reached, while a listener opened on
+  purpose as a control could.
+
+### Still open, and said so
+
+- **A key belongs to a Mac, not to a person.** Either user can sign in on
+  either Mac, and the gateways do not know which Mac a request came from. The
+  SSH server's log is the only record of which key opened a tunnel.
+- A firewall rule is about an address, not about a Mac: anything behind an
+  allowed address can reach port 22, where it still needs a tunnel key.
+- The second user's extra tool, `lab_add`, was seen listed in the live runs and
+  never called there: the mock model asks only for `lab_echo`. The call, and the
+  first user's refusal, are covered by offline tests.
+- That every model token carried its user's identity was seen for one token and
+  is otherwise held by offline tests: the model gateway logs no identity.
+- Two users signing in at the same moment on one Mac is not possible: every
+  broker waits for Keycloak's answer on the same local port.
+- The second-device check for the local lab's own services, with no AWS host,
+  is still not done.
+
 ## 0.6.0 — The AWS host is hardened, and proven that way on AWS
 
 Everything 0.5.0's checks found weak about the AWS host is closed or stated: the
