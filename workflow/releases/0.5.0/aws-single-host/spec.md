@@ -3,7 +3,9 @@
 Consumes: [intent.md](intent.md)
 Status: **superseded in part** (2026-12-03). Release 0.6.0 replaced the one SSH key
 with a tunnel-only key and an optional administrator's key, changed how the
-certificates are fetched, and narrowed the AWS user's permissions. The current
+certificates are fetched, and narrowed the AWS user's permissions. Release 0.7.0
+added an optional second Mac, with a second allowed address and its own keys, and
+removed two services from the host. The current
 procedure is `deploy/aws/README.md`. Approved 2026-12-02.
 
 ## Decisions already made
