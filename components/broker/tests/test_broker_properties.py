@@ -1,0 +1,539 @@
+"""Property tests for the broker's local boundary and MCP relay (rules P-LOCAL-1 to P-INLINE-1).
+
+The rules are in workflow/verification/properties/rules.md. Each test restates its
+rule as a plain model and compares the real function with it.
+"""
+
+import asyncio
+import base64
+import hashlib
+import json
+import secrets
+import string
+import sys
+import time
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import httpx
+import jwt
+import pytest
+from hypothesis import example, given, settings
+from hypothesis import strategies as st
+from starlette.requests import Request
+
+import broker
+from foundation import MCP_RESOURCE
+from gateway import Failure
+from lab_fixtures import Bytes
+
+AUTH_LIMIT = 16 * 1024
+TOKEN_CHARS = string.ascii_letters + string.digits + "_.-"
+URLSAFE = string.ascii_letters + string.digits + "_-"
+LATIN1 = st.characters(min_codepoint=0x20, max_codepoint=0xFF, exclude_characters="\x7f")
+NAME = st.text(string.ascii_lowercase + string.digits + "-", min_size=1, max_size=20)
+JSON_TEXT = st.text(st.characters(exclude_categories=("Cs",)), max_size=20)
+
+
+def json_values(big_ints=False):
+    ints = st.integers() if not big_ints else st.one_of(st.integers(), st.integers(10**4300, 10**4400))
+    leaves = st.one_of(st.none(), st.booleans(), ints, st.floats(allow_nan=False, allow_infinity=False),
+                       JSON_TEXT)
+    return st.recursive(leaves, lambda inner: st.one_of(
+        st.lists(inner, max_size=4), st.dictionaries(JSON_TEXT, inner, max_size=4)), max_leaves=12)
+
+
+def encodings():
+    return st.fixed_dictionaries({
+        "ensure_ascii": st.booleans(),
+        "indent": st.sampled_from([None, 0, 2]),
+        "sort_keys": st.booleans(),
+    })
+
+
+# ---------------------------------------------------------------- P-LOCAL-1
+
+
+def credential_model(values, names, query_keys):
+    """P-CRED-1 for Bearer: ("refused", status) or ("token", token)."""
+    if any(len(value) > AUTH_LIMIT for value in values):
+        return "refused", 431
+    if (len(values) > 1 or (values and "," in values[0]) or "cookie" in names or "x-api-key" in names
+            or "access_token" in query_keys):
+        return "refused", 400
+    if not values:
+        return "refused", 401
+    value = values[0]
+    if value[:6].lower() != "bearer":
+        return "refused", 401
+    rest = value[6:]
+    token = rest.lstrip(" ")
+    if token == rest or not token or any(char not in TOKEN_CHARS for char in token):
+        return "refused", 401
+    return "token", token
+
+
+@st.composite
+def authorization_values(draw, secret):
+    """The right value with one part changed, or any text."""
+    if draw(st.integers(0, 9)) == 0:
+        return draw(st.text(LATIN1, max_size=30))
+    parts = {"prefix": "", "scheme": "Bearer", "separator": " ", "credential": secret, "suffix": ""}
+    part = draw(st.sampled_from(sorted(parts)))
+    changed = secret[:-1] + ("A" if secret[-1] != "A" else "B")
+    parts[part] = draw({
+        "prefix": st.sampled_from([" ", "\t", "x"]),
+        "scheme": st.sampled_from(["bearer", "BEARER", "bEaReR", "DPoP", "Basic", "Bearerx",
+                                   "Bearer:", "Bear", ""]),
+        "separator": st.sampled_from(["  ", "   ", "\t", "", " \t", "\xa0"]),
+        "credential": st.one_of(
+            st.sampled_from([changed, secret[:-1], secret + "x", secret.upper(), secret + ".",
+                             secret + ",x"]),
+            st.text(TOKEN_CHARS, min_size=1, max_size=20), st.text(LATIN1, max_size=20)),
+        "suffix": st.sampled_from([" ", ",", ", x", "\t", "\xa0", "x", "="]),
+    }[part])
+    return "".join(parts[name] for name in ("prefix", "scheme", "separator", "credential", "suffix"))
+
+
+HARMLESS = NAME.filter(lambda name: name not in (
+    "host", "authorization", "cookie", "x-api-key", "origin", "forwarded", "dpop")
+    and not name.startswith("x-forwarded-"))
+
+
+@st.composite
+def local_requests(draw):
+    """A request that passes, then up to two changes, so most cases sit next to the line."""
+    port = draw(st.integers(1024, 65535))
+    host = f"127.0.0.1:{port}"
+    secret = draw(st.one_of(
+        st.text(URLSAFE, min_size=1, max_size=64),
+        st.builds(lambda char, size: char * size, st.sampled_from(URLSAFE),
+                  st.integers(AUTH_LIMIT - 9, AUTH_LIMIT - 5))))
+    hosts, authorizations, headers = [host], [f"Bearer {secret}"], []
+    query = [("a", "=1")] if draw(st.booleans()) else []
+    now = draw(st.integers(1_700_000_000, 1_800_000_000)) + draw(st.sampled_from([0.0, 0.0, 0.25, 0.999]))
+    active, expiry = True, int(now) + 60
+    changes = st.sampled_from(["host", "boundary", "authorization", "authorization", "authorization",
+                               "ambiguous", "query", "inactive", "expiry"])
+    for change in [draw(changes) for _ in range(draw(st.sampled_from([0, 1, 1, 1, 2])))]:
+        if change == "host":
+            hosts = draw(st.lists(st.sampled_from([
+                host, f"localhost:{port}", "127.0.0.1", f"127.0.0.1:{port}0", f" {host}", f"{host} ",
+                f"127.0.0.2:{port}", f"{host}.", f"[::1]:{port}", host.upper()]), max_size=3))
+        elif change == "boundary":
+            headers.append((draw(st.sampled_from(["origin", "forwarded", "dpop", "x-forwarded-for",
+                                                  "x-forwarded-host", "x-forwarded-", "x-forwarded-proto"])),
+                            draw(st.text(LATIN1, max_size=10))))
+        elif change == "authorization":
+            authorizations = draw(st.one_of(authorization_values(secret).map(lambda value: [value]),
+                                            st.lists(authorization_values(secret), max_size=2)))
+        elif change == "ambiguous":
+            headers.append((draw(st.sampled_from(["cookie", "x-api-key"])), draw(st.text(LATIN1, max_size=10))))
+        elif change == "query":
+            query = draw(st.lists(st.tuples(
+                st.sampled_from(["a", "access_token", "access_tokens", "Access_token", "x_access_token"]),
+                st.sampled_from(["", "=", "=1", "=access_token"])), max_size=3))
+        elif change == "inactive":
+            active = False
+        else:
+            expiry = int(now) + draw(st.integers(-2, 2))
+    near_misses = st.sampled_from(["originx", "x-origin", "forwarded-for", "x-forwardedfor", "x-forwarde",
+                                   "dpop-nonce", "x-dpop", "cookies", "x-api-keys", "hosts"])
+    for name in draw(st.lists(st.one_of(HARMLESS, near_misses), max_size=4)):
+        headers.append((name, draw(st.text(LATIN1, max_size=20))))
+    headers += [("host", value) for value in hosts] + [("authorization", value) for value in authorizations]
+    headers = draw(st.permutations(headers))
+    return host, secret, headers, query, active, now, expiry
+
+
+def local_boundary_model(host, secret, headers, query, active, now, expiry):
+    names = [name for name, _ in headers]
+    if [value for name, value in headers if name == "host"] != [host]:
+        return False
+    if any(name in ("origin", "forwarded", "dpop") or name.startswith("x-forwarded-") for name in names):
+        return False
+    kind, token = credential_model([value for name, value in headers if name == "authorization"], names,
+                                   [key for key, _ in query])
+    if kind != "token" or token != secret:
+        return False
+    return active and now < expiry
+
+
+@settings(max_examples=1000)
+@given(local_requests())
+def test_p_local_1_accepts_exactly_a_local_request_with_the_session_secret(case):
+    host, secret, headers, query, active, now, expiry = case
+    scope = {
+        "type": "http", "http_version": "1.1", "method": "POST", "scheme": "http", "path": "/mcp",
+        "raw_path": b"/mcp", "root_path": "", "query_string": "&".join(key + value for key, value in query).encode(),
+        "headers": [(name.encode("latin-1"), value.encode("latin-1")) for name, value in headers],
+        "server": ("127.0.0.1", 1), "client": ("127.0.0.1", 2),
+    }
+    session = broker.Session("unused", None, expiry, secret=secret, active=active)
+    expected = local_boundary_model(host, secret, headers, query, active, now, expiry)
+    with patch.object(broker, "time", SimpleNamespace(time=lambda: now)):
+        try:
+            broker.check_local_request(Request(scope), session, host)
+        except Failure:
+            accepted = False
+        else:
+            accepted = True
+    assert accepted == expected
+
+
+# ------------------------------------------------------- P-RELAY-1 and P-RELAY-2
+
+MCP_HEADER_NAMES = ("mcp-protocol-version", "mcp-method", "mcp-name")
+FIXED = {"host", "authorization", "dpop", "content-type", "accept", "accept-encoding", "content-length"}
+ASCII_VISIBLE = st.characters(min_codepoint=0x20, max_codepoint=0x7E)
+PRINTABLE = st.one_of(st.text(ASCII_VISIBLE, min_size=1, max_size=40),
+                      st.text(ASCII_VISIBLE, min_size=1000, max_size=1024))
+CLIENT_RESERVED = {"host", "content-length", "content-type", "content-encoding", "transfer-encoding",
+                   "authorization", "cookie", "x-api-key", "origin", "forwarded", "dpop", *MCP_HEADER_NAMES}
+CLIENT_EXTRA = NAME.filter(lambda name: name not in CLIENT_RESERVED and not name.startswith("x-forwarded-"))
+CHALLENGES = ['DPoP error="invalid_token"', 'Bearer realm="lab"', "DPoP", 'DPoP error="invalid_dpop_proof"',
+              'DPoP error="insufficient_scope", scope="mcp:invoke"']
+MEDIA = [None, "application/json", "application/json; charset=utf-8", "Application/JSON", " application/json ",
+         "text/plain", "text/event-stream", "application/jsonx", "application/json-seq"]
+
+
+def token_hash_model(token):
+    return base64.urlsafe_b64encode(hashlib.sha256(token.encode("ascii")).digest()).rstrip(b"=").decode()
+
+
+@st.composite
+def mcp_header_choice(draw):
+    """Each MCP header absent or with one valid value; in one case of ten, one the broker must refuse."""
+    chosen = [(name, draw(PRINTABLE)) for name in MCP_HEADER_NAMES if draw(st.integers(0, 3))]
+    if draw(st.integers(0, 9)) == 0:
+        name = draw(st.sampled_from(MCP_HEADER_NAMES))
+        bad = draw(st.sampled_from(["", "a\tb", "x" * 1025, "\x7f", "twice"]))
+        chosen = [item for item in chosen if item[0] != name]
+        chosen += [(name, "a"), (name, "b")] if bad == "twice" else [(name, bad)]
+    return chosen
+
+
+@st.composite
+def gateway_replies(draw):
+    status = draw(st.one_of(st.sampled_from([200, 201, 202, 204, 400, 401, 403, 403, 404, 409, 429, 500, 502, 503]),
+                            st.integers(200, 599)))
+    body = draw(st.one_of(st.binary(max_size=200), json_values().map(lambda value: json.dumps(value).encode()),
+                          st.just(b""), st.binary(max_size=20).map(lambda value: b" " + value + b"\n")))
+    media = draw(st.sampled_from(MEDIA))
+    encoding = draw(st.sampled_from([None, None, "identity", "IDENTITY", "gzip", "br"]))
+    extras = draw(st.lists(st.sampled_from(["x-upstream", "set-cookie", "www-authenticate", "dpop-nonce",
+                                            "request-id", "authorization", "x-echo-model", "x-echo-mcp"]),
+                           max_size=5, unique=True))
+    challenge = draw(st.sampled_from(CHALLENGES))
+    hex_id = draw(st.booleans())
+    return status, body, media, encoding, extras, challenge, hex_id
+
+
+def gateway_headers(reply, canary, mcp_token, model_token):
+    _, _, media, encoding, extras, challenge, hex_id = reply
+    headers = []
+    if media is not None:
+        headers.append(("content-type", media))
+    if encoding is not None:
+        headers.append(("content-encoding", encoding))
+    for name in extras:
+        value = {"www-authenticate": challenge, "x-echo-model": model_token, "x-echo-mcp": mcp_token,
+                 "authorization": f"DPoP {mcp_token}", "request-id": secrets.token_hex(16) if hex_id else canary,
+                 "dpop-nonce": (canary * 8)[:75]}.get(name, canary)
+        headers.append((name, value))
+    return headers
+
+
+def passes_through_model(status, body, media, encoding):
+    """The broker relays the gateway's answer unless it is a refusal of the broker's
+    credential (401, 403) or a non-empty body that is not plain JSON."""
+    if status in (401, 403):
+        return False
+    if not body:
+        return True
+    media_type = "" if media is None else media.split(";")[0].strip().lower()
+    return media_type == "application/json" and (encoding is None or encoding.lower() == "identity")
+
+
+@settings(max_examples=400)
+@given(extras=st.lists(CLIENT_EXTRA, max_size=6), mcp_headers=mcp_header_choice(),
+       body=st.one_of(st.binary(max_size=300), json_values().map(lambda value: json.dumps(value).encode())),
+       reply=gateway_replies(), nonce_first=st.booleans())
+def test_p_relay_1_and_2_relay_carries_only_named_parts_both_ways(extras, mcp_headers, body, reply, nonce_first):
+    model_token, mcp_token = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
+    canary = secrets.token_hex(8)
+    nonce = "".join(secrets.choice(URLSAFE) for _ in range(75))
+    status, gateway_body = reply[0], reply[1]
+    upstream_headers = gateway_headers(reply, canary, mcp_token, model_token)
+    seen = []
+
+    def upstream(request):
+        seen.append(request)
+        if nonce_first and len(seen) == 1:
+            return httpx.Response(401, stream=Bytes(b""), headers={
+                "www-authenticate": 'DPoP error="use_dpop_nonce"', "dpop-nonce": nonce,
+                "x-upstream": canary})
+        return httpx.Response(status, stream=Bytes(gateway_body), headers=upstream_headers)
+
+    sent_headers = [(name, f"{canary}-{index}") for index, name in enumerate(extras)] + mcp_headers
+    outcome = {}
+
+    async def run():
+        session = broker.Session(model_token, broker.ProofClient(), int(time.time()) + 120, mcp_token=mcp_token)
+        async with (httpx.AsyncClient(transport=httpx.MockTransport(lambda request: None)) as llm,
+                    httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as tools):
+            app = broker.create_app(session, llm, "127.0.0.1:54321", tools)
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                         base_url="http://127.0.0.1:54321") as client:
+                headers = [("authorization", f"Bearer {session.secret}"),
+                           ("content-type", "application/json"), *sent_headers]
+                outcome["response"] = await client.post("/mcp", content=body, headers=headers)
+                outcome["secret"] = session.secret
+
+    asyncio.run(run())
+    response, secret = outcome["response"], outcome["secret"]
+
+    mcp_values = {}
+    for name, value in mcp_headers:
+        mcp_values.setdefault(name, []).append(value)
+    locally_valid = all(len(values) == 1 and 1 <= len(values[0]) <= 1024
+                        and all(0x20 <= ord(char) <= 0x7E for char in values[0])
+                        for values in mcp_values.values())
+    if not locally_valid:
+        assert response.status_code == 400 and not seen
+        return
+
+    # P-RELAY-1: what reached the MCP gateway.
+    assert len(seen) == (2 if nonce_first else 1)
+    for attempt, request in enumerate(seen):
+        assert request.method == "POST" and str(request.url) == MCP_RESOURCE
+        assert set(request.headers.keys()) == FIXED | set(mcp_values)
+        assert request.headers["authorization"] == f"DPoP {mcp_token}"
+        assert request.headers["content-type"] == "application/json"
+        assert request.headers["accept"] == "application/json"
+        assert request.headers["accept-encoding"] == "identity"
+        for name, values in mcp_values.items():
+            assert request.headers.get_list(name) == values
+        assert request.content == body
+        claims = jwt.decode(request.headers["dpop"], options={"verify_signature": False})
+        assert claims["htm"] == "POST" and claims["htu"] == MCP_RESOURCE
+        assert claims["ath"] == token_hash_model(mcp_token)
+        assert claims.get("nonce") == (nonce if nonce_first and attempt == 1 else None)
+        everything = json.dumps(request.headers.multi_items()) + json.dumps(claims)
+        for forbidden in (secret, model_token, canary):
+            assert forbidden not in everything
+
+    # P-RELAY-2: what Claude Code got back.
+    names = set(response.headers.keys())
+    assert {"request-id", "cache-control"} <= names <= {"request-id", "cache-control", "content-type",
+                                                        "content-length"}
+    assert response.headers["cache-control"] == "no-store"
+    assert len(response.headers["request-id"]) == 32 and all(c in "0123456789abcdef"
+                                                             for c in response.headers["request-id"])
+    assert response.headers.get("content-type") in (None, "application/json")
+    for _, value in upstream_headers:
+        if value not in ("application/json",):
+            assert value not in response.headers.values()
+    shown = json.dumps(response.headers.multi_items()).encode() + response.content
+    assert canary.encode() not in json.dumps(response.headers.multi_items()).encode()
+    for token in (mcp_token, model_token, secret):
+        assert token.encode() not in shown
+    if passes_through_model(status, gateway_body, reply[2], reply[3]):
+        assert response.status_code == status
+        assert response.content == gateway_body
+    else:
+        assert response.status_code == 502
+        assert response.json()["type"] == "error"
+
+
+# ---------------------------------------------------------------- P-TOOLOK-1
+
+
+def tool_ok_model(status, answer):
+    """The rule, on the parsed answer."""
+    if status != 200 or type(answer) is not dict or "error" in answer:
+        return False
+    result = answer.get("result")
+    if type(result) is not dict:
+        return False
+    return "isError" not in result or (type(result["isError"]) is bool and result["isError"] is False)
+
+
+ERROR_FLAGS = st.sampled_from([False, True, 0, 1, None, "false", 0.0, [], {}])
+
+
+def tool_answers(big_ints=False):
+    values = json_values(big_ints)
+    result = st.one_of(values, st.builds(
+        lambda extra, flag: {**extra, **flag}, st.dictionaries(JSON_TEXT, values, max_size=3),
+        st.one_of(st.just({}), ERROR_FLAGS.map(lambda flag: {"isError": flag}))))
+    structured = st.builds(
+        lambda extra, parts: {**extra, **parts}, st.dictionaries(JSON_TEXT, values, max_size=3),
+        st.fixed_dictionaries({}, optional={"jsonrpc": st.just("2.0"), "id": st.integers(0, 9),
+                                            "error": values, "result": result}))
+    succeeding = st.builds(
+        lambda extra, result: {**extra, "jsonrpc": "2.0", "id": 1, "result": result},
+        st.dictionaries(st.sampled_from(["id", "x"]), values, max_size=1),
+        st.one_of(st.just({}), st.just({"isError": False}),
+                  st.dictionaries(st.sampled_from(["content", "structuredContent"]), values, max_size=2)))
+    return st.one_of(values, structured, succeeding)
+
+
+HUGE_ANSWER = {"jsonrpc": "2.0", "id": 10**4300, "result": {}}
+
+
+@pytest.mark.xfail(strict=True, reason="finding: a JSON reply with an integer over 4300 digits reads as a failure")
+@settings(max_examples=400)
+@given(status=st.one_of(st.just(200), st.sampled_from([0, 199, 201, 204, 400, 500]), st.integers(-10, 1000)), answer=tool_answers(big_ints=True),
+       style=encodings())
+@example(status=200, answer=HUGE_ANSWER, style={"ensure_ascii": True, "indent": None, "sort_keys": False})
+def test_p_toolok_1_true_exactly_for_a_result_without_error(status, answer, style):
+    reply = json.dumps(answer, **style).encode("utf-8")
+    assert broker.tool_call_succeeded(status, reply) is tool_ok_model(status, answer)
+
+
+@settings(max_examples=400)
+@given(status=st.one_of(st.just(200), st.sampled_from([0, 199, 201, 204, 400, 500]), st.integers(-10, 1000)), answer=tool_answers(), style=encodings())
+def test_p_toolok_1_true_exactly_for_a_result_without_error_apart_from_huge_integers(status, answer, style):
+    reply = json.dumps(answer, **style).encode("utf-8")
+    assert broker.tool_call_succeeded(status, reply) is tool_ok_model(status, answer)
+
+
+@settings(max_examples=400)
+@given(status=st.one_of(st.just(200), st.integers()),
+       reply=st.one_of(st.binary(max_size=200), st.binary(max_size=50).map(lambda tail: b'{"result":{}' + tail)))
+@example(status=200, reply=b"\xff\xfe\xfd")
+@example(status=200, reply=b'{"result":{"isError":false},"x":"\xc3\x28"}')
+@example(status=200, reply=b"[" * 100_000 + b"]" * 100_000)
+@example(status=200, reply=b'{"result":{},"x":' + b"[" * 100_000 + b"]" * 100_000 + b"}")
+@example(status=200, reply=b'{"result":{},"n":' + b"9" * 10_000 + b"}")
+@example(status=200, reply=b'{"result":{},"n":NaN}')
+@example(status=200, reply=b"\xef\xbb\xbf{}")
+@example(status=200, reply=b"")
+def test_p_toolok_1_answers_a_bool_for_any_bytes(status, reply):
+    assert type(broker.tool_call_succeeded(status, reply)) is bool
+
+
+@pytest.mark.xfail(strict=True, reason="finding: a JSON reply with an integer over 4300 digits reads as a failure")
+def test_f_toolok_huge_integer_counts_a_good_result_as_failed():
+    assert broker.tool_call_succeeded(200, b'{"result":{},"n":' + b"9" * 4301 + b"}") is True
+
+
+@pytest.mark.xfail(sys.version_info < (3, 14), strict=True,
+                   reason="finding: before Python 3.14 a deeply nested JSON reply reads as a failure")
+def test_f_toolok_deep_nesting_counts_a_good_result_as_failed():
+    assert broker.tool_call_succeeded(200, b'{"result":{},"x":' + b"[" * 100_000 + b"]" * 100_000 + b"}") is True
+
+
+# ---------------------------------------------------------------- P-INLINE-1
+
+ROLES = st.sampled_from(["user", "assistant", "System", "SYSTEM", "tool", ""])
+
+
+def contents(values):
+    text_block = st.builds(lambda text, extra: {**extra, "type": "text", "text": text}, JSON_TEXT,
+                           st.dictionaries(st.sampled_from(["cache_control", "x"]), values, max_size=1))
+    other_block = st.one_of(
+        st.fixed_dictionaries({"type": st.sampled_from(["image", "tool_use", "Text"]), "text": JSON_TEXT}),
+        st.fixed_dictionaries({"type": st.just("text")}, optional={"text": values.filter(
+            lambda value: not isinstance(value, str))}),
+        values)
+    text = st.one_of(JSON_TEXT, st.lists(text_block, max_size=3))
+    return st.one_of(text, text, st.lists(st.one_of(text_block, other_block), min_size=1, max_size=3), values)
+
+
+@st.composite
+def messages(draw, values):
+    """Other messages and other values, with zero to three inline system messages placed anywhere."""
+    def message(roles):
+        return st.builds(lambda role, content, extra: {**extra, "role": role, **content}, roles,
+                         st.one_of(contents(values).map(lambda value: {"content": value}), st.just({})),
+                         st.dictionaries(st.sampled_from(["id", "name"]), values, max_size=1))
+    listed = draw(st.lists(st.one_of(message(ROLES), message(ROLES), values), max_size=5))
+    for _ in range(draw(st.sampled_from([0, 1, 1, 1, 2, 3]))):
+        listed.insert(draw(st.integers(0, len(listed))), draw(message(st.just("system"))))
+    return listed
+
+
+def bodies(big_ints=False):
+    values = json_values(big_ints)
+    return st.builds(
+        lambda extra, parts: {**extra, **parts}, st.dictionaries(JSON_TEXT, values, max_size=3),
+        st.fixed_dictionaries({}, optional={"messages": st.one_of(messages(values), messages(values), values),
+                                            "system": st.one_of(contents(values), st.none())}))
+
+
+def text_blocks(content):
+    """The text blocks a value stands for, or None when it is not text."""
+    if isinstance(content, str):
+        return [{"type": "text", "text": content}]
+    if isinstance(content, list) and all(
+            isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str)
+            for block in content):
+        return list(content)
+    return None
+
+
+def check_inline(data, style, pad):
+    body = (pad + json.dumps(data, **style) + pad).encode("utf-8")
+    try:
+        adapted = broker.mock_compatible_body(body)
+    except Failure:
+        adapted = None
+    listed = data.get("messages")
+    inline = [index for index, message in enumerate(listed) if isinstance(message, dict)
+              and message.get("role") == "system"] if isinstance(listed, list) else []
+    if not inline:
+        assert adapted == body
+        return
+    if len(inline) > 1:
+        assert adapted is None or isinstance(adapted, bytes)
+        return
+    message = listed[inline[0]]
+    existing = [] if data.get("system") is None else text_blocks(data["system"])
+    moved = None if message.get("content") is None else text_blocks(message["content"])
+    others = [item for index, item in enumerate(listed) if index != inline[0]]
+    if existing is None or moved is None:
+        if adapted is not None:
+            result = json.loads(adapted)
+            assert result["messages"] == others
+            assert all(text_blocks([block]) for block in result["system"])
+        return
+    assert adapted is not None
+    assert json.loads(adapted) == {**data, "system": existing + moved, "messages": others}
+
+
+PADS = st.sampled_from(["", "", " ", "\n", "\t "])
+HUGE_BODY = {"messages": [{"role": "user", "content": "hi"}], "n": 10**4300}
+
+
+@pytest.mark.xfail(strict=True, reason="finding: a body with an integer over 4300 digits raises ValueError")
+@settings(max_examples=500)
+@given(data=bodies(big_ints=True), style=encodings(), pad=PADS)
+@example(data=HUGE_BODY, style={"ensure_ascii": True, "indent": None, "sort_keys": False}, pad="")
+def test_p_inline_1_moves_one_inline_system_message_and_leaves_others_untouched(data, style, pad):
+    check_inline(data, style, pad)
+
+
+@settings(max_examples=500)
+@given(data=bodies(), style=encodings(), pad=PADS)
+def test_p_inline_1_moves_one_inline_system_message_and_leaves_others_untouched_apart_from_huge_integers(
+        data, style, pad):
+    check_inline(data, style, pad)
+
+
+@pytest.mark.xfail(strict=True, reason="finding: a body with an integer over 4300 digits raises ValueError")
+def test_f_inline_huge_integer_raises_value_error():
+    try:
+        broker.mock_compatible_body(b'{"n":' + b"9" * 4301 + b"}")
+    except Failure:
+        pass
+
+
+@pytest.mark.xfail(sys.version_info < (3, 14), strict=True,
+                   reason="finding: before Python 3.14 a deeply nested body raises RecursionError")
+def test_f_inline_deep_nesting_raises_recursion_error():
+    try:
+        broker.mock_compatible_body(b'{"x":' + b"[" * 100_000 + b"]" * 100_000 + b"}")
+    except Failure:
+        pass

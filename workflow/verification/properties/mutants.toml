@@ -1,0 +1,1110 @@
+# Deliberate mistakes for the property tests.
+#
+# Each entry is one mistake: `find` is text that occurs exactly once in `file`, and
+# `replace` is what a careless edit might leave there. The tests picked by `select`
+# (a pytest -k expression) must fail when the mistake is made. Run them all with
+#
+#     uv run python .claude/skills/verify-properties/scripts/mutants.py
+#
+# The mistakes are made in a temporary copy; the files named here are never changed.
+# A text in three single quotes starts on the line after the quotes.
+
+[[mutant]]
+id = 'M-B64-1a'
+rule = 'P-B64-1'
+file = 'components/oauth-as/dpop.py'
+find = '''
+    if encode(raw) != value:
+        raise ValueError
+    return raw'''
+replace = '    return raw'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_b64_1'
+
+[[mutant]]
+id = 'M-NONCE-1a'
+rule = 'P-NONCE-1'
+file = 'components/oauth-as/dpop.py'
+find = 'NONCE_AGE < issued <= now + SKEW'
+replace = 'NONCE_AGE <= issued <= now + SKEW'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_nonce_1'
+
+[[mutant]]
+id = 'M-NONCE-1b'
+rule = 'P-NONCE-1'
+file = 'components/oauth-as/dpop.py'
+find = 'NONCE_AGE < issued <= now + SKEW'
+replace = 'NONCE_AGE < issued < now + SKEW'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_nonce_1'
+
+[[mutant]]
+id = 'M-NONCE-1c'
+rule = 'P-NONCE-1'
+file = 'components/oauth-as/dpop.py'
+find = 'return issued + NONCE_AGE'
+replace = 'return issued + NONCE_AGE + 1'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_nonce_1'
+
+[[mutant]]
+id = 'M-NONCE-2a'
+rule = 'P-NONCE-2'
+file = 'components/oauth-as/dpop.py'
+find = 'or not hmac.compare_digest(self.nonce_mac(jkt, payload), mac)'
+replace = 'or False'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_nonce_2'
+
+[[mutant]]
+id = 'M-NONCE-2b'
+rule = 'P-NONCE-2'
+file = 'components/oauth-as/dpop.py'
+find = 'f"{self.endpoint}\n{jkt}\n"'
+replace = 'f"{self.endpoint}\n"'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_nonce_2'
+
+[[mutant]]
+id = 'M-NONCE-2c'
+rule = 'P-NONCE-2'
+file = 'components/oauth-as/dpop.py'
+find = 'f"{self.endpoint}\n{jkt}\n"'
+replace = 'f"{jkt}\n"'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_nonce_2'
+
+[[mutant]]
+id = 'M-NONCE-2d'
+rule = 'P-NONCE-2'
+file = 'components/oauth-as/dpop.py'
+find = 'if not isinstance(value, str) or len(value) != 75:'
+replace = 'if len(value) != 75:'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_nonce_2'
+
+[[mutant]]
+id = 'M-PROOF-1a'
+rule = 'P-PROOF-1'
+file = 'components/oauth-as/dpop.py'
+find = ' or claims.get("htm") != "POST"'
+replace = ''
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_1'
+
+[[mutant]]
+id = 'M-PROOF-1b'
+rule = 'P-PROOF-1'
+file = 'components/oauth-as/dpop.py'
+find = 'or claims.get("htu") != self.endpoint or type(issued) is not int'
+replace = 'or type(issued) is not int'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_1'
+
+[[mutant]]
+id = 'M-PROOF-1c'
+rule = 'P-PROOF-1'
+file = 'components/oauth-as/dpop.py'
+find = 'PROOF_AGE <= issued <= now + SKEW'
+replace = 'PROOF_AGE <= issued <= now + SKEW + 1'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_1'
+
+[[mutant]]
+id = 'M-PROOF-1d'
+rule = 'P-PROOF-1'
+file = 'components/oauth-as/dpop.py'
+find = 'now - PROOF_AGE <= issued'
+replace = 'now - PROOF_AGE - 1 <= issued'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_1'
+
+[[mutant]]
+id = 'M-PROOF-1e'
+rule = 'P-PROOF-1'
+file = 'components/oauth-as/dpop.py'
+find = 'if (set(claims) - required or claims.get("htm")'
+replace = 'if (claims.get("htm")'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_1'
+
+[[mutant]]
+id = 'M-PROOF-1f'
+rule = 'P-PROOF-1'
+file = 'components/oauth-as/dpop.py'
+find = 'or not hmac.compare_digest(ath, token_hash(token))'
+replace = 'or False'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_1'
+
+[[mutant]]
+id = 'M-PROOF-1g'
+rule = 'P-PROOF-1'
+file = 'components/oauth-as/dpop.py'
+find = 'or not hmac.compare_digest(binding, jkt)'
+replace = 'or False'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_1'
+
+[[mutant]]
+id = 'M-PROOF-1h'
+rule = 'P-PROOF-1'
+file = 'components/oauth-as/dpop.py'
+find = '{22,128}'
+replace = '{21,128}'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_1'
+
+[[mutant]]
+id = 'M-PROOF-1i'
+rule = 'P-PROOF-1'
+file = 'components/oauth-as/dpop.py'
+find = 'set(header) != {"typ", "alg", "jwk"} or header["typ"] != "dpop+jwt"'
+replace = 'set(header) != {"typ", "alg", "jwk"}'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_1'
+
+[[mutant]]
+id = 'M-PROOF-1j'
+rule = 'P-PROOF-1'
+file = 'components/oauth-as/dpop.py'
+find = 'if len(values) != 1 or len(values[0]) > MAX_PROOF:'
+replace = 'if len(values[0]) > MAX_PROOF:'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_1'
+
+[[mutant]]
+id = 'M-PROOF-1k'
+rule = 'P-PROOF-1'
+file = 'components/oauth-as/dpop.py'
+find = '''
+            if token is not None:
+                required.add("ath")
+'''
+replace = '''
+            required.add("ath")
+'''
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_1'
+
+[[mutant]]
+id = 'M-PROOF-2a'
+rule = 'P-PROOF-2'
+file = 'components/oauth-as/dpop.py'
+find = 'except (ValueError, jwt.PyJWTError, FoundationError):'
+replace = 'except (ValueError, jwt.PyJWTError):'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_2'
+
+[[mutant]]
+id = 'M-PROOF-3a'
+rule = 'P-PROOF-3'
+file = 'components/oauth-as/dpop.py'
+find = 'or now >= self.nonce_expires:'
+replace = 'or now > self.nonce_expires:'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_3'
+
+[[mutant]]
+id = 'M-PROOF-3b'
+rule = 'P-PROOF-3'
+file = 'components/oauth-as/dpop.py'
+find = 'return min(self.issued + PROOF_AGE, self.nonce_expires)'
+replace = 'return min(self.issued + PROOF_AGE - 1, self.nonce_expires)'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_3'
+
+[[mutant]]
+id = 'M-TIME-1a'
+rule = 'P-TIME-1'
+file = 'components/oauth-as/exchange.py'
+find = 'now - age <= issued <= now + 5'
+replace = 'now - age < issued <= now + 5'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_time_1'
+
+[[mutant]]
+id = 'M-TIME-1b'
+rule = 'P-TIME-1'
+file = 'components/oauth-as/exchange.py'
+find = '0 < expiry - issued <= lifetime'
+replace = '0 <= expiry - issued <= lifetime'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_time_1'
+
+[[mutant]]
+id = 'M-TIME-1c'
+rule = 'P-TIME-1'
+file = 'components/oauth-as/exchange.py'
+find = 'and now < expiry'
+replace = 'and now <= expiry'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_time_1'
+
+[[mutant]]
+id = 'M-TIME-1d'
+rule = 'P-TIME-1'
+file = 'components/oauth-as/exchange.py'
+find = 'and nbf <= now + 5'
+replace = 'and nbf <= now + 6'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_time_1'
+
+[[mutant]]
+id = 'M-TIME-1e'
+rule = 'P-TIME-1'
+file = 'components/oauth-as/exchange.py'
+find = 'all(type(value) is int for value in (issued, expiry, nbf))'
+replace = 'all(isinstance(value, int) for value in (issued, expiry, nbf))'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_time_1'
+
+[[mutant]]
+id = 'M-TIME-1f'
+rule = 'P-TIME-1'
+file = 'components/oauth-as/exchange.py'
+find = '0 < expiry - issued <= lifetime and nbf < expiry'
+replace = '0 < expiry - issued <= lifetime'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_time_1'
+
+[[mutant]]
+id = 'M-TPARTS-1a'
+rule = 'P-TPARTS-1'
+file = 'components/oauth-as/exchange.py'
+find = 'set(header) - {"alg", "kid", "typ"}'
+replace = 'set(header) - {"alg", "kid", "typ", "jku"}'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_tparts_1'
+
+[[mutant]]
+id = 'M-TPARTS-1b'
+rule = 'P-TPARTS-1'
+file = 'components/oauth-as/exchange.py'
+find = ' or not header["kid"]'
+replace = ''
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_tparts_1'
+
+[[mutant]]
+id = 'M-TPARTS-1c'
+rule = 'P-TPARTS-1'
+file = 'components/oauth-as/exchange.py'
+find = 'if len(parts) != 3 or any('
+replace = 'if any('
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_tparts_1'
+
+[[mutant]]
+id = 'M-TPARTS-1d'
+rule = 'P-TPARTS-1'
+file = 'components/oauth-as/exchange.py'
+find = '''
+    except FoundationError:
+        raise ValueError from None
+    if (header.get("alg")'''
+replace = '''
+    except KeyError:
+        raise ValueError from None
+    if (header.get("alg")'''
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_tparts_1'
+
+[[mutant]]
+id = 'M-ATYPE-1a'
+rule = 'P-ATYPE-1'
+file = 'components/oauth-as/exchange.py'
+find = 'value.lower().removeprefix'
+replace = 'value.removeprefix'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_atype_1'
+
+[[mutant]]
+id = 'M-ATYPE-1b'
+rule = 'P-ATYPE-1'
+file = 'components/oauth-as/exchange.py'
+find = 'in (ASSERTION_TYPE, "jwt"))'
+replace = 'in (ASSERTION_TYPE, "jwt", ""))'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_atype_1'
+
+[[mutant]]
+id = 'M-ATYPE-1c'
+rule = 'P-ATYPE-1'
+file = 'components/oauth-as/exchange.py'
+find = '''
+    return (isinstance(value, str)
+            and value.lower()'''
+replace = '    return (value.lower()'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_atype_1'
+
+[[mutant]]
+id = 'M-REPLAY-1a'
+rule = 'P-REPLAY-1'
+file = 'components/oauth-as/exchange.py'
+find = 'if now < high - 5:'
+replace = 'if now < high - 6:'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_replay_1'
+
+[[mutant]]
+id = 'M-REPLAY-1b'
+rule = 'P-REPLAY-1'
+file = 'components/oauth-as/exchange.py'
+find = 'DELETE FROM spent WHERE expires < ?'
+replace = 'DELETE FROM spent WHERE expires <= ?'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_replay_1'
+
+[[mutant]]
+id = 'M-REPLAY-1c'
+rule = 'P-REPLAY-1'
+file = 'components/oauth-as/exchange.py'
+find = 'UPDATE clock SET high = max(high, ?)'
+replace = 'UPDATE clock SET high = ?'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_replay_1'
+
+[[mutant]]
+id = 'M-REPLAY-2a'
+rule = 'P-REPLAY-2'
+file = 'components/oauth-as/exchange.py'
+find = '(reservation, until + 5))'
+replace = '(reservation, until))'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_replay_2'
+
+[[mutant]]
+id = 'M-REPLAY-2b'
+rule = 'P-REPLAY-2'
+file = 'components/oauth-as/exchange.py'
+find = 'INSERT OR IGNORE INTO spent'
+replace = 'INSERT OR REPLACE INTO spent'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_replay_2'
+
+[[mutant]]
+id = 'M-REPLAY-3a'
+rule = 'P-REPLAY-3'
+file = 'components/oauth-as/exchange.py'
+find = '''
+                if not inserted.rowcount:
+                    raise error'''
+replace = '''
+                if not inserted.rowcount:
+                    db.commit()
+                    raise error'''
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_replay_3'
+
+[[mutant]]
+id = 'M-REPLAY-3b'
+rule = 'P-REPLAY-3'
+file = 'components/oauth-as/exchange.py'
+find = '            return action(now)'
+replace = '''
+            db.commit()
+            return action(now)'''
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_replay_3'
+
+[[mutant]]
+id = 'M-JSON-1a'
+rule = 'P-JSON-1'
+file = 'components/oauth-as/foundation.py'
+find = 'result = json.loads(data, object_pairs_hook=unique_fields)'
+replace = 'result = json.loads(data)'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_json_1'
+
+[[mutant]]
+id = 'M-JSON-1b'
+rule = 'P-JSON-1'
+file = 'components/oauth-lab/oidc.py'
+find = '''
+    if not isinstance(result, dict):
+        raise LoginError("Expected JSON object")
+'''
+replace = ''
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_json_1'
+
+[[mutant]]
+id = 'M-JSON-2a'
+rule = 'P-JSON-2'
+file = 'components/oauth-as/foundation.py'
+find = '''
+    if not isinstance(result, dict):
+        raise FoundationError("Expected JSON object")
+'''
+replace = ''
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_json_2'
+
+[[mutant]]
+id = 'M-JSON-2b'
+rule = 'P-JSON-2'
+file = 'components/oauth-as/foundation.py'
+find = '''
+    except (ValueError, RecursionError):
+        raise FoundationError("Invalid JSON object") from None'''
+replace = '''
+    except RecursionError:
+        raise FoundationError("Invalid JSON object") from None'''
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_json_2'
+
+[[mutant]]
+id = 'M-JSON-2c'
+rule = 'P-JSON-2'
+file = 'components/gateway/gateway.py'
+find = 'raise ValueError("Non-JSON numeric constant")'
+replace = 'return 0.0'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_json_2'
+
+[[mutant]]
+id = 'M-JSON-2d'
+rule = 'P-JSON-2'
+file = 'components/gateway/gateway.py'
+find = '''
+    if not isinstance(result, dict):
+        raise ValueError("Expected a JSON object")
+'''
+replace = ''
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_json_2'
+
+[[mutant]]
+id = 'M-CRED-1a'
+rule = 'P-CRED-1'
+file = 'components/gateway/gateway.py'
+find = 'len(values) > 1 or (values and "," in values[0])'
+replace = 'len(values) > 1'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_cred_1'
+
+[[mutant]]
+id = 'M-CRED-1b'
+rule = 'P-CRED-1'
+file = 'components/gateway/gateway.py'
+find = 'or "cookie" in request.headers or "x-api-key" in request.headers'
+replace = 'or "x-api-key" in request.headers'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_cred_1'
+
+[[mutant]]
+id = 'M-CRED-1c'
+rule = 'P-CRED-1'
+file = 'components/gateway/gateway.py'
+find = 'or "cookie" in request.headers or "x-api-key" in request.headers'
+replace = 'or "cookie" in request.headers'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_cred_1'
+
+[[mutant]]
+id = 'M-CRED-1d'
+rule = 'P-CRED-1'
+file = 'components/gateway/gateway.py'
+find = 'or "access_token" in request.query_params):'
+replace = '):'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_cred_1'
+
+[[mutant]]
+id = 'M-CRED-1e'
+rule = 'P-CRED-1'
+file = 'components/gateway/gateway.py'
+find = 'rf"{scheme} +([A-Za-z0-9_.-]+)"'
+replace = 'rf"{scheme} *([A-Za-z0-9_.-]+)"'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_cred_1'
+
+[[mutant]]
+id = 'M-CRED-1f'
+rule = 'P-CRED-1'
+file = 'components/gateway/gateway.py'
+find = 'if any(len(value) > AUTH_LIMIT for value in values):'
+replace = 'if any(len(value) >= AUTH_LIMIT for value in values):'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_cred_1'
+
+[[mutant]]
+id = 'M-CRED-1g'
+rule = 'P-CRED-1'
+file = 'components/gateway/gateway.py'
+find = 'if (len(values) > 1 or'
+replace = 'if (len(values) > 2 or'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_cred_1'
+
+[[mutant]]
+id = 'M-CRED-1h'
+rule = 'P-CRED-1'
+file = 'components/gateway/gateway.py'
+find = 'rf"{scheme} +([A-Za-z0-9_.-]+)"'
+replace = 'rf"{scheme} +([A-Za-z0-9_.=-]+)"'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_cred_1'
+
+[[mutant]]
+id = 'M-AT-1a'
+rule = 'P-AT-1'
+file = 'components/gateway/gateway.py'
+find = '''
+        if header.get("typ") != "at+jwt":
+            raise ValueError
+'''
+replace = ''
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_at_1'
+
+[[mutant]]
+id = 'M-AT-1b'
+rule = 'P-AT-1'
+file = 'components/gateway/gateway.py'
+find = 'if (claims.get("iss") != ISSUER or claims.get("aud") != audience'
+replace = 'if (claims.get("aud") != audience'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_at_1'
+
+[[mutant]]
+id = 'M-AT-1c'
+rule = 'P-AT-1'
+file = 'components/gateway/gateway.py'
+find = 'if (claims.get("iss") != ISSUER or claims.get("aud") != audience'
+replace = 'if (claims.get("iss") != ISSUER'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_at_1'
+
+[[mutant]]
+id = 'M-AT-1d'
+rule = 'P-AT-1'
+file = 'components/gateway/gateway.py'
+find = 'expiry - issued <= 300'
+replace = 'expiry - issued <= 301'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_at_1'
+
+[[mutant]]
+id = 'M-AT-1e'
+rule = 'P-AT-1'
+file = 'components/gateway/gateway.py'
+find = 'issued > now + 5 or now >= expiry'
+replace = 'issued > now + 6 or now >= expiry'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_at_1'
+
+[[mutant]]
+id = 'M-AT-1f'
+rule = 'P-AT-1'
+file = 'components/gateway/gateway.py'
+find = 'issued > now + 5 or now >= expiry'
+replace = 'issued > now + 5 or now > expiry'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_at_1'
+
+[[mutant]]
+id = 'M-AT-1g'
+rule = 'P-AT-1'
+file = 'components/gateway/gateway.py'
+find = 'or "nbf" in claims'
+replace = 'or False'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_at_1'
+
+[[mutant]]
+id = 'M-AT-1h'
+rule = 'P-AT-1'
+file = 'components/gateway/gateway.py'
+find = 'isinstance(claims.get(name), str) and claims[name].strip()'
+replace = 'isinstance(claims.get(name), str)'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_at_1'
+
+[[mutant]]
+id = 'M-AT-1i'
+rule = 'P-AT-1'
+file = 'components/gateway/gateway.py'
+find = 'elif "cnf" in claims:'
+replace = 'elif False:'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_at_1'
+
+[[mutant]]
+id = 'M-AT-1j'
+rule = 'P-AT-1'
+file = 'components/gateway/gateway.py'
+find = 'or set(binding) != {"jkt"} or not valid_thumbprint'
+replace = 'or not valid_thumbprint'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_at_1'
+
+[[mutant]]
+id = 'M-AT-1k'
+rule = 'P-AT-1'
+file = 'components/gateway/gateway.py'
+find = 'not 0 < expiry - issued'
+replace = 'not 0 <= expiry - issued'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_at_1'
+
+[[mutant]]
+id = 'M-AT-1l'
+rule = 'P-AT-1'
+file = 'components/gateway/gateway.py'
+find = '''
+        if key is None:
+            raise ValueError
+        verify(token, key)
+'''
+replace = '''
+        if key is None:
+            raise ValueError
+'''
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_at_1'
+
+[[mutant]]
+id = 'M-POLICY-1a'
+rule = 'P-POLICY-1'
+file = 'components/gateway/gateway.py'
+find = 'if claims.get("scope") != scope:'
+replace = 'if scope not in str(claims.get("scope")):'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_policy_1'
+
+[[mutant]]
+id = 'M-POLICY-1b'
+rule = 'P-POLICY-1'
+file = 'components/gateway/gateway.py'
+find = 'if claims.get("client_id") != CLIENT:'
+replace = 'if not claims.get("client_id"):'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_policy_1'
+
+[[mutant]]
+id = 'M-TOOLPOL-1a'
+rule = 'P-TOOLPOL-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'if set(data) != {"tools"} or'
+replace = 'if "tools" not in data or'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toolpol_1'
+
+[[mutant]]
+id = 'M-TOOLPOL-1b'
+rule = 'P-TOOLPOL-1'
+file = 'components/gateway/mcp_gateway.py'
+find = ' or len(set(map(str, names))) != len(names)'
+replace = ''
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toolpol_1'
+
+[[mutant]]
+id = 'M-TOOLPOL-1c'
+rule = 'P-TOOLPOL-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'NAME = re.compile(r"[A-Za-z0-9_.-]{1,128}", re.ASCII)'
+replace = 'NAME = re.compile(r"[A-Za-z0-9_.-]{1,129}", re.ASCII)'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toolpol_1'
+
+[[mutant]]
+id = 'M-TOOLPOL-1d'
+rule = 'P-TOOLPOL-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'policy[subject] = frozenset(names)'
+replace = 'policy[subject] = frozenset(names[:1])'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toolpol_1'
+
+[[mutant]]
+id = 'M-TOOLLIST-1a'
+rule = 'P-TOOLLIST-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '"tools": [tool for tool in tools if tool["name"] in allowed],'
+replace = '"tools": tools,'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toollist_1'
+
+[[mutant]]
+id = 'M-TOOLLIST-1b'
+rule = 'P-TOOLLIST-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'if len({tool["name"] for tool in tools}) != len(tools):'
+replace = 'if False:'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toollist_1'
+
+[[mutant]]
+id = 'M-TOOLLIST-1c'
+rule = 'P-TOOLLIST-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'tools += page'
+replace = 'tools = page'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toollist_1'
+
+[[mutant]]
+id = 'M-TOOLLIST-1d'
+rule = 'P-TOOLLIST-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'MAX_PAGES = 20'
+replace = 'MAX_PAGES = 21'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toollist_1'
+
+[[mutant]]
+id = 'M-TOOLCALL-1a'
+rule = 'P-TOOLCALL-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'if params["name"] not in allowed:'
+replace = 'if params["name"] not in allowed and not any(params["name"] in names for names in policy.values()):'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toolcall_1'
+
+[[mutant]]
+id = 'M-TOOLCALL-1b'
+rule = 'P-TOOLCALL-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'allowed = policy.get(subject, frozenset())'
+replace = 'allowed = frozenset().union(*policy.values())'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toolcall_1'
+
+[[mutant]]
+id = 'M-CALLRESULT-1a'
+rule = 'P-CALLRESULT-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'kept = {"resultType": "complete", "content": content, "isError": result.get("isError", False)}'
+replace = 'kept = dict(result)'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_callresult_1'
+
+[[mutant]]
+id = 'M-CALLRESULT-1b'
+rule = 'P-CALLRESULT-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '''
+            or type(result.get("isError", False)) is not bool
+'''
+replace = ''
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_callresult_1'
+
+[[mutant]]
+id = 'M-UPSTREAM-1a'
+rule = 'P-UPSTREAM-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'sent = {"_meta": {PROTOCOL_VERSION: VERSION, CAPABILITIES: {}}}'
+replace = 'sent = {"_meta": {PROTOCOL_VERSION: VERSION, CAPABILITIES: (params.get("_meta") or {}).get(CAPABILITIES, {})}}'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_upstream_1'
+
+[[mutant]]
+id = 'M-UPSTREAM-1b'
+rule = 'P-UPSTREAM-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'sent["name"], sent["arguments"] = params["name"], params.get("arguments", {})'
+replace = 'sent.update({k: v for k, v in params.items() if k != "_meta"})'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_upstream_1'
+
+[[mutant]]
+id = 'M-ROUTES-1a'
+rule = 'P-ROUTES-1'
+file = 'components/gateway/bedrock.py'
+find = 'if (not isinstance(route["region"], str) or not re.fullmatch'
+replace = 'if (not re.fullmatch'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_routes_1'
+
+[[mutant]]
+id = 'M-ROUTES-1b'
+rule = 'P-ROUTES-1'
+file = 'components/gateway/bedrock.py'
+find = '    return json.loads(json.dumps(routes))'
+replace = '    return {alias: {**route, "max_output_tokens": 128}}'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_routes_1'
+
+[[mutant]]
+id = 'M-PREPARE-1a'
+rule = 'P-PREPARE-1'
+file = 'components/gateway/bedrock.py'
+find = 'if not isinstance(alias, str) or alias not in routes:'
+replace = 'if alias not in routes:'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_prepare_1'
+
+[[mutant]]
+id = 'M-PREPARE-2a'
+rule = 'P-PREPARE-2'
+file = 'components/gateway/bedrock.py'
+find = '<= route["max_output_tokens"]):'
+replace = '<= route["max_output_tokens"] + 1):'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_prepare_2'
+
+[[mutant]]
+id = 'M-PREPARE-2b'
+rule = 'P-PREPARE-2'
+file = 'components/gateway/bedrock.py'
+find = 'or not 0 <= data[field] <= 1):'
+replace = 'or not 0 <= data[field] <= 2):'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_prepare_2'
+
+[[mutant]]
+id = 'M-PREPARE-2c'
+rule = 'P-PREPARE-2'
+file = 'components/gateway/bedrock.py'
+find = 'if "temperature" in data and "top_p" in data:'
+replace = 'if False:'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_prepare_2'
+
+[[mutant]]
+id = 'M-PREPARE-2d'
+rule = 'P-PREPARE-2'
+file = 'components/gateway/bedrock.py'
+find = 'len(data["stop_sequences"]) > 4'
+replace = 'len(data["stop_sequences"]) > 5'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_prepare_2'
+
+[[mutant]]
+id = 'M-PREPARE-2e'
+rule = 'P-PREPARE-2'
+file = 'components/gateway/bedrock.py'
+find = 'not 1 <= len(s) <= 256'
+replace = 'not 1 <= len(s) <= 257'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_prepare_2'
+
+[[mutant]]
+id = 'M-PREPARE-2f'
+rule = 'P-PREPARE-2'
+file = 'components/gateway/bedrock.py'
+find = 'converted.append({"role": message["role"], "content": text_blocks(message["content"])})'
+replace = 'converted.insert(0, {"role": message["role"], "content": text_blocks(message["content"])})'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_prepare_2'
+
+[[mutant]]
+id = 'M-PREPARE-2g'
+rule = 'P-PREPARE-2'
+file = 'components/gateway/bedrock.py'
+find = '''
+    if (any(p not in route["allowed_parameters"] for p in PARAMETERS if p in data)
+            or type'''
+replace = '    if (type'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_prepare_2'
+
+[[mutant]]
+id = 'M-STREAM-1a'
+rule = 'P-STREAM-1'
+file = 'components/gateway/bedrock.py'
+find = 'if not isinstance(event, dict) or len(event) != 1:'
+replace = 'if len(event) != 1:'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_stream_1'
+
+[[mutant]]
+id = 'M-STREAM-1b'
+rule = 'P-STREAM-1'
+file = 'components/gateway/bedrock.py'
+find = 'delta={"type": "text_delta", "text": delta["text"]})'
+replace = 'delta={"type": "text_delta", "text": delta["text"].strip()})'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_stream_1'
+
+[[mutant]]
+id = 'M-STREAM-1c'
+rule = 'P-STREAM-1'
+file = 'components/gateway/bedrock.py'
+find = '''
+        if not isinstance(value, dict):
+            raise AdapterError(502)
+'''
+replace = ''
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_stream_1'
+
+[[mutant]]
+id = 'M-LOCAL-1a'
+rule = 'P-LOCAL-1'
+file = 'components/broker/broker.py'
+find = 'for name in ("origin", "forwarded", "dpop")'
+replace = 'for name in ("origin", "forwarded")'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_local_1'
+
+[[mutant]]
+id = 'M-LOCAL-1b'
+rule = 'P-LOCAL-1'
+file = 'components/broker/broker.py'
+find = 'name.startswith("x-forwarded-")'
+replace = 'name.startswith("x-forwarded-for")'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_local_1'
+
+[[mutant]]
+id = 'M-LOCAL-1c'
+rule = 'P-LOCAL-1'
+file = 'components/broker/broker.py'
+find = 'if not hmac.compare_digest(supplied, session.secret):'
+replace = 'if not supplied:'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_local_1'
+
+[[mutant]]
+id = 'M-LOCAL-1d'
+rule = 'P-LOCAL-1'
+file = 'components/broker/broker.py'
+find = '''
+        raise Failure(401, "local_authentication_failed", "Bearer")
+    session.check_active()
+'''
+replace = '''
+        raise Failure(401, "local_authentication_failed", "Bearer")
+'''
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_local_1'
+
+[[mutant]]
+id = 'M-LOCAL-1e'
+rule = 'P-LOCAL-1'
+file = 'components/broker/broker.py'
+find = 'if (request.headers.getlist("host") != [host] or any('
+replace = 'if (host not in request.headers.getlist("host") or any('
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_local_1'
+
+[[mutant]]
+id = 'M-LOCAL-1f'
+rule = 'P-LOCAL-1'
+file = 'components/broker/broker.py'
+find = 'if not self.active or time.time() >= self.expiry:'
+replace = 'if not self.active or time.time() > self.expiry:'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_local_1'
+
+[[mutant]]
+id = 'M-RELAY-1a'
+rule = 'P-RELAY-1'
+file = 'components/broker/broker.py'
+find = 'MCP_HEADERS = ("mcp-protocol-version", "mcp-method", "mcp-name")'
+replace = 'MCP_HEADERS = ("mcp-protocol-version", "mcp-method", "mcp-name", "authorization")'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_relay_1'
+
+[[mutant]]
+id = 'M-RELAY-1b'
+rule = 'P-RELAY-1'
+file = 'components/broker/broker.py'
+find = '            passed[name] = values[0]'
+replace = '            passed[name] = values[0].lower()'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_relay_1'
+
+[[mutant]]
+id = 'M-RELAY-1c'
+rule = 'P-RELAY-1'
+file = 'components/broker/broker.py'
+find = 'MCP_HEADERS = ("mcp-protocol-version", "mcp-method", "mcp-name")'
+replace = 'MCP_HEADERS = ("mcp-protocol-version", "mcp-method")'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_relay_1'
+
+[[mutant]]
+id = 'M-RELAY-2a'
+rule = 'P-RELAY-2'
+file = 'components/broker/broker.py'
+find = '                return response.status_code, bytes(reply)'
+replace = '                return 200, bytes(reply)'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_relay_2'
+
+[[mutant]]
+id = 'M-RELAY-2b'
+rule = 'P-RELAY-2'
+file = 'components/broker/broker.py'
+find = 'if response.status_code in (401, 403):'
+replace = 'if response.status_code in (401,):'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_relay_2'
+
+[[mutant]]
+id = 'M-RELAY-2c'
+rule = 'P-RELAY-2'
+file = 'components/broker/broker.py'
+find = '''
+        headers = {"request-id": request_id, "cache-control": "no-store"}
+        return Response(reply, status, headers, "application/json" if reply else None)'''
+replace = '''
+        headers = {"request-id": request_id, "cache-control": "no-store", "authorization": session.mcp_token}
+        return Response(reply, status, headers, "application/json" if reply else None)'''
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_relay_2'
+
+[[mutant]]
+id = 'M-TOOLOK-1a'
+rule = 'P-TOOLOK-1'
+file = 'components/broker/broker.py'
+find = 'result.get("isError", False) is False'
+replace = 'not result.get("isError", False)'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_toolok_1'
+
+[[mutant]]
+id = 'M-TOOLOK-1b'
+rule = 'P-TOOLOK-1'
+file = 'components/broker/broker.py'
+find = 'if isinstance(answer, dict) and "error" not in answer else None'
+replace = 'if isinstance(answer, dict) else None'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_toolok_1'
+
+[[mutant]]
+id = 'M-TOOLOK-1c'
+rule = 'P-TOOLOK-1'
+file = 'components/broker/broker.py'
+find = '''
+    if status != 200:
+        return False
+    try:
+        answer = json.loads(reply)'''
+replace = '''
+    try:
+        answer = json.loads(reply)'''
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_toolok_1'
+
+[[mutant]]
+id = 'M-INLINE-1a'
+rule = 'P-INLINE-1'
+file = 'components/broker/broker.py'
+find = '''
+    if len(inline) != 1:
+        raise Failure(400, "unsupported_inline_system_message")
+    others'''
+replace = '''
+    if len(inline) > 2:
+        raise Failure(400, "unsupported_inline_system_message")
+    others'''
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_inline_1'
+
+[[mutant]]
+id = 'M-INLINE-1b'
+rule = 'P-INLINE-1'
+file = 'components/broker/broker.py'
+find = 'for content in (data.get("system"), inline[0].get("content")):'
+replace = 'for content in (inline[0].get("content"), data.get("system")):'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_inline_1'
