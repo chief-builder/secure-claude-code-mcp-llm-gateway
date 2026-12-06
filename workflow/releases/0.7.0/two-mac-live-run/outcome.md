@@ -264,4 +264,6 @@ keys in one process, not two brokers' keys.
 
 ## Afterwards
 
-The stack is deleted and the seven checks are empty.
+The stack is deleted and the seven checks are empty. Before the merge the owner
+confirmed that the lab user's access key is inactive again and that the second
+Mac's session files are removed.
