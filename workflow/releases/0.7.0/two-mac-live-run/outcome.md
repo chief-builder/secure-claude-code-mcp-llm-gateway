@@ -17,7 +17,8 @@ AWS user. The owner ran every `aws` command, from scripts assembled from the
 README's blocks by their text, and did every step on the second Mac by hand from
 the published README. Claude ran the first Mac's side. One stack was made,
 `secure-claude-lab`; its host, `i-049cc8fd6346d0dbb`, lived from 16:50 to about
-17:38.
+17:38. The public addresses of the owner's own networks are left out of this
+record and described in words.
 
 ## What was seen
 
@@ -27,7 +28,7 @@ the published README. Claude ran the first Mac's side. One stack was made,
 |---|---|
 | Before the stack: the seven nothing-left commands | All empty. The seventh, `iam list-instance-profiles`, was not refused, so the replaced policy works |
 | The second Mac's folder, carried by AirDrop | Three public files; the tunnel key's fingerprint was the one the second Mac printed |
-| The stack, with both Macs behind one router (`71.224.141.43`) | Created at the first attempt. One firewall rule for port 22 |
+| The stack, with both Macs behind one router (the Wi-Fi's public address) | Created at the first attempt. One firewall rule for port 22 |
 | The host's fingerprint | The same on its console and over the network, from the first Mac. The owner was given the value to compare on the second Mac and went on to connect; the comparison there was not reported back |
 | `python3` on the image, which the script needs when a second Mac is given | `/usr/bin/python3`, Python 3.9.25 |
 | The tunnel user's key file | Two lines, one per Mac, each with the same options: `restrict`, `port-forwarding`, `nologin` as the command, no useful listening address, and the five allowed ports |
@@ -129,11 +130,11 @@ The limits of this evidence:
 
 ### An address that is not allowed, and the change of address
 
-- The second Mac moved to a phone's hotspot, public address `70.129.229.138`.
+- The second Mac moved to a phone's hotspot, which has a public address of its own.
   Port 22 on the host gave no connection. The first Mac's tunnel went on
   answering.
 - The owner ran the README's `update-stack` command with only `SecondAddress`
-  changed. Port 22 then allowed `71.224.141.43/32` and `70.129.229.138/32`, and
+  changed. Port 22 then allowed the Wi-Fi's address and the hotspot's address, and
   the instance was the same one. The second Mac's tunnel opened again and its
   health check passed. So one stack showed both cases the verifier of
   `second-mac-on-the-host` asked about: one rule for a shared address, two for
@@ -163,7 +164,7 @@ first Mac; the owner removes the second Mac's.
    ports would have been recorded as a pass. The check was repeated on the
    hotspot. Now a pitfall in `workflow/PROJECT.md`.
 2. **The second Mac's address was read on one network and the Mac then moved to
-   another.** Its folder said `71.224.141.43`, the Wi-Fi's, and the owner then
+   another.** Its folder gave the Wi-Fi's address, and the owner then
    put it on the hotspot. Caught before the stack was made, when the owner said
    so; both Macs went to the Wi-Fi. The same hotspot also gave two different
    public addresses within the session. The README's second-Mac section now

@@ -1,5 +1,8 @@
 # Notes: two-mac-live-run
 
+The public addresses of the owner's own networks are left out of this record
+and described in words.
+
 Next action: none; the run is over and written up in [outcome.md](outcome.md).
 These are the notes taken as it happened.
 
@@ -28,13 +31,13 @@ These are the notes taken as it happened.
 
 - Second Mac's folder arrived by AirDrop; fingerprint `SHA256:7Wr0RCpi…EFH4`
   matched what the second Mac printed. Both Macs moved to one Wi-Fi; public
-  address `71.224.141.43` for both.
+  address the same for both, the Wi-Fi's.
 - `owner-1-create.sh`: image `ami-0703bfb5ad27af657`, summary line with
-  `second Mac: 71.224.141.43/32`, `Stack created` at about 16:59. Set-up on the
+  `second Mac: the Wi-Fi's address`, `Stack created` at about 16:59. Set-up on the
   host ran 16:50:22 to 16:59:08.
 - `owner-2-identity.sh`: host `52.72.168.152`, instance `i-049cc8fd6346d0dbb`;
   console fingerprint `SHA256:DLXYNik4C9tVNh+fQ6YdZkjvxnRvBSh/FAuQ8JIPTzo`, the
-  same as the host answered. One firewall rule: port 22 from `71.224.141.43/32`.
+  same as the host answered. One firewall rule: port 22 from the Wi-Fi's address.
   With the stack up the two new nothing-left lines print
   `lt-008d0e18e539f1461` and `secure-claude-lab-InstanceProfile-ZyvVoCcO4ilQ`.
 - First Mac: tunnel open, four certificate files fetched, four health checks pass.
@@ -50,7 +53,7 @@ These are the notes taken as it happened.
 - Second Mac (17:05:46): tunnel accepted with key `7Wr0RCpi…`; the owner reported
   the certificate files and the four health checks as the README says. The SSH
   server's log names key `rg1iH3ch…` for the first Mac's connection (17:01:17)
-  and `7Wr0RCpi…` for the second's, both from `71.224.141.43`.
+  and `7Wr0RCpi…` for the second's, both from the Wi-Fi's public address.
 - **Two users at once.** First Mac's broker started 17:07:34 and waited at the
   sign-in page while the second Mac's was started; the owner signed in on the
   second as `synthetic-analyst`, then on the first as `synthetic-employee`.
@@ -90,19 +93,19 @@ These are the notes taken as it happened.
 - The waiting broker on the first Mac gave up after five minutes, exit 1, as it
   should with nobody signing in.
 - **An address that is not allowed (17:23:43).** The second Mac on the phone's
-  hotspot, public address `70.129.229.138`: no connection to the host's port 22.
+  hotspot, with the hotspot's public address: no connection to the host's port 22.
   The first Mac's tunnel answered health checks at 17:23:33 and after. (Earlier
-  the same hotspot gave the first Mac `69.239.114.60`: a phone network's address
+  the same hotspot gave the first Mac a different address: a phone network's address
   is not fixed.)
-- **The second address changed (`owner-3-second-address.sh 70.129.229.138`).** The
+- **The second address changed (`owner-3-second-address.sh` with the hotspot's address).** The
   README's `update-stack` command with `OwnerAddress` kept and `SecondAddress`
-  given: `Stack updated`; port 22 now allows `71.224.141.43/32` and
-  `70.129.229.138/32`; the instance is the same, `i-049cc8fd6346d0dbb`. So one
+  given: `Stack updated`; port 22 now allows the Wi-Fi's address and
+  the hotspot's address; the instance is the same, `i-049cc8fd6346d0dbb`. So one
   stack has shown both cases: one rule for a shared address, two for different
   ones. The first Mac's tunnel stayed up through the update.
 - Second Mac reconnected from the hotspot (17:27:47, key `7Wr0RCpi…`, from
-  `70.129.229.138`); the owner reported its health check as `{"status":"ok"}`.
-- First Mac moved to the hotspot as well: public address `70.129.229.138`, local
+  the hotspot's address); the owner reported its health check as `{"status":"ok"}`.
+- First Mac moved to the hotspot as well: public address the hotspot's, local
   `172.20.10.5`. Its tunnel reopened (17:29:27, key `rg1iH3ch…`): it is now let
   in by the rule made for the second Mac. A rule is about an address, not a Mac.
 - **Reachability, second try, both Macs on the hotspot.** First Mac, 17:29:51,
@@ -131,8 +134,8 @@ These are the notes taken as it happened.
 
 ## Added after the verifier's pass, from the conversation
 
-- The second Mac's folder gave its address as `71.224.141.43` while the first
-  Mac was on the hotspot (`69.239.114.60`, about 16:40). The owner then said the
+- The second Mac's folder gave its address as the Wi-Fi's public address while the first
+  Mac was on the hotspot (a different address, about 16:40). The owner then said the
   second Mac had moved to the hotspot too; both were moved to the Wi-Fi before
   the stack was made.
 - The second Mac's probe outputs (17:19:39, 17:23:43, 17:34:10) were pasted by
