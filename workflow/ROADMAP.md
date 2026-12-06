@@ -20,7 +20,7 @@ Target: not set · Theme: stronger verification — three methods that look for 
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| verify-properties | Verification evidence | backlog | |
+| verify-properties | Verification evidence | in-progress | [workflow/releases/0.8.0/verify-properties/](releases/0.8.0/verify-properties/) |
 | verify-tlaplus | Verification evidence | backlog | |
 | verify-lean | Verification evidence | backlog | |
 
