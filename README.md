@@ -233,6 +233,9 @@ and a secret scan.
   several, the reply has the stop reason `stop_sequence` and a `stop_sequence` of
   `null`. The one-sequence case was seen against live Bedrock on 2026-12-04
   ([record](workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)).
+- **The broker knows a tool call by its header.** It goes by the `Mcp-Method`
+  header alone. A tool call sent without it is refused by the MCP gateway, and
+  the broker's exit code can still be 0. Claude Code sends the header.
 - **The MCP tool call is scripted.** Claude Code, through the broker, lists the
   tools a user is allowed and calls `lab_echo`, because the mock model is written
   to ask for that one tool once. No model in the lab chooses a tool: the Bedrock

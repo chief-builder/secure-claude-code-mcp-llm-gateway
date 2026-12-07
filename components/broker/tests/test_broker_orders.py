@@ -1,7 +1,4 @@
-"""Tests on the real code for what the models under workflow/verification/tlaplus found.
-
-A test marked as expected to fail is a finding that is not fixed yet.
-"""
+"""Tests on the real code for what the models under workflow/verification/tlaplus found."""
 import asyncio
 import logging
 import socket
@@ -27,12 +24,11 @@ def test_a_refused_tool_call_that_names_itself_marks_the_session():
     assert seen == [(400, True)]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="TR-1: only the Mcp-Method header says a request is a tool call, "
-                          "and the gateway refuses a tool call that lacks it")
-def test_f_tr1_a_refused_tool_call_without_its_method_header_marks_the_session():
-    """What T-RELAY-1 said before it was narrowed. The body is a tool call, the
-    gateway answers with an error, and the broker would still exit with 0."""
+def test_a_refused_tool_call_without_its_method_header_does_not_mark_the_session():
+    """An accepted limit (TR-1, decided 2026-12-06). The Mcp-Method header is all
+    the broker goes by. A tool call sent without it is refused by the gateway and
+    passed on, and the broker's exit code can still be 0. Claude Code sends the
+    header; the root README lists this under Known limitations."""
     seen = []
     headers = {name: value for name, value in MCP.items() if name != "Mcp-Method"}
 
@@ -41,7 +37,7 @@ def test_f_tr1_a_refused_tool_call_without_its_method_header_marks_the_session()
         seen.append((reply.status_code, session.tool_failed))
 
     run_app(check, lambda request: rpc_error(400)())
-    assert seen == [(400, True)]
+    assert seen == [(400, False)]
 
 
 class Pieces(httpx.AsyncByteStream):

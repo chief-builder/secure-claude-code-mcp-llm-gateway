@@ -193,3 +193,15 @@ All offline, on 2026-12-06.
   the web server does when a client leaves and when a response completes.
 - The tests on the real code use the mutant script of `verify-properties` with a
   list of their own, not a second script.
+
+## Decided by the owner after the run (2026-12-06)
+
+- `verify-lean` is skipped.
+- All six fixes ship in 0.8.0: `sampling-value-overflow`, `unplanned-error-kinds`,
+  `broker-infinity-rewrite`, `bedrock-lock-leak`,
+  `audit-success-after-disconnect` and `sign-in-replay-per-token`.
+- TI-1: `invocation_succeeded` means the client got the whole response.
+- L-1: one sign-in gives one exchange per target.
+- TR-1 is accepted without a fix. Its test now pins today's behavior, so four
+  tests from this task are marked as expected to fail, not five, and the root
+  `README.md` lists the limit.

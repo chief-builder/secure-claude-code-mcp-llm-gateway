@@ -84,7 +84,9 @@ exit-code decision in `launch`, both in `components/broker/broker.py`.
 Claude Code sends several tool calls through the broker, some at once, and may
 end at any moment. Each call succeeds, is refused, fails or times out. A tool
 call here is a request that passed the broker's own checks and whose
-`Mcp-Method` header says `tools/call`: the header is all the broker goes by.
+`Mcp-Method` header says `tools/call`: the header is all the broker goes by. A
+tool call sent without the header is outside these rules; the owner accepted
+that on 2026-12-06.
 
 - **T-RELAY-1** — The broker's exit code is 0 only if every such tool call it
   answered before Claude Code ended had succeeded.
