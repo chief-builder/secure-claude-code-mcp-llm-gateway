@@ -1,7 +1,7 @@
 # Spec: verify-tlaplus
 
 Release: 0.8.0 · Roadmap line: `verify-tlaplus` · Capability: Verification evidence
-Status: **draft** — waiting for the owner's approval
+Status: **approved** (by the owner, 2026-12-06)
 
 ## Intent
 
