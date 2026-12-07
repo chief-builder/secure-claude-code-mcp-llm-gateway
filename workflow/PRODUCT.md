@@ -76,6 +76,16 @@ holds only Claude Code, the broker and the signing helper. Decisions:
 - Identity services and the gateway on separate hosts — planned
 - An always-on deployment with real host names, for people without tunnel access — idea
 
+### Verification evidence
+
+What was checked, by which method, and how strong the result is, so that a reader
+can judge what the lab's tests do and do not show.
+
+- Example tests, with every security check shown able to fail by breaking it on purpose — done
+- Property-based tests of the rules that judge one request at a time — planned
+- A model check of what depends on the order of events: the shared replay store, the Bedrock worker and a client that disconnects — planned
+- A machine-checked proof of the replay store's accept-once rule — idea
+
 ### Documentation
 
 Documentation — done: a one-page quickstart, task-based component READMEs, a glossary, explanation pages and an index that separates them from verification records.
