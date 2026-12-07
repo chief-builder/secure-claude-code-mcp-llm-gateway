@@ -105,7 +105,7 @@ accepted security modules and change none of them.
       on 2026-12-06: `prepare` raises `OverflowError` for both fields.)
 - [x] All six component suites, the tools suite, lint and the documentation check
       pass on this Mac, and the suites pass in a `python:3.12-slim` container.
-- [ ] Both continuous-integration runs of the pull request pass, every line read.
+- [x] Both continuous-integration runs of the pull request pass, every line read.
 - [x] `git diff main --stat` shows no application file changed: only tests, the
       skill, `workflow/`, `pyproject.toml`, `uv.lock`, and `docs/concepts/` for
       the diagram the project asks for with a new concept.
