@@ -811,15 +811,31 @@ def test_a_tool_input_with_a_number_too_large_to_send_is_refused_with_400():
 
 def test_a_tool_input_nested_too_deep_to_write_out_is_refused_with_400():
     body = json.dumps(payload(**after(call={**CALL, "input": {"n": "PLACE"}})))
-    for depth in (2000, 5000, 9000, 9900, 20000, 50000, 100000, 200000):
-        deep = body.replace('"PLACE"', "[" * depth + "]" * depth)
+
+    def nested(depth):
+        return body.replace('"PLACE"', "[" * depth + "]" * depth).encode()
+
+    def readable(depth):
         try:
-            json.dumps(gateway.strict_json(deep.encode()))
+            return gateway.strict_json(nested(depth))
         except ValueError:
-            continue    # too deep to read as well, which the reader refuses itself
-        except RecursionError:
-            assert post_text(deep) == (400, 0)
+            return None
+    # The deepest input the reader takes, found by halving.
+    low, high = 1, 400000
+    while high - low > 1:
+        middle = (low + high) // 2
+        low, high = (middle, high) if readable(middle) is not None else (low, middle)
+    # Just under it, reading works and writing may not. The reader's own refusal is a
+    # ValueError, so an AdapterError here is the refusal to write.
+    for depth in range(low, max(low - 300, 0), -1):
+        try:
+            bedrock.prepare(nested(depth), routes(tool_use=True))
+        except ValueError:
+            continue
+        except bedrock.AdapterError as error:
+            assert error.status == 400
             return
+        break
     pytest.skip("on this Python nothing that can be read is too deep to write")
 
 

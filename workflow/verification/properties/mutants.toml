@@ -1767,8 +1767,8 @@ select = 'test_p_toolreply_2'
 id = 'M-TOOLREPLY-2h'
 rule = 'P-TOOLREPLY-2'
 file = 'components/gateway/bedrock.py'
-find = 'chunks = stream_events(events, alias, identity, requested, names)'
-replace = 'chunks = stream_events(events, alias, identity, requested)'
+find = 'chunks = stream_events(until_stopped(events), alias, identity, requested, names)'
+replace = 'chunks = stream_events(until_stopped(events), alias, identity, requested)'
 tests = 'components/gateway/tests/test_bedrock.py'
 select = 'test_a_streamed_tool_call_comes_out_whole'
 
@@ -1949,3 +1949,14 @@ replace = '''                if "toolUse" in start:
                     called = True'''
 tests = 'components/gateway/tests/test_bedrock.py'
 select = 'test_a_streamed_reply_with_a_wrong_tool_call'
+
+[[mutant]]
+id = 'M-TOOLS-2ag'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = '''        except (ValueError, RecursionError):
+            raise AdapterError(400) from None'''
+replace = '''        except ValueError:
+            raise AdapterError(400) from None'''
+tests = 'components/gateway/tests/test_bedrock.py'
+select = 'test_a_tool_input_nested_too_deep'

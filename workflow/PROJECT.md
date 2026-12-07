@@ -208,6 +208,10 @@ joined by dashes and share one name; decision records are
 - A test stand-in for an HTTP reply must be a stream (`httpx.Response(stream=...)`),
   as live replies are; one built with `content=` or `json=` cannot be read in
   pieces and fails for the wrong reason.
+- Code that holds back part of a streamed reply stops writing while it holds it, and
+  the Bedrock worker notices a caller who has left only when it writes. Anything that
+  keeps pieces must look for the departure itself and limit how many pieces it keeps,
+  not only their size. The verifier found both in `bedrock-tool-use`.
 - The web server (uvicorn) drops a write to a client that has left without an
   error, and tells whoever waits for a disconnect "disconnected" when a response
   is complete as well. Code that waits for "the response or a disconnect, whichever
