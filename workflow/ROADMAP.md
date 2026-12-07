@@ -23,7 +23,7 @@ Target: not set · Theme: a real model chooses to call a tool — until now the 
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| bedrock-tool-use | Gateway and inference | backlog | |
+| bedrock-tool-use | Gateway and inference | in-progress | [workflow/releases/0.9.0/bedrock-tool-use/](releases/0.9.0/bedrock-tool-use/) |
 | real-model-tool-call | MCP gateway | backlog | |
 | mcp-reply-write-failure | MCP gateway | backlog | |
 | broker-deep-body-rewrite | Local credential broker | backlog | |
