@@ -195,8 +195,12 @@ def reject_constant(_):
 
 
 def strict_json(body):
-    result = json.loads(body.decode("utf-8"), object_pairs_hook=unique_fields,
-                        parse_constant=reject_constant)
+    try:
+        result = json.loads(body.decode("utf-8"), object_pairs_hook=unique_fields,
+                            parse_constant=reject_constant)
+    except RecursionError:
+        # Nested too deep to read. Every caller already refuses a ValueError.
+        raise ValueError("JSON nested too deeply") from None
     if not isinstance(result, dict):
         raise ValueError("Expected a JSON object")
     return result

@@ -698,8 +698,8 @@ select = 'test_p_toolpol_1'
 id = 'M-TOOLPOL-1b'
 rule = 'P-TOOLPOL-1'
 file = 'components/gateway/mcp_gateway.py'
-find = ' or len(set(map(str, names))) != len(names)'
-replace = ''
+find = '                or len(set(names)) != len(names)):'
+replace = '                ):'
 tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
 select = 'test_p_toolpol_1'
 
@@ -1325,3 +1325,52 @@ find = 'or not 0 <= data[field] <= 1):'
 replace = 'or not 0 <= float(data[field]) <= 1):'
 tests = 'components/gateway/tests/test_gateway_properties.py'
 select = 'test_f_huge_sampling_value'
+
+# The three places as they were before findings F-2, F-3 and F-4 were fixed.
+[[mutant]]
+id = 'M-TOOLPOL-1x'
+rule = 'P-TOOLPOL-1'
+file = 'components/gateway/gateway.py'
+find = '    except RecursionError:'
+replace = '    except UnicodeError:'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_f_deep_policy_file'
+
+[[mutant]]
+id = 'M-ROUTES-2x'
+rule = 'P-ROUTES-2'
+file = 'components/gateway/gateway.py'
+find = '    except RecursionError:'
+replace = '    except UnicodeError:'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_f_deep_routes_file'
+
+[[mutant]]
+id = 'M-TOOLPOL-1y'
+rule = 'P-TOOLPOL-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '''        if (not NAME.fullmatch(subject) or not isinstance(names, list)
+                or not all(isinstance(name, str) and NAME.fullmatch(name) for name in names)
+                or len(set(names)) != len(names)):'''
+replace = '''        if (not NAME.fullmatch(subject) or not isinstance(names, list) or len(set(map(str, names))) != len(names)
+                or not all(isinstance(name, str) and NAME.fullmatch(name) for name in names)):'''
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_f_policy_nested'
+
+[[mutant]]
+id = 'M-STREAM-1x'
+rule = 'P-STREAM-1'
+file = 'components/gateway/bedrock.py'
+find = '            if not isinstance(reason, str) or reason not in STOP:'
+replace = '            if reason not in STOP:'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_f_unhashable_stop_reason'
+
+[[mutant]]
+id = 'M-STREAM-1y'
+rule = 'P-STREAM-1'
+file = 'components/gateway/bedrock.py'
+find = '    if not isinstance(stop, str) or stop not in STOP:'
+replace = '    if stop not in STOP:'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_f_unhashable_stop_reason'

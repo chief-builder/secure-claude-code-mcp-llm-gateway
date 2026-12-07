@@ -180,7 +180,7 @@ def matched_stop(reason, extra, requested):
 
 
 def message(alias, identity, content, stop, tokens, sequence=None):
-    if stop not in STOP:
+    if not isinstance(stop, str) or stop not in STOP:
         raise AdapterError(502)
     return {"id": identity, "type": "message", "role": "assistant", "model": alias,
             "content": content, "stop_reason": STOP[stop], "stop_sequence": sequence, "usage": tokens}
@@ -232,7 +232,7 @@ def stream_events(events, alias, identity, requested=()):
             next_index += 1
         elif kind == "messageStop" and started and not stopped and active is None and next_index:
             reason = value.get("stopReason")
-            if reason not in STOP:
+            if not isinstance(reason, str) or reason not in STOP:
                 raise AdapterError(502)
             sequence = matched_stop(reason, value.get("additionalModelResponseFields"), requested)
             stopped = True

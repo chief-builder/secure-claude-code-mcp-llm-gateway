@@ -498,8 +498,6 @@ def check_routes_file(content):
     assert same(answer, json.loads(content))
 
 
-@pytest.mark.xfail(strict=True, raises=RecursionError,
-                   reason="finding: a deeply nested routes file raises RecursionError")
 @settings(max_examples=200)
 @given(route_files | st.integers(1, DEEP).flatmap(deep_nesting))
 @example(b"[" * DEEP + b"]" * DEEP)
@@ -514,8 +512,6 @@ def test_p_routes_2_load_routes_gives_routes_or_refuses_apart_from_deep_nesting(
     check_routes_file(content)
 
 
-@pytest.mark.xfail(strict=True, raises=RecursionError,
-                   reason="finding: a deeply nested routes file raises RecursionError")
 @pytest.mark.parametrize("content", [b"[" * DEEP + b"]" * DEEP, b'{"r": ' * DEEP + b"1" + b"}" * DEEP],
                          ids=["array", "object"])
 def test_f_deep_routes_file_is_refused_with_value_error_or_foundation_error(content):
@@ -899,8 +895,6 @@ def unhashable_stop_reason(events):
                and isinstance(event["messageStop"].get("stopReason"), (list, dict)) for event in events)
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason="finding: a list or object as stopReason raises TypeError")
 @settings(max_examples=400)
 @given(any_events, requested_stops)
 @example(UNHASHABLE_STOP, [])
@@ -922,13 +916,18 @@ def test_p_stream_1_any_events_give_events_or_refuse_with_502_or_429_apart_from_
     check_any_events(events, requested)
 
 
-@pytest.mark.xfail(strict=True, raises=TypeError,
-                   reason="finding: a list or object as stopReason raises TypeError")
 @pytest.mark.parametrize("reason", [[], {}], ids=["list", "object"])
 def test_f_unhashable_stop_reason_is_refused_with_502_by_stream_events(reason):
     events = UNHASHABLE_STOP[:-1] + [{"messageStop": {"stopReason": reason}}]
     with pytest.raises(AdapterError) as error:
         list(bedrock.stream_events(events, "alias", "msg_id"))
+    assert error.value.status == 502
+
+
+@pytest.mark.parametrize("reason", [[], {}], ids=["list", "object"])
+def test_f_unhashable_stop_reason_is_refused_with_502_in_a_reply_that_is_not_streamed(reason):
+    with pytest.raises(AdapterError) as error:
+        bedrock.message("alias", "msg_id", [], reason, {})
     assert error.value.status == 502
 
 
