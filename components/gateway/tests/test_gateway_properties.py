@@ -8,6 +8,7 @@ import asyncio
 import base64
 import json
 import math
+import re
 import string
 import tempfile
 from pathlib import Path
@@ -615,8 +616,6 @@ def check_prepare_answer(document, body):
     return answer
 
 
-@pytest.mark.xfail(strict=True, raises=OverflowError,
-                   reason="finding: a huge integer temperature or top_p raises OverflowError")
 @settings(max_examples=400)
 @given(request_cases())
 @example((routes(), {"model": "lab-claude-text", "max_tokens": 1, "top_p": 2 ** 1024 - 2 ** 970,
@@ -647,8 +646,6 @@ def test_p_prepare_1_prepare_gives_a_request_or_refuses_with_400_apart_from_huge
     check_prepare_answer(*case)
 
 
-@pytest.mark.xfail(strict=True, raises=OverflowError,
-                   reason="finding: a huge integer temperature or top_p raises OverflowError")
 @pytest.mark.parametrize("field", SAMPLING)
 @pytest.mark.parametrize("value", ["1" + "0" * 400, "-1" + "0" * 400], ids=["positive", "negative"])
 def test_f_huge_sampling_value_is_refused_with_400_by_prepare(field, value):
@@ -690,13 +687,13 @@ def test_p_prepare_1_gateway_answers_400_for_an_out_of_range_temperature(lab, tm
     assert huge_sampling_reply(lab, tmp_path, "2").status_code == 400
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="finding: a huge integer temperature makes the gateway answer 500, not 400")
 @pytest.mark.parametrize("value", ["1" + "0" * 400, "-1" + "0" * 400], ids=["positive", "negative"])
 def test_f_huge_sampling_value_is_refused_with_400_by_the_gateway(lab, tmp_path, value):
     reply = huge_sampling_reply(lab, tmp_path, value)
     assert reply.status_code == 400, (
         f"the gateway answered {reply.status_code} {dict(reply.headers)} {reply.text!r}")
+    assert re.fullmatch(r"[0-9a-f]{32}", reply.headers["request-id"])
+    assert reply.json()["error"]["type"] == "invalid_request_error"
 
 
 def caller_texts(content):

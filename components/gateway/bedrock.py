@@ -4,7 +4,6 @@ import asyncio
 import concurrent.futures
 import json
 import logging
-import math
 import re
 import threading
 import uuid
@@ -108,8 +107,8 @@ def prepare(body, routes):
             or not 1 <= data["max_tokens"] <= route["max_output_tokens"]):
         raise AdapterError(400)
     for field in ("temperature", "top_p"):
-        if field in data and (type(data[field]) not in (int, float)
-                              or not math.isfinite(data[field]) or not 0 <= data[field] <= 1):
+        # The range check alone refuses infinity, and never raises for a huge whole number.
+        if field in data and (type(data[field]) not in (int, float) or not 0 <= data[field] <= 1):
             raise AdapterError(400)
     if "stop_sequences" in data and (
         not isinstance(data["stop_sequences"], list) or len(data["stop_sequences"]) > 4

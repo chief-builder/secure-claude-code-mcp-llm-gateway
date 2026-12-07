@@ -1315,3 +1315,13 @@ find = 'if isinstance(answer, dict) and "error" not in answer else None'
 replace = 'if isinstance(answer, dict) and answer.get("error") is None else None'
 tests = 'components/broker/tests/test_broker_properties.py'
 select = 'test_p_toolok_1'
+
+# The check as it was before finding F-1 was fixed: float() raises for a huge whole number.
+[[mutant]]
+id = 'M-PREPARE-1b'
+rule = 'P-PREPARE-1'
+file = 'components/gateway/bedrock.py'
+find = 'or not 0 <= data[field] <= 1):'
+replace = 'or not 0 <= float(data[field]) <= 1):'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_f_huge_sampling_value'
