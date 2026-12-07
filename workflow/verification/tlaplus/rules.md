@@ -29,7 +29,8 @@ key's expiry.
   condition does not hold; without it the rule breaks in the model. The
   authorization server therefore keeps a sign-in's record for as long as the
   session at Keycloak can last, 10 hours, plus the 60 seconds a token may be
-  offered: no token with the nonce can be offered after the record is gone.
+  offered. As long as sessions last no longer than that, no token with the
+  nonce can be offered after the record is gone.
   A test on the real code shows it.
 - **T-REPLAY-2** — A call that is refused leaves the database as it was: no key
   it named is spent, none is purged, and the stored clock is unchanged.

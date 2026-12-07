@@ -15,13 +15,23 @@ replace = '''            min(claims["exp"], claims["iat"] + 60),'''
 tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
 select = 'test_a_second_token_from_one_sign_in'
 
-# The record ends with the session, 60 seconds before the last token can be offered.
+# The record ends one second before the last token of the session can no longer be offered.
 [[mutant]]
 id = 'O-REPLAY-1b'
 rule = 'T-REPLAY-1'
 file = 'components/oauth-as/exchange.py'
 find = '''            claims["iat"] + SESSION_LIFETIME + 60,'''
-replace = '''            claims["iat"] + SESSION_LIFETIME,'''
+replace = '''            claims["iat"] + SESSION_LIFETIME + 59,'''
+tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
+select = 'test_a_second_token_from_one_sign_in'
+
+# Only the model target's record is kept for the session.
+[[mutant]]
+id = 'O-REPLAY-1c'
+rule = 'T-REPLAY-1'
+file = 'components/oauth-as/exchange.py'
+find = '''            claims["iat"] + SESSION_LIFETIME + 60,'''
+replace = '''            claims["iat"] + (0 if mcp else SESSION_LIFETIME) + 60,'''
 tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
 select = 'test_a_second_token_from_one_sign_in'
 
