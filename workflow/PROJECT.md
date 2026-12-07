@@ -207,3 +207,8 @@ joined by dashes and share one name; decision records are
 - A test stand-in for an HTTP reply must be a stream (`httpx.Response(stream=...)`),
   as live replies are; one built with `content=` or `json=` cannot be read in
   pieces and fails for the wrong reason.
+- The web server (uvicorn) drops a write to a client that has left without an
+  error, and tells whoever waits for a disconnect "disconnected" when a response
+  is complete as well. Code that waits for "the response or a disconnect, whichever
+  is first" must not wait for anything after its last write, or a complete response
+  is logged as a disconnect. Read the server before modelling or changing that code.
