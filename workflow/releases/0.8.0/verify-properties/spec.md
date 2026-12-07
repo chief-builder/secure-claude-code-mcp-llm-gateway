@@ -91,22 +91,22 @@ accepted security modules and change none of them.
 
 **Acceptance criteria.**
 
-- [ ] `.claude/skills/verify-properties/SKILL.md` exists, and a person who has not
+- [x] `.claude/skills/verify-properties/SKILL.md` exists, and a person who has not
       read this conversation can follow it to add a rule, its test and its mutant.
-- [ ] `rules.md` was committed before the first property test, and every later
+- [x] `rules.md` was committed before the first property test, and every later
       change to a rule is listed in the task's outcome with its reason.
-- [ ] Every area under Scope has at least one rule with a passing or
+- [x] Every area under Scope has at least one rule with a passing or
       expected-to-fail test.
-- [ ] Every rule has at least one mutant that its test catches, or one sentence
+- [x] Every rule has at least one mutant that its test catches, or one sentence
       saying why no mutant applies. The mutant script's output is in the outcome.
-- [ ] After the mutant script, `git status` shows no change to any application file.
-- [ ] The friend's finding F-1 is reproduced by our own test, at the function and
+- [x] After the mutant script, `git status` shows no change to any application file.
+- [x] The friend's finding F-1 is reproduced by our own test, at the function and
       through the gateway, or the outcome says why it does not reproduce. (Probed
       on 2026-12-06: `prepare` raises `OverflowError` for both fields.)
-- [ ] All six component suites, the tools suite, lint and the documentation check
+- [x] All six component suites, the tools suite, lint and the documentation check
       pass on this Mac, and the suites pass in a `python:3.12-slim` container.
 - [ ] Both continuous-integration runs of the pull request pass, every line read.
-- [ ] `git diff main --stat` shows no application file changed: only tests, the
+- [x] `git diff main --stat` shows no application file changed: only tests, the
       skill, `workflow/`, `pyproject.toml`, `uv.lock`, and `docs/concepts/` for
       the diagram the project asks for with a new concept.
 - [ ] An independent verifier pass, prompted to refute the claims above, and its

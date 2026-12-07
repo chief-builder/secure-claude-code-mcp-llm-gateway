@@ -46,7 +46,7 @@ Three things in this picture matter more than the rest.
   by calling the function under test could only agree with itself.
 - **A disagreement has two possible causes.** Sometimes the code is wrong, and
   sometimes the rule said more than was meant. The first run of this method
-  corrected eleven rules, each in a commit that says why, and found defects in
+  corrected twelve rules, in commits that say why, and found three defects in
   the code as well.
 
 ## Testing the test
