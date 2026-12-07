@@ -93,8 +93,14 @@ non-empty `tools` list, or with a tool block in a message, gets a 400.
 - A live call to Bedrock, and letting the broker's command line combine `--text-only`
   with MCP mode. Both belong to `real-model-tool-call`; the second is on the
   broker's local side and its plan needs approval.
-- `tool_choice` that forces a tool, images or documents in a tool's result, prompt
-  caching marks on tools, and Anthropic's built-in tools. Refused with a 400.
+- `tool_choice` that forces a tool, images or documents in a tool's result, and
+  prompt caching marks on tools. Refused with a 400.
+- Tools that the Anthropic API defines itself and a request asks for by a `type`,
+  such as web search or code execution. Refused with a 400: Claude Code does not
+  send them in the lab and Bedrock Converse has no form for them. MCP tools are not
+  this kind; they reach the model as ordinary tools with a name and a schema.
+- Claude Code's own tools, such as Bash and Read. They are ordinary tools too, but
+  the broker starts Claude Code with all of them turned off, and that stays.
 - Checking that every `tool_result` answers a `tool_use` in the message before it.
   Bedrock checks this itself, and a wrong order comes back as a 502. Accepted risk:
   Claude Code builds the order correctly.
