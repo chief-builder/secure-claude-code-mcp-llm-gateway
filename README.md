@@ -213,7 +213,7 @@ and a secret scan.
   belongs at a separate service boundary
   ([Component 6 design](docs/component-06/design-spec.md)).
 - **The broker is a smoke harness.** It launches Claude Code for one fixed
-  text prompt with its built-in tools disabled; in MCP mode the lab's MCP tools
+  prompt with its built-in tools disabled, a second fixed prompt in MCP mode; in MCP mode the lab's MCP tools
   are the only ones it may call. There is no token refresh; a session ends
   when the five-minute token expires.
 - **Text and tool calls only on Bedrock.** Images, thinking and prompt caching
@@ -249,9 +249,10 @@ and a secret scan.
   the broker's exit code can still be 0. Claude Code sends the header.
 - **The MCP tool call is scripted.** Claude Code, through the broker, lists the
   tools a user is allowed and calls `lab_echo`, because the mock model is written
-  to ask for that one tool once. No model in the lab has chosen a tool yet: the
-  Bedrock backend can carry a tool call, but the broker's command line does not
-  yet start MCP mode with it. The MCP gateway offers tools only,
+  to ask for that one tool once. With the Bedrock backend on a route with tool
+  use a real model can choose the tool
+  ([the procedure](deploy/aws/README.md#a-tool-call-by-a-real-model)); that has
+  been proven with a stand-in for Bedrock and not yet with a live call. The MCP gateway offers tools only,
   from one mock tool server. An ordinary MCP client cannot use the gateway directly, having no
   DPoP key.
 - **On AWS, one host holds everything.** With [`deploy/aws`](deploy/aws/README.md)

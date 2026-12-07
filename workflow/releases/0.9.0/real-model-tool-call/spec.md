@@ -1,7 +1,7 @@
 # Spec: real-model-tool-call
 
 Consumes: [intent.md](intent.md)
-Status: draft
+Status: **approved** by the owner on 2026-12-07
 
 **Behavior.**
 

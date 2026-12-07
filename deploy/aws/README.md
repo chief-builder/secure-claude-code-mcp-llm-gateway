@@ -29,7 +29,7 @@ the idea with a diagram.
 |---|---|
 | [`template.yaml`](template.yaml) | The CloudFormation template: the host, its firewall rule, its AWS role and a key pair |
 | [`host-setup.sh`](host-setup.sh) | What the host runs once at first start to create its keys and start the services |
-| [`use-bedrock.sh`](use-bedrock.sh) | Run on the host to switch the LLM gateway from the mock model to Amazon Bedrock |
+| [`use-bedrock.sh`](use-bedrock.sh) | Run on the host to switch the LLM gateway from the mock model to Amazon Bedrock, with or without tool use |
 | [`operator-policy.json`](operator-policy.json) | The AWS permissions the person running these steps needs |
 | [`host-boundary.json`](host-boundary.json) | The most the host's AWS role may ever do, whatever its own policy says |
 | [`rehearse.sh`](rehearse.sh), [`rehearse-checks.sh`](rehearse-checks.sh) | A rehearsal of the host's set-up in a local container, with the rules it must keep |
@@ -415,10 +415,83 @@ because the account may not use the model, the probe prints
 `stop_sequence_check_failed: a request did not complete`; the gateway's log on the
 host says why.
 
-After the switch the broker's run in step 5 fails. The route this script
-writes is text only and knows one model name, so the Bedrock backend refuses a
-request that offers tools, as MCP mode always does. There is no command to switch back to the mock model: delete the stack
-and create a new host.
+After the switch the broker's run in step 5 fails as it stands. The route knows
+one model name, `lab-claude-text`, and the route this command writes is text
+only, so the Bedrock backend refuses a request that offers tools, as MCP mode
+always does. The next section changes both. There is no command to switch back
+to the mock model: delete the stack and create a new host.
+
+### A tool call by a real model
+
+To let the route carry tool calls, run the switch with the word `tool-use`
+first. It can be run after the command above, or in its place:
+
+```sh
+ssh -i "$aws_work/admin" -o IdentitiesOnly=yes \
+  -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
+  "ec2-user@$host" 'sudo bash /opt/lab/repo/deploy/aws/use-bedrock.sh tool-use \
+    us.anthropic.claude-haiku-4-5-20251001-v1:0 anthropic.claude-haiku-4-5-20251001-v1:0 \
+    us-east-1 us-east-2 us-west-2'
+```
+
+Its last lines now say `with tool use` and `the gateway is up with the Bedrock
+backend`.
+
+First check what the model's request for a tool call looks like when it arrives.
+The gateway's probe offers the model one tool, asks it to echo a word, and does
+so twice, once plainly and once as a stream. It calls nothing:
+
+```sh
+cd "$repo/components/gateway"
+uv run python lab_invoke.py "$aws_work/exchanger" \
+  --keycloak-ca "$aws_work/ca/keycloak-ca.pem" \
+  --as-ca "$aws_work/ca/as-ca.pem" \
+  --gateway-ca "$aws_work/ca/gateway-ca.pem" \
+  --dpop --tool-check
+```
+
+Expect this, and exit code 0:
+
+```text
+plain: stop_reason=tool_use tool=lab_echo input_holds_the_word=True
+streamed: stop_reason=tool_use tool=lab_echo input_holds_the_word=True
+tool_check_succeeded
+```
+
+Then run Claude Code through the broker in MCP mode, with the two options the
+Bedrock backend needs: the model name the route knows, and the profile that
+keeps a request within what the route allows:
+
+```sh
+cd "$repo/components/broker"
+uv run python broker.py "$aws_work/exchanger" \
+  --keycloak-ca "$aws_work/ca/keycloak-ca.pem" \
+  --as-ca "$aws_work/ca/as-ca.pem" \
+  --gateway-ca "$aws_work/ca/gateway-ca.pem" \
+  --mcp-gateway-ca "$aws_work/ca/mcp-ca.pem" \
+  --text-only --model lab-claude-text
+```
+
+In MCP mode the broker asks: `Echo the text LAB_TOOL_CALL with a tool you have
+been given, then reply with what the tool returned.` It names no tool. The model
+is shown the tools the signed-in user is allowed, asks for a call, Claude Code
+makes it through the broker and the MCP gateway, and the model answers with the
+result. The broker ends with the tools and the model's own words, which differ
+from run to run but hold `LAB_TOOL_CALL`:
+
+```text
+MCP tools: mcp__lab__lab_echo
+```
+
+Signed in as `synthetic-analyst`, the first line lists `mcp__lab__lab_add` as
+well, and the model chooses between the two. On the host, the MCP gateway's log
+has a `tool_called` line naming the user and the tool, and the gateway's log has
+a `bedrock event=response` line with Bedrock's request ID for each model
+request ([look at the host](#look-at-the-host)).
+
+[A tool call through the Bedrock adapter](../../docs/concepts/tool-call-on-bedrock.md)
+shows what the gateway changes on the way to Bedrock and back, and what it
+refuses.
 
 ## A second Mac
 

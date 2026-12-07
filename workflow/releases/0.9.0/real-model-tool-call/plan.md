@@ -1,8 +1,8 @@
 # Plan: real-model-tool-call
 
 Consumes: [spec.md](spec.md)
-Status: waiting for the owner's approval. It is needed because unit 1 changes
-the broker's command line, which is on the broker's local side.
+Status: **approved** by the owner on 2026-12-07. Approval was needed because unit 1
+changes the broker's command line, which is on the broker's local side.
 
 **Design summary.** No new structure. Three small changes make the run possible,
 one probe makes the ordinary reply form visible, and the rest is the run itself.
@@ -37,9 +37,9 @@ home folder, so the README that is followed is the published one.
 
 | # | Unit | Check | Status |
 |---|------|-------|--------|
-| 1 | Broker: allow the pair; the MCP-mode prompt | broker suite; a new test for the pair; `manual_claude_check.py` in three modes | todo |
+| 1 | Broker: allow the pair; the MCP-mode prompt | broker suite; a new test for the pair; `manual_claude_check.py` in three modes | **done** |
 | 2 | `use-bedrock.sh tool-use` and its rehearsal checks | `bash deploy/aws/rehearse.sh`; `shellcheck deploy/aws/*.sh` | todo |
-| 3 | `lab_invoke.py --tool-check` with tests | `test_lab_invoke.py` | todo |
+| 3 | `lab_invoke.py --tool-check` with tests | `test_lab_invoke.py` | **done** |
 | 4 | Documents for the procedure, written so the run can follow them | `tools/check_docs.py`; the new blocks pasted into an interactive shell where they need no host | todo |
 | 5 | All suites here and on Linux; verifier pass; pull request; merge on the owner's word | CI, 12 lines | todo |
 | 6 | The live run, steps 1 to 5 of the spec, then delete | the acceptance criteria marked "Live" | todo |
