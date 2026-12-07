@@ -36,7 +36,7 @@ MCP gateway has its own code and is not changed.
 
 No change to token validation, DPoP, replay protection, key handling or the
 broker's local boundary. The change is on every response path of the LLM
-gateway and the broker, so a live lab run is due before the task closes; see
+gateway and the broker, so a live lab run was done before the task closed; see
 below.
 
 ## What stays as it was
@@ -102,5 +102,26 @@ success. The verifier's wider probe: 4,204 successes and 116 disconnects, every
 disconnect a client of the probe that left early, the same pattern as on the
 code before the fix.
 
-Not run: the live lab. The owner signs in to Keycloak for it. Until it is run
-and recorded here, the task is not closed.
+## The live lab run
+
+Done on 2026-12-06 on this Mac, from a fresh clone of the branch at commit
+`1456adc` under the home folder, with the quickstart's blocks pasted as
+documented: a new lab, Keycloak in Docker, the mock model, the authorization
+server, the gateway over TLS, and the broker launching the real Claude Code.
+The owner signed in to Keycloak as `synthetic-employee`.
+
+- The broker printed the documented lines, ending in
+  `event=invocation_succeeded` and `MOCK_OK — Local inference working`, and
+  exited with 0.
+- The gateway logged one `dpop_nonce_required` and one `invocation_succeeded`;
+  the authorization server one `dpop_nonce_required` and one
+  `exchange_succeeded`. No `client_disconnected`, no error and no traceback in
+  any of the four logs.
+
+This shows the thing the fix could have broken: a complete response through TLS
+to the real client is still logged as a success, in the gateway and in the
+broker. It was one request. A client that leaves early was not tried live; that
+case rests on the tests and on the probes through the real web server above.
+
+The lab's keys and certificates, the Keycloak container and the clone were
+removed afterwards.
