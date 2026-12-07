@@ -109,7 +109,7 @@ accepted security modules and change none of them.
 - [x] `git diff main --stat` shows no application file changed: only tests, the
       skill, `workflow/`, `pyproject.toml`, `uv.lock`, and `docs/concepts/` for
       the diagram the project asks for with a new concept.
-- [ ] An independent verifier pass, prompted to refute the claims above, and its
+- [x] An independent verifier pass, prompted to refute the claims above, and its
       findings answered in the outcome.
 
 **Open questions.** None that block the build. Whether each finding is a bug to

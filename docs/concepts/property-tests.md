@@ -46,8 +46,8 @@ Three things in this picture matter more than the rest.
   by calling the function under test could only agree with itself.
 - **A disagreement has two possible causes.** Sometimes the code is wrong, and
   sometimes the rule said more than was meant. The first run of this method
-  corrected twelve rules, in commits that say why, and found three defects in
-  the code as well.
+  corrected about half of its rules, in commits that say why, and found five
+  low-severity defects in the code as well.
 
 ## Testing the test
 
@@ -71,7 +71,9 @@ flowchart LR
 ```
 
 The working tree is never changed: every mistake is made in a copy that is thrown
-away. The same step done by hand, for the example tests, is the project's rule
+away. A list of mistakes that are all caught is not a measure of completeness:
+when an independent verifier made 48 mistakes of its own, the first version of
+these tests missed 22, and each of those became a fixed input or a new rule. The same step done by hand, for the example tests, is the project's rule
 that a task which adds a security check shows the check is really tested.
 
 ## What a pass means

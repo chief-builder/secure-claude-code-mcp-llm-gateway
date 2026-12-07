@@ -103,11 +103,23 @@ select = "test_p_nonce_1"
 `find` must occur exactly once in the file. `select` is a pytest `-k` expression.
 What the script prints for each mutant:
 
-- `caught`: the tests failed on the mistake. Good.
+- `caught`: the tests failed on the mistake, for any reason, a crash included. Good.
 - `SURVIVED`: the tests passed with the mistake in. Strengthen the test, usually
   by generating the input at that limit, and run again. If the mistake truly
   cannot change any answer, delete the mutant and say so beside the rule.
 - `NOT RUN`, `BAD LIST`, `ERROR`: the list or the test is wrong, not the code.
+
+Pin every limit with a fixed input (`@example`, or a small test beside the
+generated one): the value at the limit and one beyond, and for a value that must
+equal a pinned one, the near misses: another letter case, a space before or
+after, a trailing newline, something added, a float equal to the whole number,
+`null` where the field must be absent. The script runs with `CI=1`, where the
+generated inputs never change, so a mistake only a lucky random input catches is
+not caught at all.
+
+A list in which everything is caught says the tests see those mistakes, not that
+they see every mistake. Have someone who did not write the rules make mistakes of
+their own: the first time, 22 of 48 got through.
 
 Choose mutants that a careless edit could make: each comparison at a limit, each
 condition in a long `or`, each field in a set of required fields. A rule whose
