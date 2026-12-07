@@ -38,7 +38,8 @@ HUGE = 10 ** 400
 LONG_DIGITS = 5000
 
 huge_integers = st.integers(min_value=2 ** 1000, max_value=2 ** 1500) | st.sampled_from([HUGE, 2 ** 1024])
-integers = st.integers() | huge_integers | huge_integers.map(lambda n: -n)
+# Python writes out integers of at most 4300 digits; Hypothesis can draw longer ones.
+integers = (st.integers() | huge_integers | huge_integers.map(lambda n: -n)).filter(lambda n: abs(n) < 10 ** 4300)
 json_scalars = (st.none() | st.booleans() | integers | st.text(max_size=20)
                 | st.floats(allow_nan=False, allow_infinity=False))
 json_values = st.recursive(
@@ -140,6 +141,14 @@ def credential_model(scheme, headers, query):
 @example(("Bearer", [("authorization", "Bearer abc\n")], ""))
 @example(("Bearer", [("authorization", "Bearer " + "a" * (16 * 1024 - 7))], ""))
 @example(("Bearer", [("authorization", "Bearer " + "a" * (16 * 1024 - 6))], ""))
+@example(("Bearer", [("authorization", "Bearer abc=")], ""))
+@example(("DPoP", [("authorization", "DPoP abc==")], ""))
+@example(("Bearer", [("authorization", "Bearer abc+def")], ""))
+@example(("Bearer", [("authorization", "Bearer abc/def")], ""))
+@example(("DPoP", [("authorization", "DPoP abc~")], ""))
+@example(("Bearer", [("authorization", "Bearer abc def")], ""))
+@example(("Bearer", [("authorization", "Bearer ab\u00e9")], ""))
+@example(("DPoP", [("authorization", "DPoP ab\u00b2")], ""))
 def test_p_cred_1_access_credential_follows_the_table(case):
     scheme, headers, query = case
     request = Request({"type": "http", "query_string": query.encode("latin-1"),
@@ -305,6 +314,9 @@ LIMIT_CASES = [
     ("binding with an extra field", {"cnf": {"jkt": b64(bytes(32)), "kid": "x"}}, 1_800_000_000),
     ("binding with a non-canonical thumbprint", {"cnf": {"jkt": b64(bytes(32))[:-1] + "B"}}, 1_800_000_000),
     ("blank subject", {"sub": "\u3000"}, 1_800_000_000),
+    ("audience in a list", {"aud": [TARGET]}, 1_800_000_000),
+    ("audience with a trailing slash", {"aud": TARGET + "/"}, 1_800_000_000),
+    ("issuer with a trailing slash", {"iss": ISSUER + "/"}, 1_800_000_000),
 ]
 
 
@@ -426,7 +438,8 @@ def message_text():
 
 
 VALID = {
-    "messages": st.lists(st.fixed_dictionaries({"role": st.sampled_from(["user", "assistant"]),
+    "messages": st.lists(st.fixed_dictionaries({"role": st.sampled_from(["user", "assistant"] * 4 + ["system", "User"])
+                                                         | json_values,
                                                 "content": message_text()}), min_size=1, max_size=3),
     "system": message_text(),
     "stream": st.booleans(),
@@ -477,8 +490,10 @@ def request_cases(draw, huge_sampling=True):
 
 
 def check_prepare_answer(document, body):
+    text = json.dumps(body).encode()
+    gateway.strict_json(text)
     try:
-        answer = bedrock.prepare(json.dumps(body).encode(), document)
+        answer = bedrock.prepare(text, document)
     except AdapterError as error:
         assert error.status == 400
         return None
@@ -498,6 +513,12 @@ def test_p_prepare_1_prepare_gives_a_request_or_refuses_with_400(case):
 @given(request_cases(huge_sampling=False))
 @example((routes(), {"model": "lab-claude-text", "max_tokens": 1, "top_p": 2 ** 1024 - 2 ** 971,
                      "messages": [{"role": "user", "content": "0"}]}))
+@example((routes(), {"model": [], "max_tokens": 1, "messages": [{"role": "user", "content": "0"}]}))
+@example((routes(), {"model": ["lab-claude-text"], "max_tokens": 1, "messages": [{"role": "user", "content": "0"}]}))
+@example((routes(), {"model": {}, "max_tokens": 1, "messages": [{"role": "user", "content": "0"}]}))
+@example((routes(), {"model": None, "max_tokens": 1, "messages": [{"role": "user", "content": "0"}]}))
+@example((routes(), {"model": 1, "max_tokens": 1, "messages": [{"role": "user", "content": "0"}]}))
+@example((routes(), {"model": True, "max_tokens": 1, "messages": [{"role": "user", "content": "0"}]}))
 def test_p_prepare_1_prepare_gives_a_request_or_refuses_with_400_apart_from_huge_sampling_values(case):
     check_prepare_answer(*case)
 
@@ -551,18 +572,6 @@ def test_f_huge_sampling_value_is_refused_with_400_by_the_gateway(lab, tmp_path)
     assert status == 400, f"the gateway answered {status}"
 
 
-@pytest.mark.xfail(strict=True, raises=(ValueError, FoundationError, RecursionError),
-                   reason="finding: prepare lets the JSON reader's own errors through")
-@pytest.mark.parametrize("body", [
-    b'{"model": "lab-claude-text", "max_tokens": 1' + b"0" * LONG_DIGITS + b"}",
-    b'{"model": "lab-claude-text", "model": "lab-claude-text"}',
-], ids=["long-integer", "repeated-field"])
-def test_f_json_object_the_reader_refuses_is_refused_with_400_by_prepare(body):
-    with pytest.raises(AdapterError) as error:
-        bedrock.prepare(body, routes())
-    assert error.value.status == 400
-
-
 def caller_texts(content):
     return [content] if isinstance(content, str) else [block["text"] for block in content]
 
@@ -591,6 +600,8 @@ def asking(**fields):
 @example((routes(), asking(temperature=1.5)))
 @example((routes(), asking(top_p=-0.5)))
 @example((limited(15), asking()))
+@example((routes(), asking(messages=[{"role": "system", "content": "prompt"}])))
+@example((routes(), asking(messages=[{"role": 1, "content": "prompt"}])))
 def test_p_prepare_2_an_accepted_request_stays_within_its_route(case):
     document, body = case
     answer = check_prepare_answer(document, body)
@@ -609,6 +620,7 @@ def test_p_prepare_2_an_accepted_request_stays_within_its_route(case):
     stops = config.get("stopSequences", [])
     assert len(stops) <= 4 and all(isinstance(s, str) and 1 <= len(s) <= 256 for s in stops)
     assert [message["role"] for message in args["messages"]] == [m["role"] for m in body["messages"]]
+    assert all(message["role"] in ("user", "assistant") for message in args["messages"])
     assert ([[block["text"] for block in message["content"]] for message in args["messages"]]
             == [caller_texts(m["content"]) for m in body["messages"]])
     assert all(list(block) == ["text"] for m in args["messages"] for block in m["content"])
@@ -633,18 +645,16 @@ def test_p_prepare_2_an_accepted_request_stays_within_its_route(case):
 # P-STREAM-1 ----------------------------------------------------------------------
 
 STOPS = ["end_turn", "max_tokens", "stop_sequence"]
-LONG_COUNT = 10 ** 4300
+LARGE_COUNTS = [10 ** 4299, 10 ** 4000, 2 ** 10000]
 usage_values = st.fixed_dictionaries({"inputTokens": st.integers(0, 10 ** 6),
                                       "outputTokens": st.integers(0, 10 ** 6)})
 
 
-def usage_numbers(long_counts):
-    counts = numbers | json_values
-    return counts | st.sampled_from([LONG_COUNT, 10 ** LONG_DIGITS]) if long_counts else counts
+usage_numbers = numbers | json_values | st.sampled_from(LARGE_COUNTS)
 
 
 @st.composite
-def stream_event(draw, long_counts=True):
+def stream_event(draw):
     kind = draw(st.sampled_from(["messageStart", "contentBlockStart", "contentBlockDelta",
                                  "contentBlockStop", "messageStop", "metadata", "throttlingException",
                                  "validationException", "modelStreamErrorException", "Exception",
@@ -663,7 +673,7 @@ def stream_event(draw, long_counts=True):
             optional={"additionalModelResponseFields": st.fixed_dictionaries(
                 {"stop_sequence": st.text(max_size=3) | json_values}) | json_values}),
         "metadata": st.fixed_dictionaries({"usage": usage_values | st.fixed_dictionaries(
-            {"inputTokens": usage_numbers(long_counts), "outputTokens": usage_numbers(long_counts)})
+            {"inputTokens": usage_numbers, "outputTokens": usage_numbers})
             | json_values}),
     }
     if kind == "shape":
@@ -697,25 +707,31 @@ def well_formed_streams(draw):
 
 
 @st.composite
-def changed_streams(draw, long_counts=True):
+def cut_short_streams(draw):
+    """A well-formed sequence that ends before its usage event, or before its stop event too."""
+    events, _ = draw(well_formed_streams())
+    return events[:draw(st.sampled_from([len(events) - 1, len(events) - 2]) | st.integers(0, len(events) - 1))]
+
+
+@st.composite
+def changed_streams(draw):
     """A well-formed sequence with one event replaced, removed, repeated, or its usage changed."""
     events, _ = draw(well_formed_streams())
     at = draw(st.integers(0, len(events) - 1))
     change = draw(st.sampled_from(["replace", "remove", "repeat", "usage"]))
     if change == "replace":
-        events[at] = draw(stream_event(long_counts))
+        events[at] = draw(stream_event())
     elif change == "remove":
         del events[at]
     elif change == "repeat":
         events.insert(at, events[at])
     else:
-        events[-1] = {"metadata": {"usage": {"inputTokens": draw(usage_numbers(long_counts)),
-                                             "outputTokens": draw(usage_numbers(long_counts))}}}
+        events[-1] = {"metadata": {"usage": {"inputTokens": draw(usage_numbers),
+                                             "outputTokens": draw(usage_numbers)}}}
     return events
 
 
-def any_events(long_counts=True):
-    return st.lists(stream_event(long_counts), max_size=8) | changed_streams(long_counts)
+any_events = st.lists(stream_event(), max_size=8) | changed_streams() | cut_short_streams()
 
 
 def parse_events(chunks):
@@ -753,32 +769,54 @@ def check_any_events(events, requested):
 requested_stops = st.lists(st.text(min_size=1, max_size=3), max_size=3)
 
 
-@pytest.mark.xfail(strict=True, reason="finding: a token count of over 4300 digits raises ValueError")
+UNHASHABLE_STOP = [{"messageStart": {"role": "assistant"}},
+                   {"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"text": ""}}},
+                   {"contentBlockStop": {"contentBlockIndex": 0}},
+                   {"messageStop": {"stopReason": []}}]
+
+
+def unhashable_stop_reason(events):
+    return any(isinstance(event, dict) and isinstance(event.get("messageStop"), dict)
+               and isinstance(event["messageStop"].get("stopReason"), (list, dict)) for event in events)
+
+
+@pytest.mark.xfail(strict=True, reason="finding: a list or object as stopReason raises TypeError")
 @settings(max_examples=400)
-@given(any_events(), requested_stops)
+@given(any_events, requested_stops)
+@example(UNHASHABLE_STOP, [])
 def test_p_stream_1_any_events_give_events_or_refuse_with_502_or_429(events, requested):
     check_any_events(events, requested)
 
 
 @settings(max_examples=400)
-@given(any_events(long_counts=False), requested_stops)
+@given(any_events, requested_stops)
 @example([{"throttlingException": {}}], [])
 @example([{"throttlingException": "not an object"}], [])
-def test_p_stream_1_any_events_give_events_or_refuse_with_502_or_429_apart_from_long_token_counts(
+@example([{"messageStart": "assistant"}], [])
+@example([0], [])
+@example(["x"], [])
+@example([["messageStart"]], [])
+def test_p_stream_1_any_events_give_events_or_refuse_with_502_or_429_apart_from_unhashable_stop_reasons(
         events, requested):
+    assume(not unhashable_stop_reason(events))
     check_any_events(events, requested)
 
 
-@pytest.mark.xfail(strict=True, raises=ValueError,
-                   reason="finding: a token count of over 4300 digits raises ValueError")
-def test_f_long_token_count_is_refused_with_502_by_stream_events():
-    events = [{"messageStart": {"role": "assistant"}},
-              {"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"text": "a"}}},
-              {"contentBlockStop": {"contentBlockIndex": 0}},
-              {"messageStop": {"stopReason": "end_turn"}},
-              {"metadata": {"usage": {"inputTokens": LONG_COUNT, "outputTokens": 0}}}]
+@pytest.mark.xfail(strict=True, raises=TypeError,
+                   reason="finding: a list or object as stopReason raises TypeError")
+@pytest.mark.parametrize("reason", [[], {}], ids=["list", "object"])
+def test_f_unhashable_stop_reason_is_refused_with_502_by_stream_events(reason):
+    events = UNHASHABLE_STOP[:-1] + [{"messageStop": {"stopReason": reason}}]
     with pytest.raises(AdapterError) as error:
         list(bedrock.stream_events(events, "alias", "msg_id"))
+    assert error.value.status == 502
+
+
+@settings(max_examples=200)
+@given(cut_short_streams(), requested_stops)
+def test_p_stream_1_a_sequence_cut_short_is_refused_with_502(events, requested):
+    with pytest.raises(AdapterError) as error:
+        list(bedrock.stream_events(events, "alias", "msg_id", requested))
     assert error.value.status == 502
 
 

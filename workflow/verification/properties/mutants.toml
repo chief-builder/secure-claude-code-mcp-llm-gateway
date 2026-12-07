@@ -1028,7 +1028,7 @@ file = 'components/broker/broker.py'
 find = '                return response.status_code, bytes(reply)'
 replace = '                return 200, bytes(reply)'
 tests = 'components/broker/tests/test_broker_properties.py'
-select = 'test_p_relay_2'
+select = 'test_p_relay_1_and_2'
 
 [[mutant]]
 id = 'M-RELAY-2b'
@@ -1037,7 +1037,7 @@ file = 'components/broker/broker.py'
 find = 'if response.status_code in (401, 403):'
 replace = 'if response.status_code in (401,):'
 tests = 'components/broker/tests/test_broker_properties.py'
-select = 'test_p_relay_2'
+select = 'test_p_relay_1_and_2'
 
 [[mutant]]
 id = 'M-RELAY-2c'
@@ -1050,7 +1050,7 @@ replace = '''
         headers = {"request-id": request_id, "cache-control": "no-store", "authorization": session.mcp_token}
         return Response(reply, status, headers, "application/json" if reply else None)'''
 tests = 'components/broker/tests/test_broker_properties.py'
-select = 'test_p_relay_2'
+select = 'test_p_relay_1_and_2'
 
 [[mutant]]
 id = 'M-TOOLOK-1a'
@@ -1106,5 +1106,14 @@ rule = 'P-INLINE-1'
 file = 'components/broker/broker.py'
 find = 'for content in (data.get("system"), inline[0].get("content")):'
 replace = 'for content in (inline[0].get("content"), data.get("system")):'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_inline_1'
+
+[[mutant]]
+id = 'M-INLINE-1c'
+rule = 'P-INLINE-1'
+file = 'components/broker/broker.py'
+find = 'and isinstance(block.get("text"), str) for block in content):'
+replace = 'for block in content):'
 tests = 'components/broker/tests/test_broker_properties.py'
 select = 'test_p_inline_1'

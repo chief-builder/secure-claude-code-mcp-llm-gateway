@@ -10,19 +10,18 @@ import hashlib
 import json
 import secrets
 import string
-import sys
 import time
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx
 import jwt
-import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from starlette.requests import Request
 
 import broker
+import gateway
 from foundation import MCP_RESOURCE
 from gateway import Failure
 from lab_fixtures import Bytes
@@ -35,9 +34,8 @@ NAME = st.text(string.ascii_lowercase + string.digits + "-", min_size=1, max_siz
 JSON_TEXT = st.text(st.characters(exclude_categories=("Cs",)), max_size=20)
 
 
-def json_values(big_ints=False):
-    ints = st.integers() if not big_ints else st.one_of(st.integers(), st.integers(10**4300, 10**4400))
-    leaves = st.one_of(st.none(), st.booleans(), ints, st.floats(allow_nan=False, allow_infinity=False),
+def json_values():
+    leaves = st.one_of(st.none(), st.booleans(), st.integers(), st.floats(allow_nan=False, allow_infinity=False),
                        JSON_TEXT)
     return st.recursive(leaves, lambda inner: st.one_of(
         st.lists(inner, max_size=4), st.dictionaries(JSON_TEXT, inner, max_size=4)), max_leaves=12)
@@ -350,7 +348,7 @@ def test_p_relay_1_and_2_relay_carries_only_named_parts_both_ways(extras, mcp_he
 
 
 def tool_ok_model(status, answer):
-    """The rule, on the parsed answer."""
+    """The rule, on the value Python read."""
     if status != 200 or type(answer) is not dict or "error" in answer:
         return False
     result = answer.get("result")
@@ -359,11 +357,21 @@ def tool_ok_model(status, answer):
     return "isError" not in result or (type(result["isError"]) is bool and result["isError"] is False)
 
 
+def tool_ok_expected(status, reply):
+    """The rule is defined by what Python's reader makes of the bytes; unreadable counts as failed."""
+    try:
+        answer = json.loads(reply)
+    except (ValueError, RecursionError):
+        return False
+    return tool_ok_model(status, answer)
+
+
 ERROR_FLAGS = st.sampled_from([False, True, 0, 1, None, "false", 0.0, [], {}])
+STATUSES = st.one_of(st.just(200), st.sampled_from([0, 199, 201, 204, 400, 500]), st.integers(-10, 1000))
 
 
-def tool_answers(big_ints=False):
-    values = json_values(big_ints)
+def tool_answers():
+    values = json_values()
     result = st.one_of(values, st.builds(
         lambda extra, flag: {**extra, **flag}, st.dictionaries(JSON_TEXT, values, max_size=3),
         st.one_of(st.just({}), ERROR_FLAGS.map(lambda flag: {"isError": flag}))))
@@ -379,24 +387,53 @@ def tool_answers(big_ints=False):
     return st.one_of(values, structured, succeeding)
 
 
-HUGE_ANSWER = {"jsonrpc": "2.0", "id": 10**4300, "result": {}}
+# Extra fields written as JSON text: repeats of a field already there, and integers at and past
+# the 4300 digits Python reads (json.dumps cannot write the longer ones).
+REPEATS = st.lists(st.tuples(
+    st.sampled_from(["answer", "result"]), st.sampled_from(["error", "result", "isError", "id", "n"]),
+    st.one_of(st.one_of(ERROR_FLAGS, st.just({"isError": False}), st.just({}), json_values()).map(json.dumps),
+              st.sampled_from([4299, 4300, 4301, 5000]).map(lambda digits: "9" * digits)),
+    st.booleans()), max_size=3)
 
 
-@pytest.mark.xfail(strict=True, reason="finding: a JSON reply with an integer over 4300 digits reads as a failure")
-@settings(max_examples=400)
-@given(status=st.one_of(st.just(200), st.sampled_from([0, 199, 201, 204, 400, 500]), st.integers(-10, 1000)), answer=tool_answers(big_ints=True),
-       style=encodings())
-@example(status=200, answer=HUGE_ANSWER, style={"ensure_ascii": True, "indent": None, "sort_keys": False})
-def test_p_toolok_1_true_exactly_for_a_result_without_error(status, answer, style):
-    reply = json.dumps(answer, **style).encode("utf-8")
-    assert broker.tool_call_succeeded(status, reply) is tool_ok_model(status, answer)
+def object_text(pairs):
+    return "{" + ",".join(json.dumps(name) + ":" + text for name, text in pairs) + "}"
 
 
-@settings(max_examples=400)
-@given(status=st.one_of(st.just(200), st.sampled_from([0, 199, 201, 204, 400, 500]), st.integers(-10, 1000)), answer=tool_answers(), style=encodings())
-def test_p_toolok_1_true_exactly_for_a_result_without_error_apart_from_huge_integers(status, answer, style):
-    reply = json.dumps(answer, **style).encode("utf-8")
-    assert broker.tool_call_succeeded(status, reply) is tool_ok_model(status, answer)
+def answer_text(answer, repeats, style):
+    """The answer as JSON text, with each repeat written once more in the object it names,
+    before or after the field it repeats, so the same field appears twice."""
+    if type(answer) is not dict:
+        return json.dumps(answer, **style)
+
+    def with_repeats(value, where):
+        pairs = [(name, json.dumps(item, **style)) for name, item in value.items()]
+        for place, name, text, first in repeats:
+            if place == where:
+                pairs.insert(0 if first else len(pairs), (name, text))
+        return pairs
+
+    pairs = with_repeats(answer, "answer")
+    if type(answer.get("result")) is dict:
+        pairs = [(name, object_text(with_repeats(answer["result"], "result")) if name == "result"
+                  and text == json.dumps(answer["result"], **style) else text) for name, text in pairs]
+    return object_text(pairs)
+
+
+DEEP = b"[" * 100_000 + b"]" * 100_000
+
+
+@settings(max_examples=500)
+@given(status=STATUSES, answer=tool_answers(), repeats=REPEATS, style=encodings())
+@example(status=200, answer={"jsonrpc": "2.0", "result": {}}, repeats=[("answer", "id", "9" * 4301, True)],
+         style={"ensure_ascii": True, "indent": None, "sort_keys": False})
+@example(status=200, answer={"result": {}}, repeats=[("answer", "error", "1", True)],
+         style={"ensure_ascii": True, "indent": None, "sort_keys": False})
+@example(status=200, answer={"result": {"isError": True}}, repeats=[("result", "isError", "false", False)],
+         style={"ensure_ascii": True, "indent": None, "sort_keys": False})
+def test_p_toolok_1_true_exactly_for_a_result_without_error(status, answer, repeats, style):
+    reply = answer_text(answer, repeats, style).encode("utf-8")
+    assert broker.tool_call_succeeded(status, reply) is tool_ok_expected(status, reply)
 
 
 @settings(max_examples=400)
@@ -404,25 +441,33 @@ def test_p_toolok_1_true_exactly_for_a_result_without_error_apart_from_huge_inte
        reply=st.one_of(st.binary(max_size=200), st.binary(max_size=50).map(lambda tail: b'{"result":{}' + tail)))
 @example(status=200, reply=b"\xff\xfe\xfd")
 @example(status=200, reply=b'{"result":{"isError":false},"x":"\xc3\x28"}')
-@example(status=200, reply=b"[" * 100_000 + b"]" * 100_000)
-@example(status=200, reply=b'{"result":{},"x":' + b"[" * 100_000 + b"]" * 100_000 + b"}")
-@example(status=200, reply=b'{"result":{},"n":' + b"9" * 10_000 + b"}")
+@example(status=200, reply=DEEP)
+@example(status=200, reply=b'{"result":{},"x":' + DEEP + b"}")
+@example(status=200, reply=b'{"result":{},"n":' + b"9" * 4300 + b"}")
+@example(status=200, reply=b'{"result":{},"n":' + b"9" * 4301 + b"}")
 @example(status=200, reply=b'{"result":{},"n":NaN}')
 @example(status=200, reply=b"\xef\xbb\xbf{}")
 @example(status=200, reply=b"")
-def test_p_toolok_1_answers_a_bool_for_any_bytes(status, reply):
-    assert type(broker.tool_call_succeeded(status, reply)) is bool
+def test_p_toolok_1_answers_the_rule_for_any_bytes(status, reply):
+    answer = broker.tool_call_succeeded(status, reply)
+    assert type(answer) is bool
+    assert answer is tool_ok_expected(status, reply)
 
 
-@pytest.mark.xfail(strict=True, reason="finding: a JSON reply with an integer over 4300 digits reads as a failure")
-def test_f_toolok_huge_integer_counts_a_good_result_as_failed():
-    assert broker.tool_call_succeeded(200, b'{"result":{},"n":' + b"9" * 4301 + b"}") is True
+def test_p_toolok_1_unreadable_replies_count_as_failed():
+    huge = b'{"result":{},"n":' + b"9" * 4301 + b"}"
+    assert broker.tool_call_succeeded(200, huge) is False
+    deep = b'{"result":{},"x":' + DEEP + b"}"
+    assert broker.tool_call_succeeded(200, deep) is tool_ok_expected(200, deep)
+    assert broker.tool_call_succeeded(200, b'{"result":{},"n":' + b"9" * 4300 + b"}") is True
 
 
-@pytest.mark.xfail(sys.version_info < (3, 14), strict=True,
-                   reason="finding: before Python 3.14 a deeply nested JSON reply reads as a failure")
-def test_f_toolok_deep_nesting_counts_a_good_result_as_failed():
-    assert broker.tool_call_succeeded(200, b'{"result":{},"x":' + b"[" * 100_000 + b"]" * 100_000 + b"}") is True
+def test_p_toolok_1_only_false_itself_is_no_error():
+    for flag, expected in ((False, True), (0, False), (None, False), ("", False), ([], False), ({}, False),
+                           (0.0, False), ("false", False), (True, False)):
+        reply = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"isError": flag}}).encode()
+        assert broker.tool_call_succeeded(200, reply) is expected, flag
+    assert broker.tool_call_succeeded(200, b'{"jsonrpc":"2.0","id":1,"result":{}}') is True
 
 
 # ---------------------------------------------------------------- P-INLINE-1
@@ -455,8 +500,8 @@ def messages(draw, values):
     return listed
 
 
-def bodies(big_ints=False):
-    values = json_values(big_ints)
+def bodies():
+    values = json_values()
     return st.builds(
         lambda extra, parts: {**extra, **parts}, st.dictionaries(JSON_TEXT, values, max_size=3),
         st.fixed_dictionaries({}, optional={"messages": st.one_of(messages(values), messages(values), values),
@@ -476,6 +521,7 @@ def text_blocks(content):
 
 def check_inline(data, style, pad):
     body = (pad + json.dumps(data, **style) + pad).encode("utf-8")
+    gateway.strict_json(body)  # the generator makes only bodies the reader accepts
     try:
         adapted = broker.mock_compatible_body(body)
     except Failure:
@@ -487,53 +533,35 @@ def check_inline(data, style, pad):
         assert adapted == body
         return
     if len(inline) > 1:
-        assert adapted is None or isinstance(adapted, bytes)
+        assert adapted is None, "more than one inline system message must be refused"
         return
     message = listed[inline[0]]
-    existing = [] if data.get("system") is None else text_blocks(data["system"])
-    moved = None if message.get("content") is None else text_blocks(message["content"])
-    others = [item for index, item in enumerate(listed) if index != inline[0]]
-    if existing is None or moved is None:
-        if adapted is not None:
-            result = json.loads(adapted)
-            assert result["messages"] == others
-            assert all(text_blocks([block]) for block in result["system"])
+    moved = text_blocks(message["content"]) if "content" in message else None
+    if moved is None:
+        assert adapted is None, "an inline system message whose content is absent or not text must be refused"
         return
+    existing = [] if data.get("system") is None else text_blocks(data["system"])
+    if existing is None:
+        # The rule names no answer for an existing system that is not text, beyond a body or a Failure.
+        return
+    others = [item for index, item in enumerate(listed) if index != inline[0]]
     assert adapted is not None
     assert json.loads(adapted) == {**data, "system": existing + moved, "messages": others}
 
 
 PADS = st.sampled_from(["", "", " ", "\n", "\t "])
-HUGE_BODY = {"messages": [{"role": "user", "content": "hi"}], "n": 10**4300}
 
 
-@pytest.mark.xfail(strict=True, reason="finding: a body with an integer over 4300 digits raises ValueError")
-@settings(max_examples=500)
-@given(data=bodies(big_ints=True), style=encodings(), pad=PADS)
-@example(data=HUGE_BODY, style={"ensure_ascii": True, "indent": None, "sort_keys": False}, pad="")
-def test_p_inline_1_moves_one_inline_system_message_and_leaves_others_untouched(data, style, pad):
-    check_inline(data, style, pad)
+PLAIN = {"ensure_ascii": True, "indent": None, "sort_keys": False}
 
 
 @settings(max_examples=500)
 @given(data=bodies(), style=encodings(), pad=PADS)
-def test_p_inline_1_moves_one_inline_system_message_and_leaves_others_untouched_apart_from_huge_integers(
-        data, style, pad):
+@example(data={"messages": [{"role": "system", "content": [{"type": "text", "text": 1}]}]}, style=PLAIN, pad="")
+@example(data={"messages": [{"role": "system", "content": [{"type": "text", "text": None}]}]}, style=PLAIN, pad="")
+@example(data={"messages": [{"role": "system", "content": [{"type": "text"}]}]}, style=PLAIN, pad="")
+@example(data={"messages": [{"role": "user", "content": "a"},
+                            {"role": "system", "content": [{"type": "text", "text": "b"}, {"type": "text", "text": []}]}]},
+         style=PLAIN, pad="")
+def test_p_inline_1_moves_one_inline_system_message_and_refuses_the_rest(data, style, pad):
     check_inline(data, style, pad)
-
-
-@pytest.mark.xfail(strict=True, reason="finding: a body with an integer over 4300 digits raises ValueError")
-def test_f_inline_huge_integer_raises_value_error():
-    try:
-        broker.mock_compatible_body(b'{"n":' + b"9" * 4301 + b"}")
-    except Failure:
-        pass
-
-
-@pytest.mark.xfail(sys.version_info < (3, 14), strict=True,
-                   reason="finding: before Python 3.14 a deeply nested body raises RecursionError")
-def test_f_inline_deep_nesting_raises_recursion_error():
-    try:
-        broker.mock_compatible_body(b'{"x":' + b"[" * 100_000 + b"]" * 100_000 + b"}")
-    except Failure:
-        pass

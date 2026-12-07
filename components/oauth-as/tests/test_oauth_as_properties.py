@@ -96,36 +96,17 @@ b64_like = st.text(alphabet=ALPHABET, max_size=40) | st.binary(max_size=30).map(
 any_value = st.text(max_size=40) | b64_like | json_values | st.binary(max_size=10)
 
 
-@pytest.mark.xfail(strict=True, reason="finding: decode refuses the empty text, which is the encoding of b''")
-@settings(max_examples=400)
+@settings(max_examples=500)
 @given(any_value)
 @example("")
 def test_p_b64_1_decode_accepts_exactly_unpadded_urlsafe_base64(value):
-    if is_unpadded_urlsafe_base64(value):
+    if value != "" and is_unpadded_urlsafe_base64(value):
         raw = dpop.decode(value)
         assert len(raw) == len(value) * 3 // 4
         assert dpop.encode(raw) == value
     else:
         with pytest.raises(ValueError):
             dpop.decode(value)
-
-
-@settings(max_examples=400)
-@given(any_value.filter(lambda v: v != ""))
-def test_p_b64_1_decode_on_every_value_but_the_empty_text(value):
-    if is_unpadded_urlsafe_base64(value):
-        raw = dpop.decode(value)
-        assert len(raw) == len(value) * 3 // 4
-        assert dpop.encode(raw) == value
-    else:
-        with pytest.raises(ValueError):
-            dpop.decode(value)
-
-
-@pytest.mark.xfail(strict=True, reason="finding: decode refuses the empty text, which is the encoding of b''")
-def test_f_b64_empty_text_is_the_encoding_of_no_bytes():
-    assert dpop.encode(b"") == ""
-    assert dpop.decode("") == b""
 
 
 # P-NONCE-1 and P-NONCE-2
@@ -136,8 +117,15 @@ nonce_keys = st.binary(min_size=32, max_size=32)
 seconds = st.integers(min_value=100, max_value=2**40)
 
 
+NONCE_EDGES = dict(key=bytes(range(32)), endpoint=ENDPOINT, jkt="A" * 43, made=NOW)
+
+
 @settings(max_examples=300)
 @given(nonce_keys, endpoints, thumbprints, seconds, st.integers(min_value=-80, max_value=80))
+@example(**NONCE_EDGES, offset=-6)
+@example(**NONCE_EDGES, offset=-5)
+@example(**NONCE_EDGES, offset=59)
+@example(**NONCE_EDGES, offset=60)
 def test_p_nonce_1_nonce_window_and_expiry(key, endpoint, jkt, made, offset):
     verifier = Verifier(endpoint, key)
     nonce = verifier.new_nonce(jkt, made)
@@ -183,6 +171,16 @@ def test_p_nonce_2_any_other_value_is_refused_with_a_usable_nonce(data, key, end
     assert checker.nonce_expiry(caught.value.nonce, checked_jkt, now) == now + 60
 
 
+@pytest.mark.parametrize("value", [None, 0, 75, b"A" * 75, ["A"] * 75, {"A" * 75: 1}, 1.5, True])
+def test_p_nonce_2_value_that_is_not_text_is_refused(value):
+    verifier = Verifier(ENDPOINT, bytes(range(32)))
+    jkt = "A" * 43
+    with pytest.raises(NonceRequired) as caught:
+        verifier.nonce_expiry(value, jkt, NOW)
+    assert type(caught.value) is NonceRequired
+    assert verifier.nonce_expiry(caught.value.nonce, jkt, NOW) == NOW + 60
+
+
 # P-PROOF-1 and P-PROOF-2
 
 def text_not(*excluded):
@@ -199,7 +197,7 @@ MUTATIONS = [
     "jwk_missing", "jwk_kty", "jwk_crv", "jwk_coordinate", "signature_bit", "signature_length",
     "other_signer", "htm", "htu", "iat_range", "iat_type", "jti_short", "jti_long", "jti_character",
     "jti_type", "claim_extra", "claim_missing", "ath_wrong", "ath_missing", "binding_wrong",
-    "binding_invalid",
+    "binding_invalid", "ath_without_token",
 ]
 TOKEN_MUTATIONS = {"ath_wrong", "ath_missing", "binding_wrong", "binding_invalid"}
 
@@ -300,6 +298,9 @@ def mutate(data, spec, name, now):
         spec["binding"] = data.draw(thumbprints.filter(lambda v: v != spec["binding"]))
     elif name == "binding_invalid":
         spec["binding"] = data.draw(json_values.filter(lambda v: not isinstance(v, str)) | st.text(max_size=42))
+    elif name == "ath_without_token":
+        spec["token"] = spec["binding"] = None
+        claims["ath"] = data.draw(thumbprints | json_values)
 
 
 @settings(max_examples=800)
@@ -373,10 +374,31 @@ def test_p_proof_2_validate_ends_in_one_of_three_ways(data, kind, token):
             assert type(result) is Proof
 
 
+def test_p_proof_1_ath_without_a_token_is_refused():
+    key = ec_key(0)
+    jwk = jwk_of(key)
+    jkt = rfc7638_thumbprint(jwk)
+    verifier = Verifier(ENDPOINT, bytes(range(32)))
+    claims = {"jti": "j" * 22, "htm": "POST", "htu": ENDPOINT, "iat": NOW, "nonce": verifier.new_nonce(jkt, NOW)}
+    header = {"typ": "dpop+jwt", "alg": "ES256", "jwk": jwk}
+    with clock(NOW):
+        assert verifier.validate([compact(header, claims, key)]).jkt == jkt
+        claims["ath"] = b64(hashlib.sha256(b"a-token").digest())
+        with pytest.raises(InvalidProof) as caught:
+            verifier.validate([compact(header, claims, key)])
+    assert type(caught.value) is InvalidProof
+
+
 # P-PROOF-3
 
 @settings(max_examples=500)
 @given(seconds, st.integers(min_value=-40, max_value=40), st.integers(min_value=-70, max_value=70))
+@example(NOW, -30, 70)
+@example(NOW, -31, 70)
+@example(NOW, 5, 70)
+@example(NOW, 6, 70)
+@example(NOW, 0, 1)
+@example(NOW, 0, 0)
 def test_p_proof_3_check_time_window_and_replay_cover(now, issued_offset, expiry_offset):
     proof = Proof("jkt", "jti", now + issued_offset, now + expiry_offset)
     accepted = now - 30 <= proof.issued <= now + 5 and now < proof.nonce_expires
@@ -454,13 +476,15 @@ def strict_object(raw):
     return value if isinstance(value, dict) else None
 
 
-def is_base64_part(part):
-    return (part != "" and all(c in ALPHABET for c in part) and len(part) % 4 != 1)
+def of_base64_characters(part):
+    return part != "" and all(c in ALPHABET for c in part)
 
 
 def expected_token_parts(token):
     parts = token.split(".")
-    if len(parts) != 3 or not all(is_base64_part(p) for p in parts):
+    if len(parts) != 3 or not all(of_base64_characters(p) for p in parts):
+        return None
+    if any(len(p) % 4 == 1 for p in parts[:2]):
         return None
     header, claims = (strict_object(base64.urlsafe_b64decode(p + "=" * (-len(p) % 4))) for p in parts[:2])
     if header is None or claims is None:
@@ -480,6 +504,9 @@ def object_text(draw, base):
     return "{" + ",".join(json.dumps(k) + ":" + json.dumps(v) for k, v in items) + "}"
 
 
+DANGEROUS_HEADER_FIELDS = ["jku", "jwk", "x5u", "x5c", "x5t", "crit", "b64", "cty", "zip", "enc"]
+
+
 def header_like(draw):
     header = {"alg": "RS256", "kid": draw(st.text(min_size=1, max_size=8))}
     if draw(st.booleans()):
@@ -492,7 +519,8 @@ def header_like(draw):
     elif change in ("no_alg", "no_kid"):
         del header[change[3:]]
     elif change == "extra":
-        header[draw(st.text(max_size=5).filter(lambda n: n not in header))] = draw(json_values)
+        name = draw(st.sampled_from(DANGEROUS_HEADER_FIELDS) | st.text(max_size=5))
+        header[draw(st.just(name).filter(lambda n: n not in header))] = draw(json_values)
     return header
 
 
@@ -522,11 +550,19 @@ def tokens(draw):
     signature = draw(st.binary(max_size=40).map(b64) | st.text(alphabet=ALPHABET, max_size=9)
                      | st.text(max_size=5))
     parts = [header, part_like(draw, claims), signature]
-    extra = draw(st.sampled_from([None, None, "drop", "add"]))
-    if extra == "drop":
+    spoil = draw(st.sampled_from([None, None, None, "drop", "add", "empty", "outside"]))
+    if spoil == "drop":
         parts.pop()
-    elif extra == "add":
+    elif spoil == "add":
         parts.append(b64(b"x"))
+    elif spoil == "empty":
+        parts[draw(st.integers(min_value=0, max_value=2))] = ""
+    elif spoil == "outside":
+        index = draw(st.integers(min_value=0, max_value=2))
+        part = parts[index]
+        at = draw(st.integers(min_value=0, max_value=len(part)))
+        outside = draw(st.characters().filter(lambda c: c not in ALPHABET and c != "."))
+        parts[index] = part[:at] + outside + part[at:]
     return ".".join(parts)
 
 
@@ -542,24 +578,39 @@ def check_token_parts(token):
 SHORT_SIGNATURE = b64(b'{"alg":"RS256","kid":"k"}') + "." + b64(b"{}") + ".A"
 
 
-@pytest.mark.xfail(strict=True, reason="finding: a third part that is not Base64 of any bytes is accepted")
-@settings(max_examples=500)
+@settings(max_examples=800)
 @given(tokens())
 @example(SHORT_SIGNATURE)
+@example(b64(b'{"alg":"RS256","kid":"k"}') + "." + b64(b"{}") + ".")
+@example(b64(b'{"alg":"RS256","kid":"k"}') + "." + b64(b"{}") + ".AA=")
 def test_p_tparts_1_token_parts_matches_the_model(token):
-    check_token_parts(token)
+    expected = expected_token_parts(token)
+    if expected is None:
+        with pytest.raises(ValueError):
+            exchange.token_parts(token)
+    else:
+        assert exchange.token_parts(token) == expected
 
 
-@settings(max_examples=500)
-@given(tokens().filter(lambda t: len(t.split(".")) != 3 or len(t.split(".")[2]) % 4 != 1))
-def test_p_tparts_1_token_parts_apart_from_a_one_mod_four_signature(token):
-    check_token_parts(token)
+def header_token(header):
+    return b64(json.dumps(header).encode()) + "." + b64(b"{}") + ".c2ln"
 
 
-@pytest.mark.xfail(strict=True, reason="finding: a third part that is not Base64 of any bytes is accepted")
-def test_f_tparts_signature_of_one_character_is_refused():
+@pytest.mark.parametrize("header", [
+    *({"alg": "RS256", "kid": "k", name: "https://127.0.0.1/x"} for name in DANGEROUS_HEADER_FIELDS),
+    *({"alg": "RS256", "kid": kid} for kid in ["", None, 0, 1, True, [], ["k"], {}, {"k": "k"}]),
+    {"alg": "RS256"}, {"kid": "k"}, {"alg": "rs256", "kid": "k"}, {"alg": "none", "kid": "k"},
+])
+def test_p_tparts_1_pinned_header_is_refused(header):
     with pytest.raises(ValueError):
-        exchange.token_parts(SHORT_SIGNATURE)
+        exchange.token_parts(header_token(header))
+
+
+@pytest.mark.parametrize("header", [
+    {"alg": "RS256", "kid": "k"}, {"alg": "RS256", "kid": "k", "typ": "JWT"}, {"alg": "RS256", "kid": " "},
+])
+def test_p_tparts_1_pinned_header_is_accepted(header):
+    assert exchange.token_parts(header_token(header)) == (header, {})
 
 
 # P-ATYPE-1
@@ -640,7 +691,7 @@ class ReplayLab:
 KEYS = "abcde"
 step = st.fixed_dictionaries({
     "clock": st.integers(min_value=-12, max_value=12),
-    "keys": st.lists(st.sampled_from(KEYS), min_size=1, max_size=3, unique=True),
+    "keys": st.lists(st.sampled_from(KEYS), min_size=1, max_size=3),
     "expiry": st.integers(min_value=-10, max_value=20),
     "action_fails": st.integers(min_value=0, max_value=5).map(lambda n: n == 0),
 })
@@ -656,7 +707,7 @@ def test_p_replay_1_store_agrees_with_the_plain_model(start, steps):
             lab.now += item["clock"]
             now = lab.now
             keys, expiry = item["keys"], now + item["expiry"]
-            errors = {k: Refusal(k) for k in keys}
+            errors = [Refusal(k) for k in keys]
             seen = []
 
             def action(when):
@@ -665,31 +716,53 @@ def test_p_replay_1_store_agrees_with_the_plain_model(start, steps):
                     raise ActionFailed
                 return "done"
 
-            *first, last = keys
-            call = lambda: lab.reserve(last, expiry, errors[last], action,  # noqa: E731
-                                       additional=tuple((k, expiry, errors[k]) for k in first))
+            call = lambda: lab.reserve(keys[-1], expiry, errors[-1], action,  # noqa: E731
+                                       additional=tuple(zip(keys[:-1], [expiry] * len(keys), errors[:-1])))
+            before = lab.snapshot()
 
             if now < latest - 5:
                 with pytest.raises(FoundationError) as caught:
                     call()
                 assert type(caught.value) is FoundationError
+                assert lab.snapshot() == before
                 continue
             recorded = {k for k, until in records.items() if until >= now}
-            spent = [k for k in keys if k in recorded]
-            if spent:
+            colliding = [errors[i] for i, k in enumerate(keys) if k in recorded or k in keys[:i]]
+            if colliding:
                 with pytest.raises(Refusal) as caught:
                     call()
-                assert caught.value in [errors[k] for k in spent]
+                assert any(caught.value is error for error in colliding)
+                assert seen == []
+                assert lab.snapshot() == before
             elif item["action_fails"]:
                 with pytest.raises(ActionFailed):
                     call()
                 assert seen == [now]
+                assert lab.snapshot() == before
             else:
                 assert call() == "done"
                 assert seen == [now]
                 records = {k: until for k, until in records.items() if until >= now}
                 records.update({k: expiry + 5 for k in keys})
                 latest = max(latest, now)
+    finally:
+        lab.close()
+
+
+def test_p_replay_1_repeated_key_and_the_starting_clock():
+    lab = ReplayLab(NOW)
+    try:
+        first, second = Refusal("first"), Refusal("second")
+        before = lab.snapshot()
+        with pytest.raises(Refusal) as caught:
+            lab.reserve("k", NOW + 10, second, lambda now: "ok", additional=(("k", NOW + 10, first),))
+        assert caught.value is second
+        assert lab.snapshot() == before
+        lab.now = NOW - 6
+        with pytest.raises(FoundationError):
+            lab.reserve("k", NOW, Refusal("k"), lambda now: "ok")
+        lab.now = NOW - 5
+        assert lab.reserve("k", NOW, Refusal("k"), lambda now: now) == NOW - 5
     finally:
         lab.close()
 

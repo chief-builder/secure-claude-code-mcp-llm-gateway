@@ -154,8 +154,21 @@ def test_p_toolpol_1_a_policy_file_is_read_exactly_as_written_or_refused(raw):
     event("refused" if check_policy_file(raw) is None else "accepted")
 
 
+def policy_with(user, tool):
+    return json.dumps({"tools": {user: [tool]}}).encode()
+
+
 @settings(max_examples=300)
 @given(policy_files() | st.sampled_from(ACCEPTED_POLICIES))
+@example(policy_with("u" * 128, "tool"))
+@example(policy_with("u" * 129, "tool"))
+@example(policy_with("user", "t" * 128))
+@example(policy_with("user", "t" * 129))
+@example(policy_with("", "tool"))
+@example(policy_with("user", ""))
+@example(b'{"tools": {"user": ["tool", "tool"]}}')
+@example(b'{"tools": {"user": ["a", "b"]}}')
+@example(b'{"tools": {"user": []}, "other": {}}')
 def test_p_toolpol_1_a_policy_file_is_read_exactly_as_written_or_refused_apart_from_deep_nesting(raw):
     event("refused" if check_policy_file(raw) is None else "accepted")
 
@@ -225,8 +238,18 @@ def listed_by_gateway(pages, cursors, null_at_end, allowed):
     return asyncio.run(run()), asked
 
 
+def one_tool_per_page(count):
+    tools = [{"name": f"tool_{number}"} for number in range(count)]
+    return (tools, frozenset({"tool_0", f"tool_{count - 1}"}), [[tool] for tool in tools],
+            [f"page#{number}" for number in range(1, count)], False)
+
+
 @settings(max_examples=200)
 @given(paged_tool_servers())
+@example(one_tool_per_page(20))
+@example(one_tool_per_page(21))
+@example(([{"name": "a"}, {"name": "b", "x": 1}, {"name": "a"}], frozenset({"b"}), [[{"name": "a"}], [{"name": "b", "x": 1}, {"name": "a"}]],
+          ["page#1"], True))
 def test_p_toollist_1_the_caller_gets_exactly_the_allowed_tools_in_order(server):
     tools, allowed, pages, cursors, null_at_end = server
     outcome, asked = listed_by_gateway(pages, cursors, null_at_end, allowed)
@@ -306,20 +329,44 @@ def tool_results(draw):
     return draw(near_valid_replies(result))
 
 
+GOOD_RESULT = {"resultType": "complete", "content": [{"type": "text", "text": "x"}]}
+
+
+def result_reply(**fields):
+    return {"jsonrpc": "2.0", "id": 1, "result": {**GOOD_RESULT, **fields}}
+
+
 @settings(max_examples=400)
 @given(tool_results())
+@example(result_reply())
+@example(result_reply(isError=True, structuredContent={"a": 1}))
+@example(result_reply(isError=False, structuredContent=None))
+@example(result_reply(isError="no"))
+@example(result_reply(isError=0))
+@example(result_reply(isError=1))
+@example(result_reply(isError=None))
+@example(result_reply(content={"type": "text"}))
+@example(result_reply(content=["text"]))
+@example(result_reply(structuredContent=[]))
+@example(result_reply(structuredContent="text"))
+@example(result_reply(extra="field"))
 def test_p_callresult_1_a_result_has_only_the_fields_the_caller_may_see_or_is_refused(data):
+    sent = data.get("result")
+    must_refuse = isinstance(sent, dict) and (
+        type(sent.get("content")) is not list
+        or not all(type(item) is dict for item in sent["content"])
+        or ("isError" in sent and sent["isError"] is not True and sent["isError"] is not False)
+        or ("structuredContent" in sent and sent["structuredContent"] is not None
+            and type(sent["structuredContent"]) is not dict))
     try:
         result = mcp_gateway.call_result(data)
     except ValueError:
         event("refused")
         return
     event("accepted")
+    assert not must_refuse
     assert set(result) in ({"resultType", "content", "isError"},
                            {"resultType", "content", "isError", "structuredContent"})
-    # A result in the MCP sense: a list of content objects, a true-or-false error flag and,
-    # when there is one, an object of structured content, each as the tool server sent it.
-    sent = data["result"]
     assert result["resultType"] == "complete"
     assert type(result["content"]) is list and all(type(item) is dict for item in result["content"])
     assert result["content"] == sent["content"]
