@@ -9,7 +9,7 @@ import pytest
 import bedrock
 import gateway
 from lab_invoke import GATEWAY, ProofClient
-from lab_fixtures import Client, Stream, events, routes
+from lab_fixtures import Client, Stream, events, routes, tool_events
 from test_gateway import dpop_headers, setup_gateway_dpop
 
 
@@ -471,3 +471,307 @@ def test_bedrock_backend_is_refused_in_bearer_mode():
     with pytest.raises(ValueError, match="Bedrock profile requires DPoP"):
         gateway.create_app(__import__("certifi").where(), "", allow_bearer=True, bedrock_routes=routes(),
                            bedrock_client_factory=lambda _: pytest.fail("SDK must not be constructed"))
+
+
+# Tool use ------------------------------------------------------------------------
+# What Claude Code sent in MCP mode with the text-only settings, captured on 2026-12-07,
+# with its long texts shortened.
+
+ECHO = {"name": "mcp__lab__lab_echo", "description": "Echo the text back.",
+        "input_schema": {"type": "object", "properties": {"text": {"title": "Text", "type": "string"}},
+                         "required": ["text"], "title": "lab_echoArguments"}}
+DEFERRED = {"name": "DeferredToolPlaceholder", "description": "A placeholder.",
+            "input_schema": {"type": "object", "properties": {}}, "defer_loading": True}
+CALL = {"type": "tool_use", "id": "toolu_mock_70b7d3a52774", "name": "mcp__lab__lab_echo",
+        "input": {"text": "MOCK_TOOL_CALL"}}
+RESULT = {"tool_use_id": "toolu_mock_70b7d3a52774", "type": "tool_result",
+          "content": '{"result":"MOCK_TOOL_CALL"}'}
+AFTER_THE_TOOL = [{"role": "user", "content": "prompt-canary"},
+                  {"role": "assistant", "content": [CALL]},
+                  {"role": "user", "content": [RESULT]}]
+SENT_TOOLS = {"tools": [{"toolSpec": {"name": ECHO["name"], "description": ECHO["description"],
+                                      "inputSchema": {"json": ECHO["input_schema"]}}}]}
+
+
+def prepared(**overrides):
+    return bedrock.prepare(json.dumps(payload(**overrides)).encode(), routes(tool_use=True))[1]
+
+
+def refused(tool_use=True, **overrides):
+    try:
+        bedrock.prepare(json.dumps(payload(**overrides)).encode(), routes(tool_use=tool_use))
+    except bedrock.AdapterError as error:
+        assert error.status == 400
+        return True
+    return False
+
+
+def test_a_route_may_ask_for_tool_use_and_nothing_else_new():
+    assert "tool_use" in bedrock.validate_routes(routes(tool_use=True))["lab-claude-text"]["capabilities"]
+    for extra in (["tool_use", "tool_use"], ["images"], ["tool_use", "images"]):
+        config = routes()
+        config["lab-claude-text"]["capabilities"] += extra
+        with pytest.raises(ValueError):
+            bedrock.validate_routes(config)
+
+
+@pytest.mark.parametrize("override", [
+    {"tools": [ECHO]}, {"tools": [DEFERRED]}, {"tools": [ECHO], "messages": AFTER_THE_TOOL},
+    {"messages": AFTER_THE_TOOL}, {"tool_choice": {"type": "auto"}},
+    {"messages": [{"role": "assistant", "content": [CALL]}]},
+    {"messages": [{"role": "user", "content": [RESULT]}]},
+])
+def test_a_route_without_tool_use_refuses_every_tool_field(override):
+    assert refused(tool_use=False, **override)
+
+
+def test_the_first_request_from_claude_code_is_sent_without_the_deferred_tool():
+    args = prepared(tools=[DEFERRED, ECHO], stream=True)
+    assert args["toolConfig"] == SENT_TOOLS
+    assert args["messages"] == [{"role": "user", "content": [{"text": "prompt-canary"}]}]
+    assert prepared(tools=[ECHO], tool_choice={"type": "auto"})["toolConfig"] == SENT_TOOLS
+    without = dict(ECHO)
+    del without["description"]
+    assert prepared(tools=[without])["toolConfig"]["tools"] == [
+        {"toolSpec": {"name": ECHO["name"], "inputSchema": {"json": ECHO["input_schema"]}}}]
+
+
+def test_a_request_whose_tools_are_all_deferred_or_absent_is_a_text_request():
+    for tools in ([DEFERRED], []):
+        assert "toolConfig" not in prepared(tools=tools)
+    assert "toolConfig" not in prepared()
+
+
+def test_the_request_that_carries_the_tools_result_is_translated():
+    args = prepared(tools=[DEFERRED, ECHO], messages=AFTER_THE_TOOL)
+    assert args["messages"][1:] == [
+        {"role": "assistant", "content": [{"toolUse": {
+            "toolUseId": CALL["id"], "name": CALL["name"], "input": CALL["input"]}}]},
+        {"role": "user", "content": [{"toolResult": {
+            "toolUseId": CALL["id"], "content": [{"text": RESULT["content"]}], "status": "success"}}]}]
+    mixed = prepared(tools=[ECHO], messages=[
+        AFTER_THE_TOOL[0],
+        {"role": "assistant", "content": [{"type": "text", "text": "Calling."}, CALL]},
+        {"role": "user", "content": [
+            {**RESULT, "content": [{"type": "text", "text": "failed"}], "is_error": True},
+            {"type": "text", "text": "Go on."}]}])
+    assert mixed["messages"][1]["content"][0] == {"text": "Calling."}
+    assert mixed["messages"][2]["content"] == [
+        {"toolResult": {"toolUseId": CALL["id"], "content": [{"text": "failed"}], "status": "error"}},
+        {"text": "Go on."}]
+    assert prepared(tools=[ECHO], messages=[AFTER_THE_TOOL[0], AFTER_THE_TOOL[1], {"role": "user", "content": [
+        {**RESULT, "is_error": False}]}])["messages"][2]["content"][0]["toolResult"]["status"] == "success"
+
+
+def tool(**changes):
+    return [{**ECHO, **changes}]
+
+
+@pytest.mark.parametrize("override", [
+    {"tools": {}}, {"tools": [ECHO["name"]]}, {"tools": None},
+    {"tools": [{**ECHO, "name": f"tool_{n}"} for n in range(17)]},
+    {"tools": [{"name": "t"}]}, {"tools": [{"input_schema": {"type": "object"}}]},
+    {"tools": tool(type="web_search_20250305")}, {"tools": tool(cache_control={"type": "ephemeral"})},
+    {"tools": tool(name="")}, {"tools": tool(name="n" * 65)}, {"tools": tool(name="has space")},
+    {"tools": tool(name="dot.ted")}, {"tools": tool(name=7)}, {"tools": tool(name="ok\n")},
+    {"tools": [ECHO, ECHO]}, {"tools": [ECHO, {**DEFERRED, "name": ECHO["name"]}]},
+    {"tools": tool(description="")}, {"tools": tool(description=None)},
+    {"tools": tool(input_schema=[])}, {"tools": tool(input_schema={})},
+    {"tools": tool(input_schema={"type": "string"})},
+    {"tools": tool(defer_loading=1)}, {"tools": tool(defer_loading=None)},
+    {"tools": [ECHO], "tool_choice": {"type": "any"}},
+    {"tools": [ECHO], "tool_choice": {"type": "tool", "name": ECHO["name"]}},
+    {"tools": [ECHO], "tool_choice": {"type": "auto", "disable_parallel_tool_use": True}},
+    {"tools": [ECHO], "tool_choice": None}, {"tools": [ECHO], "tool_choice": "auto"},
+])
+def test_a_tool_list_or_choice_of_the_wrong_form_is_refused(override):
+    assert refused(**override)
+    assert not refused(tools=[ECHO])
+
+
+def after(call=CALL, result=RESULT, tools=(ECHO,)):
+    return {"tools": list(tools), "messages": [AFTER_THE_TOOL[0], {"role": "assistant", "content": [call]},
+                                               {"role": "user", "content": [result]}]}
+
+
+@pytest.mark.parametrize("override", [
+    # A tool block needs a tool that is sent on, and a call must name one.
+    after(tools=()), after(tools=(DEFERRED,)), after(call={**CALL, "name": "DeferredToolPlaceholder"},
+                                                     tools=(ECHO, DEFERRED)),
+    after(call={**CALL, "name": "other"}), after(call={**CALL, "name": ["mcp__lab__lab_echo"]}),
+    after(call={**CALL, "id": ""}), after(call={**CALL, "id": "i" * 65}), after(call={**CALL, "id": "a b"}),
+    after(call={**CALL, "id": 5}), after(call={**CALL, "input": []}), after(call={**CALL, "input": "{}"}),
+    after(call={**CALL, "cache_control": {"type": "ephemeral"}}),
+    after(call={k: v for k, v in CALL.items() if k != "input"}),
+    after(result={**RESULT, "tool_use_id": ""}), after(result={**RESULT, "tool_use_id": "a.b"}),
+    after(result={**RESULT, "tool_use_id": None}),
+    after(result={**RESULT, "content": ""}), after(result={**RESULT, "content": []}),
+    after(result={**RESULT, "content": [{"type": "image", "source": {}}]}),
+    after(result={**RESULT, "content": None}), after(result={k: v for k, v in RESULT.items() if k != "content"}),
+    after(result={**RESULT, "is_error": "true"}), after(result={**RESULT, "is_error": 1}),
+    after(result={**RESULT, "is_error": None}), after(result={**RESULT, "extra": 1}),
+    # A call belongs in an assistant message and a result in a user message.
+    {"tools": [ECHO], "messages": [{"role": "user", "content": [CALL]}]},
+    {"tools": [ECHO], "messages": [{"role": "assistant", "content": [RESULT]}]},
+    {"tools": [ECHO], "messages": [{"role": "user", "content": []}]},
+    {"tools": [ECHO], "messages": [{"role": "user", "content": [{"type": "image"}]}]},
+    {"tools": [ECHO], "messages": [{"role": "user", "content": ["text"]}]},
+])
+def test_a_tool_block_of_the_wrong_form_or_in_the_wrong_place_is_refused(override):
+    assert refused(**override)
+    assert not refused(**after())
+
+
+def post(sdk, config=None, **overrides):
+    async def call():
+        transport = bedrock.BedrockTransport(config or routes(tool_use=True), lambda _: sdk)
+        async with httpx.AsyncClient(transport=transport) as client:
+            try:
+                response = await client.post("http://fixture", json=payload(**overrides))
+            except httpx.RemoteProtocolError:
+                response = None
+        while sdk.calls and not sdk.closed:
+            await asyncio.sleep(0.001)
+        return response
+    return asyncio.run(call())
+
+
+def test_a_refused_tool_request_never_reaches_bedrock():
+    for config, override in ((routes(), {"tools": [ECHO]}), (routes(), {"messages": AFTER_THE_TOOL}),
+                             (None, {"tools": tool(type="custom")}), (None, after(tools=()))):
+        sdk = Client()
+        assert post(sdk, config, **override).status_code == 400 and not sdk.calls
+
+
+BEDROCK_CALL = {"toolUse": {"toolUseId": "tooluse_synthetic-1", "name": ECHO["name"],
+                            "input": {"text": "MOCK_TOOL_CALL"}}}
+EXPECTED_CALL = {"type": "tool_use", "id": "tooluse_synthetic-1", "name": ECHO["name"],
+                 "input": {"text": "MOCK_TOOL_CALL"}}
+
+
+def test_an_ordinary_reply_with_a_tool_call_comes_out_in_the_anthropic_form():
+    sdk = Client(content=[{"text": "Calling."}, BEDROCK_CALL], stop="tool_use")
+    response = post(sdk, tools=[DEFERRED, ECHO])
+    assert response.status_code == 200
+    body = response.json()
+    assert body["content"] == [{"type": "text", "text": "Calling."}, EXPECTED_CALL]
+    assert body["stop_reason"] == "tool_use"
+    assert sdk.calls[0]["toolConfig"] == SENT_TOOLS
+
+
+def sse_events(raw):
+    return [json.loads(line[6:]) for line in raw.decode().split("\n") if line.startswith("data: ")]
+
+
+@pytest.mark.parametrize(("pieces", "whole"), [
+    (('{"text": "MOCK', '_TOOL_CALL"}'), '{"text": "MOCK_TOOL_CALL"}'),
+    (('{"text": "MOCK_TOOL_CALL"}',), '{"text": "MOCK_TOOL_CALL"}'),
+    (("", "{", "}", ""), "{}"), ((), "{}"), (("",), "{}"),
+])
+def test_a_streamed_tool_call_comes_out_whole_in_the_anthropic_form(pieces, whole):
+    sdk = Client(tool_events(pieces=pieces))
+    response = post(sdk, tools=[ECHO], stream=True)
+    assert response.status_code == 200
+    seen = sse_events(response.content)
+    assert [event["type"] for event in seen] == [
+        "message_start", "content_block_start", "content_block_delta", "content_block_stop",
+        "content_block_start", "content_block_delta", "content_block_stop", "message_delta", "message_stop"]
+    assert seen[4] == {"type": "content_block_start", "index": 1,
+                       "content_block": {**EXPECTED_CALL, "input": {}}}
+    assert seen[5] == {"type": "content_block_delta", "index": 1,
+                       "delta": {"type": "input_json_delta", "partial_json": whole}}
+    assert seen[7]["delta"] == {"stop_reason": "tool_use", "stop_sequence": None}
+
+
+def test_a_streamed_reply_may_call_a_tool_first_and_two_tools():
+    events_ = tool_events()
+    second = [{"contentBlockStart": {"contentBlockIndex": 2, "start": {"toolUse": {
+                   "toolUseId": "tooluse_synthetic-2", "name": ECHO["name"]}}}},
+              {"contentBlockStop": {"contentBlockIndex": 2}}]
+    seen = sse_events(b"".join(bedrock.stream_events(events_[:7] + second + events_[7:], "alias", "id",
+                                                     names={ECHO["name"]})))
+    assert [e["content_block"]["id"] for e in seen if e["type"] == "content_block_start"
+            and e["content_block"]["type"] == "tool_use"] == ["tooluse_synthetic-1", "tooluse_synthetic-2"]
+    first = [events_[0], {**events_[3], "contentBlockStart": {**events_[3]["contentBlockStart"],
+                                                               "contentBlockIndex": 0}},
+             {"contentBlockStop": {"contentBlockIndex": 0}}, *events_[7:]]
+    assert sse_events(b"".join(bedrock.stream_events(first, "alias", "id", names={ECHO["name"]})))[1][
+        "content_block"]["type"] == "tool_use"
+
+
+def call_with(**changes):
+    return [{"toolUse": {**BEDROCK_CALL["toolUse"], **changes}}]
+
+
+@pytest.mark.parametrize(("content", "stop", "tools"), [
+    ([BEDROCK_CALL], "tool_use", []),                       # a call when no tool was sent
+    ([BEDROCK_CALL], "tool_use", [DEFERRED]),
+    (call_with(name="DeferredToolPlaceholder"), "tool_use", [ECHO, DEFERRED]),
+    (call_with(name="other"), "tool_use", [ECHO]), (call_with(name=[ECHO["name"]]), "tool_use", [ECHO]),
+    (call_with(toolUseId=""), "tool_use", [ECHO]), (call_with(toolUseId="a b"), "tool_use", [ECHO]),
+    (call_with(toolUseId=7), "tool_use", [ECHO]), (call_with(toolUseId="i" * 65), "tool_use", [ECHO]),
+    (call_with(input="{}"), "tool_use", [ECHO]), (call_with(input=[]), "tool_use", [ECHO]),
+    (call_with(input=None), "tool_use", [ECHO]), (call_with(input={"n": float("nan")}), "tool_use", [ECHO]),
+    (call_with(type="server_tool_use"), "tool_use", [ECHO]),
+    ([{"toolUse": {"toolUseId": "tooluse_1", "name": ECHO["name"]}}], "tool_use", [ECHO]),
+    ([{"toolUse": None}], "tool_use", [ECHO]),
+    ([{"text": "no call"}], "tool_use", [ECHO]),            # the stop reason without a call
+    ([{"toolResult": {"toolUseId": "tooluse_1", "content": [{"text": "x"}]}}], "end_turn", [ECHO]),
+    ([{"image": {}}], "end_turn", [ECHO]), ([{"text": "a", "toolUse": BEDROCK_CALL["toolUse"]}], "tool_use", [ECHO]),
+    ([BEDROCK_CALL], "malformed_tool_use", [ECHO]), ([{"text": "x"}], "malformed_tool_use", [ECHO]),
+    ([{"text": "x"}], "guardrail_intervened", [ECHO]),
+])
+def test_an_ordinary_reply_with_a_wrong_tool_call_is_refused(content, stop, tools):
+    sdk = Client(content=content, stop=stop)
+    assert post(sdk, tools=tools).status_code == 502 and len(sdk.calls) == 1
+
+
+def changed(index, **value):
+    events_ = tool_events()
+    kind = next(iter(events_[index]))
+    events_[index] = {kind: {**events_[index][kind], **value}}
+    return events_
+
+
+def start(**tool_use):
+    return {"start": {"toolUse": {"toolUseId": "tooluse_synthetic-1", "name": ECHO["name"], **tool_use}}}
+
+
+BAD_STREAMS = [
+    changed(3, **start(name="other")), changed(3, **start(name=None)), changed(3, **start(toolUseId="a b")),
+    changed(3, **start(toolUseId=None)), changed(3, **start(input={})), changed(3, **start(type="server_tool_use")),
+    changed(3, start={"toolUse": {"name": ECHO["name"]}}), changed(3, start={"toolUse": None}),
+    changed(3, start={"toolResult": {}}), changed(3, start={"image": {}}), changed(3, start=None),
+    changed(3, start={"toolUse": BEDROCK_CALL["toolUse"], "text": ""}), changed(3, contentBlockIndex=2),
+    changed(4, delta={"text": "words"}), changed(4, delta={"toolUse": {"input": 7}}),
+    changed(4, delta={"toolUse": {}}), changed(4, delta={"toolUse": {"input": "{", "more": 1}}),
+    changed(4, delta={"toolUse": {"input": "{"}, "text": ""}), changed(4, delta=None),
+    changed(4, contentBlockIndex=0), changed(4, contentBlockIndex=2),
+    changed(7, stopReason="malformed_tool_use"),
+    tool_events(pieces=('{"text": "cut off',)), tool_events(pieces=("[]",)), tool_events(pieces=('"text"',)),
+    tool_events(pieces=("{} {}",)), tool_events(pieces=('{"a": 1, "a": 2}',)), tool_events(pieces=('{"a": NaN}',)),
+    tool_events(pieces=("[" * 100000,)), tool_events(pieces=(" " * (bedrock.LIMIT + 1),)),
+    # A tool's input sent to a block that started as text, and a tool block left open.
+    [tool_events()[0], tool_events()[4], *tool_events()[5:]],
+    tool_events()[:6] + tool_events()[7:],
+    # The stop reason without a call.
+    events()[:-2] + [{"messageStop": {"stopReason": "tool_use"}}, events()[-1]],
+]
+
+
+@pytest.mark.parametrize("bad", BAD_STREAMS)
+def test_a_streamed_reply_with_a_wrong_tool_call_has_no_success_terminal(bad):
+    with pytest.raises(bedrock.AdapterError) as caught:
+        list(bedrock.stream_events(bad, "alias", "id", names={ECHO["name"]}))
+    assert caught.value.status == 502
+    sdk = Client(bad)
+    response = post(sdk, tools=[ECHO], stream=True)
+    assert response is None or b"message_stop" not in response.content
+
+
+@pytest.mark.parametrize("tools", [[], [DEFERRED]])
+def test_a_streamed_tool_call_is_refused_when_no_tool_was_sent(tools):
+    sdk = Client(tool_events())
+    response = post(sdk, tools=tools, stream=True)
+    assert response is None or b"tool_use" not in response.content
+    assert list(bedrock.stream_events(tool_events(), "alias", "id", names={ECHO["name"]}))
