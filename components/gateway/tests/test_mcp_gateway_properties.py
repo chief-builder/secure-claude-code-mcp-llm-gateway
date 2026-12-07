@@ -147,8 +147,6 @@ ACCEPTED_POLICIES = [
 ]
 
 
-@pytest.mark.xfail(strict=True, raises=RecursionError,
-                   reason="finding: a deeply nested policy file raises RecursionError")
 @settings(max_examples=300)
 @given(policy_files(deep=True))
 @example(b'{"tools": {"user": ' + b"[" * DEEP + b"]" * DEEP + b"}}")
@@ -185,8 +183,6 @@ def test_p_toolpol_1_the_examples_the_generator_must_reach_are_accepted():
         check_policy_file(raw)
 
 
-@pytest.mark.xfail(strict=True, raises=RecursionError,
-                   reason="finding: a deeply nested policy file raises RecursionError")
 def test_f_deep_policy_file_is_refused_with_a_planned_error():
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "policy.json"
@@ -225,8 +221,6 @@ def deepest_readable():
     return low
 
 
-@pytest.mark.xfail(strict=True, raises=RecursionError,
-                   reason="finding: a policy file that can be read but not written as text raises RecursionError")
 def test_f_policy_nested_too_deeply_to_write_as_text_is_refused_with_a_planned_error():
     # The second place the finding arises: the file is read, then the check of a user's
     # names turns them into text. Where the reader gives up first, as on 3.12, this

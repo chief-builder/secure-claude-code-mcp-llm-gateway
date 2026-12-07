@@ -77,8 +77,10 @@ def load_tool_policy(path):
         raise ValueError("Tool policy must be an object with one field, tools")
     policy = {}
     for subject, names in tools.items():
-        if (not NAME.fullmatch(subject) or not isinstance(names, list) or len(set(map(str, names))) != len(names)
-                or not all(isinstance(name, str) and NAME.fullmatch(name) for name in names)):
+        # Each name is checked to be text before the names are compared with each other.
+        if (not NAME.fullmatch(subject) or not isinstance(names, list)
+                or not all(isinstance(name, str) and NAME.fullmatch(name) for name in names)
+                or len(set(names)) != len(names)):
             raise ValueError("Invalid tool policy entry")
         policy[subject] = frozenset(names)
     return policy
