@@ -177,8 +177,15 @@ unsupported feature is rejected.
 
 ## Limits
 
-- Text only. Tool use, images, thinking and prompt caching are rejected by the
-  Bedrock adapter.
+- Text and tool calls only. Images, thinking and prompt caching are rejected by
+  the Bedrock adapter. Tool use is rejected too unless the route's `capabilities`
+  list `tool_use` beside the four in the example file. With it, the adapter
+  carries tool definitions, calls and text results; it refuses `tool_choice`
+  that forces a tool, results that are not text, and more than 16 tools.
+  [A tool call through the Bedrock adapter](../../docs/concepts/tool-call-on-bedrock.md)
+  shows the translation and every refusal. Proven with the real Claude Code and
+  a stand-in for Bedrock (`uv run python manual_claude_check.py --bedrock-mcp`);
+  no live call to Bedrock has used it yet.
 - One Bedrock route, one request at a time, at most 128 output tokens.
 - Request and response bodies are capped at 1 MB, and a call at 60 seconds.
 - A streamed Bedrock reply says that a stop sequence matched but not which one;
