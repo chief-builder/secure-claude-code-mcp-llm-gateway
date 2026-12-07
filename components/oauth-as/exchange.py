@@ -40,6 +40,8 @@ POLICY_FIELDS = {"exchange_enabled", "issuance_enabled", "candidate", "subjects"
 HEADERS = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 LOG = logging.getLogger("uvicorn.error")
 AS_REPLAY_DATABASE = "auth-server-token-exchange-replay.sqlite3"
+# The longest a sign-in's session lasts at Keycloak: ssoSessionMaxLifespan in the lab's realm.
+SESSION_LIFETIME = 36000
 
 
 class Rejected(Exception):
@@ -281,12 +283,14 @@ class Exchange:
         additional = () if proof is None else (
             (digest("dpop-as", proof.jkt, proof.jti), proof.replay_until, InvalidProof()),
         )
-        # A sign-in token is accepted once per target. The model target keeps the record
+        # A sign-in is accepted once per target. The model target keeps the record
         # format it always had; the MCP target adds its audience to the record.
+        # The record outlives the session: every ID token of the sign-in carries its nonce,
+        # none is issued after the session ends, and one may be offered for 60 seconds.
         spent = digest("subject", UPSTREAM, SOURCE, nonce, *([MCP_RESOURCE] if mcp else []))
         return await run_in_threadpool(
             self.store.reserve, spent,
-            min(claims["exp"], claims["iat"] + 60),
+            claims["iat"] + SESSION_LIFETIME + 60,
             Rejected("invalid_request", "subject_replay"), mint, additional=additional,
         )
 

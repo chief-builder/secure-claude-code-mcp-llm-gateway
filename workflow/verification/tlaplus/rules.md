@@ -24,10 +24,14 @@ key's expiry.
 
 - **T-REPLAY-1** — A key is accepted at most once, as long as it is always
   offered with the same expiry. The store does not enforce that condition. It
-  holds for a client assertion and for a DPoP proof. It does not hold for a
-  sign-in, whose key is the nonce and whose expiry comes from whichever ID token
-  carries it: without the condition the rule breaks, in the model and on the
-  real code.
+  holds for a client assertion and for a DPoP proof. For a sign-in the key is
+  the nonce and the expiry comes from whichever ID token carries it, so the
+  condition does not hold; without it the rule breaks in the model. The
+  authorization server therefore keeps a sign-in's record for as long as the
+  session at Keycloak can last, 10 hours, plus the 60 seconds a token may be
+  offered. As long as sessions last no longer than that, no token with the
+  nonce can be offered after the record is gone.
+  A test on the real code shows it.
 - **T-REPLAY-2** — A call that is refused leaves the database as it was: no key
   it named is spent, none is purged, and the stored clock is unchanged.
 - **T-REPLAY-3** — A call that reads a clock more than 5 seconds behind the

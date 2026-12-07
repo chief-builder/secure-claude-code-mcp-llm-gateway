@@ -142,6 +142,12 @@ accepted against empty state.
   exchanged once per target, so a stolen one that was already used for a model
   token could still be exchanged once for an MCP token by someone holding the
   exchange client's key.
+- A sign-in is remembered for 10 hours and 65 seconds, the longest a session
+  lasts in the lab's Keycloak realm plus the time a token may be offered. An
+  identity provider that issues a later ID token for the same sign-in after
+  that is not covered: `SESSION_LIFETIME` in `exchange.py` must be at least as
+  long as its sessions, whatever setting extends them (in Keycloak, also
+  "remember me" and offline sessions, both off in the lab).
 - No refresh tokens. Access tokens last at most five minutes.
 - The server accepts a client assertion typed `client-authentication+jwt`, typed
   `JWT`, or untyped, and rejects any other declared type. The type is compared as

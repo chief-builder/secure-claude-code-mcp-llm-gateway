@@ -26,7 +26,10 @@
                  key and expiry come from one signed object. It does not hold
                  for a sign-in: the key is the nonce, and the expiry comes
                  from whichever ID token carries that nonce. With it FALSE the
-                 accept-once rule breaks (Replay.finding-L1.cfg).
+                 accept-once rule breaks (Replay.weak-expiry-varies.cfg).
+                 Since 2026-12-07 the caller keeps a sign-in's record for as
+                 long as its session can last, so that no ID token with the
+                 nonce can be offered after the record is gone (finding L-1).
 
    Left out: a process that dies inside a transaction, the two-second wait for
    the lock (a waiting process simply waits), the file checks when the store
