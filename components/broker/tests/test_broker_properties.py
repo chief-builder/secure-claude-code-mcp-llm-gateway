@@ -731,6 +731,8 @@ OVERFLOWING = {"messages": [{"role": "system", "content": "s"}], "x": math.inf}
 @settings(max_examples=300)
 @given(data=bodies(overflowing=True), style=encodings(), pad=PADS)
 @example(data=OVERFLOWING, style=PLAIN, pad="")
+@example(data={"messages": [{"role": "system", "content": "s"}], "temperature": 0.5, "x": [1.5e300, -0.0]},
+         style=PLAIN, pad="")
 def test_p_inline_1_moves_one_inline_system_message_and_refuses_the_rest(data, style, pad):
     check_inline(data, style, pad)
 
