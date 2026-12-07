@@ -82,7 +82,7 @@ What was checked, by which method, and how strong the result is, so that a reade
 can judge what the lab's tests do and do not show.
 
 - Example tests, with every security check shown able to fail by breaking it on purpose — done
-- Property-based tests of the rules that judge one request at a time — planned
+- Property-based tests of 33 rules that judge one request at a time, each shown able to fail by a deliberate mistake — done
 - A model check of what depends on the order of events: the shared replay store, the Bedrock worker and a client that disconnects — planned
 - A machine-checked proof of the replay store's accept-once rule — idea
 

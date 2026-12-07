@@ -29,3 +29,6 @@ logs/
 
 # Claude Code personal overrides
 .claude/settings.local.json
+
+# Hypothesis keeps the inputs that failed before, per machine
+.hypothesis/

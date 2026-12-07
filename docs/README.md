@@ -18,6 +18,7 @@ Explanations of the system as it is now.
 | [The shape of an MCP request](concepts/mcp-request.md) | What Claude Code sends to a tool server, and why each request says the same facts twice, in diagrams |
 | [What moves to AWS and what stays](concepts/servers-on-aws.md) | The server side on one AWS host reached by tunnels: why no code changed, where each secret is made, and what got better and worse, with a diagram |
 | [When a request fails](concepts/when-a-request-fails.md) | How every service reports a refusal or a breakdown: a vague reply, an exact log line, and how to match them, in diagrams |
+| [Rules checked on generated inputs](concepts/property-tests.md) | How a rule in plain words becomes a test on thousands of generated inputs, how that test is itself tested, and what a pass means, in diagrams |
 | [Authorization server walkthrough](concepts/authorization-server-walkthrough.md) | How a DPoP-bound token is issued, step by step through the code |
 | [Gateway walkthrough](concepts/gateway-walkthrough.md) | How a DPoP request is verified, step by step through the code |
 

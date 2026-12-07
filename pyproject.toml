@@ -18,6 +18,8 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    # Only the property tests use it.
+    "hypothesis==6.170.32",
     "pytest==9.2.0",
     # Only the test of the AWS template reads YAML.
     "pyyaml==6.0.4",
