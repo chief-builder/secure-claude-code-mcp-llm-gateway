@@ -747,28 +747,35 @@ def test_f_inline_overflowing_number_is_refused_and_not_written_back_as_infinity
     assert (refused.value.status, refused.value.event) == (400, "unsupported_number")
 
 
-def deep_inline(depth):
+NESTINGS = {"lists": (b"[", b"]", 400000), "objects": (b'{"a":', b"}", 149000)}
+
+
+def deep_inline(nesting, depth):
+    opening, closing, _ = NESTINGS[nesting]
     return (b'{"messages":[{"role":"system","content":"s"},{"role":"user","content":"u"}],"x":'
-            + b"[" * depth + b"]" * depth + b"}")
+            + opening * depth + b"1" + closing * depth + b"}")
 
 
-def test_f_inline_body_nested_too_deeply_to_write_back_is_refused():
-    """Just under the reader's limit a body is read and cannot be written again. Where a
-    Python has such depths (3.14 does, 3.12 does not) each is a planned refusal."""
+@pytest.mark.parametrize("nesting", NESTINGS)
+def test_f_inline_body_nested_too_deeply_to_write_back_is_refused(nesting):
+    """Just under the reader's limit a body can be read and not written again. Whether a
+    Python has such depths depends on its build and on what is nested: every 3.14 build
+    measured has them for objects, some for lists, and 3.12 has none. Each is a planned
+    refusal."""
     def rewritten(depth):
         try:
-            gateway.strict_json(deep_inline(depth))
+            gateway.strict_json(deep_inline(nesting, depth))
         except ValueError:
             return False
         try:
-            adapted = broker.mock_compatible_body(deep_inline(depth))
+            adapted = broker.mock_compatible_body(deep_inline(nesting, depth))
         except Failure as refused:
             assert (refused.status, refused.event) == (400, "invalid_json")
             return False
         assert json.loads(adapted)["messages"] == [{"role": "user", "content": "u"}]
         return True
 
-    low, high = 10, 400000
+    low, high = 10, NESTINGS[nesting][2]
     assert rewritten(low) and not rewritten(high)
     while high - low > 1:
         middle = (low + high) // 2

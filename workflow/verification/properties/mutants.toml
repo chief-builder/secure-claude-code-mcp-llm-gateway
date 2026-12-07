@@ -1128,8 +1128,9 @@ replace = 'ensure_ascii=True).encode("ascii")'
 tests = 'components/broker/tests/test_broker_properties.py'
 select = 'test_p_inline_1 or test_f_inline'
 
-# The code as it was before `broker-deep-body-rewrite`. Caught on Python 3.14 only: on
-# 3.12 no body is read and then fails to be written.
+# The code as it was before `broker-deep-body-rewrite`. Caught where a body can be read
+# and then not written: on every Python 3.14 build measured, for nested objects. It
+# survives on Python 3.12, where no such body exists.
 [[mutant]]
 id = 'M-INLINE-1e'
 rule = 'P-INLINE-1'

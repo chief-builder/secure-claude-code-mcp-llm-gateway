@@ -894,7 +894,12 @@ def test_a_reply_nested_too_deeply_is_a_bad_reply_not_a_broken_connection(lab, c
     lab.run(check)
 
 
-def test_a_reply_that_is_read_but_cannot_be_written_out_is_a_bad_reply(lab, caplog):
+# Lists and objects: which of them has depths that are read and not written depends on the Python build.
+NESTINGS = [(b"[", b"]", 400000), (b'{"a":', b"}", 140000)]
+
+
+@pytest.mark.parametrize(("opening", "closing", "deepest"), NESTINGS)
+def test_a_reply_that_is_read_but_cannot_be_written_out_is_a_bad_reply(lab, caplog, opening, closing, deepest):
     """Writing the answer needs more stack than reading the reply did. Just under the
     reader's limit there are depths that are read and cannot be written: they must be
     refused and logged as a bad reply, not logged as a call and then fail."""
@@ -904,7 +909,7 @@ def test_a_reply_that_is_read_but_cannot_be_written_out_is_a_bad_reply(lab, capl
 
     async def outcome(client, depth):
         body = (b'{"jsonrpc":"2.0","id":1,"result":{"resultType":"complete","content":[],'
-                b'"structuredContent":{"a":' + b"[" * depth + b"]" * depth + b"}}}")
+                b'"structuredContent":{"a":' + opening * depth + b"1" + closing * depth + b"}}}")
         lab.fake = lambda request: httpx.Response(200, stream=Bytes(body),
                                                   headers={"content-type": "application/json"})
         caplog.clear()
@@ -913,7 +918,7 @@ def test_a_reply_that_is_read_but_cannot_be_written_out_is_a_bad_reply(lab, capl
         return seen[depth]
 
     async def check(client):
-        low, high = 10, 400000
+        low, high = 10, deepest
         assert await outcome(client, low) == called and await outcome(client, high) == refused
         try:
             while high - low > 1:
@@ -929,18 +934,21 @@ def test_a_reply_that_is_read_but_cannot_be_written_out_is_a_bad_reply(lab, capl
     lab.run(check)
 
 
-def test_arguments_that_are_read_but_cannot_be_sent_on_are_the_callers_mistake(lab, caplog):
+@pytest.mark.parametrize(("opening", "closing", "deepest"), NESTINGS)
+def test_arguments_that_are_read_but_cannot_be_sent_on_are_the_callers_mistake(lab, caplog, opening, closing, deepest):
     """The same gap on the way in: just under the reader's limit a caller's arguments are
     read and cannot be written for the tool server. Refused as the caller's bad request,
     not as a bad reply, and nothing is sent."""
     caplog.set_level(logging.INFO, logger="uvicorn.error")
     called, refused = (200, "event=tool_called", 1), (400, "event=invalid_json", 0)
     seen = {}
+    # A stand-in tool server: what the real one does with deep arguments is not the question.
+    lab.fake = fake()
 
     async def outcome(client, depth):
         body = (b'{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"lab_echo","_meta":'
                 + json.dumps(META).encode() + b',"arguments":{"text":"x","d":'
-                + b"[" * depth + b"]" * depth + b"}}}")
+                + opening * depth + b"1" + closing * depth + b"}}}")
         caplog.clear()
         lab.sent.clear()
         response = await lab.post(client, None, call("lab_echo", {})[1], content=body)
@@ -948,7 +956,7 @@ def test_arguments_that_are_read_but_cannot_be_sent_on_are_the_callers_mistake(l
         return seen[depth]
 
     async def check(client):
-        low, high = 10, 400000
+        low, high = 10, deepest
         assert await outcome(client, low) == called and await outcome(client, high) == refused
         while high - low > 1:
             middle = (low + high) // 2
