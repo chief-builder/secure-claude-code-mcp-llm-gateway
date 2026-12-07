@@ -25,11 +25,18 @@ verifier nested a different member. The window is the same thing.
 ## Root cause
 
 The gateway checks that a reply can be written back out when it reads it
-(`sendable_json`), but that check runs in a task of its own with little on the
-stack, and the answer to the caller is written later, in the request handler,
-with more on the stack. So "it could be written" was true where it was checked
-and not where it mattered. And the success was logged before the answer was
-written.
+(`sendable_json`), but the answer to the caller is written later and somewhere
+else, in the request handler, where a different amount of stack is left. So "it
+could be written" was true where it was checked and not where it mattered. And
+the success was logged before the answer was written.
+
+Which of the two places has less room is not something to reason from: the
+verifier found the same gap the other way round (see "Where else"), and showed
+that the number of Python frames is not what decides it. The rule that holds is
+only this: write the value where it is sent, and refuse there.
+
+The same happened for `tools/list`, logged as `tools_listed`; the fix is on the
+line all three methods share.
 
 ## The fix
 
@@ -51,8 +58,8 @@ gateway refuses after the fact.
   and on Python 3.12 in a `python:3.12-slim` container.
 - The reproduction rerun after the fix: no depth raises; the first refused
   depth follows the last answered one.
-- Suites, all offline. This Mac (Python 3.14): gateway 573 passed. Linux
-  (Python 3.12): gateway 572 passed and 1 skipped; broker 157 passed and 15
+- Suites, all offline. This Mac (Python 3.14): gateway 574 passed. Linux
+  (Python 3.12): gateway 573 passed and 1 skipped; broker 157 passed and 15
   skipped (hardware signer). The linter passes.
 - No live lab run: the fix is in how an unusable reply from the tool server is
   refused, which no step of the lab reaches; no accepted protocol behavior
@@ -62,11 +69,33 @@ gateway refuses after the fact.
 
 ## Where else
 
-- The only other place either gateway writes out data another service sent is
-  this line; the LLM gateway passes bytes through and its Bedrock adapter writes
-  with its own check and limit (`packed`).
+- **Fixed here too, found by the verifier:** the same gap on the way in. A
+  caller's `arguments` nested just under the reader's limit were read in the
+  handler and could not be written into the request for the tool server
+  (`upstream_request`). Nothing was sent and the caller got a planned 502, but
+  it was logged as `invalid_upstream_response`, blaming the tool server for the
+  caller's request. It is now a 400 logged as `invalid_json`, as the depths next
+  to it are. The bug was on `main`; about 15 depths on Python 3.14 and 3 on 3.12.
+- The LLM gateway passes bytes through, and its Bedrock adapter writes with its
+  own check and limit (`packed`).
 - The broker has the sibling bug on its request side. It is the next task,
   `broker-deep-body-rewrite`.
 
 ## The independent verifier
+
+Verdict: "holds with caveats". For replies it tried 15 combinations of method,
+member and nesting, on both Pythons, and could not make an error escape or a
+success be logged without an answer. It confirmed that the refusal has the same
+form as the other bad-reply refusals, that the caller's `id` cannot break a
+written answer, and that the new test fails on `main`'s code.
+
+| # | Finding | Answer |
+| --- | --- | --- |
+| 1 | The sibling on the request side: deep `arguments` logged as a bad reply from the tool server | Fixed, with the test `test_arguments_that_are_read_but_cannot_be_sent_on_are_the_callers_mistake`, which fails without the fix |
+| 2 | The root cause said the check runs with less on the stack than the write; finding 1 is the reverse, and Python frames do not decide it | The root cause, the code comment and the pitfall in `PROJECT.md` were reworded: two places, different room, write where it is sent |
+| 3 | "Where else" missed finding 1, and the record named only `tool_called` | Both corrected above |
+| 4 | Under pytest the window before the fix is 14 depths at 104,475 to 104,488, not the script's 15 at 104,553 to 104,567 | A different harness; the numbers above are the script's |
+
+Not exercised by anyone: the fix under a real web server, as opposed to the test
+client. After the answer is built it is bytes, and nothing later depends on depth.
 
