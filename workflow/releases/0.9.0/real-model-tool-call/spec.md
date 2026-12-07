@@ -64,8 +64,8 @@ Each such change is listed for the owner in the outcome.
 - `deploy/aws/use-bedrock.sh` and its rehearsal checks.
 - `components/gateway/lab_invoke.py`: the probe.
 - `components/gateway/manual_claude_check.py`: the Bedrock MCP mode expects the
-  new prompt's flow and still passes; the stand-in echoes the word from the
-  prompt.
+  new prompt's flow and still passes; the stand-in calls the tool with the word
+  the prompt names.
 - Tests for each, the offline Claude Code checks, the host rehearsal.
 - Documents: `deploy/aws/README.md` (the optional Bedrock section gains the tool
   run), the broker's and gateway's READMEs, the root `README.md` Known

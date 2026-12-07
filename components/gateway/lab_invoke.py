@@ -200,6 +200,8 @@ def stop_sequence_check(client, token, proof):
 # asked for something only the tool can do. Nothing is called; the check is what the
 # model's request for a call looks like when it arrives.
 TOOL_WORD = "LAB_TOOL_CALL"
+PIECE_LIMIT = 1000
+STOP_REASONS = ("tool_use", "end_turn", "max_tokens", "stop_sequence", None)
 TOOL_REQUEST = {"model": "lab-claude-text", "max_tokens": 128,
                 "tools": [{"name": "lab_echo", "description": "Return the text it is given.",
                            "input_schema": {"type": "object", "properties": {"text": {"type": "string"}},
@@ -216,7 +218,7 @@ def plain_call(reply):
 
 def stream_call(lines):
     """The same three facts from a streamed reply. A stream that does not finish has no outcome."""
-    reason = name = None
+    reason = name = block = None
     pieces, finished = None, False
     for line in lines:
         if not line.startswith("data: "):
@@ -224,9 +226,10 @@ def stream_call(lines):
         event = json.loads(line[6:])
         if event.get("type") == "content_block_start" and event["content_block"].get("type") == "tool_use":
             if pieces is None:
-                name, pieces = event["content_block"].get("name"), []
+                # The first call is the one judged; a reply may hold more.
+                name, pieces, block = event["content_block"].get("name"), [], event.get("index")
         elif event.get("type") == "content_block_delta" and event["delta"].get("type") == "input_json_delta":
-            if pieces is not None and len(pieces) < 1000:
+            if pieces is not None and event.get("index") == block and len(pieces) < PIECE_LIMIT:
                 pieces.append(event["delta"].get("partial_json", ""))
         elif event.get("type") == "message_delta":
             reason = event["delta"].get("stop_reason")
@@ -248,8 +251,10 @@ def called_as_asked(outcome):
 def tool_check(client, token, proof):
     """Ask twice, plain and streamed. Print the facts of each reply; never the model's own words."""
     def report(name, outcome):
+        # Only words from fixed lists are printed, whatever the reply holds.
         safe = outcome[1] if outcome[1] in ("lab_echo", None) else "another"
-        print(f"{name}: stop_reason={outcome[0]} tool={safe} "
+        reason = outcome[0] if isinstance(outcome[0], (str, type(None))) and outcome[0] in STOP_REASONS else "another"
+        print(f"{name}: stop_reason={reason} tool={safe} "
               f"input_holds_the_word={isinstance(outcome[2], dict) and outcome[2].get('text') == TOOL_WORD}",
               flush=True)
         return called_as_asked(outcome)
@@ -342,7 +347,7 @@ def main():
     try:
         stopped = probe(args)
     except (httpx.HTTPError, jwt.PyJWTError, LoginError, OSError, ValueError, TypeError,
-            KeyError, AttributeError):
+            KeyError, AttributeError, RecursionError):
         if check:
             # A request that did not complete: refused, throttled, or not a reply at all.
             print(f"{check}_failed: a request did not complete", file=sys.stderr)

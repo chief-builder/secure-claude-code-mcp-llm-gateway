@@ -315,3 +315,69 @@ def test_the_command_reports_the_tool_checks_verdict(monkeypatch, capsys, verdic
     assert lab_invoke.main() == code
     printed = capsys.readouterr()
     assert getattr(printed, stream_name) == word and "component_05" not in printed.out + printed.err
+
+
+def two_calls(first=('{"text": "LAB', '_TOOL_CALL"}'), name="lab_add", second=('{"a": 1, "b": 2}',)):
+    """Two calls in one stream, as the gateway sends them: each call's input in its own block."""
+    start = call_stream(pieces=first).decode().split("event: message_delta")[0]
+    rest = events(("content_block_start", {"index": 2, "content_block": {**CALL, "name": name, "input": {}}}),
+                  *(("content_block_delta", {"index": 2, "delta": {"type": "input_json_delta", "partial_json": piece}})
+                    for piece in second),
+                  ("content_block_stop", {"index": 2}),
+                  ("message_delta", {"delta": {"stop_reason": "tool_use", "stop_sequence": None}, "usage": {}}),
+                  ("message_stop", {})).decode()
+    return (start + rest).encode()
+
+
+def test_the_first_of_two_calls_is_the_one_judged_in_both_forms(capsys):
+    word = ('{"text": "LAB_TOOL_CALL"}',)
+    two = {**PLAIN_CALL, "content": [CALL, {**CALL, "name": "lab_add", "input": {"a": 1, "b": 2}}]}
+    assert run_tool_check(two, two_calls(), capsys)[0] is True
+    assert run_tool_check(two, two_calls(name="lab_echo", second=word), capsys)[0] is True
+    # The first call is not ours, or has no input, and a later one would pass.
+    assert run_tool_check({**PLAIN_CALL, "content": two["content"][::-1]}, call_stream(), capsys)[0] is False
+    assert run_tool_check(PLAIN_CALL, two_calls(first=(), second=word), capsys)[0] is False
+    assert run_tool_check(PLAIN_CALL, two_calls(first=('{"text": "other"}',), name="lab_echo", second=word),
+                          capsys)[0] is False
+
+
+@pytest.mark.parametrize(("plain", "streamed"), [
+    ({**PLAIN_CALL, "content": [{**CALL, "input": {"text": "LAB_TOOL_CALL and more"}}]}, call_stream()),
+    (PLAIN_CALL, call_stream(pieces=('{"text": "say LAB_TOOL_CALL"}',))),
+])
+def test_the_word_inside_a_longer_text_is_not_the_word(plain, streamed, capsys):
+    assert run_tool_check(plain, streamed, capsys)[0] is False
+
+
+def test_text_after_the_call_is_not_taken_for_its_input(capsys):
+    whole = call_stream().decode().split("event: message_delta")[0]
+    more = events(("content_block_delta", {"index": 2, "delta": {"type": "text_delta", "text": "}"}}),
+                  ("message_delta", {"delta": {"stop_reason": "tool_use", "stop_sequence": None}, "usage": {}}),
+                  ("message_stop", {})).decode()
+    assert run_tool_check(PLAIN_CALL, (whole + more).encode(), capsys)[0] is True
+
+
+def test_the_pieces_kept_for_a_call_are_limited(monkeypatch, capsys):
+    monkeypatch.setattr(lab_invoke, "PIECE_LIMIT", 1)
+    assert run_tool_check(PLAIN_CALL, call_stream(), capsys)[0] is False
+    assert run_tool_check(PLAIN_CALL, call_stream(pieces=('{"text": "LAB_TOOL_CALL"}',)), capsys)[0] is True
+
+
+@pytest.mark.parametrize("reason", ["WORDS OF THE MODEL", {"a": 1}, ["tool_use"], 5])
+def test_an_unknown_stop_reason_is_not_printed(reason, capsys):
+    verdict, _, printed = run_tool_check({**PLAIN_CALL, "stop_reason": reason}, call_stream(reason=reason), capsys)
+    assert verdict is False
+    assert printed == ("plain: stop_reason=another tool=lab_echo input_holds_the_word=True\n"
+                       "streamed: stop_reason=another tool=lab_echo input_holds_the_word=True\n")
+
+
+def test_a_reply_nested_too_deep_to_read_is_a_request_that_did_not_complete(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["lab_invoke.py", "client", "--keycloak-ca", "a", "--as-ca", "b",
+                                     "--gateway-ca", "c", "--dpop", "--tool-check"])
+
+    def too_deep(args):
+        raise RecursionError
+
+    monkeypatch.setattr(lab_invoke, "probe", too_deep)
+    assert lab_invoke.main() == 1
+    assert capsys.readouterr().err == "tool_check_failed: a request did not complete\n"

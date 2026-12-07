@@ -418,7 +418,8 @@ host says why.
 After the switch the broker's run in step 5 fails as it stands. The route knows
 one model name, `lab-claude-text`, and the route this command writes is text
 only, so the Bedrock backend refuses a request that offers tools, as MCP mode
-always does. The next section changes both. There is no command to switch back
+always does. The next section gives the route tool use and passes the broker
+that model name. There is no command to switch back
 to the mock model: delete the stack and create a new host.
 
 ### A tool call by a real model
@@ -482,6 +483,9 @@ from run to run but hold `LAB_TOOL_CALL`:
 ```text
 MCP tools: mcp__lab__lab_echo
 ```
+
+Without `--mcp-gateway-ca` the same command is the broker's ordinary text run
+on this route: one prompt, no tools, and the model's reply.
 
 Signed in as `synthetic-analyst`, the first line lists `mcp__lab__lab_add` as
 well, and the model chooses between the two. On the host, the MCP gateway's log
