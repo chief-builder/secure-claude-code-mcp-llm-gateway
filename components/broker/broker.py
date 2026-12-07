@@ -205,8 +205,12 @@ def mock_compatible_body(body):
             raise Failure(400, "unsupported_inline_system_message")
     if inline[0].get("content") is None:
         raise Failure(400, "unsupported_inline_system_message")
-    adapted = json.dumps({**data, "system": blocks, "messages": others},
-                         separators=(",", ":"), ensure_ascii=True).encode("ascii")
+    try:
+        adapted = json.dumps({**data, "system": blocks, "messages": others},
+                             separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode("ascii")
+    except ValueError:
+        # A number too large for a float was read as infinity, which JSON cannot write.
+        raise Failure(400, "unsupported_number") from None
     if len(adapted) > BODY_LIMIT:
         raise Failure(413, "body_too_large")
     return adapted
