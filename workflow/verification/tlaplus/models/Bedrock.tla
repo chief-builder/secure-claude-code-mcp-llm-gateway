@@ -12,9 +12,9 @@
    it waits for room in the queue.
 
    Each protection the code has is a constant. As the code is today:
-   UseLock, ReleaseLock and StopOnClose are TRUE, ReleaseOnRefusal and
-   Resubmit are FALSE, and StartCanFail is TRUE: Python raises when a thread
-   cannot be started.
+   UseLock, ReleaseLock, StopOnClose and FreeOnStartFailure are TRUE,
+   ReleaseOnRefusal and Resubmit are FALSE, and StartCanFail is TRUE: Python
+   raises when a thread cannot be started.
 
      UseLock           a request that finds the lock taken is refused
      ReleaseLock       the worker frees the lock when it has cleaned up
@@ -22,6 +22,14 @@
      ReleaseOnRefusal  (a mistake) the refused request frees the lock
      Resubmit          (a mistake) a put that timed out is sent again
      StartCanFail      starting the worker thread may raise
+     FreeOnStartFailure  the handler frees the lock when the start raised.
+                       Added on 2026-12-06 with the fix for finding TF-1;
+                       before it the lock stayed taken for good.
+
+   The model frees the lock for every failed start. The code does so when
+   starting the thread raises RuntimeError, which is what Python raises when
+   the process is out of threads. A start that fails for want of memory
+   raises MemoryError and still leaves the lock taken.
 
    Left out: what is in a chunk, the 4 MiB limit (it is one of the ways the
    worker fails), the event loop closing under the worker, and requests the
@@ -29,7 +37,8 @@
 EXTENDS Integers, Sequences, FiniteSets
 
 CONSTANTS Reqs, Chunks,
-          UseLock, ReleaseLock, StopOnClose, ReleaseOnRefusal, Resubmit, StartCanFail
+          UseLock, ReleaseLock, StopOnClose, ReleaseOnRefusal, Resubmit, StartCanFail,
+          FreeOnStartFailure
 
 VARIABLES lock,     \* TRUE while taken
           h,        \* request -> where its handler is
@@ -82,8 +91,9 @@ StartFails(r) ==
   /\ StartCanFail
   /\ h[r] = "locked"
   /\ h' = [h EXCEPT ![r] = "crashed"]
+  /\ lock' = IF FreeOnStartFailure THEN FALSE ELSE lock
   /\ seen' = seen \cup {"start failed"}
-  /\ UNCHANGED <<lock, w, queue, got, stopped, next>>
+  /\ UNCHANGED <<w, queue, got, stopped, next>>
 
 Take(r) ==
   /\ h[r] \in {"waitfirst", "streaming"}

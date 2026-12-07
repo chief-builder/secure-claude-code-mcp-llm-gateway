@@ -14,20 +14,16 @@ replace = '''                await response.stream_response(send)
 tests = 'components/gateway/tests/test_gateway_orders.py'
 select = 'test_a_whole_response'
 
-# Not a mistake but the fix for TF-1: the test that is expected to fail must
-# notice it, by passing when it was expected not to.
+# The code as it was before finding TF-1 was fixed: the lock stays taken.
 [[mutant]]
 id = 'O-BEDROCK-2a'
 rule = 'T-BEDROCK-2'
 file = 'components/gateway/bedrock.py'
-find = '        threading.Thread(target=worker, name="bedrock-inference", daemon=True).start()'
-replace = '''        try:
-            threading.Thread(target=worker, name="bedrock-inference", daemon=True).start()
-        except BaseException:
-            self.capacity.release()
-            raise'''
+find = '''            self.capacity.release()
+            LOG.warning("bedrock event=worker_not_started")'''
+replace = '''            LOG.warning("bedrock event=worker_not_started")'''
 tests = 'components/gateway/tests/test_gateway_orders.py'
-select = 'test_f_tf1'
+select = 'test_the_bedrock_lock_is_free_again'
 
 [[mutant]]
 id = 'O-INVOKE-5b'

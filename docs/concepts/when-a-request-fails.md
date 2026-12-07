@@ -145,6 +145,10 @@ prints `A tool call failed or was refused` and exits with code 1.
 
 - The 503 message reads "Authorization service unavailable" whatever the cause,
   the signer included. The event name is the place to look.
+- On the Bedrock backend one event name, `bedrock_rejected`, covers every
+  refusal by the adapter, a 503 included. The adapter's own line just before it
+  says why: `bedrock event=sdk_error` with a category, or
+  `bedrock event=worker_not_started` when the process had no thread left.
 - An unplanned error still produces a plain 500 with no request ID in the reply,
   so it cannot be looked up from the reply. Since release 0.6.0 the five handlers
   that carry a request write one line for it, with the request ID, next to the
