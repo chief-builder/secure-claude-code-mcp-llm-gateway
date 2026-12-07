@@ -47,7 +47,7 @@ it. How to run them and add one:
 ## The order nobody tests by hand
 
 The first run reproduced four findings, listed on the roadmap. This is one of
-them. The gateway forwards a response while a second
+them, as it was found. The gateway forwards a response while a second
 task watches for the client leaving.
 
 ```mermaid
@@ -70,10 +70,37 @@ sequenceDiagram
     M->>M: audit: invocation_succeeded
 ```
 
-The client received half a response and the audit line says success. Only the
-audit record is wrong: the request was authorized and nothing crosses a
-boundary. Whether "succeeded" should mean "the client got it all" is the owner's
-decision, recorded on the roadmap as `audit-success-after-disconnect`.
+The client received half a response and the audit line said success. Only the
+audit record was wrong: the request was authorized and nothing crossed a
+boundary. The owner decided that "succeeded" means the client got the whole
+response, and the order now ends differently:
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant W as Web server
+    participant F as Forwarding task
+    participant D as Watcher
+    participant M as Main task
+    C--xW: leaves
+    Note over F: the last piece is ready<br/>in the same instant
+    Note over F: gives the watcher a turn
+    W-->>D: "disconnected"
+    Note over D: notes that the client left
+    F->>W: last piece
+    Note over W: dropped, no error
+    Note over F: asks the watcher's note:<br/>the client left
+    M->>M: audit: client_disconnected
+```
+
+The forwarding task asks straight after the write, without waiting for
+anything. That matters: the web server also tells the watcher "disconnected"
+when a response is complete, so a task that waited after its last write would
+log every complete response as a disconnect.
+
+One case stays as it was, and no code can change it: a client that leaves
+after the operating system has accepted the last piece, or whose departure the
+web server has not yet seen, is logged as a success.
 
 ## What a pass does not say
 

@@ -55,3 +55,53 @@ find = '            if tool_call and not succeeded:'
 replace = '            if False:'
 tests = 'components/broker/tests/test_broker_orders.py'
 select = 'test_a_refused_tool_call_that_names_itself'
+
+# The code as it was before finding TI-1 was fixed: nobody asks the watcher.
+[[mutant]]
+id = 'O-INVOKE-4a'
+rule = 'T-INVOKE-4'
+file = 'components/gateway/gateway.py'
+find = '''            if left:
+                # The web server drops'''
+replace = '''            if False:
+                # The web server drops'''
+tests = 'components/gateway/tests/test_gateway_orders.py'
+select = 'test_a_client_that_left_while_the_last_write_waited'
+
+# The watcher is asked without being given a turn to answer.
+[[mutant]]
+id = 'O-INVOKE-4b'
+rule = 'T-INVOKE-4'
+file = 'components/gateway/gateway.py'
+find = '''                await asyncio.sleep(0)
+            try:'''
+replace = '''                pass
+            try:'''
+tests = 'components/gateway/tests/test_gateway_orders.py'
+select = 'test_a_client_that_left_before_the_last_piece'
+
+# Only a last message with no "more_body" key is checked, so a streamed response is not.
+[[mutant]]
+id = 'O-INVOKE-4c'
+rule = 'T-INVOKE-4'
+file = 'components/gateway/gateway.py'
+find = '''            elif not message.get("more_body"):'''
+replace = '''            elif "more_body" not in message:'''
+tests = 'components/gateway/tests/test_gateway_orders.py'
+select = 'test_a_client_that_left_before_the_last_piece'
+
+# The watcher is given its turn after the last write instead of before it.
+[[mutant]]
+id = 'O-INVOKE-5d'
+rule = 'T-INVOKE-5'
+file = 'components/gateway/gateway.py'
+find = '''            try:
+                await send(message)
+            except OSError:'''
+replace = '''            try:
+                await send(message)
+                if started and not message.get("more_body"):
+                    await asyncio.sleep(0.01)
+            except OSError:'''
+tests = 'components/gateway/tests/test_gateway_orders.py'
+select = 'test_a_whole_response'

@@ -46,12 +46,10 @@ def test_the_bedrock_lock_is_free_again_when_the_worker_thread_cannot_start(monk
         "bedrock event=worker_not_started"
 
 
+@pytest.mark.parametrize("last", [{}, {"more_body": False}], ids=["whole", "streamed"])
 @pytest.mark.parametrize("woken_first", ["the forwarding task", "the watcher"])
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="TI-1: a write to a client that has left is dropped quietly, "
-                          "and a forwarding task that has ended wins over the watcher")
-def test_f_ti1_a_client_that_left_before_the_last_piece_is_not_logged_as_a_success(caplog, woken_first):
-    """T-INVOKE-4. Model: Invocation.finding-TI1.cfg.
+def test_a_client_that_left_before_the_last_piece_is_not_logged_as_a_success(caplog, woken_first, last):
+    """T-INVOKE-4, finding TI-1.
 
     The client leaves in the same turn of the event loop in which the last piece
     becomes ready. The stand-in for the web server does what uvicorn does: it
@@ -67,7 +65,7 @@ def test_f_ti1_a_client_that_left_before_the_last_piece_is_not_logged_as_a_succe
             await send({"type": "http.response.body", "body": b"first", "more_body": True})
             first_written.set()
             await rest_ready.wait()
-            await send({"type": "http.response.body", "body": b"last"})
+            await send({"type": "http.response.body", "body": b"last", **last})
 
     async def receive():
         await gone.wait()
@@ -86,6 +84,38 @@ def test_f_ti1_a_client_that_left_before_the_last_piece_is_not_logged_as_a_succe
 
     asyncio.run(check())
     assert b"last" not in received
+    assert gateway_events(caplog) == ["event=client_disconnected"]
+
+
+def test_a_client_that_left_while_the_last_write_waited_is_not_logged_as_a_success(caplog):
+    """T-INVOKE-4. The client reads slowly, so the web server holds the last write
+    back, and the client leaves during that wait. The stand-in does what uvicorn
+    does: it wakes the watcher, then the write, and drops the write without an error."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    waiting, gone, resumed = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+    class Replying(gateway.Invocation):
+        async def forward(self, scope, receive, send):
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b"last", "more_body": False})
+
+    async def receive():
+        await gone.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        if message["type"] == "http.response.body":
+            waiting.set()
+            await resumed.wait()
+
+    async def check():
+        call = asyncio.create_task(Replying(None, None, b"", True, "", "c" * 32)({"type": "http"}, receive, send))
+        await waiting.wait()
+        gone.set()
+        resumed.set()
+        await call
+
+    asyncio.run(check())
     assert gateway_events(caplog) == ["event=client_disconnected"]
 
 

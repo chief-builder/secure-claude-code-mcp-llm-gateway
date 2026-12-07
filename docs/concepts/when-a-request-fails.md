@@ -161,6 +161,10 @@ prints `A tool call failed or was refused` and exits with code 1.
 - A reply that fails after part of a stream has been sent ends with an `error`
   event in the stream, without a request ID. A caller that disconnects gets
   nothing.
+- `invocation_succeeded` means the whole response was handed to a caller the
+  web server still saw as connected. A caller that leaves after the operating
+  system has accepted the last piece, or whose departure the web server has
+  not yet seen, is logged as a success: the gateway cannot know what was read.
 - Two failures were logged under a name that fitted something else until release
   0.6.0. A broken connection from a gateway to the authorization server could be
   logged as `replay_unavailable`; it is now `trust_unavailable`, and keys already

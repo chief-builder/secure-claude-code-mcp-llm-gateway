@@ -12,17 +12,25 @@
    client to leave. The main task waits for the first of the two, cancels the
    other and writes the audit event.
 
-   Each behaviour is a constant. As the code is today: CloseUpstream and
-   NameFailure are TRUE, ReportInForward and AwaitAfterLastSend are FALSE, and
-   SilentDrop is TRUE.
+   Each behaviour is a constant. As the code is today: CloseUpstream,
+   NameFailure and AskBeforeLastWrite are TRUE, ReportInForward and
+   AwaitAfterLastSend are FALSE, and SilentDrop is TRUE.
 
      CloseUpstream       the connection to the model server is closed in a finally
      NameFailure         a failed model server sets the event before answering
      ReportInForward     (a mistake) the forwarding task also writes an event
      AwaitAfterLastSend  (a mistake) the forwarding task waits for something
                          between its last write and its end
+     AskBeforeLastWrite  before its last write the forwarding task gives the
+                         watcher a turn, and after the write it reports a
+                         disconnect if the watcher says the client has left.
+                         Added on 2026-12-06 with the fix for finding TI-1
      SilentDrop          a write to a client that has left is dropped quietly;
                          FALSE: it raises, as a broken socket does
+
+   "Gone" in this model means the web server knows the client has left. A
+   client whose departure the server has not yet seen is, to the gateway, still
+   there; no code can tell the difference.
 
    Left out: the main task itself being cancelled, a failure while the
    connection to the model server is being opened half-way, the size limit,
@@ -30,7 +38,8 @@
    model server fails. *)
 EXTENDS Integers, Sequences
 
-CONSTANTS Chunks, CloseUpstream, NameFailure, ReportInForward, AwaitAfterLastSend, SilentDrop
+CONSTANTS Chunks, CloseUpstream, NameFailure, ReportInForward, AwaitAfterLastSend, SilentDrop,
+          AskBeforeLastWrite
 
 VARIABLES client,    \* "here" or "gone"
           up,        \* connection to the model server: "unopened", "open", "closed"
@@ -73,7 +82,7 @@ OpenOk ==
 \* the close of the connection and the end of the task are one step.
 Send ==
   /\ Running /\ work = "sending" /\ sent < Chunks
-  /\ IF client = "gone" /\ ~SilentDrop
+  /\ IF client = "gone" /\ (~SilentDrop \/ (AskBeforeLastWrite /\ sent + 1 = Chunks))
        THEN /\ event' = "disconnected" /\ up' = Closed(up) /\ work' = "done"
             /\ UNCHANGED <<sent, delivered, complete>>
        ELSE /\ sent' = sent + 1
