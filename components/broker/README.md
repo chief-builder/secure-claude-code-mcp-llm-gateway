@@ -114,6 +114,8 @@ The child gets a minimal environment and a temporary configuration directory, wi
 built-in tools, hooks and slash commands disabled. For the mock, the broker moves
 one inline system message from the CLI into the request's top-level `system` field,
 at any point in the conversation; a second one, or one that is not text, is refused.
+So is a body with such a message and a number too large for a float, such as
+`1e999`: the broker cannot write that number back as JSON.
 
 ## Limits
 

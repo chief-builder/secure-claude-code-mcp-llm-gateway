@@ -668,6 +668,14 @@ def text_blocks(content):
     return None
 
 
+def has_infinity(value):
+    if isinstance(value, dict):
+        return any(has_infinity(item) for item in value.values())
+    if isinstance(value, list):
+        return any(has_infinity(item) for item in value)
+    return isinstance(value, float) and math.isinf(value)
+
+
 class OutputUnreadable(AssertionError):
     """The body `mock_compatible_body` gave is one the gateway's reader refuses."""
 
@@ -703,8 +711,12 @@ def check_inline(data, style, pad):
         # The rule names no answer for an existing system that is not text, beyond a body or a Failure.
         return
     others = [item for index, item in enumerate(listed) if index != inline[0]]
+    expected = {**data, "system": existing + moved, "messages": others}
+    if has_infinity(expected):
+        assert adapted is None, "a body that cannot be written back as JSON must be refused"
+        return
     assert adapted is not None
-    assert json.loads(adapted) == {**data, "system": existing + moved, "messages": others}
+    assert json.loads(adapted) == expected
 
 
 PADS = st.sampled_from(["", "", " ", "\n", "\t "])
@@ -714,22 +726,25 @@ PLAIN = {"ensure_ascii": True, "indent": None, "sort_keys": False}
 
 
 OVERFLOWING = {"messages": [{"role": "system", "content": "s"}], "x": math.inf}
-FINDING = "finding: a number read as infinity is written back as Infinity, which the gateway refuses"
 
 
-@pytest.mark.xfail(strict=True, raises=OutputUnreadable, reason=FINDING)
 @settings(max_examples=300)
 @given(data=bodies(overflowing=True), style=encodings(), pad=PADS)
 @example(data=OVERFLOWING, style=PLAIN, pad="")
+@example(data={"messages": [{"role": "system", "content": "s"}], "temperature": 0.5, "x": [1.5e300, -0.0]},
+         style=PLAIN, pad="")
 def test_p_inline_1_moves_one_inline_system_message_and_refuses_the_rest(data, style, pad):
     check_inline(data, style, pad)
 
 
-@pytest.mark.xfail(strict=True, raises=ValueError, reason=FINDING)
-def test_f_inline_overflowing_number_is_written_back_as_infinity():
-    raw = b'{"messages":[{"role":"system","content":"s"}],"x":1e999}'
+@pytest.mark.parametrize("number", [b"1e999", b"-1e999"])
+def test_f_inline_overflowing_number_is_refused_and_not_written_back_as_infinity(number):
+    """Finding F-5. Read as infinity, the number has no JSON form to be written in."""
+    raw = b'{"messages":[{"role":"system","content":"s"}],"x":[{"y":' + number + b'}]}'
     gateway.strict_json(raw)
-    gateway.strict_json(broker.mock_compatible_body(raw))
+    with pytest.raises(Failure) as refused:
+        broker.mock_compatible_body(raw)
+    assert (refused.value.status, refused.value.event) == (400, "unsupported_number")
 
 
 def test_p_inline_1_overflowing_number_without_inline_message_is_relayed_unchanged():

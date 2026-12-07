@@ -1118,6 +1118,16 @@ replace = 'for block in content):'
 tests = 'components/broker/tests/test_broker_properties.py'
 select = 'test_p_inline_1'
 
+# The code as it was before finding F-5 was fixed: infinity is written as Infinity.
+[[mutant]]
+id = 'M-INLINE-1d'
+rule = 'P-INLINE-1'
+file = 'components/broker/broker.py'
+find = 'ensure_ascii=True, allow_nan=False).encode("ascii")'
+replace = 'ensure_ascii=True).encode("ascii")'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_inline_1 or test_f_inline'
+
 # Mistakes the independent verifier made on 2026-12-06 that the first tests did not
 # catch. Each is caught now, by a fixed input.
 

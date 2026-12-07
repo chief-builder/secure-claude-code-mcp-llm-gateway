@@ -1043,6 +1043,24 @@ def test_an_unexpected_error_is_logged_once_and_passed_on(caplog, monkeypatch, e
     assert not sent
 
 
+def test_a_body_that_cannot_be_written_back_as_json_is_refused_by_the_broker(caplog):
+    """Finding F-5: the gateway is not sent a body it would refuse."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    sent = []
+
+    async def check(client, session):
+        refused = await client.post(
+            "/v1/messages", headers={**local(session), "content-type": "application/json"},
+            content=b'{"model":"lab","max_tokens":1,"messages":[{"role":"system","content":"s"}],"x":1e999}')
+        assert refused.status_code == 400
+
+    run_app(check, lambda request: sent.append(request) or json_reply({}),
+            lambda request: sent.append(request) or json_reply({}))
+    lines = [line for line in caplog.messages if line.startswith("broker event=")]
+    assert len(lines) == 1 and lines[0].split()[1] == "event=unsupported_number"
+    assert not sent
+
+
 @pytest.mark.parametrize("error", [ConnectionResetError("gateway-canary"), OSError("gateway-canary")])
 @pytest.mark.parametrize(("path", "event"), [("/mcp", "mcp_gateway_failed"), ("/v1/messages", "gateway_failed")])
 def test_a_broken_connection_to_a_gateway_is_a_named_refusal(caplog, error, path, event):
