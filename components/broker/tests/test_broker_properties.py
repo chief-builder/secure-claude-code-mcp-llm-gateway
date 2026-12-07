@@ -747,6 +747,35 @@ def test_f_inline_overflowing_number_is_refused_and_not_written_back_as_infinity
     assert (refused.value.status, refused.value.event) == (400, "unsupported_number")
 
 
+def deep_inline(depth):
+    return (b'{"messages":[{"role":"system","content":"s"},{"role":"user","content":"u"}],"x":'
+            + b"[" * depth + b"]" * depth + b"}")
+
+
+def test_f_inline_body_nested_too_deeply_to_write_back_is_refused():
+    """Just under the reader's limit a body is read and cannot be written again. Where a
+    Python has such depths (3.14 does, 3.12 does not) each is a planned refusal."""
+    def rewritten(depth):
+        try:
+            gateway.strict_json(deep_inline(depth))
+        except ValueError:
+            return False
+        try:
+            adapted = broker.mock_compatible_body(deep_inline(depth))
+        except Failure as refused:
+            assert (refused.status, refused.event) == (400, "invalid_json")
+            return False
+        assert json.loads(adapted)["messages"] == [{"role": "user", "content": "u"}]
+        return True
+
+    low, high = 10, 400000
+    assert rewritten(low) and not rewritten(high)
+    while high - low > 1:
+        middle = (low + high) // 2
+        low, high = (middle, high) if rewritten(middle) else (low, middle)
+    assert not any(rewritten(depth) for depth in range(high, high + 40))
+
+
 def test_p_inline_1_overflowing_number_without_inline_message_is_relayed_unchanged():
     raw = b'{"messages":[{"role":"user","content":"s"}],"x":1e999}'
     assert broker.mock_compatible_body(raw) is raw
