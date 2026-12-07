@@ -1,7 +1,29 @@
 # Deliberate changes to the real code that the tests in
-# components/gateway/tests/test_gateway_orders.py and
-# components/broker/tests/test_broker_orders.py must notice. Run with
+# components/gateway/tests/test_gateway_orders.py,
+# components/broker/tests/test_broker_orders.py and
+# components/oauth-as/tests/test_oauth_as_orders.py must notice. Run with
 #   uv run python .claude/skills/verify-properties/scripts/mutants.py workflow/verification/tlaplus/mutants.toml
+
+# The code as it was before finding L-1 was fixed: a sign-in is remembered for as
+# long as one token lasts.
+[[mutant]]
+id = 'O-REPLAY-1a'
+rule = 'T-REPLAY-1'
+file = 'components/oauth-as/exchange.py'
+find = '''            claims["iat"] + SESSION_LIFETIME + 60,'''
+replace = '''            min(claims["exp"], claims["iat"] + 60),'''
+tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
+select = 'test_a_second_token_from_one_sign_in'
+
+# The record ends with the session, 60 seconds before the last token can be offered.
+[[mutant]]
+id = 'O-REPLAY-1b'
+rule = 'T-REPLAY-1'
+file = 'components/oauth-as/exchange.py'
+find = '''            claims["iat"] + SESSION_LIFETIME + 60,'''
+replace = '''            claims["iat"] + SESSION_LIFETIME,'''
+tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
+select = 'test_a_second_token_from_one_sign_in'
 
 # The mistake the model's weak-await-after-last-write configuration describes.
 [[mutant]]
