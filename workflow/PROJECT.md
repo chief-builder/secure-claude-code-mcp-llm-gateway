@@ -212,6 +212,10 @@ joined by dashes and share one name; decision records are
   the Bedrock worker notices a caller who has left only when it writes. Anything that
   keeps pieces must look for the departure itself and limit how many pieces it keeps,
   not only their size. The verifier found both in `bedrock-tool-use`.
+- "This value can be written as JSON" is true only for the stack it was checked
+  on. A check made in a task of its own passes values that fail in a request
+  handler, which has more on the stack. Write the value where it is sent, before
+  logging success, and refuse there. Found in `mcp-reply-write-failure`.
 - A service's library does not say everything the service sends. Bedrock marks a
   tool call with `type` set to `tool_use`, and the library lists only
   `server_tool_use` for that member. A check that allows exactly the members it

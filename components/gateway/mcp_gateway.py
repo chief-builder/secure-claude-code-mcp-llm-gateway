@@ -410,9 +410,17 @@ def create_app(as_ca, upstream_credential, policy, *, dpop_nonce_key, dpop_repla
             # An error of no known kind is passed on, with a line that says the request failed.
             audit("request_failed", request_id, subject, tool)
             raise
+        try:
+            # Written out before the success is logged. A reply was checked to be writable
+            # when it was read, but that ran with less on the stack than there is here, so
+            # a reply nested just under the reader's limit can still fail to be written.
+            response = JSONResponse({"jsonrpc": "2.0", "id": call_id, "result": result}, headers=outgoing)
+        except RecursionError:
+            audit("invalid_upstream_response", request_id, subject, tool)
+            return refusal(Failure(502, "invalid_upstream_response"), request_id)
         audit({"server/discover": "discovered", "tools/list": "tools_listed",
                "tools/call": "tool_called"}[method], request_id, subject, tool)
-        return JSONResponse({"jsonrpc": "2.0", "id": call_id, "result": result}, headers=outgoing)
+        return response
 
     return app
 
