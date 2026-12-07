@@ -415,9 +415,9 @@ because the account may not use the model, the probe prints
 `stop_sequence_check_failed: a request did not complete`; the gateway's log on the
 host says why.
 
-After the switch the broker's run in step 5 fails. The Bedrock backend is text only
-and knows one model name, so it refuses a request that offers tools, as MCP mode
-always does. There is no command to switch back to the mock model: delete the stack
+After the switch the broker's run in step 5 fails. The route this script
+writes is text only and knows one model name, so the Bedrock backend refuses a
+request that offers tools, as MCP mode always does. There is no command to switch back to the mock model: delete the stack
 and create a new host.
 
 ## A second Mac

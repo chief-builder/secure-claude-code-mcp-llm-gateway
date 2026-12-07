@@ -33,9 +33,9 @@ file says why it matters. Grown by the shape playbook; statuses kept true by hyg
 
 - Gateway authentication and authorization — done
 - Mock LLM backend — done
-- AWS Bedrock Converse backend, text only — done
+- AWS Bedrock Converse backend, text — done
 - Naming the matched stop sequence in a streamed Bedrock reply, which live Bedrock does not do itself — done for a request with one stop sequence
-- Tool use in the Bedrock adapter — planned
+- Tool use in the Bedrock adapter, on a route that asks for it: tool definitions, calls and text results — done, proven with the real Claude Code and a stand-in for Bedrock; the live call is planned
 - Images and thinking — idea
 
 ### Local credential broker

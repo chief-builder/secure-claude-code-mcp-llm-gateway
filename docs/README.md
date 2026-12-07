@@ -15,6 +15,7 @@ Explanations of the system as it is now.
 | [Tokens and modes](concepts/tokens-and-modes.md) | Bearer mode against DPoP mode, and the two kinds of token, in diagrams |
 | [From Claude Code to a tool server](concepts/claude-code-to-tool-server.md) | The whole MCP path: one sign-in, what each part holds, how a tool call works, and what Claude Code is told, in diagrams |
 | [The MCP gateway, step by step](concepts/mcp-gateway.md) | The path of a tool call, the order of the checks, and how a tool is hidden, in diagrams |
+| [A tool call through the Bedrock adapter](concepts/tool-call-on-bedrock.md) | What the gateway changes between Claude Code's form of a tool call and Amazon Bedrock's, and what it refuses, in diagrams |
 | [The shape of an MCP request](concepts/mcp-request.md) | What Claude Code sends to a tool server, and why each request says the same facts twice, in diagrams |
 | [What moves to AWS and what stays](concepts/servers-on-aws.md) | The server side on one AWS host reached by tunnels: why no code changed, where each secret is made, and what got better and worse, with a diagram |
 | [When a request fails](concepts/when-a-request-fails.md) | How every service reports a refusal or a breakdown: a vague reply, an exact log line, and how to match them, in diagrams |

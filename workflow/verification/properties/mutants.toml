@@ -889,8 +889,8 @@ select = 'test_p_prepare_2'
 id = 'M-PREPARE-2f'
 rule = 'P-PREPARE-2'
 file = 'components/gateway/bedrock.py'
-find = 'converted.append({"role": message["role"], "content": text_blocks(message["content"])})'
-replace = 'converted.insert(0, {"role": message["role"], "content": text_blocks(message["content"])})'
+find = 'converted.append({"role": message["role"],'
+replace = 'converted.insert(0, {"role": message["role"],'
 tests = 'components/gateway/tests/test_gateway_properties.py'
 select = 'test_p_prepare_2'
 
@@ -1371,8 +1371,8 @@ select = 'test_f_policy_nested'
 id = 'M-STREAM-1x'
 rule = 'P-STREAM-1'
 file = 'components/gateway/bedrock.py'
-find = '            if not isinstance(reason, str) or reason not in STOP:'
-replace = '            if reason not in STOP:'
+find = '            if not isinstance(reason, str) or reason not in STOP or'
+replace = '            if reason not in STOP or'
 tests = 'components/gateway/tests/test_gateway_properties.py'
 select = 'test_f_unhashable_stop_reason'
 
@@ -1380,7 +1380,583 @@ select = 'test_f_unhashable_stop_reason'
 id = 'M-STREAM-1y'
 rule = 'P-STREAM-1'
 file = 'components/gateway/bedrock.py'
-find = '    if not isinstance(stop, str) or stop not in STOP:'
-replace = '    if stop not in STOP:'
+find = '    if (not isinstance(stop, str) or stop not in STOP'
+replace = '    if (stop not in STOP'
 tests = 'components/gateway/tests/test_gateway_properties.py'
 select = 'test_f_unhashable_stop_reason'
+
+[[mutant]]
+id = 'M-TOOLS-1a'
+rule = 'P-TOOLS-1'
+file = 'components/gateway/bedrock.py'
+find = ' and "tool_use" in routes[model]["capabilities"]:'
+replace = ':'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_1'
+
+[[mutant]]
+id = 'M-TOOLS-2a'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'len(value) > TOOL_LIMIT'
+replace = 'len(value) > TOOL_LIMIT + 1'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2b'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'or not isinstance(tool["name"], str) or not NAME.fullmatch(tool["name"])'
+replace = 'or not isinstance(tool["name"], str)'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2c'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'or tool["name"] in names'
+replace = 'or False'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2d'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")'
+replace = 'NAME = re.compile(r"[A-Za-z0-9_-]{1,65}")'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2 or test_p_toolreply'
+
+[[mutant]]
+id = 'M-TOOLS-2e'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")'
+replace = 'NAME = re.compile(r"[A-Za-z0-9_-]{0,64}")'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2 or test_p_toolreply'
+
+[[mutant]]
+id = 'M-TOOLS-2f'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'NAME.fullmatch(tool["name"])'
+replace = 'NAME.match(tool["name"])'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2g'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'or set(tool) - {"name", "description", "input_schema", "defer_loading"}'
+replace = 'or set(tool) - {"name", "description", "input_schema", "defer_loading", "type"}'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2h'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = '(not isinstance(tool["description"], str) or not tool["description"])'
+replace = '(not isinstance(tool["description"], str))'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2i'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = ' or tool["input_schema"].get("type") != "object"'
+replace = ''
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2j'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'or type(tool.get("defer_loading", False)) is not bool'
+replace = 'or False'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2k'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'if tool.get("defer_loading"):'
+replace = 'if False:'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2l'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'if "description" in tool:'
+replace = 'if False:'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2m'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'if data.pop("tool_choice", {"type": "auto"}) != {"type": "auto"}:'
+replace = 'if data.pop("tool_choice", None) is False:'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2n'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'if kind == "tool_use" and role == "assistant" and names:'
+replace = 'if kind == "tool_use" and names:'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2o'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'or not isinstance(block["name"], str) or block["name"] not in names'
+replace = 'or not isinstance(block["name"], str)'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2p'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'or not isinstance(block["id"], str) or not CALL_ID.fullmatch(block["id"])'
+replace = 'or not isinstance(block["id"], str)'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2q'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = '                    or not isinstance(block["input"], dict)):'
+replace = '                    ):'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2r'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'elif kind == "tool_result" and role == "user" and names:'
+replace = 'elif kind == "tool_result" and names:'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2s'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'elif kind == "tool_result" and role == "user" and names:'
+replace = 'elif kind == "tool_result" and role == "user":'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2t'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'or not isinstance(block["tool_use_id"], str) or not CALL_ID.fullmatch(block["tool_use_id"])'
+replace = 'or not isinstance(block["tool_use_id"], str)'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2u'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = '                    or type(block.get("is_error", False)) is not bool):'
+replace = '                    ):'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2v'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = '"status": "error" if block.get("is_error") else "success"'
+replace = '"status": "success"'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2w'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'or set(block) - {"type", "tool_use_id", "content", "is_error"}'
+replace = 'or False'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2x'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'if (set(block) != {"type", "id", "name", "input"}'
+replace = 'if (not {"type", "id", "name", "input"} <= set(block)'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2y'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'args["toolConfig"] = {"tools": tools}'
+replace = 'args["toolConfig"] = {"tools": tools, "toolChoice": {"any": {}}}'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLS-2z'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = '"content": text_blocks(block["content"]),'
+replace = '"content": [{"text": str(block["content"])}],'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2'
+
+[[mutant]]
+id = 'M-TOOLREPLY-1a'
+rule = 'P-TOOLREPLY-1'
+file = 'components/gateway/bedrock.py'
+find = 'or not isinstance(value["name"], str) or value["name"] not in names'
+replace = 'or not isinstance(value["name"], str)'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_1'
+
+[[mutant]]
+id = 'M-TOOLREPLY-1b'
+rule = 'P-TOOLREPLY-1'
+file = 'components/gateway/bedrock.py'
+find = 'or not isinstance(value["toolUseId"], str) or not CALL_ID.fullmatch(value["toolUseId"])'
+replace = 'or not isinstance(value["toolUseId"], str)'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_1'
+
+[[mutant]]
+id = 'M-TOOLREPLY-1c'
+rule = 'P-TOOLREPLY-1'
+file = 'components/gateway/bedrock.py'
+find = '            or not isinstance(value.get("input", {}), dict)):'
+replace = '            ):'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_1'
+
+[[mutant]]
+id = 'M-TOOLREPLY-1d'
+rule = 'P-TOOLREPLY-1'
+file = 'components/gateway/bedrock.py'
+find = 'if (not isinstance(value, dict) or set(value) != keys'
+replace = 'if (not isinstance(value, dict) or not keys <= set(value)'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_1'
+
+[[mutant]]
+id = 'M-TOOLREPLY-1e'
+rule = 'P-TOOLREPLY-1'
+file = 'components/gateway/bedrock.py'
+find = '            or (stop == "tool_use") != any(block["type"] == "tool_use" for block in content)):'
+replace = '            ):'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_1'
+
+[[mutant]]
+id = 'M-TOOLREPLY-1f'
+rule = 'P-TOOLREPLY-1'
+file = 'components/gateway/bedrock.py'
+find = 'blocks.append(tool_call(block["toolUse"], names, {"toolUseId", "name", "input"}))'
+replace = 'blocks.insert(0, tool_call(block["toolUse"], names, {"toolUseId", "name", "input"}))'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_1'
+
+[[mutant]]
+id = 'M-TOOLREPLY-1g'
+rule = 'P-TOOLREPLY-1'
+file = 'components/gateway/bedrock.py'
+find = 'output_blocks(output["content"], names),'
+replace = 'output_blocks(output["content"]),'
+tests = 'components/gateway/tests/test_bedrock.py'
+select = 'test_an_ordinary_reply_with_a_tool_call'
+
+[[mutant]]
+id = 'M-TOOLREPLY-1h'
+rule = 'P-TOOLREPLY-1'
+file = 'components/gateway/bedrock.py'
+find = 'for tool in args.get("toolConfig", {}).get("tools", ())}'
+replace = 'for tool in args.get("toolConfig", {}).get("tools", ())} | {"other"}'
+tests = 'components/gateway/tests/test_bedrock.py'
+select = 'test_an_ordinary_reply_with_a_wrong_tool_call'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2a'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = ' or (reason == "tool_use") != called:'
+replace = ':'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_2'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2b'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = 'read_object(text.encode())'
+replace = 'json.loads(text)'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_2'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2c'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = 'text = "".join(pieces) or "{}"'
+replace = 'text = "".join(pieces)'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_2'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2d'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = 'if set(start) != {"toolUse"}:'
+replace = 'if "toolUse" not in start:'
+tests = 'components/gateway/tests/test_bedrock.py'
+select = 'test_a_streamed_reply_with_a_wrong_tool_call'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2e'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = 'if (value.get("contentBlockIndex") != active or not isinstance(delta, dict) or set(delta) != {"toolUse"}'
+replace = 'if (not isinstance(delta, dict) or set(delta) != {"toolUse"}'
+tests = 'components/gateway/tests/test_bedrock.py'
+select = 'test_a_streamed_reply_with_a_wrong_tool_call'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2f'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = 'pieces.append(delta["toolUse"]["input"])'
+replace = 'pieces.append("")'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_2'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2g'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = '                called = True'
+replace = '                called = False'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_2'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2h'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = 'chunks = stream_events(until_stopped(events), alias, identity, requested, names)'
+replace = 'chunks = stream_events(until_stopped(events), alias, identity, requested)'
+tests = 'components/gateway/tests/test_bedrock.py'
+select = 'test_a_streamed_tool_call_comes_out_whole'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2i'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = 'block = tool_call(start["toolUse"], names, {"toolUseId", "name"})'
+replace = 'block = tool_call(start["toolUse"], names | {start["toolUse"].get("name")}, {"toolUseId", "name"})'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_2'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2j'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = 'or not isinstance(delta["toolUse"], dict) or set(delta["toolUse"]) != {"input"}'
+replace = 'or not isinstance(delta["toolUse"], dict) or "input" not in delta["toolUse"]'
+tests = 'components/gateway/tests/test_bedrock.py'
+select = 'test_a_streamed_reply_with_a_wrong_tool_call'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2k'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = '''yield sse("content_block_delta", index=active, delta={"type": "input_json_delta", "partial_json": text})
+                pieces = None'''
+replace = 'yield sse("content_block_delta", index=active, delta={"type": "input_json_delta", "partial_json": text})'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_2'
+
+[[mutant]]
+id = 'M-ROUTES-1c'
+rule = 'P-ROUTES-1'
+file = 'components/gateway/bedrock.py'
+find = '- {"tool_use"} != REQUIRED_CAPABILITIES'
+replace = '- {"tool_use", "images"} != REQUIRED_CAPABILITIES'
+tests = 'components/gateway/tests/test_bedrock.py'
+select = 'test_a_route_may_ask_for_tool_use'
+
+[[mutant]]
+id = 'M-ROUTES-1d'
+rule = 'P-ROUTES-1'
+file = 'components/gateway/bedrock.py'
+find = 'or len(route["capabilities"]) != len(set(route["capabilities"]))'
+replace = 'or False'
+tests = 'components/gateway/tests/test_bedrock.py'
+select = 'test_a_route_may_ask_for_tool_use'
+
+[[mutant]]
+id = 'M-TOOLS-2aa'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'CALL_ID = re.compile(r"[A-Za-z0-9_.:-]{1,64}")'
+replace = 'CALL_ID = re.compile(r"[A-Za-z0-9_.:-]{1,65}")'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2 or test_p_toolreply'
+
+[[mutant]]
+id = 'M-TOOLS-2ab'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'CALL_ID = re.compile(r"[A-Za-z0-9_.:-]{1,64}")'
+replace = 'CALL_ID = re.compile(r"[A-Za-z0-9_.:/ -]{1,64}")'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2 or test_p_toolreply'
+
+[[mutant]]
+id = 'M-TOOLS-2ac'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'CALL_ID = re.compile(r"[A-Za-z0-9_.:-]{1,64}")'
+replace = 'CALL_ID = NAME'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2 or test_p_toolreply'
+
+[[mutant]]
+id = 'M-TOOLS-2ad'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = 'NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")'
+replace = 'NAME = re.compile(r"[A-Za-z0-9_.:-]{1,64}")'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_tools_2 or test_p_toolreply'
+
+[[mutant]]
+id = 'M-TOOLS-2ae'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = '            json.dumps(args, allow_nan=False)'
+replace = '            json.dumps(args)'
+tests = 'components/gateway/tests/test_bedrock.py'
+select = 'test_a_tool_input_with_a_number_too_large'
+
+[[mutant]]
+id = 'M-TOOLS-2af'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = '''    if not isinstance(value, list) or len(value) > TOOL_LIMIT:
+        raise AdapterError(400)
+    names, tools = set(), []'''
+replace = '''    if not isinstance(value, list) or sum(not t.get("defer_loading") for t in value if isinstance(t, dict)) > TOOL_LIMIT:
+        raise AdapterError(400)
+    names, tools = set(), []'''
+tests = 'components/gateway/tests/test_bedrock.py'
+select = 'test_a_tool_list_or_choice_of_the_wrong_form'
+
+[[mutant]]
+id = 'M-TOOLREPLY-1i'
+rule = 'P-TOOLREPLY-1'
+file = 'components/gateway/bedrock.py'
+find = '            or (stop == "tool_use") != any(block["type"] == "tool_use" for block in content)):'
+replace = '            or (stop == "tool_use" and not any(block["type"] == "tool_use" for block in content))):'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_1'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2l'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = ' or (reason == "tool_use") != called:'
+replace = ' or (reason == "tool_use" and not called):'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_2'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2m'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = '            if kept > LIMIT:'
+replace = '            if False:'
+tests = 'components/gateway/tests/test_bedrock.py'
+select = 'test_kept_pieces_are_limited'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2n'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = 'kept += len(pieces[-1]) + 1'
+replace = 'kept += len(pieces[-1])'
+tests = 'components/gateway/tests/test_bedrock.py'
+select = 'test_kept_pieces_are_limited'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2o'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = 'kept += len(pieces[-1]) + 1'
+replace = 'kept += 1'
+tests = 'components/gateway/tests/test_bedrock.py'
+select = 'test_kept_pieces_are_limited'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2p'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = '''                if stopped.is_set():
+                    return
+                yield event'''
+replace = '                yield event'
+tests = 'components/gateway/tests/test_bedrock.py'
+select = 'test_a_caller_who_leaves_during_a_tool_call'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2q'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = '''                if set(start) != {"toolUse"}:
+                    raise AdapterError(502)
+                block = tool_call(start["toolUse"], names, {"toolUseId", "name"})
+                pieces = []
+                kept = 0
+                called = True'''
+replace = '''                if "toolUse" in start:
+                    block = tool_call(start["toolUse"], names, {"toolUseId", "name"})
+                    pieces = []
+                    kept = 0
+                    called = True'''
+tests = 'components/gateway/tests/test_bedrock.py'
+select = 'test_a_streamed_reply_with_a_wrong_tool_call'
+
+[[mutant]]
+id = 'M-TOOLS-2ag'
+rule = 'P-TOOLS-2'
+file = 'components/gateway/bedrock.py'
+find = '''        except (ValueError, RecursionError):
+            raise AdapterError(400) from None'''
+replace = '''        except ValueError:
+            raise AdapterError(400) from None'''
+tests = 'components/gateway/tests/test_bedrock.py'
+select = 'test_a_tool_input_nested_too_deep'

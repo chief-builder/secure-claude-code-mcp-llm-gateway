@@ -2,7 +2,9 @@
 
 With no option it checks the text-only Bedrock profile. With --mcp it checks MCP
 mode: the real `claude` program through the broker, both gateways, the mock model
-and the mock tool server, all in this process, with no Keycloak.
+and the mock tool server, all in this process, with no Keycloak. With --bedrock-mcp
+it checks MCP mode with the Bedrock adapter in place of the mock model, and a
+stand-in for Bedrock that answers with a tool call and then with the tool's result.
 """
 
 import asyncio
@@ -28,7 +30,7 @@ import gateway
 import mcp_gateway
 import mock_mcp
 from foundation import MCP_RESOURCE, MCP_SCOPE, public_jwk
-from lab_fixtures import Client, reply, routes
+from lab_fixtures import Client, Stream, events, reply, routes, tool_events
 
 LOG = logging.getLogger("uvicorn.error")
 
@@ -83,8 +85,23 @@ async def check(claude):
     print("Offline Claude Code adapter check passed")
 
 
-async def check_mcp(claude):
-    print("Using offline signing metadata, the mock model and the mock tool server", flush=True)
+class ToolCallingClient(Client):
+    """A stand-in for Bedrock: offered the tool it calls it, and given a result it repeats it."""
+
+    def converse_stream(self, **args):
+        last = args["messages"][-1]["content"][0]
+        if "toolResult" in last:
+            self.events = Stream(events())
+            self.events.values[1]["contentBlockDelta"]["delta"]["text"] = "BEDROCK_TOOL_OK — lab_echo returned: "
+            self.events.values[2]["contentBlockDelta"]["delta"]["text"] = last["toolResult"]["content"][0]["text"]
+        elif "toolConfig" in args:
+            self.events = Stream(tool_events())
+        return super().converse_stream(**args)
+
+
+async def check_mcp(claude, with_bedrock=False):
+    print("Using offline signing metadata, the", "Bedrock adapter with a stand-in for Bedrock" if with_bedrock
+          else "mock model", "and the mock tool server", flush=True)
     secret = secrets.token_urlsafe(32)
     os.environ["MOCK_LLM_TOKEN"] = secret
     sys.path.insert(0, str(broker.REPO / "components" / "mock-llm"))
@@ -118,8 +135,18 @@ async def check_mcp(claude):
         options = {"trust_transport": httpx.MockTransport(trust), "dpop_nonce_key": nonce,
                    "dpop_replay_dir": directory}
         tool_server = mock_mcp.create_app(secret)
-        model_app = gateway.create_app(certifi.where(), secret,
-                                       mock_transport=httpx.ASGITransport(app=mock_model), **options)
+        calls = []
+
+        def sdk(region):
+            calls.append(ToolCallingClient())
+            return calls[-1]
+
+        if with_bedrock:
+            model_app = gateway.create_app(certifi.where(), "", bedrock_routes=routes(tool_use=True),
+                                           bedrock_client_factory=sdk, **options)
+        else:
+            model_app = gateway.create_app(certifi.where(), secret,
+                                           mock_transport=httpx.ASGITransport(app=mock_model), **options)
         # The synthetic user may use lab_echo; lab_add exists on the tool server and is hidden.
         tools_app = mcp_gateway.create_app(certifi.where(), secret, {subject: frozenset({"lab_echo"})},
                                            upstream_transport=httpx.ASGITransport(app=tool_server), **options)
@@ -133,12 +160,20 @@ async def check_mcp(claude):
             printed = io.StringIO()
             async with asyncio.timeout(60):
                 with contextlib.redirect_stdout(printed):
-                    code = await broker.launch(claude, "sonnet", session, model, mcp_gateway=tools)
+                    code = await broker.launch(claude, "lab-claude-text" if with_bedrock else "sonnet", session,
+                                               model, text_only=with_bedrock, mcp_gateway=tools)
     print(printed.getvalue(), end="")
     if code != 0 or printed.getvalue().splitlines() != [
-            "MCP tools: mcp__lab__lab_echo", 'MOCK_TOOL_OK — lab_echo returned: {"result":"MOCK_TOOL_CALL"}']:
+            "MCP tools: mcp__lab__lab_echo", ("BEDROCK" if with_bedrock else "MOCK")
+            + '_TOOL_OK — lab_echo returned: {"result":"MOCK_TOOL_CALL"}']:
         raise ValueError("CLI did not list exactly the allowed MCP tool, call it and print its result")
-    print("Offline Claude Code MCP check passed")
+    if with_bedrock:
+        sent = [client.calls[0] for client in calls if client.calls]
+        offered = [[tool["toolSpec"]["name"] for tool in call["toolConfig"]["tools"]] for call in sent]
+        if (len(sent) != 2 or offered != [["mcp__lab__lab_echo"]] * 2
+                or "toolResult" not in sent[1]["messages"][-1]["content"][0]):
+            raise ValueError("The adapter did not send Bedrock one tool, then the tool's result")
+    print("Offline Claude Code MCP check passed" + " with the Bedrock adapter" * with_bedrock)
 
 
 if __name__ == "__main__":
@@ -149,7 +184,8 @@ if __name__ == "__main__":
         executable = shutil.which("claude")
         if executable is None:
             raise ValueError("Claude Code unavailable")
-        asyncio.run(check_mcp(executable) if sys.argv[1:] == ["--mcp"] else check(executable))
+        asyncio.run(check_mcp(executable, sys.argv[1:] == ["--bedrock-mcp"])
+                    if sys.argv[1:] in (["--mcp"], ["--bedrock-mcp"]) else check(executable))
     except (ValueError, OSError, TimeoutError):
         print("Offline Claude Code adapter check incomplete", file=sys.stderr)
         raise SystemExit(1)

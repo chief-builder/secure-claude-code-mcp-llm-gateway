@@ -216,9 +216,15 @@ and a secret scan.
   text prompt with its built-in tools disabled; in MCP mode the lab's MCP tools
   are the only ones it may call. There is no token refresh; a session ends
   when the five-minute token expires.
-- **Text only on Bedrock.** Tool use, images, thinking and prompt caching are
-  rejected by the Bedrock backend; with the mock model, requests that offer
-  tools pass through, which MCP mode relies on. The Bedrock adapter supports one route and caps output at 128 tokens.
+- **Text and tool calls only on Bedrock.** Images, thinking and prompt caching
+  are rejected by the Bedrock backend, and so is tool use unless the route lists
+  the capability `tool_use`. Tool use there is proven with the real Claude Code
+  and a stand-in for Bedrock; no live call to Bedrock has used it yet. A model
+  cannot be made to call a tool (`tool_choice`), a tool's result must be text,
+  and a tool call cut off by the output limit breaks the stream
+  ([what is translated and refused](docs/concepts/tool-call-on-bedrock.md)).
+  With the mock model, requests that offer tools pass through, which MCP mode
+  relies on. The Bedrock adapter supports one route and caps output at 128 tokens.
 - **The software DPoP key can be extracted** by a debugger with macOS
   Developer Tools authorization
   ([evidence](docs/component-06/debugger-extraction-verification.md)).
@@ -243,8 +249,9 @@ and a secret scan.
   the broker's exit code can still be 0. Claude Code sends the header.
 - **The MCP tool call is scripted.** Claude Code, through the broker, lists the
   tools a user is allowed and calls `lab_echo`, because the mock model is written
-  to ask for that one tool once. No model in the lab chooses a tool: the Bedrock
-  backend is text-only. The MCP gateway offers tools only,
+  to ask for that one tool once. No model in the lab has chosen a tool yet: the
+  Bedrock backend can carry a tool call, but the broker's command line does not
+  yet start MCP mode with it. The MCP gateway offers tools only,
   from one mock tool server. An ordinary MCP client cannot use the gateway directly, having no
   DPoP key.
 - **On AWS, one host holds everything.** With [`deploy/aws`](deploy/aws/README.md)

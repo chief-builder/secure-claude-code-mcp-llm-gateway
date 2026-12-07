@@ -57,7 +57,8 @@ component directories that are importable.
   MCP), a key or any AWS credential; only the gateway host holds AWS credentials; every listener binds to
   IPv4 loopback.
 - The API is Anthropic Messages-compatible, not the Bedrock wire protocol. The
-  Bedrock backend is text-only; with the mock model, requests that offer tools
+  Bedrock backend carries text, and tool calls on a route that lists `tool_use`
+  (offline proof only so far); with the mock model, requests that offer tools
   pass through, which MCP mode relies on. Claude Code is pointed at it with `ANTHROPIC_BASE_URL` and a disposable
   `ANTHROPIC_AUTH_TOKEN`; global Claude Code settings are never modified.
 
@@ -207,6 +208,10 @@ joined by dashes and share one name; decision records are
 - A test stand-in for an HTTP reply must be a stream (`httpx.Response(stream=...)`),
   as live replies are; one built with `content=` or `json=` cannot be read in
   pieces and fails for the wrong reason.
+- Code that holds back part of a streamed reply stops writing while it holds it, and
+  the Bedrock worker notices a caller who has left only when it writes. Anything that
+  keeps pieces must look for the departure itself and limit how many pieces it keeps,
+  not only their size. The verifier found both in `bedrock-tool-use`.
 - The web server (uvicorn) drops a write to a client that has left without an
   error, and tells whoever waits for a disconnect "disconnected" when a response
   is complete as well. Code that waits for "the response or a disconnect, whichever

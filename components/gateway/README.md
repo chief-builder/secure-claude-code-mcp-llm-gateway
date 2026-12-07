@@ -91,7 +91,8 @@ instance role:
 
 [`bedrock-routes.example.json`](bedrock-routes.example.json) shows the shape of that
 file. Its placeholders fail validation on purpose; replace them with a reviewed
-model alias, Region, model and IAM resources. The live deployment, its transport
+model alias, Region, model and IAM resources. The example route is text-only. To
+let it carry tool calls, add `"tool_use"` to its `capabilities`. The live deployment, its transport
 and its cost plan are described in the
 [Component 8 design](../../docs/component-08/design-spec.md). Nothing in this
 repository calls AWS unless you start the gateway this way on a host with AWS
@@ -177,8 +178,15 @@ unsupported feature is rejected.
 
 ## Limits
 
-- Text only. Tool use, images, thinking and prompt caching are rejected by the
-  Bedrock adapter.
+- Text and tool calls only. Images, thinking and prompt caching are rejected by
+  the Bedrock adapter. Tool use is rejected too unless the route's `capabilities`
+  list `tool_use` beside the four in the example file. With it, the adapter
+  carries tool definitions, calls and text results; it refuses `tool_choice`
+  that forces a tool, results that are not text, and more than 16 tools.
+  [A tool call through the Bedrock adapter](../../docs/concepts/tool-call-on-bedrock.md)
+  shows the translation and every refusal. Proven with the real Claude Code and
+  a stand-in for Bedrock (`uv run python manual_claude_check.py --bedrock-mcp`);
+  no live call to Bedrock has used it yet.
 - One Bedrock route, one request at a time, at most 128 output tokens.
 - Request and response bodies are capped at 1 MB, and a call at 60 seconds.
 - A streamed Bedrock reply says that a stop sequence matched but not which one;

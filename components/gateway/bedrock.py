@@ -16,7 +16,12 @@ LIMIT = 1024 * 1024
 REQUIRED_CAPABILITIES = {"text_input", "text_output", "converse", "converse_stream"}
 PARAMETERS = {"max_tokens": "maxTokens", "temperature": "temperature",
               "top_p": "topP", "stop_sequences": "stopSequences"}
-STOP = {"end_turn": "end_turn", "max_tokens": "max_tokens", "stop_sequence": "stop_sequence"}
+STOP = {"end_turn": "end_turn", "max_tokens": "max_tokens", "stop_sequence": "stop_sequence",
+        "tool_use": "tool_use"}
+# The forms Bedrock gives for a tool's name and for the ID of one call to it.
+NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
+CALL_ID = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
+TOOL_LIMIT = 16
 LOG = logging.getLogger("uvicorn.error")
 
 
@@ -51,8 +56,8 @@ def validate_routes(routes):
                    for arn in route["resource_arns"])
             or not isinstance(route["capabilities"], list)
             or any(not isinstance(c, str) for c in route["capabilities"])
-            or set(route["capabilities"]) != REQUIRED_CAPABILITIES
-            or len(route["capabilities"]) != 4
+            or set(route["capabilities"]) - {"tool_use"} != REQUIRED_CAPABILITIES
+            or len(route["capabilities"]) != len(set(route["capabilities"]))
             or type(route["max_output_tokens"]) is not int or not 1 <= route["max_output_tokens"] <= 128
             or not isinstance(route["allowed_parameters"], list)
             or any(not isinstance(p, str) or p not in PARAMETERS for p in route["allowed_parameters"])
@@ -72,6 +77,60 @@ def text_blocks(value):
             and isinstance(block["text"], str) and block["text"] for block in value)):
         return [{"text": block["text"]} for block in value]
     raise AdapterError(400)
+
+
+def offered_tools(value):
+    """Tool definitions for Bedrock. A tool marked as deferred is hidden from the model
+    on the Anthropic API until it is searched for; Converse has no such idea, so it is left out."""
+    if not isinstance(value, list) or len(value) > TOOL_LIMIT:
+        raise AdapterError(400)
+    names, tools = set(), []
+    for tool in value:
+        if (not isinstance(tool, dict) or not {"name", "input_schema"} <= set(tool)
+                or set(tool) - {"name", "description", "input_schema", "defer_loading"}
+                or not isinstance(tool["name"], str) or not NAME.fullmatch(tool["name"])
+                or tool["name"] in names
+                or ("description" in tool and (not isinstance(tool["description"], str) or not tool["description"]))
+                or not isinstance(tool["input_schema"], dict) or tool["input_schema"].get("type") != "object"
+                or type(tool.get("defer_loading", False)) is not bool):
+            raise AdapterError(400)
+        names.add(tool["name"])
+        if tool.get("defer_loading"):
+            continue
+        spec = {"name": tool["name"], "inputSchema": {"json": tool["input_schema"]}}
+        if "description" in tool:
+            spec["description"] = tool["description"]
+        tools.append({"toolSpec": spec})
+    return tools
+
+
+def content_blocks(value, role, names):
+    """Text, and on a request that sends tools: a call in an assistant message, a result in a user message."""
+    if isinstance(value, str):
+        return text_blocks(value)
+    if not isinstance(value, list) or not value:
+        raise AdapterError(400)
+    blocks = []
+    for block in value:
+        kind = block.get("type") if isinstance(block, dict) else None
+        if kind == "tool_use" and role == "assistant" and names:
+            if (set(block) != {"type", "id", "name", "input"}
+                    or not isinstance(block["id"], str) or not CALL_ID.fullmatch(block["id"])
+                    or not isinstance(block["name"], str) or block["name"] not in names
+                    or not isinstance(block["input"], dict)):
+                raise AdapterError(400)
+            blocks.append({"toolUse": {"toolUseId": block["id"], "name": block["name"], "input": block["input"]}})
+        elif kind == "tool_result" and role == "user" and names:
+            if (not {"type", "tool_use_id", "content"} <= set(block)
+                    or set(block) - {"type", "tool_use_id", "content", "is_error"}
+                    or not isinstance(block["tool_use_id"], str) or not CALL_ID.fullmatch(block["tool_use_id"])
+                    or type(block.get("is_error", False)) is not bool):
+                raise AdapterError(400)
+            blocks.append({"toolResult": {"toolUseId": block["tool_use_id"], "content": text_blocks(block["content"]),
+                                          "status": "error" if block.get("is_error") else "success"}})
+        else:
+            blocks.extend(text_blocks([block]))
+    return blocks
 
 
 def text_profile(data):
@@ -94,7 +153,16 @@ def text_profile(data):
 
 
 def prepare(body, routes):
-    data = text_profile(read_object(body))
+    data = read_object(body)
+    tools = []
+    model = data.get("model")
+    if isinstance(model, str) and model in routes and "tool_use" in routes[model]["capabilities"]:
+        # Only a route that asks for tool use reads these two fields. On any other route
+        # a tool is refused below as it always was.
+        tools = offered_tools(data.pop("tools", []))
+        if data.pop("tool_choice", {"type": "auto"}) != {"type": "auto"}:
+            raise AdapterError(400)
+    data = text_profile(data)
     if (set(data) - ({"model", "messages", "system", "stream"} | PARAMETERS.keys())
             or type(data.get("stream", False)) is not bool):
         raise AdapterError(400)
@@ -122,17 +190,27 @@ def prepare(body, routes):
     if not isinstance(messages, list) or not messages:
         raise AdapterError(400)
     converted = []
+    names = {tool["toolSpec"]["name"] for tool in tools}
     for message in messages:
         if (not isinstance(message, dict) or set(message) != {"role", "content"}
                 or message["role"] not in ("user", "assistant")):
             raise AdapterError(400)
-        converted.append({"role": message["role"], "content": text_blocks(message["content"])})
+        converted.append({"role": message["role"],
+                          "content": content_blocks(message["content"], message["role"], names)})
     args = {"modelId": route["model_id"], "messages": converted,
             "inferenceConfig": {PARAMETERS[p]: data[p] for p in PARAMETERS if p in data}}
     if "additional_model_request_fields" in route:
         args["additionalModelRequestFields"] = json.loads(json.dumps(route["additional_model_request_fields"]))
     if "system" in data:
         args["system"] = text_blocks(data["system"])
+    if tools:
+        args["toolConfig"] = {"tools": tools}
+        try:
+            # A schema or a call's input can hold a number too large to send, or be
+            # nested too deep to write out.
+            json.dumps(args, allow_nan=False)
+        except (ValueError, RecursionError):
+            raise AdapterError(400) from None
     if data.get("stop_sequences"):
         # Converse returns the matched sequence only when asked for it.
         args["additionalModelResponseFieldPaths"] = ["/stop_sequence"]
@@ -146,14 +224,27 @@ def usage(value):
     return {"input_tokens": value["inputTokens"], "output_tokens": value["outputTokens"]}
 
 
-def output_blocks(value):
+def tool_call(value, names, keys):
+    """One call from Bedrock: only to a tool that was sent, with an ID and a name of the known form."""
+    if (not isinstance(value, dict) or set(value) != keys
+            or not isinstance(value["toolUseId"], str) or not CALL_ID.fullmatch(value["toolUseId"])
+            or not isinstance(value["name"], str) or value["name"] not in names
+            or not isinstance(value.get("input", {}), dict)):
+        raise AdapterError(502)
+    return {"type": "tool_use", "id": value["toolUseId"], "name": value["name"], "input": value.get("input", {})}
+
+
+def output_blocks(value, names=()):
     if not isinstance(value, list) or not value:
         raise AdapterError(502)
     blocks = []
     for block in value:
-        if not isinstance(block, dict) or set(block) != {"text"} or not isinstance(block["text"], str):
+        if isinstance(block, dict) and set(block) == {"toolUse"}:
+            blocks.append(tool_call(block["toolUse"], names, {"toolUseId", "name", "input"}))
+        elif isinstance(block, dict) and set(block) == {"text"} and isinstance(block["text"], str):
+            blocks.append({"type": "text", "text": block["text"]})
+        else:
             raise AdapterError(502)
-        blocks.append({"type": "text", "text": block["text"]})
     return blocks
 
 
@@ -180,15 +271,20 @@ def matched_stop(reason, extra, requested):
 
 
 def message(alias, identity, content, stop, tokens, sequence=None):
-    if not isinstance(stop, str) or stop not in STOP:
+    if (not isinstance(stop, str) or stop not in STOP
+            # A call is passed on only when the model stopped to wait for it, and the other way round.
+            or (stop == "tool_use") != any(block["type"] == "tool_use" for block in content)):
         raise AdapterError(502)
     return {"id": identity, "type": "message", "role": "assistant", "model": alias,
             "content": content, "stop_reason": STOP[stop], "stop_sequence": sequence, "usage": tokens}
 
 
-def stream_events(events, alias, identity, requested=()):
-    started = stopped = metadata = False
+def stream_events(events, alias, identity, requested=(), names=()):
+    started = stopped = metadata = called = False
     active = None
+    # The pieces of a tool call's input, kept until the block ends. None in a text block.
+    pieces = None
+    kept = 0
     next_index = 0
     reason = sequence = None
     for event in events:
@@ -207,11 +303,31 @@ def stream_events(events, alias, identity, requested=()):
             initial["stop_reason"] = None
             yield sse("message_start", message=initial)
         elif kind == "contentBlockStart" and started and not stopped and active is None:
-            # Text blocks can start implicitly at the first delta. Tool starts are unsupported.
-            if value.get("start") != {} or value.get("contentBlockIndex") != next_index:
+            # Text blocks can start implicitly at the first delta. A tool call always starts here.
+            start = value.get("start")
+            if value.get("contentBlockIndex") != next_index or not isinstance(start, dict):
                 raise AdapterError(502)
+            block = {"type": "text", "text": ""}
+            if start:
+                if set(start) != {"toolUse"}:
+                    raise AdapterError(502)
+                block = tool_call(start["toolUse"], names, {"toolUseId", "name"})
+                pieces = []
+                kept = 0
+                called = True
             active = next_index
-            yield sse("content_block_start", index=active, content_block={"type": "text", "text": ""})
+            yield sse("content_block_start", index=active, content_block=block)
+        elif kind == "contentBlockDelta" and started and not stopped and pieces is not None:
+            delta = value.get("delta")
+            if (value.get("contentBlockIndex") != active or not isinstance(delta, dict) or set(delta) != {"toolUse"}
+                    or not isinstance(delta["toolUse"], dict) or set(delta["toolUse"]) != {"input"}
+                    or not isinstance(delta["toolUse"]["input"], str)):
+                raise AdapterError(502)
+            pieces.append(delta["toolUse"]["input"])
+            # Counts each piece as well as its length, so empty pieces cannot be kept without end.
+            kept += len(pieces[-1]) + 1
+            if kept > LIMIT:
+                raise AdapterError(502)
         elif kind == "contentBlockDelta" and started and not stopped:
             index, delta = value.get("contentBlockIndex"), value.get("delta")
             if type(index) is not int or not isinstance(delta, dict) or set(delta) != {"text"} or not isinstance(delta["text"], str):
@@ -227,12 +343,21 @@ def stream_events(events, alias, identity, requested=()):
         elif kind == "contentBlockStop" and active is not None and not stopped:
             if value.get("contentBlockIndex") != active:
                 raise AdapterError(502)
+            if pieces is not None:
+                # Sent on only once the pieces are known to be one JSON object.
+                text = "".join(pieces) or "{}"
+                try:
+                    read_object(text.encode())
+                except Exception:
+                    raise AdapterError(502) from None
+                yield sse("content_block_delta", index=active, delta={"type": "input_json_delta", "partial_json": text})
+                pieces = None
             yield sse("content_block_stop", index=active)
             active = None
             next_index += 1
         elif kind == "messageStop" and started and not stopped and active is None and next_index:
             reason = value.get("stopReason")
-            if not isinstance(reason, str) or reason not in STOP:
+            if not isinstance(reason, str) or reason not in STOP or (reason == "tool_use") != called:
                 raise AdapterError(502)
             sequence = matched_stop(reason, value.get("additionalModelResponseFields"), requested)
             stopped = True
@@ -335,6 +460,7 @@ class BedrockTransport(httpx.AsyncBaseTransport):
         queue = asyncio.Queue(maxsize=2)
         route = self.routes[alias]
         requested = args["inferenceConfig"].get("stopSequences", ())
+        names = {tool["toolSpec"]["name"] for tool in args.get("toolConfig", {}).get("tools", ())}
         identity = "msg_" + uuid.uuid4().hex
         gateway_id = request.headers.get("x-gateway-request-id", "")
 
@@ -356,6 +482,12 @@ class BedrockTransport(httpx.AsyncBaseTransport):
                         pending.cancel()
                         return False
 
+        def until_stopped(source):
+            for event in source:
+                if stopped.is_set():
+                    return
+                yield event
+
         def worker():
             client = events = None
             try:
@@ -367,14 +499,16 @@ class BedrockTransport(httpx.AsyncBaseTransport):
                              alias, route["route_version"], gateway_id, request_id)
                 if streamed:
                     events = result["stream"]
-                    chunks = stream_events(events, alias, identity, requested)
+                    # While a tool call's input is kept nothing is sent on, so a caller
+                    # who left is noticed here and not at the next write.
+                    chunks = stream_events(until_stopped(events), alias, identity, requested, names)
                 else:
                     output = result["output"]["message"]
                     if output["role"] != "assistant":
                         raise AdapterError(502)
                     sequence = matched_stop(result["stopReason"],
                                             result.get("additionalModelResponseFields"), requested)
-                    chunks = [packed(message(alias, identity, output_blocks(output["content"]),
+                    chunks = [packed(message(alias, identity, output_blocks(output["content"], names),
                                               result["stopReason"], usage(result["usage"]), sequence))]
                 size = 0
                 for chunk in chunks:
