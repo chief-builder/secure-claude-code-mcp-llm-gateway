@@ -67,7 +67,8 @@ def tool_events(name="mcp__lab__lab_echo", pieces=('{"text": "MOCK', '_TOOL_CALL
         {"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"text": "Calling."}}},
         {"contentBlockStop": {"contentBlockIndex": 0}},
         {"contentBlockStart": {"contentBlockIndex": 1,
-                               "start": {"toolUse": {"toolUseId": "tooluse_synthetic-1", "name": name}}}},
+                               "start": {"toolUse": {"toolUseId": "tooluse_synthetic-1", "name": name,
+                                                     "type": "tool_use"}}}},
         *({"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"toolUse": {"input": piece}}}}
           for piece in pieces),
         {"contentBlockStop": {"contentBlockIndex": 1}},

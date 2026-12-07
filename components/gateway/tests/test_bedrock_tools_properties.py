@@ -313,7 +313,8 @@ def reply_contents(draw):
     for _ in range(draw(st.integers(1, 4))):
         if sent and draw(st.booleans()):
             blocks.append({"toolUse": {"toolUseId": draw(identifiers), "name": draw(st.sampled_from(sorted(sent))),
-                                       "input": draw(objects)}})
+                                       "input": draw(objects),
+                                       **draw(st.sampled_from([{}, {"type": "tool_use"}]))}})
         else:
             blocks.append({"text": draw(odd_text)})
     well_formed = True
@@ -321,8 +322,10 @@ def reply_contents(draw):
     calls = [block["toolUse"] for block in blocks if "toolUse" in block]
     if change == "field" and calls:
         call = draw(st.sampled_from(calls))
-        name = draw(st.sampled_from(["toolUseId", "name", "input", "type"]))
-        if name in call and draw(st.booleans()):
+        name = draw(st.sampled_from(["toolUseId", "name", "input", "type", "extra"]))
+        if name == "type":
+            call[name] = draw(wrong_values.filter(lambda value: value != "tool_use"))
+        elif name in call and draw(st.booleans()):
             del call[name]
         else:
             call[name] = draw(wrong_values | st.sampled_from(POOL + ["i" * 65]))
@@ -347,7 +350,8 @@ def check_reply_blocks(content, sent, blocks):
             assert same(block, {"type": "text", "text": given_block["text"]}) and isinstance(block["text"], str)
         else:
             call = given_block["toolUse"]
-            assert set(call) == {"toolUseId", "name", "input"}
+            assert set(call) - {"type"} == {"toolUseId", "name", "input"}
+            assert call.get("type", "tool_use") == "tool_use"
             assert is_id(call["toolUseId"]) and isinstance(call["name"], str) and call["name"] in sent
             assert isinstance(call["input"], dict)
             assert same(block, {"type": "tool_use", "id": call["toolUseId"], "name": call["name"],
@@ -372,7 +376,11 @@ def call(**changes):
 @example((call(toolUseId=""), {"a"}, None))
 @example((call(input=[]), {"a"}, None))
 @example((call(input=None), {"a"}, None))
-@example((call(type="tool_use"), {"a"}, None))
+@example((call(type="tool_use"), {"a"}, True))
+@example((call(type="server_tool_use"), {"a"}, None))
+@example((call(type=None), {"a"}, None))
+@example((call(extra=1), {"a"}, None))
+@example((call(type="tool_use", extra=1), {"a"}, None))
 @example(([{"toolUse": {"toolUseId": "i", "name": "a"}}], {"a"}, None))
 @example(([], {"a"}, None))
 def test_p_toolreply_1_an_ordinary_reply_gives_its_own_blocks_or_is_refused(case):
@@ -413,7 +421,8 @@ def well_formed_tool_streams(draw):
         if draw(st.booleans()):
             identity, name, value = draw(identifiers), draw(st.sampled_from(sorted(sent))), draw(objects)
             events.append({"contentBlockStart": {"contentBlockIndex": index, "start": {
-                "toolUse": {"toolUseId": identity, "name": name}}}})
+                "toolUse": {"toolUseId": identity, "name": name,
+                            **draw(st.sampled_from([{}, {"type": "tool_use"}]))}}}})
             pieces = [] if not value and draw(st.booleans()) else draw(split(json.dumps(value)))
             events += [{"contentBlockDelta": {"contentBlockIndex": index, "delta": {"toolUse": {"input": piece}}}}
                        for piece in pieces]

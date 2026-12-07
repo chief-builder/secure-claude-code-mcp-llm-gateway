@@ -226,7 +226,10 @@ def usage(value):
 
 def tool_call(value, names, keys):
     """One call from Bedrock: only to a tool that was sent, with an ID and a name of the known form."""
-    if (not isinstance(value, dict) or set(value) != keys
+    # Bedrock marks an ordinary call with the type "tool_use" (seen live on 2026-12-07; its
+    # library names only "server_tool_use"). The mark may be absent; any other type is refused.
+    if (not isinstance(value, dict) or set(value) - {"type"} != keys
+            or value.get("type", "tool_use") != "tool_use"
             or not isinstance(value["toolUseId"], str) or not CALL_ID.fullmatch(value["toolUseId"])
             or not isinstance(value["name"], str) or value["name"] not in names
             or not isinstance(value.get("input", {}), dict)):
