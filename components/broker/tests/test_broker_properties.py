@@ -8,6 +8,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import math
 import secrets
 import string
 import time
@@ -16,6 +17,7 @@ from unittest.mock import patch
 
 import httpx
 import jwt
+import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from starlette.requests import Request
@@ -34,9 +36,10 @@ NAME = st.text(string.ascii_lowercase + string.digits + "-", min_size=1, max_siz
 JSON_TEXT = st.text(st.characters(exclude_categories=("Cs",)), max_size=20)
 
 
-def json_values():
+def json_values(overflowing=False):
+    """JSON values; with `overflowing`, also numbers too large for a float, which `raw_json` writes as 1e999."""
     leaves = st.one_of(st.none(), st.booleans(), st.integers(), st.floats(allow_nan=False, allow_infinity=False),
-                       JSON_TEXT)
+                       JSON_TEXT, st.sampled_from([math.inf, -math.inf]) if overflowing else st.nothing())
     return st.recursive(leaves, lambda inner: st.one_of(
         st.lists(inner, max_size=4), st.dictionaries(JSON_TEXT, inner, max_size=4)), max_leaves=12)
 
@@ -157,10 +160,8 @@ def local_boundary_model(host, secret, headers, query, active, now, expiry):
     return active and now < expiry
 
 
-@settings(max_examples=1000)
-@given(local_requests())
-def test_p_local_1_accepts_exactly_a_local_request_with_the_session_secret(case):
-    host, secret, headers, query, active, now, expiry = case
+def run_local(host, secret, headers, query, active, now, expiry):
+    """The status `check_local_request` refuses with, or None when it accepts."""
     scope = {
         "type": "http", "http_version": "1.1", "method": "POST", "scheme": "http", "path": "/mcp",
         "raw_path": b"/mcp", "root_path": "", "query_string": "&".join(key + value for key, value in query).encode(),
@@ -168,15 +169,42 @@ def test_p_local_1_accepts_exactly_a_local_request_with_the_session_secret(case)
         "server": ("127.0.0.1", 1), "client": ("127.0.0.1", 2),
     }
     session = broker.Session("unused", None, expiry, secret=secret, active=active)
-    expected = local_boundary_model(host, secret, headers, query, active, now, expiry)
     with patch.object(broker, "time", SimpleNamespace(time=lambda: now)):
         try:
             broker.check_local_request(Request(scope), session, host)
-        except Failure:
-            accepted = False
-        else:
-            accepted = True
-    assert accepted == expected
+        except Failure as failure:
+            return failure.status
+    return None
+
+
+def test_p_local_1_pinned_secrets_and_empty_boundary_headers():
+    host, now = "127.0.0.1:54321", 1_750_000_000.5
+    secret = secrets.token_urlsafe(32)
+    while secret == secret.swapcase():
+        secret = secrets.token_urlsafe(32)
+    base = [("host", host)]
+    right = ("authorization", f"Bearer {secret}")
+    assert run_local(host, secret, [*base, right], [], True, now, int(now) + 60) is None
+    changes = {"swapped case": secret.swapcase(), "upper case": secret.upper(), "lower case": secret.lower(),
+               "appended": secret + "x", "prefix": secret[:-1], "first character": secret[:1],
+               "trailing space": secret + " "}
+    for change, credential in changes.items():
+        if credential == secret:
+            continue
+        headers = [*base, ("authorization", f"Bearer {credential}")]
+        assert not local_boundary_model(host, secret, headers, [], True, now, int(now) + 60)
+        assert run_local(host, secret, headers, [], True, now, int(now) + 60) == 401, change
+    for name in ("x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "origin", "forwarded", "dpop"):
+        for value in ("", "x"):
+            headers = [*base, right, (name, value)]
+            assert not local_boundary_model(host, secret, headers, [], True, now, int(now) + 60)
+            assert run_local(host, secret, headers, [], True, now, int(now) + 60) == 400, (name, value)
+
+
+@settings(max_examples=1000)
+@given(local_requests())
+def test_p_local_1_accepts_exactly_a_local_request_with_the_session_secret(case):
+    assert (run_local(*case) is None) == local_boundary_model(*case)
 
 
 # ------------------------------------------------------- P-RELAY-1 and P-RELAY-2
@@ -344,6 +372,99 @@ def test_p_relay_1_and_2_relay_carries_only_named_parts_both_ways(extras, mcp_he
         assert response.json()["type"] == "error"
 
 
+def relay_once(status, body, media="application/json"):
+    """One request through the /mcp route to a stand-in gateway with a fixed answer."""
+    seen, outcome = [], {}
+
+    def upstream(request):
+        seen.append(request)
+        return httpx.Response(status, stream=Bytes(body), headers={"content-type": media})
+
+    async def run():
+        session = broker.Session(secrets.token_urlsafe(24), broker.ProofClient(), int(time.time()) + 120,
+                                 mcp_token=secrets.token_urlsafe(24))
+        async with (httpx.AsyncClient(transport=httpx.MockTransport(lambda request: None)) as llm,
+                    httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as tools):
+            app = broker.create_app(session, llm, "127.0.0.1:54321", tools)
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                         base_url="http://127.0.0.1:54321") as client:
+                outcome["response"] = await client.post("/mcp", content=b"{}", headers={
+                    "authorization": f"Bearer {session.secret}", "content-type": "application/json"})
+
+    asyncio.run(run())
+    assert len(seen) == 1
+    return outcome["response"]
+
+
+def test_p_relay_1_and_2_only_401_and_403_become_the_brokers_502():
+    body = b'{"jsonrpc":"2.0","id":1,"error":{"code":-1}}'
+    for status in (200, 400, 402, 404, 407, 409, 429, 500, 502, 503, 504):
+        response = relay_once(status, body)
+        assert (response.status_code, response.content) == (status, body), status
+    for status in (401, 403):
+        response = relay_once(status, body)
+        assert response.status_code == 502 and response.json()["type"] == "error", status
+    response = relay_once(200, body, "text/plain")
+    assert response.status_code == 502
+
+
+def forward_with(session_change, *, nonce_first):
+    """Run `forward_mcp` against a stand-in gateway; `session_change` runs on the session
+    before the call (attempt None) or inside the gateway at the first attempt (attempt 0)."""
+    seen = []
+    nonce = "".join(secrets.choice(URLSAFE) for _ in range(75))
+
+    async def run():
+        session = broker.Session(secrets.token_urlsafe(24), broker.ProofClient(), int(time.time()) + 120,
+                                 mcp_token=secrets.token_urlsafe(24))
+
+        def upstream(request):
+            seen.append(request)
+            if len(seen) == 1:
+                session_change(session, 0)
+                if nonce_first:
+                    return httpx.Response(401, stream=Bytes(b""), headers={
+                        "www-authenticate": 'DPoP error="use_dpop_nonce"', "dpop-nonce": nonce})
+            return httpx.Response(200, stream=Bytes(b"{}"), headers={"content-type": "application/json"})
+
+        session_change(session, None)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            return await broker.forward_mcp(client, session, b"{}", {}, "0" * 32)
+
+    try:
+        return asyncio.run(run()), seen
+    except Failure as failure:
+        return failure, seen
+
+
+def test_p_relay_1_nothing_is_sent_once_the_session_is_inactive_or_expired():
+    def inactive(session, attempt):
+        if attempt is None:
+            session.active = False
+
+    def expired(session, attempt):
+        if attempt is None:
+            session.expiry = int(time.time()) - 1
+
+    def deactivated_after_first(session, attempt):
+        if attempt == 0:
+            session.active = False
+
+    def expired_after_first(session, attempt):
+        if attempt == 0:
+            session.expiry = int(time.time()) - 1
+
+    for change in (inactive, expired):
+        for nonce_first in (False, True):
+            outcome, seen = forward_with(change, nonce_first=nonce_first)
+            assert isinstance(outcome, Failure) and seen == [], change.__name__
+    for change in (deactivated_after_first, expired_after_first):
+        outcome, seen = forward_with(change, nonce_first=True)
+        assert isinstance(outcome, Failure) and len(seen) == 1, change.__name__
+    outcome, seen = forward_with(lambda session, attempt: None, nonce_first=True)
+    assert outcome == (200, b"{}") and len(seen) == 2
+
+
 # ---------------------------------------------------------------- P-TOOLOK-1
 
 
@@ -470,6 +591,20 @@ def test_p_toolok_1_only_false_itself_is_no_error():
     assert broker.tool_call_succeeded(200, b'{"jsonrpc":"2.0","id":1,"result":{}}') is True
 
 
+def test_p_toolok_1_any_error_field_is_a_failure():
+    for error in (None, False, 0, "", {}, [], {"code": -1}):
+        reply = json.dumps({"jsonrpc": "2.0", "id": 1, "error": error, "result": {}}).encode()
+        assert broker.tool_call_succeeded(200, reply) is False, error
+
+
+def test_p_toolok_1_numbers_python_reads_as_infinity_or_nan():
+    for reply, expected in ((b'{"result":{},"x":1e999}', True), (b'{"result":{},"x":-1e999}', True),
+                            (b'{"result":{},"x":NaN}', True), (b'{"result":{"isError":NaN}}', False),
+                            (b'{"result":{"isError":1e999}}', False), (b'{"result":{},"error":NaN}', False)):
+        assert tool_ok_expected(200, reply) is expected
+        assert broker.tool_call_succeeded(200, reply) is expected, reply
+
+
 # ---------------------------------------------------------------- P-INLINE-1
 
 ROLES = st.sampled_from(["user", "assistant", "System", "SYSTEM", "tool", ""])
@@ -500,8 +635,22 @@ def messages(draw, values):
     return listed
 
 
-def bodies():
-    values = json_values()
+def raw_json(value, style):
+    """JSON text as a client could write it: an infinity is written as 1e999, which the reader accepts."""
+    item, pair = (", ", ": ") if style["indent"] is not None else (",", ":")
+    if isinstance(value, float) and math.isinf(value):
+        return "1e999" if value > 0 else "-1e999"
+    if isinstance(value, dict):
+        names = sorted(value) if style["sort_keys"] else list(value)
+        return "{" + item.join(json.dumps(name, ensure_ascii=style["ensure_ascii"]) + pair
+                               + raw_json(value[name], style) for name in names) + "}"
+    if isinstance(value, list):
+        return "[" + item.join(raw_json(element, style) for element in value) + "]"
+    return json.dumps(value, ensure_ascii=style["ensure_ascii"])
+
+
+def bodies(overflowing=False):
+    values = json_values(overflowing)
     return st.builds(
         lambda extra, parts: {**extra, **parts}, st.dictionaries(JSON_TEXT, values, max_size=3),
         st.fixed_dictionaries({}, optional={"messages": st.one_of(messages(values), messages(values), values),
@@ -519,13 +668,22 @@ def text_blocks(content):
     return None
 
 
+class OutputUnreadable(AssertionError):
+    """The body `mock_compatible_body` gave is one the gateway's reader refuses."""
+
+
 def check_inline(data, style, pad):
-    body = (pad + json.dumps(data, **style) + pad).encode("utf-8")
+    body = (pad + raw_json(data, style) + pad).encode("utf-8")
     gateway.strict_json(body)  # the generator makes only bodies the reader accepts
     try:
         adapted = broker.mock_compatible_body(body)
     except Failure:
         adapted = None
+    if adapted is not None:
+        try:
+            gateway.strict_json(adapted)
+        except ValueError as error:
+            raise OutputUnreadable(f"{error}: {adapted[:200]!r}") from None
     listed = data.get("messages")
     inline = [index for index, message in enumerate(listed) if isinstance(message, dict)
               and message.get("role") == "system"] if isinstance(listed, list) else []
@@ -555,6 +713,31 @@ PADS = st.sampled_from(["", "", " ", "\n", "\t "])
 PLAIN = {"ensure_ascii": True, "indent": None, "sort_keys": False}
 
 
+OVERFLOWING = {"messages": [{"role": "system", "content": "s"}], "x": math.inf}
+FINDING = "finding: a number read as infinity is written back as Infinity, which the gateway refuses"
+
+
+@pytest.mark.xfail(strict=True, raises=OutputUnreadable, reason=FINDING)
+@settings(max_examples=300)
+@given(data=bodies(overflowing=True), style=encodings(), pad=PADS)
+@example(data=OVERFLOWING, style=PLAIN, pad="")
+def test_p_inline_1_moves_one_inline_system_message_and_refuses_the_rest(data, style, pad):
+    check_inline(data, style, pad)
+
+
+@pytest.mark.xfail(strict=True, raises=ValueError, reason=FINDING)
+def test_f_inline_overflowing_number_is_written_back_as_infinity():
+    raw = b'{"messages":[{"role":"system","content":"s"}],"x":1e999}'
+    gateway.strict_json(raw)
+    gateway.strict_json(broker.mock_compatible_body(raw))
+
+
+def test_p_inline_1_overflowing_number_without_inline_message_is_relayed_unchanged():
+    raw = b'{"messages":[{"role":"user","content":"s"}],"x":1e999}'
+    assert broker.mock_compatible_body(raw) is raw
+    gateway.strict_json(raw)
+
+
 @settings(max_examples=500)
 @given(data=bodies(), style=encodings(), pad=PADS)
 @example(data={"messages": [{"role": "system", "content": [{"type": "text", "text": 1}]}]}, style=PLAIN, pad="")
@@ -563,5 +746,6 @@ PLAIN = {"ensure_ascii": True, "indent": None, "sort_keys": False}
 @example(data={"messages": [{"role": "user", "content": "a"},
                             {"role": "system", "content": [{"type": "text", "text": "b"}, {"type": "text", "text": []}]}]},
          style=PLAIN, pad="")
-def test_p_inline_1_moves_one_inline_system_message_and_refuses_the_rest(data, style, pad):
+def test_p_inline_1_moves_one_inline_system_message_and_refuses_the_rest_apart_from_overflowing_numbers(
+        data, style, pad):
     check_inline(data, style, pad)

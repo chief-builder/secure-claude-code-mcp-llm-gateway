@@ -8,6 +8,7 @@ rule in plain Python and compares mcp_gateway with that statement.
 import asyncio
 import base64
 import json
+import secrets
 import string
 import tempfile
 from pathlib import Path
@@ -27,7 +28,7 @@ ALLOWED = string.ascii_letters + string.digits + "_.-"
 URLSAFE = string.ascii_letters + string.digits + "_-"
 PROTOCOL_VERSION = "io.modelcontextprotocol/protocolVersion"
 CAPABILITIES = "io.modelcontextprotocol/clientCapabilities"
-DEEP = 100000
+DEEP = 200000
 
 # Text a tool server or a caller could send: anything but half of a character pair,
 # which cannot be written as UTF-8 and so is never in a request or reply at all.
@@ -146,7 +147,8 @@ ACCEPTED_POLICIES = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason="finding: a deeply nested policy file raises RecursionError")
+@pytest.mark.xfail(strict=True, raises=RecursionError,
+                   reason="finding: a deeply nested policy file raises RecursionError")
 @settings(max_examples=300)
 @given(policy_files(deep=True))
 @example(b'{"tools": {"user": ' + b"[" * DEEP + b"]" * DEEP + b"}}")
@@ -166,6 +168,10 @@ def policy_with(user, tool):
 @example(policy_with("user", "t" * 129))
 @example(policy_with("", "tool"))
 @example(policy_with("user", ""))
+@example(policy_with("user\n", "tool"))
+@example(policy_with("user", "tool\n"))
+@example(policy_with(" user", "tool"))
+@example(policy_with("user", "tool "))
 @example(b'{"tools": {"user": ["tool", "tool"]}}')
 @example(b'{"tools": {"user": ["a", "b"]}}')
 @example(b'{"tools": {"user": []}, "other": {}}')
@@ -179,11 +185,62 @@ def test_p_toolpol_1_the_examples_the_generator_must_reach_are_accepted():
         check_policy_file(raw)
 
 
-@pytest.mark.xfail(strict=True, reason="finding: a deeply nested policy file raises RecursionError")
+@pytest.mark.xfail(strict=True, raises=RecursionError,
+                   reason="finding: a deeply nested policy file raises RecursionError")
 def test_f_deep_policy_file_is_refused_with_a_planned_error():
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "policy.json"
         path.write_bytes(b'{"tools": {"user": ' + b"[" * DEEP + b"]" * DEEP + b"}}")
+        with pytest.raises((ValueError, FoundationError)):
+            mcp_gateway.load_tool_policy(path)
+
+
+def nested(depth):
+    value = []
+    for _ in range(depth):
+        value = [value]
+    return value
+
+
+def names_nested(depth):
+    return b'{"tools": {"user": [' + b"[" * depth + b"]" * depth + b"]}}"
+
+
+def deepest_readable():
+    """The deepest nesting of a user's names that Python's JSON reader still reads here."""
+    low, high = 1, 1000
+    while True:
+        try:
+            json.loads(names_nested(high))
+        except RecursionError:
+            break
+        low, high = high + 1, high * 2
+    while low < high:
+        middle = (low + high + 1) // 2
+        try:
+            json.loads(names_nested(middle))
+            low = middle
+        except RecursionError:
+            high = middle - 1
+    return low
+
+
+@pytest.mark.xfail(strict=True, raises=RecursionError,
+                   reason="finding: a policy file that can be read but not written as text raises RecursionError")
+def test_f_policy_nested_too_deeply_to_write_as_text_is_refused_with_a_planned_error():
+    # The second place the finding arises: the file is read, then the check of a user's
+    # names turns them into text. Where the reader gives up first, as on 3.12, this
+    # place cannot be reached.
+    depth = deepest_readable() - 100
+    try:
+        str(nested(depth))
+    except RecursionError:
+        pass
+    else:
+        pytest.skip("on this Python the JSON read fails before the names are too deep to write as text")
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "policy.json"
+        path.write_bytes(names_nested(depth))
         with pytest.raises((ValueError, FoundationError)):
             mcp_gateway.load_tool_policy(path)
 
@@ -230,7 +287,7 @@ def listed_by_gateway(pages, cursors, null_at_end, allowed):
     async def run():
         async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
             try:
-                return await mcp_gateway.forward(client, "credential-placeholder-0123456789",
+                return await mcp_gateway.forward(client, secrets.token_urlsafe(24),
                                                  "tools/list", {"_meta": {}}, allowed)
             except Failure as failure:
                 return failure
@@ -250,6 +307,8 @@ def one_tool_per_page(count):
 @example(one_tool_per_page(21))
 @example(([{"name": "a"}, {"name": "b", "x": 1}, {"name": "a"}], frozenset({"b"}), [[{"name": "a"}], [{"name": "b", "x": 1}, {"name": "a"}]],
           ["page#1"], True))
+@example(([{"name": "a"}, {"name": "hidden"}, {"name": "b"}], frozenset({"a", "b"}),
+          [[{"name": "a"}], [{"name": "hidden"}, {"name": "b"}]], [""], False))
 def test_p_toollist_1_the_caller_gets_exactly_the_allowed_tools_in_order(server):
     tools, allowed, pages, cursors, null_at_end = server
     outcome, asked = listed_by_gateway(pages, cursors, null_at_end, allowed)
@@ -313,6 +372,58 @@ def test_p_toollist_1_a_page_is_the_servers_tools_and_marker_or_refused(data):
     assert type(tools) is list and all(type(tool) is dict and type(tool.get("name")) is str for tool in tools)
     assert cursor is None or type(cursor) is str
     assert tools == data["result"]["tools"] and cursor == data["result"].get("nextCursor")
+
+
+# P-RESULT-1
+
+def complete_envelope(data):
+    """The rule's reading of a reply's envelope: its result, or None for a refusal."""
+    if set(data) != {"jsonrpc", "id", "result"}:
+        return None
+    if data["jsonrpc"] != "2.0" or type(data["jsonrpc"]) is not str:
+        return None
+    if type(data["id"]) is not int or data["id"] != 1:
+        return None
+    if type(data["result"]) is not dict or data["result"].get("resultType") != "complete":
+        return None
+    return data["result"]
+
+
+def envelope(**fields):
+    data = {"jsonrpc": "2.0", "id": 1, "result": {"resultType": "complete", "content": []}}
+    data.update(fields)
+    return {field: value for field, value in data.items() if value is not None}
+
+
+@settings(max_examples=400)
+@given(near_valid_replies({"resultType": "complete", "content": []}))
+@example(envelope())
+@example(envelope(result={"resultType": "input_required", "inputRequests": {}}))
+@example(envelope(result={"resultType": "task", "task": {"taskId": "1"}}))
+@example(envelope(result={"resultType": "Complete"}))
+@example(envelope(result={"resultType": "complete "}))
+@example(envelope(result={"content": []}))
+@example(envelope(result={}))
+@example(envelope(extra="field"))
+@example(envelope(error={"code": -32603, "message": "Internal error"}))
+@example(envelope(result=None, error={"code": -32603, "message": "Internal error"}))
+@example(envelope(id=True))
+@example(envelope(id=1.0))
+@example(envelope(id="1"))
+@example(envelope(id=2))
+@example(envelope(jsonrpc="2.0 "))
+@example(envelope(jsonrpc=2.0))
+@example(envelope(result=[]))
+@example({"jsonrpc": "2.0", "id": 1})
+def test_p_result_1_only_a_complete_result_in_an_exact_envelope_is_accepted(data):
+    expected = complete_envelope(data)
+    if expected is None:
+        event("refused")
+        with pytest.raises(ValueError):
+            mcp_gateway.complete_result(data)
+    else:
+        event("accepted")
+        assert mcp_gateway.complete_result(data) == expected
 
 
 # P-CALLRESULT-1
@@ -452,8 +563,15 @@ def name_header(name, plain):
     return "=?base64?" + base64.b64encode(name.encode("utf-8")).decode("ascii") + "?="
 
 
+NEAR_MISSES = ["echo", "echo_admin", "echo.x", "echo-2", " echo", "echo ", "echo\n", "\techo", "ECHO", "Echo",
+               "for_another_user"]
+
+
 @settings(max_examples=40, suppress_health_check=[HealthCheck.too_slow])
 @given(policies_and_calls())
+@example(({SUBJECT: frozenset({"echo"}), "synthetic-user-b": frozenset({"for_another_user", "ECHO"})},
+          SUBJECT, NEAR_MISSES, {}, False))
+@example(({SUBJECT: frozenset({"echo"})}, SUBJECT, ["echo", "echo_admin", "Echo"], {}, True))
 def test_p_toolcall_1_a_call_reaches_the_tool_server_exactly_when_the_policy_allows_it(case):
     policy, subject, names, arguments, plain = case
     with tempfile.TemporaryDirectory() as folder:
@@ -479,4 +597,5 @@ def test_p_toolcall_1_a_call_reaches_the_tool_server_exactly_when_the_policy_all
         if allowed:
             assert "result" in body
         else:
-            assert body["error"]["code"] == -32602
+            # The policy's refusal, not a header mismatch that stopped the call before the policy was asked.
+            assert body["error"] == {"code": -32602, "message": "Unknown tool"}

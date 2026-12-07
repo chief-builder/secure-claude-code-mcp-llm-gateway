@@ -7,7 +7,10 @@ model. The one RSA key is made at run time.
 import asyncio
 import base64
 import json
+import math
 import string
+import tempfile
+from pathlib import Path
 from urllib.parse import parse_qsl
 from unittest.mock import patch
 
@@ -149,6 +152,13 @@ def credential_model(scheme, headers, query):
 @example(("Bearer", [("authorization", "Bearer abc def")], ""))
 @example(("Bearer", [("authorization", "Bearer ab\u00e9")], ""))
 @example(("DPoP", [("authorization", "DPoP ab\u00b2")], ""))
+@example(("Bearer", [("authorization", " Bearer abc")], ""))
+@example(("Bearer", [("authorization", "Bearer abc ")], ""))
+@example(("DPoP", [("authorization", "DPoP abc\n")], ""))
+@example(("Bearer", [("authorization", "Bearerx abc")], ""))
+@example(("DPoP", [("authorization", "DPoPx abc")], ""))
+@example(("DPoP", [("authorization", "BEARER abc")], ""))
+@example(("Bearer", [("authorization", "bEaReR abc")], ""))
 def test_p_cred_1_access_credential_follows_the_table(case):
     scheme, headers, query = case
     request = Request({"type": "http", "query_string": query.encode("latin-1"),
@@ -303,30 +313,51 @@ def test_p_at_1_a_valid_token_changed_in_one_way_is_refused(data):
     assert accepted(signed(header, claims, tamper), scheme, now) == expected
 
 
+T0 = 1_800_000_000
+
+
+def near_misses(value):
+    return [value.upper(), value.title(), " " + value, value + " ", value + "\n", value + "x"]
+
+
 LIMIT_CASES = [
-    ("lifetime of 0, issued ahead", {"iat": 1_800_000_001, "exp": 1_800_000_001}, 1_800_000_000),
-    ("lifetime of 300", {"iat": 1_800_000_000, "exp": 1_800_000_300}, 1_800_000_000),
-    ("lifetime of 301", {"iat": 1_800_000_000, "exp": 1_800_000_301}, 1_800_000_000),
-    ("issued 5 seconds ahead", {"iat": 1_800_000_005, "exp": 1_800_000_100}, 1_800_000_000),
-    ("issued 6 seconds ahead", {"iat": 1_800_000_006, "exp": 1_800_000_100}, 1_800_000_000),
-    ("now is the expiry", {"iat": 1_800_000_000, "exp": 1_800_000_060}, 1_800_000_060),
-    ("now is just before the expiry", {"iat": 1_800_000_000, "exp": 1_800_000_060}, 1_800_000_059.999),
-    ("binding with an extra field", {"cnf": {"jkt": b64(bytes(32)), "kid": "x"}}, 1_800_000_000),
-    ("binding with a non-canonical thumbprint", {"cnf": {"jkt": b64(bytes(32))[:-1] + "B"}}, 1_800_000_000),
-    ("blank subject", {"sub": "\u3000"}, 1_800_000_000),
-    ("audience in a list", {"aud": [TARGET]}, 1_800_000_000),
-    ("audience with a trailing slash", {"aud": TARGET + "/"}, 1_800_000_000),
-    ("issuer with a trailing slash", {"iss": ISSUER + "/"}, 1_800_000_000),
-]
+    ("lifetime of 0, issued ahead", "DPoP", {}, {"iat": T0 + 1, "exp": T0 + 1}, T0),
+    ("lifetime of 300", "DPoP", {}, {"iat": T0, "exp": T0 + 300}, T0),
+    ("lifetime of 301", "DPoP", {}, {"iat": T0, "exp": T0 + 301}, T0),
+    ("issued 5 seconds ahead", "DPoP", {}, {"iat": T0 + 5, "exp": T0 + 100}, T0),
+    ("issued 6 seconds ahead", "DPoP", {}, {"iat": T0 + 6, "exp": T0 + 100}, T0),
+    ("now is the expiry", "DPoP", {}, {"iat": T0, "exp": T0 + 60}, T0 + 60),
+    ("now is just before the expiry", "DPoP", {}, {"iat": T0, "exp": T0 + 60}, T0 + 59.999),
+    ("binding with an extra field", "DPoP", {}, {"cnf": {"jkt": b64(bytes(32)), "kid": "x"}}, T0),
+    ("binding with a non-canonical thumbprint", "DPoP", {}, {"cnf": {"jkt": b64(bytes(32))[:-1] + "B"}}, T0),
+    ("binding null under DPoP", "DPoP", {}, {"cnf": None}, T0),
+    ("binding null under Bearer", "Bearer", {}, {"cnf": None}, T0),
+    ("binding empty under Bearer", "Bearer", {}, {"cnf": {}}, T0),
+    ("binding false under Bearer", "Bearer", {}, {"cnf": False}, T0),
+    ("blank subject", "DPoP", {}, {"sub": "\u3000"}, T0),
+    ("audience in a list", "DPoP", {}, {"aud": [TARGET]}, T0),
+    ("issued as a float", "DPoP", {}, {"iat": float(T0)}, T0),
+    ("expiry as a float", "DPoP", {}, {"exp": float(T0 + 60)}, T0),
+    ("both times as floats", "Bearer", {}, {"iat": float(T0), "exp": float(T0 + 60)}, T0),
+    ("issued as true", "DPoP", {}, {"iat": True}, T0),
+    ("expiry as true", "DPoP", {}, {"exp": True}, T0),
+    ("issued as text", "DPoP", {}, {"iat": str(T0)}, T0),
+    ("expiry as text", "Bearer", {}, {"exp": str(T0 + 60)}, T0),
+] + [(f"{name} {value!r}", "DPoP", {name: value} if name == "typ" else {}, {} if name == "typ" else {name: value}, T0)
+     for name, pinned in (("iss", ISSUER), ("aud", TARGET), ("typ", "at+jwt"))
+     for value in near_misses(pinned)]
 
 
-@pytest.mark.parametrize(("change", "now"), [case[1:] for case in LIMIT_CASES],
+@pytest.mark.parametrize(("scheme", "header_change", "change", "now"), [case[1:] for case in LIMIT_CASES],
                          ids=[case[0] for case in LIMIT_CASES])
-def test_p_at_1_limits_follow_the_rule(change, now):
-    header = {"alg": "RS256", "kid": KID, "typ": "at+jwt"}
+def test_p_at_1_limits_follow_the_rule(scheme, header_change, change, now):
+    header = {"alg": "RS256", "kid": KID, "typ": "at+jwt", **header_change}
     claims = {"iss": ISSUER, "aud": TARGET, "sub": "synthetic", "jti": "synthetic-jti",
-              "iat": 1_800_000_000, "exp": 1_800_000_060, "cnf": {"jkt": b64(bytes(32))}, **change}
-    assert accepted(signed(header, claims), "DPoP", now) == token_model(header, claims, True, "DPoP", now)
+              "iat": T0, "exp": T0 + 60}
+    if scheme == "DPoP":
+        claims["cnf"] = {"jkt": b64(bytes(32))}
+    claims.update(change)
+    assert accepted(signed(header, claims), scheme, now) == token_model(header, claims, True, scheme, now)
 
 
 def test_p_at_1_a_token_without_a_binding_is_refused_under_dpop_and_one_with_a_binding_under_bearer():
@@ -363,6 +394,10 @@ def test_p_policy_1_enforce_policy_accepts_only_the_lab_client_and_the_exact_sco
         scope = asked
     if scope is not ABSENT:
         claims["scope"] = scope
+    check_policy(claims, scheme, asked)
+
+
+def check_policy(claims, scheme, asked):
     expected = (isinstance(claims.get("client_id"), str) and claims["client_id"] == CLIENT
                 and isinstance(claims.get("scope"), str) and claims["scope"] == asked)
     try:
@@ -371,6 +406,13 @@ def test_p_policy_1_enforce_policy_accepts_only_the_lab_client_and_the_exact_sco
         assert failure.status == 403 and not expected
     else:
         assert answer is None and expected
+
+
+@pytest.mark.parametrize("claims", [{"client_id": value, "scope": SCOPE} for value in near_misses(CLIENT)]
+                         + [{"client_id": CLIENT, "scope": value} for value in near_misses(SCOPE)]
+                         + [{"client_id": CLIENT, "scope": SCOPE}])
+def test_p_policy_1_near_misses_of_the_pinned_values_are_refused(claims):
+    check_policy(claims, "DPoP", SCOPE)
 
 
 # P-ROUTES-1 ----------------------------------------------------------------------
@@ -429,6 +471,60 @@ def test_p_routes_1_validate_routes_gives_back_what_went_in_or_refuses(document)
     assert same(answer, before)
 
 
+DEEP = 1_000_000
+
+
+def deep_nesting(depth):
+    return st.sampled_from([b"[" * depth + b"]" * depth, b'{"a": ' * depth + b"1" + b"}" * depth,
+                            b'{"r": ' + b"[" * depth])
+
+
+route_files = (st.binary(max_size=60)
+               | route_documents().map(lambda document: json.dumps(document).encode())
+               | valid_looking_routes().map(lambda document: json.dumps(document).encode())
+               | st.sampled_from([b"", b"{}", b"\xef\xbb\xbf{}", b'{"a": 1, "a": 2}', b"NaN", b"[]",
+                                  b'{"a": 1' + b"0" * LONG_DIGITS + b"}"]))
+
+
+def check_routes_file(content):
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "routes.json"
+        path.write_bytes(content)
+        try:
+            answer = bedrock.load_routes(path)
+        except (ValueError, FoundationError):
+            return
+    assert same(answer, json.loads(content))
+
+
+@pytest.mark.xfail(strict=True, raises=RecursionError,
+                   reason="finding: a deeply nested routes file raises RecursionError")
+@settings(max_examples=200)
+@given(route_files | st.integers(1, DEEP).flatmap(deep_nesting))
+@example(b"[" * DEEP + b"]" * DEEP)
+def test_p_routes_2_load_routes_gives_routes_or_refuses(content):
+    check_routes_file(content)
+
+
+@settings(max_examples=200)
+@given(route_files | st.integers(1, 500).flatmap(deep_nesting))
+@example(json.dumps(routes()).encode())
+def test_p_routes_2_load_routes_gives_routes_or_refuses_apart_from_deep_nesting(content):
+    check_routes_file(content)
+
+
+@pytest.mark.xfail(strict=True, raises=RecursionError,
+                   reason="finding: a deeply nested routes file raises RecursionError")
+@pytest.mark.parametrize("content", [b"[" * DEEP + b"]" * DEEP, b'{"r": ' * DEEP + b"1" + b"}" * DEEP],
+                         ids=["array", "object"])
+def test_f_deep_routes_file_is_refused_with_value_error_or_foundation_error(content):
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "routes.json"
+        path.write_bytes(content)
+        with pytest.raises((ValueError, FoundationError)):
+            bedrock.load_routes(path)
+
+
 # P-PREPARE-1 and P-PREPARE-2 -----------------------------------------------------
 
 def message_text():
@@ -437,15 +533,29 @@ def message_text():
         min_size=1, max_size=3)
 
 
+overflowing = st.sampled_from([math.inf, -math.inf])
+
+
+def json_text(value):
+    """JSON text in which an infinite float is written as 1e999, which the reader takes as infinity."""
+    if isinstance(value, float) and math.isinf(value):
+        return "1e999" if value > 0 else "-1e999"
+    if isinstance(value, dict):
+        return "{" + ", ".join(json.dumps(key) + ": " + json_text(item) for key, item in value.items()) + "}"
+    if isinstance(value, list):
+        return "[" + ", ".join(json_text(item) for item in value) + "]"
+    return json.dumps(value)
+
+
 VALID = {
     "messages": st.lists(st.fixed_dictionaries({"role": st.sampled_from(["user", "assistant"] * 4 + ["system", "User"])
                                                          | json_values,
                                                 "content": message_text()}), min_size=1, max_size=3),
     "system": message_text(),
     "stream": st.booleans(),
-    "max_tokens": st.integers(1, 128) | st.sampled_from([0, 129]),
-    "temperature": st.floats(0, 1) | st.sampled_from([0, 1, -0.0, 1.0000000000000002, 1.5]),
-    "top_p": st.floats(0, 1) | st.sampled_from([0, 1, -5e-324]),
+    "max_tokens": st.integers(1, 128) | st.sampled_from([0, 129]) | overflowing,
+    "temperature": st.floats(0, 1) | st.sampled_from([0, 1, -0.0, 1.0000000000000002, 1.5]) | overflowing,
+    "top_p": st.floats(0, 1) | st.sampled_from([0, 1, -5e-324]) | overflowing,
     "stop_sequences": st.lists(st.text(min_size=1, max_size=8) | st.sampled_from(["", "s" * 256, "s" * 257]),
                                max_size=5) | st.lists(st.text(min_size=1, max_size=3), min_size=4, max_size=5),
     "metadata": st.just({}) | st.fixed_dictionaries({"user_id": st.text(max_size=10)}),
@@ -464,7 +574,7 @@ def request_cases(draw, huge_sampling=True):
     document = draw(st.just(routes()) | valid_looking_routes())
     alias = next(iter(document))
     if draw(st.sampled_from(["near"] * 9 + ["any"])) == "any":
-        return document, draw(st.dictionaries(st.text(max_size=10), json_values, max_size=5))
+        return document, draw(st.dictionaries(st.text(max_size=10), json_values | overflowing, max_size=5))
     limit = document[alias]["max_output_tokens"]
     body = {"model": draw(st.sampled_from([alias] * 4 + [ABSENT]))}
     if body["model"] is ABSENT:
@@ -479,7 +589,7 @@ def request_cases(draw, huge_sampling=True):
     changes = draw(st.sampled_from([0, 0, 1, 2]))
     for name in draw(st.lists(st.sampled_from(FIELD_NAMES + list(SAMPLING) * 3),
                               min_size=changes, max_size=changes)):
-        value = draw(numbers | json_values | st.just(ABSENT))
+        value = draw(overflowing | numbers | json_values | st.just(ABSENT))
         if not huge_sampling and name in SAMPLING:
             assume(not (whole(value) and abs(value) > 1e300))
         if value is ABSENT:
@@ -489,8 +599,13 @@ def request_cases(draw, huge_sampling=True):
     return document, body
 
 
+def asking(**fields):
+    return {"model": "lab-claude-text", "max_tokens": 16,
+            "messages": [{"role": "user", "content": "prompt"}], **fields}
+
+
 def check_prepare_answer(document, body):
-    text = json.dumps(body).encode()
+    text = json_text(body).encode()
     gateway.strict_json(text)
     try:
         answer = bedrock.prepare(text, document)
@@ -500,7 +615,8 @@ def check_prepare_answer(document, body):
     return answer
 
 
-@pytest.mark.xfail(strict=True, reason="finding: a huge integer temperature or top_p raises OverflowError")
+@pytest.mark.xfail(strict=True, raises=OverflowError,
+                   reason="finding: a huge integer temperature or top_p raises OverflowError")
 @settings(max_examples=400)
 @given(request_cases())
 @example((routes(), {"model": "lab-claude-text", "max_tokens": 1, "top_p": 2 ** 1024 - 2 ** 970,
@@ -519,6 +635,14 @@ def test_p_prepare_1_prepare_gives_a_request_or_refuses_with_400(case):
 @example((routes(), {"model": None, "max_tokens": 1, "messages": [{"role": "user", "content": "0"}]}))
 @example((routes(), {"model": 1, "max_tokens": 1, "messages": [{"role": "user", "content": "0"}]}))
 @example((routes(), {"model": True, "max_tokens": 1, "messages": [{"role": "user", "content": "0"}]}))
+@example((routes(), asking(temperature=math.inf)))
+@example((routes(), asking(temperature=-math.inf)))
+@example((routes(), asking(top_p=math.inf)))
+@example((routes(), asking(top_p=-math.inf)))
+@example((routes(), asking(max_tokens=math.inf)))
+@example((routes(), asking(max_tokens=-math.inf)))
+@example((routes(), asking(unknown_field=math.inf)))
+@example((routes(), asking(unknown_field=-math.inf)))
 def test_p_prepare_1_prepare_gives_a_request_or_refuses_with_400_apart_from_huge_sampling_values(case):
     check_prepare_answer(*case)
 
@@ -526,15 +650,16 @@ def test_p_prepare_1_prepare_gives_a_request_or_refuses_with_400_apart_from_huge
 @pytest.mark.xfail(strict=True, raises=OverflowError,
                    reason="finding: a huge integer temperature or top_p raises OverflowError")
 @pytest.mark.parametrize("field", SAMPLING)
-def test_f_huge_sampling_value_is_refused_with_400_by_prepare(field):
+@pytest.mark.parametrize("value", ["1" + "0" * 400, "-1" + "0" * 400], ids=["positive", "negative"])
+def test_f_huge_sampling_value_is_refused_with_400_by_prepare(field, value):
     body = ('{"model": "lab-claude-text", "max_tokens": 32, "messages": [{"role": "user", '
-            '"content": "prompt"}], "' + field + '": 1' + "0" * 400 + "}")
+            '"content": "prompt"}], "' + field + '": ' + value + "}")
     with pytest.raises(AdapterError) as error:
         bedrock.prepare(body.encode(), routes())
     assert error.value.status == 400
 
 
-def huge_sampling_status(lab, directory, value):
+def huge_sampling_reply(lab, directory, value):
     setup_gateway_dpop(lab, directory)
     app = gateway.create_app(
         certifi.where(), "", dpop_nonce_key=directory / "nonce.key", dpop_replay_dir=directory,
@@ -545,7 +670,7 @@ def huge_sampling_status(lab, directory, value):
     token = lab.token(cnf={"jkt": signer.jkt})
     body = ('{"model": "lab-claude-text", "max_tokens": 32, "messages": [{"role": "user", '
             '"content": "prompt"}], "temperature": ' + value + "}")
-    statuses = []
+    replies = []
 
     async def check():
         async with app.router.lifespan_context(app):
@@ -556,20 +681,22 @@ def huge_sampling_status(lab, directory, value):
                 signer.remember_nonce(GATEWAY, await client.post("/v1/messages", content=body,
                                                                   headers=headers))
                 headers["dpop"] = signer.sign(GATEWAY, token)
-                statuses.append((await client.post("/v1/messages", content=body, headers=headers)).status_code)
+                replies.append(await client.post("/v1/messages", content=body, headers=headers))
     asyncio.run(check())
-    return statuses[0]
+    return replies[0]
 
 
 def test_p_prepare_1_gateway_answers_400_for_an_out_of_range_temperature(lab, tmp_path):
-    assert huge_sampling_status(lab, tmp_path, "2") == 400
+    assert huge_sampling_reply(lab, tmp_path, "2").status_code == 400
 
 
 @pytest.mark.xfail(strict=True, raises=AssertionError,
                    reason="finding: a huge integer temperature makes the gateway answer 500, not 400")
-def test_f_huge_sampling_value_is_refused_with_400_by_the_gateway(lab, tmp_path):
-    status = huge_sampling_status(lab, tmp_path, "1" + "0" * 400)
-    assert status == 400, f"the gateway answered {status}"
+@pytest.mark.parametrize("value", ["1" + "0" * 400, "-1" + "0" * 400], ids=["positive", "negative"])
+def test_f_huge_sampling_value_is_refused_with_400_by_the_gateway(lab, tmp_path, value):
+    reply = huge_sampling_reply(lab, tmp_path, value)
+    assert reply.status_code == 400, (
+        f"the gateway answered {reply.status_code} {dict(reply.headers)} {reply.text!r}")
 
 
 def caller_texts(content):
@@ -584,11 +711,6 @@ def limited(limit):
     document = routes()
     document["lab-claude-text"]["max_output_tokens"] = limit
     return document
-
-
-def asking(**fields):
-    return {"model": "lab-claude-text", "max_tokens": 16,
-            "messages": [{"role": "user", "content": "prompt"}], **fields}
 
 
 @settings(max_examples=500)
@@ -780,7 +902,8 @@ def unhashable_stop_reason(events):
                and isinstance(event["messageStop"].get("stopReason"), (list, dict)) for event in events)
 
 
-@pytest.mark.xfail(strict=True, reason="finding: a list or object as stopReason raises TypeError")
+@pytest.mark.xfail(strict=True, raises=TypeError,
+                   reason="finding: a list or object as stopReason raises TypeError")
 @settings(max_examples=400)
 @given(any_events, requested_stops)
 @example(UNHASHABLE_STOP, [])

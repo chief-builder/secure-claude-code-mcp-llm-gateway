@@ -33,6 +33,7 @@ from foundation import FoundationError
 ALPHABET = string.ascii_uppercase + string.ascii_lowercase + string.digits + "-_"
 ENDPOINT = "https://127.0.0.1:8081/token"
 NOW = 1_800_000_000
+NONCE_KEY = secrets.token_bytes(32)
 
 json_scalars = (st.none() | st.booleans() | st.integers() | st.text(max_size=20)
                 | st.floats(allow_nan=False, allow_infinity=False))
@@ -117,7 +118,7 @@ nonce_keys = st.binary(min_size=32, max_size=32)
 seconds = st.integers(min_value=100, max_value=2**40)
 
 
-NONCE_EDGES = dict(key=bytes(range(32)), endpoint=ENDPOINT, jkt="A" * 43, made=NOW)
+NONCE_EDGES = dict(key=NONCE_KEY, endpoint=ENDPOINT, jkt="A" * 43, made=NOW)
 
 
 @settings(max_examples=300)
@@ -173,7 +174,7 @@ def test_p_nonce_2_any_other_value_is_refused_with_a_usable_nonce(data, key, end
 
 @pytest.mark.parametrize("value", [None, 0, 75, b"A" * 75, ["A"] * 75, {"A" * 75: 1}, 1.5, True])
 def test_p_nonce_2_value_that_is_not_text_is_refused(value):
-    verifier = Verifier(ENDPOINT, bytes(range(32)))
+    verifier = Verifier(ENDPOINT, NONCE_KEY)
     jkt = "A" * 43
     with pytest.raises(NonceRequired) as caught:
         verifier.nonce_expiry(value, jkt, NOW)
@@ -364,7 +365,7 @@ def test_p_proof_2_validate_ends_in_one_of_three_ways(data, kind, token):
     else:
         values = [structured_proof(data)]
     binding = data.draw(st.none() | thumbprints | st.just(rfc7638_thumbprint(jwk_of(ec_key(0)))))
-    verifier = Verifier(ENDPOINT, bytes(32))
+    verifier = Verifier(ENDPOINT, NONCE_KEY)
     with clock(NOW):
         try:
             result = verifier.validate(values, token=token, binding=binding)
@@ -378,7 +379,7 @@ def test_p_proof_1_ath_without_a_token_is_refused():
     key = ec_key(0)
     jwk = jwk_of(key)
     jkt = rfc7638_thumbprint(jwk)
-    verifier = Verifier(ENDPOINT, bytes(range(32)))
+    verifier = Verifier(ENDPOINT, NONCE_KEY)
     claims = {"jti": "j" * 22, "htm": "POST", "htu": ENDPOINT, "iat": NOW, "nonce": verifier.new_nonce(jkt, NOW)}
     header = {"typ": "dpop+jwt", "alg": "ES256", "jwk": jwk}
     with clock(NOW):
@@ -386,6 +387,37 @@ def test_p_proof_1_ath_without_a_token_is_refused():
         claims["ath"] = b64(hashlib.sha256(b"a-token").digest())
         with pytest.raises(InvalidProof) as caught:
             verifier.validate([compact(header, claims, key)])
+    assert type(caught.value) is InvalidProof
+
+
+PROOF_NEAR_MISSES = [
+    *(("claims", "htu", value) for value in [
+        ENDPOINT.upper(), "HTTPS://127.0.0.1:8081/token", ENDPOINT + "?x=1", ENDPOINT + "#f", ENDPOINT + "/",
+        ENDPOINT + " ", " " + ENDPOINT, ENDPOINT + "\n", ENDPOINT[:-1], ENDPOINT + "?", ENDPOINT + "#"]),
+    *(("claims", "htm", value) for value in [" POST", "POST ", "post", "Post", "POST\n", "\tPOST", "GET", "PUT"]),
+    *(("claims", "jti", value) for value in ["j" * 22 + "\n", "j" * 21, "j" * 129, " " + "j" * 22, "j" * 22 + " ",
+                                             "j" * 21 + "=", "j" * 21 + "+", "j" * 21 + "/", "j" * 21 + "."]),
+    *(("claims", "iat", value) for value in [float(NOW), str(NOW), True, NOW - 31, NOW + 6, None]),
+    ("header", "typ", "DPOP+JWT"), ("header", "typ", "dpop+jwt "), ("header", "typ", "dpop+jwt\n"),
+    ("header", "typ", "jwt"), ("header", "alg", "es256"), ("header", "alg", "ES256 "), ("header", "alg", "ES384"),
+]
+
+
+@pytest.mark.parametrize(("where", "name", "value"), PROOF_NEAR_MISSES)
+def test_p_proof_1_pinned_near_miss_is_refused(where, name, value):
+    key = ec_key(0)
+    jwk = jwk_of(key)
+    verifier = Verifier(ENDPOINT, NONCE_KEY)
+    parts = {
+        "header": {"typ": "dpop+jwt", "alg": "ES256", "jwk": jwk},
+        "claims": {"jti": "j" * 22, "htm": "POST", "htu": ENDPOINT, "iat": NOW,
+                   "nonce": verifier.new_nonce(rfc7638_thumbprint(jwk), NOW)},
+    }
+    with clock(NOW + 0.5):
+        assert verifier.validate([compact(parts["header"], parts["claims"], key)]).jti == "j" * 22
+        parts[where][name] = value
+        with pytest.raises(InvalidProof) as caught:
+            verifier.validate([compact(parts["header"], parts["claims"], key)])
     assert type(caught.value) is InvalidProof
 
 
@@ -447,17 +479,39 @@ def test_p_time_1_valid_times_matches_the_model(data, now, lifetime, age):
     claims.update(data.draw(st.dictionaries(st.text(max_size=4), json_values, max_size=2)
                             .map(lambda d: {k: v for k, v in d.items() if k not in ("iat", "exp", "nbf")})))
 
+    result = exchange.valid_times(claims, now, lifetime, age)
+    assert result is True or result is False
+    assert result == expected_valid_times(claims, now, lifetime, age)
+
+
+def expected_valid_times(claims, now, lifetime, age):
     def whole(value):
         return isinstance(value, int) and not isinstance(value, bool)
 
     iat, exp = claims.get("iat"), claims.get("exp")
     nbf = claims["nbf"] if "nbf" in claims else iat
-    expected = (whole(iat) and whole(exp) and whole(nbf)
-                and now - age <= iat <= now + 5 and nbf <= now + 5
-                and 0 < exp - iat <= lifetime and nbf < exp and now < exp)
-    result = exchange.valid_times(claims, now, lifetime, age)
+    return (whole(iat) and whole(exp) and whole(nbf)
+            and now - age <= iat <= now + 5 and nbf <= now + 5
+            and 0 < exp - iat <= lifetime and nbf < exp and now < exp)
+
+
+TIME_BASE = {"iat": NOW, "exp": NOW + 30}
+
+
+@pytest.mark.parametrize("claims", [
+    TIME_BASE,
+    *({**TIME_BASE, "nbf": value} for value in [None, False, True, 0, 1, NOW, NOW + 5, NOW + 6, NOW + 30,
+                                                 float(NOW), str(NOW), [], {}, -1]),
+    *({**TIME_BASE, "iat": value} for value in [None, False, True, 0, float(NOW), str(NOW), NOW - 61, NOW - 60,
+                                                 NOW + 5, NOW + 6]),
+    *({**TIME_BASE, "exp": value} for value in [None, False, True, float(NOW + 30), str(NOW + 30), NOW, NOW + 1,
+                                                 NOW + 60, NOW + 61]),
+    {"exp": NOW + 30}, {"iat": NOW}, {"iat": True, "exp": 30, "nbf": 1},
+])
+def test_p_time_1_pinned_claims(claims):
+    result = exchange.valid_times(claims, NOW, 60, 60)
     assert result is True or result is False
-    assert result == expected
+    assert result == expected_valid_times(claims, NOW, 60, 60)
 
 
 # P-TPARTS-1
@@ -600,6 +654,8 @@ def header_token(header):
     *({"alg": "RS256", "kid": "k", name: "https://127.0.0.1/x"} for name in DANGEROUS_HEADER_FIELDS),
     *({"alg": "RS256", "kid": kid} for kid in ["", None, 0, 1, True, [], ["k"], {}, {"k": "k"}]),
     {"alg": "RS256"}, {"kid": "k"}, {"alg": "rs256", "kid": "k"}, {"alg": "none", "kid": "k"},
+    {"alg": "RS256 ", "kid": "k"}, {"alg": " RS256", "kid": "k"}, {"alg": "RS256\n", "kid": "k"},
+    {"alg": "RS2560", "kid": "k"}, {"alg": "RS256", "kid": "k", "Typ": "JWT"}, {"alg": "RS256", "kid": "k", "KID": "k"},
 ])
 def test_p_tparts_1_pinned_header_is_refused(header):
     with pytest.raises(ValueError):
@@ -668,11 +724,12 @@ class ReplayLab:
         directory.mkdir()
         directory.chmod(0o700)
         self.now = start
+        self.fraction = 0.25
         with self.at():
             self.store = exchange.ReplayStore(directory)
 
     def at(self):
-        return patch.object(exchange.time, "time", return_value=self.now + 0.25)
+        return patch.object(exchange.time, "time", return_value=self.now + self.fraction)
 
     def reserve(self, key, expiry, error, action, additional=()):
         with self.at():
@@ -694,17 +751,26 @@ step = st.fixed_dictionaries({
     "keys": st.lists(st.sampled_from(KEYS), min_size=1, max_size=3),
     "expiry": st.integers(min_value=-10, max_value=20),
     "action_fails": st.integers(min_value=0, max_value=5).map(lambda n: n == 0),
+    "fraction": st.sampled_from([0.0, 0.25, 0.5, 0.75, 0.999]),
 })
 
 
 @settings(max_examples=200)
 @given(st.integers(min_value=1000, max_value=2**33), st.lists(step, min_size=1, max_size=25))
+@example(NOW, [{"clock": 0, "keys": ["a"], "expiry": 5, "action_fails": False, "fraction": 0.75},
+               {"clock": 1, "keys": ["b"], "expiry": 5, "action_fails": False, "fraction": 0.999},
+               {"clock": 1, "keys": ["c"], "expiry": 5, "action_fails": False, "fraction": 0.5}])
+@example(NOW, [{"clock": 0, "keys": ["a"], "expiry": 0, "action_fails": False, "fraction": 0.0},
+               {"clock": 5, "keys": ["a"], "expiry": 0, "action_fails": False, "fraction": 0.999},
+               {"clock": 1, "keys": ["a"], "expiry": 0, "action_fails": False, "fraction": 0.0},
+               {"clock": 0, "keys": ["b", "a"], "expiry": 0, "action_fails": False, "fraction": 0.5}])
 def test_p_replay_1_store_agrees_with_the_plain_model(start, steps):
     lab = ReplayLab(start)
     records, latest = {}, start
     try:
         for item in steps:
             lab.now += item["clock"]
+            lab.fraction = item["fraction"]
             now = lab.now
             keys, expiry = item["keys"], now + item["expiry"]
             errors = [Refusal(k) for k in keys]
@@ -763,28 +829,36 @@ def test_p_replay_1_repeated_key_and_the_starting_clock():
             lab.reserve("k", NOW, Refusal("k"), lambda now: "ok")
         lab.now = NOW - 5
         assert lab.reserve("k", NOW, Refusal("k"), lambda now: now) == NOW - 5
+        for fraction in (0.0, 0.5, 0.75, 0.999):
+            lab.now, lab.fraction = NOW + 1, fraction
+            assert lab.reserve(f"at {fraction}", NOW + 9, Refusal("x"), lambda now: now) == NOW + 1
     finally:
         lab.close()
 
 
 @settings(max_examples=100)
-@given(st.data(), st.integers(min_value=1000, max_value=2**33), st.integers(min_value=-10, max_value=20))
-def test_p_replay_2_accepted_key_refused_through_expiry_plus_five(data, start, lifetime):
+@given(st.data(), st.integers(min_value=1000, max_value=2**33), st.integers(min_value=-10, max_value=20),
+       st.integers(min_value=0, max_value=2))
+def test_p_replay_2_accepted_key_refused_through_expiry_plus_five(data, start, lifetime, extra):
     lab = ReplayLab(start)
     try:
         expiry = start + lifetime
-        named = Refusal("named")
-        assert lab.reserve("k", expiry, named, lambda now: "ok") == "ok"
+        keys = ["k", *(f"k{i}" for i in range(extra))]
+        named = {key: Refusal(key) for key in keys}
+        assert lab.reserve("k", expiry, named["k"], lambda now: "ok",
+                           additional=tuple((key, expiry, named[key]) for key in keys[1:])) == "ok"
         latest = start
         for _ in range(data.draw(st.integers(min_value=1, max_value=15), label="steps")):
             if latest - 5 > expiry + 5:
                 break
             lab.now = data.draw(st.integers(min_value=latest - 5, max_value=expiry + 5), label="second")
+            lab.fraction = data.draw(st.sampled_from([0.0, 0.5, 0.999]), label="fraction")
             if data.draw(st.booleans(), label="probe"):
+                key = data.draw(st.sampled_from(keys), label="probed key")
                 with pytest.raises(Refusal) as caught:
-                    lab.reserve("k", data.draw(st.integers(min_value=-50, max_value=50)) + lab.now,
-                                named, lambda now: "ok")
-                assert caught.value is named
+                    lab.reserve(key, data.draw(st.integers(min_value=-50, max_value=50)) + lab.now,
+                                named[key], lambda now: "ok")
+                assert caught.value is named[key]
             else:
                 other = data.draw(st.text(alphabet="xyz", min_size=1, max_size=3), label="other key")
                 try:
@@ -793,11 +867,33 @@ def test_p_replay_2_accepted_key_refused_through_expiry_plus_five(data, start, l
                     latest = max(latest, lab.now)
                 except Refusal:
                     pass
+        lab.fraction = 0.999
         for second in range(latest - 5, expiry + 6):
             lab.now = second
-            with pytest.raises(Refusal) as caught:
-                lab.reserve("k", second, named, lambda now: "ok")
-            assert caught.value is named
+            for key in keys:
+                with pytest.raises(Refusal) as caught:
+                    lab.reserve(key, second, named[key], lambda now: "ok")
+                assert caught.value is named[key]
+    finally:
+        lab.close()
+
+
+def test_p_replay_2_every_key_of_a_proof_and_subject_call():
+    lab = ReplayLab(NOW)
+    try:
+        expiry = NOW + 20
+        named = {key: Refusal(key) for key in ("subject", "proof", "other")}
+        assert lab.reserve("subject", expiry, named["subject"], lambda now: "ok",
+                           additional=(("proof", expiry, named["proof"]), ("other", expiry, named["other"]))) == "ok"
+        for second in range(NOW, expiry + 6):
+            lab.now = second
+            for key, error in named.items():
+                with pytest.raises(Refusal) as caught:
+                    lab.reserve(key, second, error, lambda now: "ok")
+                assert caught.value is error
+        lab.now = expiry + 6
+        for key in named:
+            assert lab.reserve(key, expiry + 6, Refusal(key), lambda now: "again") == "again"
     finally:
         lab.close()
 
