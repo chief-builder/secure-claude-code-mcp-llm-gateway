@@ -253,19 +253,29 @@ class Invocation(Response):
         self.request_id = request_id
 
     async def __call__(self, scope, receive, send):
-        started = False
+        started = left = False
         event = "invocation_succeeded"
 
         async def track_send(message):
             nonlocal started
             if message["type"] == "http.response.start":
                 started = True
+            elif not message.get("more_body"):
+                # Before the last write, give the watcher a turn, so that it has spoken
+                # if the caller left just now.
+                await asyncio.sleep(0)
             try:
                 await send(message)
             except OSError:
                 # Writing to a caller who has left. Every other operating-system error
                 # in the forwarding step is the model server's.
                 raise ClientDisconnect from None
+            if left:
+                # The web server drops a write to a caller who has left without an error.
+                # A completed response cannot get here: the web server reports it to the
+                # watcher as a disconnect too, but the watcher has had no turn since the
+                # write. Nothing may be awaited between the last write and this line.
+                raise ClientDisconnect
 
         async def fail(failure):
             if not started:
@@ -296,8 +306,10 @@ class Invocation(Response):
                 await fail(Failure(status, event))
 
         async def wait_disconnect():
+            nonlocal left
             while (await receive())["type"] != "http.disconnect":
                 pass
+            left = True
 
         work = asyncio.create_task(forward())
         disconnect = asyncio.create_task(wait_disconnect())
