@@ -196,6 +196,76 @@ def stop_sequence_check(client, token, proof):
     return plain and streamed
 
 
+# For the Bedrock backend on a route with tool use: the model is offered one tool and
+# asked for something only the tool can do. Nothing is called; the check is what the
+# model's request for a call looks like when it arrives.
+TOOL_WORD = "LAB_TOOL_CALL"
+PIECE_LIMIT = 1000
+STOP_REASONS = ("tool_use", "end_turn", "max_tokens", "stop_sequence", None)
+TOOL_REQUEST = {"model": "lab-claude-text", "max_tokens": 128,
+                "tools": [{"name": "lab_echo", "description": "Return the text it is given.",
+                           "input_schema": {"type": "object", "properties": {"text": {"type": "string"}},
+                                            "required": ["text"]}}],
+                "messages": [{"role": "user", "content": f"Echo the text {TOOL_WORD} with the tool you have "
+                              "been given."}]}
+
+
+def plain_call(reply):
+    """From an ordinary reply: why it stopped, and the name and input of the first call in it."""
+    calls = [block for block in reply["content"] if block.get("type") == "tool_use"]
+    return (reply.get("stop_reason"), *((calls[0].get("name"), calls[0].get("input")) if calls else (None, None)))
+
+
+def stream_call(lines):
+    """The same three facts from a streamed reply. A stream that does not finish has no outcome."""
+    reason = name = block = None
+    pieces, finished = None, False
+    for line in lines:
+        if not line.startswith("data: "):
+            continue
+        event = json.loads(line[6:])
+        if event.get("type") == "content_block_start" and event["content_block"].get("type") == "tool_use":
+            if pieces is None:
+                # The first call is the one judged; a reply may hold more.
+                name, pieces, block = event["content_block"].get("name"), [], event.get("index")
+        elif event.get("type") == "content_block_delta" and event["delta"].get("type") == "input_json_delta":
+            if pieces is not None and event.get("index") == block and len(pieces) < PIECE_LIMIT:
+                pieces.append(event["delta"].get("partial_json", ""))
+        elif event.get("type") == "message_delta":
+            reason = event["delta"].get("stop_reason")
+        finished |= event.get("type") == "message_stop"
+    if not finished:
+        return None, None, None
+    try:
+        return reason, name, None if pieces is None else json.loads("".join(pieces) or "{}")
+    except ValueError:
+        return reason, name, None
+
+
+def called_as_asked(outcome):
+    """The model stopped to wait for the tool, named ours, and gave it the word in an object."""
+    reason, name, given = outcome
+    return reason == "tool_use" and name == "lab_echo" and isinstance(given, dict) and given.get("text") == TOOL_WORD
+
+
+def tool_check(client, token, proof):
+    """Ask twice, plain and streamed. Print the facts of each reply; never the model's own words."""
+    def report(name, outcome):
+        # Only words from fixed lists are printed, whatever the reply holds.
+        safe = outcome[1] if outcome[1] in ("lab_echo", None) else "another"
+        reason = outcome[0] if isinstance(outcome[0], (str, type(None))) and outcome[0] in STOP_REASONS else "another"
+        print(f"{name}: stop_reason={reason} tool={safe} "
+              f"input_holds_the_word={isinstance(outcome[2], dict) and outcome[2].get('text') == TOOL_WORD}",
+              flush=True)
+        return called_as_asked(outcome)
+
+    with invoke(client, token, TOOL_REQUEST, proof) as response:
+        plain = report("plain", plain_call(json.loads(response.read())))
+    with invoke(client, token, {**TOOL_REQUEST, "stream": True}, proof) as response:
+        streamed = report("streamed", stream_call(response.iter_lines()))
+    return plain and streamed
+
+
 def probe(args):
     with tls_client(args.keycloak_ca) as keycloak_client:
         keycloak = ExchangeLogin(keycloak_client)
@@ -205,6 +275,9 @@ def probe(args):
     if args.stop_sequence_check:
         with tls_client(args.gateway_ca) as client:
             return stop_sequence_check(client, token, proof)
+    if getattr(args, "tool_check", False):
+        with tls_client(args.gateway_ca) as client:
+            return tool_check(client, token, proof)
     mcp_token = None
     if args.mcp:
         # The same sign-in yields one token per target. Ask straight away: the
@@ -258,9 +331,15 @@ def main():
                         help="Also use the MCP token at the MCP gateway; requires --mcp")
     parser.add_argument("--stop-sequence-check", action="store_true",
                         help="With the Bedrock backend: check that a matched stop sequence is reported")
+    parser.add_argument("--tool-check", action="store_true",
+                        help="With the Bedrock backend and a route with tool use: check that a model's "
+                             "request for a tool call arrives, plain and streamed")
     args = parser.parse_args()
     if args.stop_sequence_check and (not args.dpop or args.mcp):
         parser.error("--stop-sequence-check requires --dpop and cannot be combined with --mcp")
+    if args.tool_check and (not args.dpop or args.mcp or args.stop_sequence_check):
+        parser.error("--tool-check requires --dpop and cannot be combined with --mcp or --stop-sequence-check")
+    check = "tool_check" if args.tool_check else "stop_sequence_check" if args.stop_sequence_check else None
     if args.mcp and not args.dpop:
         parser.error("--mcp requires --dpop")
     if args.mcp_gateway_ca is not None and not args.mcp:
@@ -268,17 +347,17 @@ def main():
     try:
         stopped = probe(args)
     except (httpx.HTTPError, jwt.PyJWTError, LoginError, OSError, ValueError, TypeError,
-            KeyError, AttributeError):
-        if args.stop_sequence_check:
+            KeyError, AttributeError, RecursionError):
+        if check:
             # A request that did not complete: refused, throttled, or not a reply at all.
-            print("stop_sequence_check_failed: a request did not complete", file=sys.stderr)
+            print(f"{check}_failed: a request did not complete", file=sys.stderr)
         else:
             print("component_05_failed" if args.dpop else "component_04_failed", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         return 130
-    if args.stop_sequence_check:
-        print("stop_sequence_check_succeeded" if stopped else "stop_sequence_check_failed",
+    if check:
+        print(f"{check}_succeeded" if stopped else f"{check}_failed",
               file=sys.stdout if stopped else sys.stderr)
         return 0 if stopped else 1
     print("component_05_succeeded" if args.dpop else "component_04_succeeded")

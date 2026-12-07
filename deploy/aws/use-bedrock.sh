@@ -2,8 +2,10 @@
 # Switch the LLM gateway on the lab's AWS host from the mock model to Amazon Bedrock.
 # Run on the host, as root, after host-setup.sh has finished.
 #
-#   bash deploy/aws/use-bedrock.sh MODEL_ID FOUNDATION_MODEL REGION [REGION...]
+#   bash deploy/aws/use-bedrock.sh [tool-use] MODEL_ID FOUNDATION_MODEL REGION [REGION...]
 #
+# tool-use          let the route carry tool calls, which MCP mode needs; without
+#                   this word the route is text only
 # MODEL_ID          what the gateway asks Bedrock for: a model ID or an inference profile ID
 # FOUNDATION_MODEL  the model behind it
 # REGION...         every Region the request may be served from
@@ -26,11 +28,16 @@ if [ "${1:-}" = prepare ]; then
   MODE=prepare
   shift
 fi
+TOOL_USE=no
+if [ "${1:-}" = tool-use ]; then
+  TOOL_USE=yes
+  shift
+fi
 
 say() { echo "use-bedrock: $*"; }
 
 if [ "$(id -u)" != 0 ] || [ "$#" -lt 3 ]; then
-  echo "Usage, as root: bash use-bedrock.sh MODEL_ID FOUNDATION_MODEL REGION [REGION...]" >&2
+  echo "Usage, as root: bash use-bedrock.sh [tool-use] MODEL_ID FOUNDATION_MODEL REGION [REGION...]" >&2
   exit 1
 fi
 MODEL_ID="$1"
@@ -61,7 +68,7 @@ say "writing the routes file as the gateway's user"
 # shellcheck disable=SC2016  # the inner shell expands these, on purpose
 runuser -u lab-gateway -- env -i PATH=/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 sh -c \
   'cd "$1" && umask 077 && exec "$2" - "$@"' sh "$REPO/components/gateway" "$REPO/.venv/bin/python" \
-  "$ROUTES" "$LAB_ACCOUNT" "$LAB_REGION" "$MODEL_ID" "$FOUNDATION_MODEL" "$@" <<'PY'
+  "$ROUTES" "$TOOL_USE" "$LAB_ACCOUNT" "$LAB_REGION" "$MODEL_ID" "$FOUNDATION_MODEL" "$@" <<'PY'
 import json
 import os
 import re
@@ -71,7 +78,7 @@ from pathlib import Path
 from bedrock import validate_routes
 
 # argv: "-", then the two the shell wrapper passes through, then ours.
-routes_path, account, region, model_id, foundation, *regions = sys.argv[3:]
+routes_path, tool_use, account, region, model_id, foundation, *regions = sys.argv[3:]
 place_form = re.compile(r"[a-z]{2}(-[a-z]+)+-[0-9]+")
 if not re.fullmatch(r"[0-9]{12}", account) or not all(place_form.fullmatch(place) for place in [region, *regions]):
     raise SystemExit("use-bedrock: not an account number, or not a Region name")
@@ -82,7 +89,7 @@ routes = {"lab-claude-text": {
     "region": region,
     "model_id": model_id,
     "resource_arns": arns,
-    "capabilities": ["text_input", "text_output", "converse", "converse_stream"],
+    "capabilities": ["text_input", "text_output", "converse", "converse_stream"] + ["tool_use"] * (tool_use == "yes"),
     "max_output_tokens": 128,
     "allowed_parameters": ["max_tokens", "stop_sequences"],
     "route_version": "lab-route-1",
@@ -91,7 +98,8 @@ validate_routes(routes)
 temporary = Path(routes_path + ".new")
 temporary.write_text(json.dumps(routes, indent=2) + "\n")
 os.replace(temporary, routes_path)
-print("use-bedrock: route lab-claude-text ->", model_id, "in", region)
+print("use-bedrock: route lab-claude-text ->", model_id, "in", region,
+      "with tool use" if tool_use == "yes" else "text only")
 PY
 
 say "changing the gateway's start command"

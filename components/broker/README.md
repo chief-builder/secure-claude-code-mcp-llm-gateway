@@ -81,8 +81,8 @@ the hardware key, and the helper signs the proofs for both gateways.
 | `--model NAME` | Model name passed to the CLI. Default `sonnet` |
 | `--claude PATH` | The Claude Code executable. Default `claude` on `PATH` |
 | `--secure-signer PATH` | Use the Secure Enclave helper for the DPoP key |
-| `--text-only` | The restricted profile required by the Bedrock backend |
-| `--mcp-gateway-ca PATH` | MCP mode: also relay Claude Code's MCP requests to the MCP gateway, trusting this certificate authority. Refused together with `--text-only` |
+| `--text-only` | The restricted profile required by the Bedrock backend: at most 128 output tokens, no thinking, no retries, no prompt caching. Despite its name it can be combined with MCP mode, for a Bedrock route that carries tool calls |
+| `--mcp-gateway-ca PATH` | MCP mode: also relay Claude Code's MCP requests to the MCP gateway, trusting this certificate authority. The broker's prompt then asks for something a tool can do, naming no tool |
 
 ## Test it
 
@@ -119,10 +119,11 @@ So is a body with such a message and a number too large for a float, such as
 
 ## Limits
 
-- A smoke harness, not a daily tool: one fixed prompt, built-in tools disabled, and
+- A smoke harness, not a daily tool: a fixed prompt, one for each mode, built-in tools disabled, and
   no token refresh. The session ends when the first five-minute token expires.
-- In MCP mode Claude Code calls a tool only because the mock model is scripted to
-  ask for `lab_echo`; no model in the lab chooses one. Any tool the MCP gateway
+- In MCP mode with the mock model, Claude Code calls a tool only because the mock
+  is scripted to ask for `lab_echo`. With the Bedrock backend on a route with tool
+  use, the model chooses; that has not yet been run live. Any tool the MCP gateway
   shows the user may be called without a prompt. The
   broker relays MCP requests without reading them; the MCP gateway does the
   checking. Of Claude Code's headers it passes on only `MCP-Protocol-Version`,
