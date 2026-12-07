@@ -575,6 +575,8 @@ def tool(**changes):
     {"tools": tool(name="")}, {"tools": tool(name="n" * 65)}, {"tools": tool(name="has space")},
     {"tools": tool(name="dot.ted")}, {"tools": tool(name=7)}, {"tools": tool(name="ok\n")},
     {"tools": [ECHO, ECHO]}, {"tools": [ECHO, {**DEFERRED, "name": ECHO["name"]}]},
+    # The limit of 16 counts every entry, deferred ones too.
+    {"tools": [ECHO] + [{**DEFERRED, "name": f"deferred_{n}"} for n in range(16)]},
     {"tools": tool(description="")}, {"tools": tool(description=None)},
     {"tools": tool(input_schema=[])}, {"tools": tool(input_schema={})},
     {"tools": tool(input_schema={"type": "string"})},
@@ -603,7 +605,7 @@ def after(call=CALL, result=RESULT, tools=(ECHO,)):
     after(call={**CALL, "id": 5}), after(call={**CALL, "input": []}), after(call={**CALL, "input": "{}"}),
     after(call={**CALL, "cache_control": {"type": "ephemeral"}}),
     after(call={k: v for k, v in CALL.items() if k != "input"}),
-    after(result={**RESULT, "tool_use_id": ""}), after(result={**RESULT, "tool_use_id": "a.b"}),
+    after(result={**RESULT, "tool_use_id": ""}), after(result={**RESULT, "tool_use_id": "a/b"}),
     after(result={**RESULT, "tool_use_id": None}),
     after(result={**RESULT, "content": ""}), after(result={**RESULT, "content": []}),
     after(result={**RESULT, "content": [{"type": "image", "source": {}}]}),
@@ -718,6 +720,8 @@ def call_with(**changes):
     ([{"text": "no call"}], "tool_use", [ECHO]),            # the stop reason without a call
     ([{"toolResult": {"toolUseId": "tooluse_1", "content": [{"text": "x"}]}}], "end_turn", [ECHO]),
     ([{"image": {}}], "end_turn", [ECHO]), ([{"text": "a", "toolUse": BEDROCK_CALL["toolUse"]}], "tool_use", [ECHO]),
+    ([BEDROCK_CALL], "end_turn", [ECHO]), ([BEDROCK_CALL], "max_tokens", [ECHO]),   # a call, another stop reason
+    ([{"text": "Calling."}, BEDROCK_CALL], "stop_sequence", [ECHO]),
     ([BEDROCK_CALL], "malformed_tool_use", [ECHO]), ([{"text": "x"}], "malformed_tool_use", [ECHO]),
     ([{"text": "x"}], "guardrail_intervened", [ECHO]),
 ])
@@ -747,7 +751,12 @@ BAD_STREAMS = [
     changed(4, delta={"toolUse": {}}), changed(4, delta={"toolUse": {"input": '{"text": "MOCK', "more": 1}}),
     changed(4, delta={"toolUse": {"input": '{"text": "MOCK'}, "text": ""}), changed(4, delta=None),
     changed(4, contentBlockIndex=0), changed(4, contentBlockIndex=2),
-    changed(7, stopReason="malformed_tool_use"),
+    changed(7, stopReason="malformed_tool_use"), changed(7, stopReason="max_tokens"),
+    changed(7, stopReason="end_turn"), tool_events(pieces=())[:6] + [{"messageStop": {"stopReason": "max_tokens"}},
+                                                                 tool_events()[-1]],
+    # A block that starts as something other than text or a tool call, then carries text.
+    *([events()[0], {"contentBlockStart": {"contentBlockIndex": 0, "start": kind}}, *events()[1:]]
+      for kind in ({"image": {}}, {"toolResult": {}}, {"text": ""})),
     tool_events(pieces=('{"text": "cut off',)), tool_events(pieces=("[]",)), tool_events(pieces=('"text"',)),
     tool_events(pieces=("{} {}",)), tool_events(pieces=('{"a": 1, "a": 2}',)), tool_events(pieces=('{"a": NaN}',)),
     tool_events(pieces=("[" * 100000,)), tool_events(pieces=(" " * (bedrock.LIMIT + 1),)),
@@ -775,3 +784,79 @@ def test_a_streamed_tool_call_is_refused_when_no_tool_was_sent(tools):
     response = post(sdk, tools=tools, stream=True)
     assert response is None or b"tool_use" not in response.content
     assert list(bedrock.stream_events(tool_events(), "alias", "id", names={ECHO["name"]}))
+
+
+def test_an_id_may_hold_the_dots_and_colons_bedrock_allows():
+    odd = "tooluse_a.b:c"
+    args = prepared(**after(call={**CALL, "id": odd}, result={**RESULT, "tool_use_id": odd}))
+    assert args["messages"][1]["content"][0]["toolUse"]["toolUseId"] == odd
+    sdk = Client(content=call_with(toolUseId=odd), stop="tool_use")
+    assert post(sdk, tools=[ECHO]).json()["content"][0]["id"] == odd
+
+
+def post_text(body):
+    sdk = Client()
+
+    async def call():
+        async with httpx.AsyncClient(transport=bedrock.BedrockTransport(routes(tool_use=True), lambda _: sdk)) as client:
+            return await client.post("http://fixture", content=body, headers={"content-type": "application/json"})
+    return asyncio.run(call()).status_code, len(sdk.calls)
+
+
+def test_a_tool_input_with_a_number_too_large_to_send_is_refused_with_400():
+    body = json.dumps(payload(**after(call={**CALL, "input": {"n": "PLACE"}})))
+    assert post_text(body.replace('"PLACE"', "1e999")) == (400, 0)
+    assert post_text(body.replace('"PLACE"', "1e99")) == (200, 1)
+
+
+def test_a_tool_input_nested_too_deep_to_write_out_is_refused_with_400():
+    body = json.dumps(payload(**after(call={**CALL, "input": {"n": "PLACE"}})))
+    for depth in (2000, 5000, 9000, 9900, 20000, 50000, 100000, 200000):
+        deep = body.replace('"PLACE"', "[" * depth + "]" * depth)
+        try:
+            json.dumps(gateway.strict_json(deep.encode()))
+        except ValueError:
+            continue    # too deep to read as well, which the reader refuses itself
+        except RecursionError:
+            assert post_text(deep) == (400, 0)
+            return
+    pytest.skip("on this Python nothing that can be read is too deep to write")
+
+
+def test_kept_pieces_are_limited_by_their_number_as_well_as_their_size(monkeypatch):
+    monkeypatch.setattr(bedrock, "LIMIT", 600)
+    for pieces in ([""] * 601, ["{"] + [" "] * 300 + ["}"], ['{"a": "' + "a" * 600 + '"}']):
+        with pytest.raises(bedrock.AdapterError):
+            list(bedrock.stream_events(tool_events(pieces=pieces), "alias", "id", names={ECHO["name"]}))
+    assert list(bedrock.stream_events(tool_events(pieces=["{"] + [" "] * 20 + ["}"]), "alias", "id",
+                                      names={ECHO["name"]}))
+
+
+def test_a_caller_who_leaves_during_a_tool_call_stops_the_worker():
+    released = threading.Event()
+
+    class Endless(Stream):
+        def __iter__(self):
+            yield from tool_events()[:4]
+            while not released.wait(0.001):
+                yield {"contentBlockDelta": {"contentBlockIndex": 1, "delta": {"toolUse": {"input": ""}}}}
+
+    sdk = Client()
+    sdk.events = Endless(None)
+
+    async def check():
+        transport = bedrock.BedrockTransport(routes(tool_use=True), lambda _: sdk)
+        async with httpx.AsyncClient(transport=transport) as client:
+            async with client.stream("POST", "http://fixture", json=payload(tools=[ECHO], stream=True)) as response:
+                async for chunk in response.aiter_bytes():
+                    if b'"tool_use"' in chunk:
+                        break
+            for _ in range(2000):
+                if not transport.capacity.locked():
+                    return True
+                await asyncio.sleep(0.001)
+            return False
+    try:
+        assert asyncio.run(check()), "the worker kept reading for a caller who had left"
+    finally:
+        released.set()

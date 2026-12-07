@@ -28,10 +28,10 @@ forms onto Bedrock's, one function per direction.
 |---|------|-------|--------|
 | 1 | Request and reply translation in `bedrock.py`, with example tests | `test_bedrock.py`; the 362 earlier gateway tests unchanged | **done** |
 | 2 | `manual_claude_check.py --bedrock-mcp` | the real Claude Code lists the tool, calls it and prints the result; all three modes pass | **done** |
-| 3 | Rules in `rules.md`, committed before their tests; property tests; mutants | `mutants.py`: every mutant caught | in-progress |
-| 4 | Concept page, READMEs, product file, roadmap | `tools/check_docs.py` | in-progress |
-| 5 | All suites and the linter, here and in `python:3.12-slim` | the commands in `workflow/PROJECT.md` | todo |
-| 6 | Verifier pass, answered in `outcome.md` | the verifier's report | todo |
+| 3 | Rules in `rules.md`, committed before their tests; property tests; mutants | `mutants.py`: every mutant caught | **done** |
+| 4 | Concept page, READMEs, product file, roadmap | `tools/check_docs.py` | **done** |
+| 5 | All suites and the linter, here and in `python:3.12-slim` | the commands in `workflow/PROJECT.md` | **done** |
+| 6 | Verifier pass, answered in `outcome.md` | the verifier's report | **done** |
 
 **Risks.** Live Bedrock may send a field the strict checks refuse, such as a
 `type` inside `toolUse`. That shows as a 502 in the live run of

@@ -1,7 +1,7 @@
 # Spec: bedrock-tool-use
 
 Consumes: [intent.md](intent.md)
-Status: draft
+Status: **approved** by the owner on 2026-12-07. Four points were tightened afterwards on the verifier's evidence; they are marked "after approval" below and listed in [outcome.md](outcome.md).
 
 **What was looked at first.** Bedrock's shapes for tools were read from the service
 description that ships with the installed `botocore` 1.44.6. What Claude Code sends
@@ -39,7 +39,10 @@ non-empty `tools` list, or with a tool block in a message, gets a 400.
   `tool_result` blocks beside text blocks: `type`, `tool_use_id`, `content`, and an
   optional `is_error` that must be true or false. `content` is a non-empty string or
   a non-empty list of text blocks. An `id` or `tool_use_id` is 1 to 64 letters,
-  digits, `_` or `-`.
+  digits, `_`, `-`, `.` or `:` — the form Bedrock gives its own IDs (after
+  approval; the first draft left out `.` and `:`).
+- A request with tools that holds a number too large to send, or is nested too
+  deep to write out, is refused (after approval).
 - A tool block in a message is refused unless the request also offers at least one
   tool that is sent on. A `tool_use` block that names a tool not sent on is refused.
 - Everything refused is a 400, as today, and nothing is sent to Bedrock.
@@ -59,12 +62,18 @@ non-empty `tools` list, or with a tool block in a message, gets a 400.
   `content_block_delta` (type `input_json_delta`) and `content_block_stop`. A block
   with no input pieces is the empty object.
 - The stop reason `tool_use` is passed on, and is accepted only when the reply holds
-  at least one tool call.
+  at least one tool call. A reply that holds a tool call is accepted only with
+  that stop reason (after approval): a call beside `max_tokens` may have been cut
+  off, and in a stream it would otherwise arrive as a whole call with empty input.
+- The pieces kept for one call are limited to 1 MB, counting one for each piece
+  (after approval), so empty pieces cannot be kept without end.
+- A caller who leaves while pieces are being kept stops the reading of the reply
+  at the next event (after approval).
 - Refused with a 502 for an ordinary reply, or a broken stream for a streamed one,
   as today for any reply the adapter does not understand: a tool call in a reply to
   a request that sent no tools; a tool name that was not sent; an ID or name of the
   wrong form; input that is not an object, or pieces that do not make one; a stop
-  reason of `tool_use` with no tool call; any block kind other than text and tool
+  reason of `tool_use` with no tool call, or a tool call with another stop reason; any block kind other than text and tool
   use; and Bedrock's other stop reasons, `malformed_tool_use` among them.
 - The 1 MB limit on a reply and the one-request-at-a-time rule are unchanged.
 
@@ -106,8 +115,8 @@ non-empty `tools` list, or with a tool block in a message, gets a 400.
   Claude Code builds the order correctly.
 - A tool's result with empty content. Refused with a 400. Accepted risk: the lab's
   tools always return text.
-- Raising the 128-token limit on a reply. A tool call cut off by the limit arrives
-  as input that is not one JSON object and breaks the stream.
+- Raising the 128-token limit on a reply. A tool call cut off by the limit comes
+  with the stop reason `max_tokens` and is refused.
 - Checking a tool's input against the tool's `input_schema`. The tool server and
   the MCP gateway judge the call; the adapter only carries it.
 

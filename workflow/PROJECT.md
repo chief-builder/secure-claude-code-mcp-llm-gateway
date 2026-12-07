@@ -57,7 +57,8 @@ component directories that are importable.
   MCP), a key or any AWS credential; only the gateway host holds AWS credentials; every listener binds to
   IPv4 loopback.
 - The API is Anthropic Messages-compatible, not the Bedrock wire protocol. The
-  Bedrock backend is text-only; with the mock model, requests that offer tools
+  Bedrock backend carries text, and tool calls on a route that lists `tool_use`
+  (offline proof only so far); with the mock model, requests that offer tools
   pass through, which MCP mode relies on. Claude Code is pointed at it with `ANTHROPIC_BASE_URL` and a disposable
   `ANTHROPIC_AUTH_TOKEN`; global Claude Code settings are never modified.
 

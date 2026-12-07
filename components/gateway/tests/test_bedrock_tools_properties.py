@@ -21,7 +21,8 @@ FORM = r"[A-Za-z0-9_-]{1,64}"
 POOL = ["a", "lab_echo", "mcp__lab__lab_echo", "n" * 64, "A-1"]
 BAD_NAMES = ["", "n" * 65, "a b", "a.b", "a\n", "é", 7, None, ["a"]]
 good_names = st.sampled_from(POOL) | st.from_regex(FORM, fullmatch=True)
-identifiers = st.sampled_from(["toolu_1", "tooluse_synthetic-1", "i" * 64]) | st.from_regex(FORM, fullmatch=True)
+ID_FORM = r"[A-Za-z0-9_.:-]{1,64}"
+identifiers = st.sampled_from(["toolu_1", "tooluse_synthetic-1", "i" * 64, "a.b:c"]) | st.from_regex(ID_FORM, fullmatch=True)
 objects = st.dictionaries(st.text(max_size=5), json_values, max_size=3)
 schemas = st.fixed_dictionaries({"type": st.just("object")}, optional={"properties": objects,
                                                                       "required": st.lists(st.text(max_size=5), max_size=2)})
@@ -29,8 +30,12 @@ texts = st.text(min_size=1, max_size=10)
 text_block = st.fixed_dictionaries({"type": st.just("text"), "text": texts})
 
 
-def of_form(value):
-    return isinstance(value, str) and re.fullmatch(FORM, value) is not None and not value.endswith("\n")
+def of_form(value, form=FORM):
+    return isinstance(value, str) and re.fullmatch(form, value) is not None and not value.endswith("\n")
+
+
+def is_id(value):
+    return of_form(value, ID_FORM)
 
 
 @st.composite
@@ -186,10 +191,10 @@ def expected_blocks(message, sent):
         elif block["type"] == "tool_use":
             assert message["role"] == "assistant" and block["name"] in sent
             assert set(block) == {"type", "id", "name", "input"}
-            assert of_form(block["id"]) and isinstance(block["input"], dict)
+            assert is_id(block["id"]) and isinstance(block["input"], dict)
             blocks.append({"toolUse": {"toolUseId": block["id"], "name": block["name"], "input": block["input"]}})
         else:
-            assert block["type"] == "tool_result" and message["role"] == "user" and of_form(block["tool_use_id"])
+            assert block["type"] == "tool_result" and message["role"] == "user" and is_id(block["tool_use_id"])
             assert sent and set(block) <= {"type", "tool_use_id", "content", "is_error"}
             assert type(block.get("is_error", False)) is bool
             text = block["content"]
@@ -262,7 +267,12 @@ def with_blocks(call=None, result=None, **tool):
 @example(with_blocks(call={"input": []}))
 @example(with_blocks(call={"cache_control": {}}))
 @example(with_blocks(result={"tool_use_id": "i" * 65}))
-@example(with_blocks(result={"tool_use_id": "a.b"}))
+@example(with_blocks(result={"tool_use_id": "a/b"}))
+@example(with_blocks(result={"tool_use_id": "a.b:c"}))
+@example(with_blocks(call={"id": "a.b:c"}))
+@example(with_blocks(call={"id": "a b"}))
+@example(one_tool(name="a.b"))
+@example(one_tool(name="a:b"))
 @example(with_blocks(result={"is_error": 1}))
 @example(with_blocks(result={"is_error": None}))
 @example(with_blocks(result={"is_error": True}))
@@ -338,7 +348,7 @@ def check_reply_blocks(content, sent, blocks):
         else:
             call = given_block["toolUse"]
             assert set(call) == {"toolUseId", "name", "input"}
-            assert of_form(call["toolUseId"]) and isinstance(call["name"], str) and call["name"] in sent
+            assert is_id(call["toolUseId"]) and isinstance(call["name"], str) and call["name"] in sent
             assert isinstance(call["input"], dict)
             assert same(block, {"type": "tool_use", "id": call["toolUseId"], "name": call["name"],
                                 "input": call["input"]})
@@ -356,6 +366,9 @@ def call(**changes):
 @example((call(toolUseId="i" * 64), {"a"}, True))
 @example((call(toolUseId="i" * 65), {"a"}, None))
 @example((call(toolUseId="a\n"), {"a"}, None))
+@example((call(toolUseId="a.b:c"), {"a"}, True))
+@example((call(toolUseId="a/b"), {"a"}, None))
+@example((call(name="a.b"), {"a", "a.b"}, None))
 @example((call(toolUseId=""), {"a"}, None))
 @example((call(input=[]), {"a"}, None))
 @example((call(input=None), {"a"}, None))
@@ -376,9 +389,9 @@ def test_p_toolreply_1_an_ordinary_reply_gives_its_own_blocks_or_is_refused(case
         try:
             answer = bedrock.message("alias", "msg_id", blocks, stop, usage)
         except AdapterError as error:
-            assert error.status == 502 and stop == "tool_use" and not called
+            assert error.status == 502 and (stop == "tool_use") != called
         else:
-            assert answer["stop_reason"] == stop and not (stop == "tool_use" and not called)
+            assert answer["stop_reason"] == stop and (stop == "tool_use") == called
 
 
 # P-TOOLREPLY-2 -------------------------------------------------------------------
@@ -415,7 +428,7 @@ def well_formed_tool_streams(draw):
             expected.append(("text", deltas))
         events.append({"contentBlockStop": {"contentBlockIndex": index}})
     called = any(block[0] == "call" for block in expected)
-    events.append({"messageStop": {"stopReason": draw(st.sampled_from(STOPS + ["tool_use"] * 3 * called))}})
+    events.append({"messageStop": {"stopReason": "tool_use" if called else draw(st.sampled_from(STOPS))}})
     events.append({"metadata": {"usage": draw(usage_values)}})
     return events, sent, expected
 
@@ -501,6 +514,11 @@ TEXT_ONLY = [START, {"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"te
 @example((one_call("{}", " {}"), {"a"}))
 @example((one_call("1"), {"a"}))
 @example((one_call("{}", stop="malformed_tool_use"), {"a"}))
+@example((one_call("{}", stop="max_tokens"), {"a"}))
+@example((one_call(stop="max_tokens"), {"a"}))
+@example((one_call("{}", stop="end_turn"), {"a"}))
+@example((one_call("{}", identity="a.b:c"), {"a"}))
+@example((one_call("{}", identity="a/b"), {"a"}))
 @example((TEXT_ONLY, {"a"}))
 def test_p_toolreply_2_any_events_give_events_or_refuse_and_a_call_is_only_to_a_sent_tool(case):
     events, sent = case
@@ -511,14 +529,14 @@ def test_p_toolreply_2_any_events_give_events_or_refuse_and_a_call_is_only_to_a_
     assert parsed[-1]["type"] == "message_stop"
     calls = started_calls(parsed)
     for block in calls:
-        assert block["name"] in sent and of_form(block["id"]) and block["input"] == {}
+        assert block["name"] in sent and is_id(block["id"]) and block["input"] == {}
     inputs = [event["delta"]["partial_json"] for event in parsed
               if event["type"] == "content_block_delta" and event["delta"]["type"] == "input_json_delta"]
     assert len(inputs) == len(calls)
     for text in inputs:
         assert isinstance(gateway.strict_json(text.encode()), dict)
     reason = next(event["delta"]["stop_reason"] for event in parsed if event["type"] == "message_delta")
-    assert reason in STOPS + ["tool_use"] and not (reason == "tool_use" and not calls)
+    assert reason in STOPS + ["tool_use"] and (reason == "tool_use") == bool(calls)
 
 
 @settings(max_examples=300)

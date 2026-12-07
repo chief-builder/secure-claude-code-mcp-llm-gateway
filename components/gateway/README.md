@@ -91,7 +91,8 @@ instance role:
 
 [`bedrock-routes.example.json`](bedrock-routes.example.json) shows the shape of that
 file. Its placeholders fail validation on purpose; replace them with a reviewed
-model alias, Region, model and IAM resources. The live deployment, its transport
+model alias, Region, model and IAM resources. The example route is text-only. To
+let it carry tool calls, add `"tool_use"` to its `capabilities`. The live deployment, its transport
 and its cost plan are described in the
 [Component 8 design](../../docs/component-08/design-spec.md). Nothing in this
 repository calls AWS unless you start the gateway this way on a host with AWS

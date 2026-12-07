@@ -18,8 +18,9 @@ PARAMETERS = {"max_tokens": "maxTokens", "temperature": "temperature",
               "top_p": "topP", "stop_sequences": "stopSequences"}
 STOP = {"end_turn": "end_turn", "max_tokens": "max_tokens", "stop_sequence": "stop_sequence",
         "tool_use": "tool_use"}
-# The form Bedrock gives for a tool's name and for the ID of one call to it.
+# The forms Bedrock gives for a tool's name and for the ID of one call to it.
 NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
+CALL_ID = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
 TOOL_LIMIT = 16
 LOG = logging.getLogger("uvicorn.error")
 
@@ -114,7 +115,7 @@ def content_blocks(value, role, names):
         kind = block.get("type") if isinstance(block, dict) else None
         if kind == "tool_use" and role == "assistant" and names:
             if (set(block) != {"type", "id", "name", "input"}
-                    or not isinstance(block["id"], str) or not NAME.fullmatch(block["id"])
+                    or not isinstance(block["id"], str) or not CALL_ID.fullmatch(block["id"])
                     or not isinstance(block["name"], str) or block["name"] not in names
                     or not isinstance(block["input"], dict)):
                 raise AdapterError(400)
@@ -122,7 +123,7 @@ def content_blocks(value, role, names):
         elif kind == "tool_result" and role == "user" and names:
             if (not {"type", "tool_use_id", "content"} <= set(block)
                     or set(block) - {"type", "tool_use_id", "content", "is_error"}
-                    or not isinstance(block["tool_use_id"], str) or not NAME.fullmatch(block["tool_use_id"])
+                    or not isinstance(block["tool_use_id"], str) or not CALL_ID.fullmatch(block["tool_use_id"])
                     or type(block.get("is_error", False)) is not bool):
                 raise AdapterError(400)
             blocks.append({"toolResult": {"toolUseId": block["tool_use_id"], "content": text_blocks(block["content"]),
@@ -204,6 +205,12 @@ def prepare(body, routes):
         args["system"] = text_blocks(data["system"])
     if tools:
         args["toolConfig"] = {"tools": tools}
+        try:
+            # A schema or a call's input can hold a number too large to send, or be
+            # nested too deep to write out.
+            json.dumps(args, allow_nan=False)
+        except (ValueError, RecursionError):
+            raise AdapterError(400) from None
     if data.get("stop_sequences"):
         # Converse returns the matched sequence only when asked for it.
         args["additionalModelResponseFieldPaths"] = ["/stop_sequence"]
@@ -220,7 +227,7 @@ def usage(value):
 def tool_call(value, names, keys):
     """One call from Bedrock: only to a tool that was sent, with an ID and a name of the known form."""
     if (not isinstance(value, dict) or set(value) != keys
-            or not isinstance(value["toolUseId"], str) or not NAME.fullmatch(value["toolUseId"])
+            or not isinstance(value["toolUseId"], str) or not CALL_ID.fullmatch(value["toolUseId"])
             or not isinstance(value["name"], str) or value["name"] not in names
             or not isinstance(value.get("input", {}), dict)):
         raise AdapterError(502)
@@ -265,7 +272,8 @@ def matched_stop(reason, extra, requested):
 
 def message(alias, identity, content, stop, tokens, sequence=None):
     if (not isinstance(stop, str) or stop not in STOP
-            or (stop == "tool_use" and not any(block["type"] == "tool_use" for block in content))):
+            # A call is passed on only when the model stopped to wait for it, and the other way round.
+            or (stop == "tool_use") != any(block["type"] == "tool_use" for block in content)):
         raise AdapterError(502)
     return {"id": identity, "type": "message", "role": "assistant", "model": alias,
             "content": content, "stop_reason": STOP[stop], "stop_sequence": sequence, "usage": tokens}
@@ -276,6 +284,7 @@ def stream_events(events, alias, identity, requested=(), names=()):
     active = None
     # The pieces of a tool call's input, kept until the block ends. None in a text block.
     pieces = None
+    kept = 0
     next_index = 0
     reason = sequence = None
     for event in events:
@@ -304,6 +313,7 @@ def stream_events(events, alias, identity, requested=(), names=()):
                     raise AdapterError(502)
                 block = tool_call(start["toolUse"], names, {"toolUseId", "name"})
                 pieces = []
+                kept = 0
                 called = True
             active = next_index
             yield sse("content_block_start", index=active, content_block=block)
@@ -314,7 +324,9 @@ def stream_events(events, alias, identity, requested=(), names=()):
                     or not isinstance(delta["toolUse"]["input"], str)):
                 raise AdapterError(502)
             pieces.append(delta["toolUse"]["input"])
-            if sum(map(len, pieces)) > LIMIT:
+            # Counts each piece as well as its length, so empty pieces cannot be kept without end.
+            kept += len(pieces[-1]) + 1
+            if kept > LIMIT:
                 raise AdapterError(502)
         elif kind == "contentBlockDelta" and started and not stopped:
             index, delta = value.get("contentBlockIndex"), value.get("delta")
@@ -345,7 +357,7 @@ def stream_events(events, alias, identity, requested=(), names=()):
             next_index += 1
         elif kind == "messageStop" and started and not stopped and active is None and next_index:
             reason = value.get("stopReason")
-            if not isinstance(reason, str) or reason not in STOP or (reason == "tool_use" and not called):
+            if not isinstance(reason, str) or reason not in STOP or (reason == "tool_use") != called:
                 raise AdapterError(502)
             sequence = matched_stop(reason, value.get("additionalModelResponseFields"), requested)
             stopped = True
@@ -470,6 +482,12 @@ class BedrockTransport(httpx.AsyncBaseTransport):
                         pending.cancel()
                         return False
 
+        def until_stopped(source):
+            for event in source:
+                if stopped.is_set():
+                    return
+                yield event
+
         def worker():
             client = events = None
             try:
@@ -481,7 +499,9 @@ class BedrockTransport(httpx.AsyncBaseTransport):
                              alias, route["route_version"], gateway_id, request_id)
                 if streamed:
                     events = result["stream"]
-                    chunks = stream_events(events, alias, identity, requested, names)
+                    # While a tool call's input is kept nothing is sent on, so a caller
+                    # who left is noticed here and not at the next write.
+                    chunks = stream_events(until_stopped(events), alias, identity, requested, names)
                 else:
                     output = result["output"]["message"]
                     if output["role"] != "assistant":
