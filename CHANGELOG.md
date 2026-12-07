@@ -2,6 +2,112 @@
 
 What changed in each release, for someone using the lab. Newest first.
 
+## 0.8.0 — Stronger verification, and what it found is fixed
+
+Two methods that look for the cases nobody thought of were built as project
+skills and run on the whole lab: property tests, which generate thousands of
+inputs for a rule, and model checking, which tries every order of events. They
+found six defects, all of low severity, and all six are fixed in this release.
+Nothing found let a caller past a check: the defects were wrong status codes, a
+wrong audit line, a lock that could stay taken, and a replay record kept for
+too short a time.
+
+### For someone running the lab
+
+- **Existing lab folders keep working.** No file a lab holds changed format.
+  One new development dependency, `hypothesis`, comes with `uv sync`. The
+  Secure Enclave signer does not need rebuilding.
+- **Keycloak's realm file gained one line,** `ssoSessionMaxLifespan`, set to
+  Keycloak's own default of 10 hours. A Keycloak container started from the
+  0.7.0 file behaves the same. If you lengthen sessions in your own realm,
+  raise `SESSION_LIFETIME` in `components/oauth-as/exchange.py` to match.
+- **The replay database of the authorization server keeps one row per sign-in
+  for 10 hours,** where it kept it for about a minute.
+- **`invocation_succeeded` in the gateway's and the broker's log now means the
+  caller got the whole response.** A caller that left before the last piece is
+  logged as `client_disconnected`. If you count successes from the log, a few
+  requests move from one name to the other.
+- **Two new log lines:** `bedrock event=worker_not_started` from the gateway,
+  and `broker event=unsupported_number` from the broker.
+- **Model checking needs Docker;** the property tests run with the ordinary
+  suites.
+
+### What is new
+
+- **Property tests for 33 rules,** with the Hypothesis library. Each rule is
+  written down in plain words in
+  [`rules.md`](workflow/verification/properties/rules.md): what a token, a DPoP
+  proof, a request body, a policy file or a local request must look like to be
+  accepted. For each rule the code was broken on purpose to show that a test
+  fails: 142 such changes are listed and rerun by one command. The skill
+  [`verify-properties`](.claude/skills/verify-properties/SKILL.md) says how to
+  add a rule; [Property tests](docs/concepts/property-tests.md) explains the
+  idea with a diagram.
+- **Model checking for 16 rules about timing,** with TLA+ and its checker in a
+  pinned Docker image. Four small models describe the parts whose correctness
+  depends on the order of events: the replay store shared by several
+  processes, the Bedrock worker thread and its one-at-a-time lock, a response
+  being forwarded while the caller leaves, and the broker's MCP relay. Each
+  finding was then reproduced by a test on the real code. The skill is
+  [`verify-tlaplus`](.claude/skills/verify-tlaplus/SKILL.md);
+  [Model checking](docs/concepts/model-checking.md) explains the idea.
+
+### Fixed
+
+- A whole number of about 1.8 × 10^308 or more as `temperature` or `top_p`
+  got a 500 from the Bedrock path. It gets a 400.
+- A tool policy file or a Bedrock routes file nested very deep stopped
+  start-up with a traceback. It stops with the usual one-line message. A
+  Bedrock reply whose stop reason is not text is refused as planned.
+- If the gateway's process was out of threads, the Bedrock lock stayed taken
+  and every later Bedrock request got a 429 until a restart. The lock is
+  freed, the request gets a 503, and the next one runs.
+- A caller that left just as the last piece of a response became ready, or
+  while the last write waited for a slow reader, was logged as
+  `invocation_succeeded`. It is logged as `client_disconnected`.
+- A request with an inline system message and a number too large for a float,
+  such as `1e999`, was rewritten by the broker into a body that is not JSON,
+  which the gateway refused. The broker refuses it itself, with a 400.
+- The authorization server remembered a sign-in for about 65 seconds. A second
+  ID token from the same sign-in would have been accepted after that. It
+  remembers the sign-in for as long as its session can last. The lab's Keycloak
+  issues no second ID token for a sign-in, so this could not be used there.
+
+### Proven, and how
+
+- Every fix has a test that failed before it, and a deliberate change to the
+  fixed code that makes the test fail again.
+- Every task was checked by an independent verifier, whose findings and the
+  answers are in the task's record under
+  [`workflow/releases/0.8.0`](workflow/releases/0.8.0/).
+- The two fixes that touch every response and the replay record were run in
+  the live local lab, with a browser sign-in, on 2026-12-06 and 2026-12-07
+  ([disconnect record](workflow/releases/0.8.0/audit-success-after-disconnect/outcome.md),
+  [sign-in record](workflow/releases/0.8.0/sign-in-replay-per-token/outcome.md)).
+
+### Still open, and said so
+
+- **A third method, a machine-checked proof in Lean, was planned and skipped.**
+  Its one finding was reproduced by model checking.
+- **A pass is a statement about a small model or about generated inputs,** not
+  a proof. The models use two processes, two requests and a few pieces; what
+  each leaves out is said in its header.
+- **`invocation_succeeded` cannot know what a caller read.** A caller that
+  leaves after the operating system accepted the last piece is still logged as
+  a success.
+- **One exchange per sign-in holds for 10 hours.** An identity provider with
+  longer sessions that issues a later ID token for the same sign-in is not
+  covered.
+- **The broker knows a tool call by its header,** a finding accepted without a
+  fix: a tool call sent without the `Mcp-Method` header and refused does not
+  turn the broker's exit code to 1. Claude Code sends the header.
+- Found and filed, not fixed: a connection to the model server can stay taken
+  when a caller leaves in the instant the model server finishes; a body nested
+  tens of thousands deep with an inline system message ends in a 500 at the
+  broker on Python 3.14; a tool server's reply nested just under the reader's
+  limit ends in a 500 at the MCP gateway. All three are on the roadmap's
+  backlog.
+
 ## 0.7.0 — Two users, one host
 
 The lab has a second synthetic user, and a second Mac can use the same AWS host
