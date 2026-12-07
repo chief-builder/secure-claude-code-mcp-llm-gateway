@@ -326,11 +326,13 @@ class BedrockTransport(httpx.AsyncBaseTransport):
             return httpx.Response(400, json={"error": "Invalid inference request"})
         except AdapterError as error:
             return httpx.Response(error.status, json={"error": "Invalid inference request"})
+        # Made before the lock is taken, so that nothing between taking it and starting
+        # the worker can fail.
+        stopped = threading.Event()
         if not self.capacity.acquire(blocking=False):
             return httpx.Response(429, json={"error": "Inference capacity unavailable"})
         loop = asyncio.get_running_loop()
         queue = asyncio.Queue(maxsize=2)
-        stopped = threading.Event()
         route = self.routes[alias]
         requested = args["inferenceConfig"].get("stopSequences", ())
         identity = "msg_" + uuid.uuid4().hex
@@ -395,7 +397,13 @@ class BedrockTransport(httpx.AsyncBaseTransport):
                     self.capacity.release()
                     emit(None)
 
-        threading.Thread(target=worker, name="bedrock-inference", daemon=True).start()
+        try:
+            threading.Thread(target=worker, name="bedrock-inference", daemon=True).start()
+        except RuntimeError:
+            # The process is out of threads. Only the worker frees the lock, and it never ran.
+            self.capacity.release()
+            LOG.warning("bedrock event=worker_not_started")
+            return httpx.Response(503, json={"error": "Inference capacity unavailable"})
         try:
             first = await queue.get()
             if isinstance(first, AdapterError):

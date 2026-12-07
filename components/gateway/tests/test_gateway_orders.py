@@ -25,40 +25,25 @@ class UnstartableThread(threading.Thread):
         raise RuntimeError("can't start new thread")
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="TF-1: only the worker frees the lock, and the worker never ran")
-def test_f_tf1_the_bedrock_lock_is_free_again_when_the_worker_thread_cannot_start(monkeypatch):
-    """T-BEDROCK-2. Model: Bedrock.finding-TF1.cfg."""
+def test_the_bedrock_lock_is_free_again_when_the_worker_thread_cannot_start(monkeypatch, caplog):
+    """T-BEDROCK-2, finding TF-1. Only the worker frees the lock, so a worker that
+    never ran must not leave it taken: the request is refused and the next ones run."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
     adapter = bedrock.BedrockTransport(routes(), lambda _: Client())
 
     async def check():
         async with httpx.AsyncClient(transport=adapter) as client:
             with monkeypatch.context() as patch:
                 patch.setattr(bedrock.threading, "Thread", UnstartableThread)
-                with pytest.raises(RuntimeError):
-                    await client.post("http://fixture", json=payload())
+                refused = await client.post("http://fixture", json=payload())
             assert not adapter.capacity.locked()
+            return refused, [(await client.post("http://fixture", json=payload())).status_code for _ in range(3)]
 
-    asyncio.run(check())
-
-
-def test_tf1_has_the_effect_the_model_names(monkeypatch):
-    """Today, after one thread that could not start, every later request is refused."""
-    adapter = bedrock.BedrockTransport(routes(), lambda _: Client())
-
-    async def check():
-        async with httpx.AsyncClient(transport=adapter) as client:
-            with monkeypatch.context() as patch:
-                patch.setattr(bedrock.threading, "Thread", UnstartableThread)
-                with pytest.raises(RuntimeError):
-                    await client.post("http://fixture", json=payload())
-            replies = [(await client.post("http://fixture", json=payload())).status_code for _ in range(3)]
-        return replies
-
-    replies = asyncio.run(check())
-    if replies != [429, 429, 429]:
-        # The finding is fixed: the lock was freed, so the requests ran.
-        assert replies == [200, 200, 200]
+    refused, later = asyncio.run(check())
+    assert refused.status_code == 503 and refused.json() == {"error": "Inference capacity unavailable"}
+    assert later == [200, 200, 200]
+    assert [line for line in caplog.messages if line.startswith("bedrock event=")][0] == \
+        "bedrock event=worker_not_started"
 
 
 @pytest.mark.parametrize("woken_first", ["the forwarding task", "the watcher"])
