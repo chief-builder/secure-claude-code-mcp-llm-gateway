@@ -97,25 +97,25 @@ Each such change is listed for the owner in the outcome.
 
 **Acceptance criteria.**
 
-- [ ] The broker starts with `--text-only` and `--mcp-gateway-ca` together; a
+- [x] The broker starts with `--text-only` and `--mcp-gateway-ca` together; a
       test shows the pair reaches `launch` with both set.
-- [ ] `manual_claude_check.py` passes in all three modes with the real Claude
+- [x] `manual_claude_check.py` passes in all three modes with the real Claude
       Code.
-- [ ] `use-bedrock.sh tool-use ...` writes a route with `tool_use` and without
+- [x] `use-bedrock.sh tool-use ...` writes a route with `tool_use` and without
       the word a route without it; the host rehearsal checks both and passes.
-- [ ] `lab_invoke.py --tool-check` has offline tests for a pass and for each way
+- [x] `lab_invoke.py --tool-check` has offline tests for a pass and for each way
       it can fail, and refuses the option combinations it does not allow.
-- [ ] All suites, the linter, the docs check and `shellcheck` pass, here and in a
+- [x] All suites, the linter, the docs check and `shellcheck` pass, here and in a
       `python:3.12-slim` container.
-- [ ] Live, step 1: `tool_check_succeeded`, with stop reason `tool_use` for both
+- [x] Live, step 1: `tool_check_succeeded`, with stop reason `tool_use` for both
       forms.
-- [ ] Live, steps 2 and 3: exit code 0; the broker prints the tools the user is
+- [x] Live, steps 2 and 3: exit code 0; the broker prints the tools the user is
       allowed, and a reply that holds `LAB_TOOL_CALL`; the host's MCP gateway log
       has a `tool_called` line for that user; the gateway log has a Bedrock
       request ID for each model request.
-- [ ] Live, step 4: exit code 0 and a reply.
-- [ ] The stack is deleted and the nothing-left checks print nothing.
-- [ ] The outcome lists every change made to the adapter because of the live
+- [x] Live, step 4: exit code 0 and a reply.
+- [x] The stack is deleted and the nothing-left checks print nothing.
+- [x] The outcome lists every change made to the adapter because of the live
       run, or says there was none.
 
 **Open questions.** None that block. The choices for the owner are in the

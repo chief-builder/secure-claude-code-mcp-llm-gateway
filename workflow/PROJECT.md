@@ -58,7 +58,7 @@ component directories that are importable.
   IPv4 loopback.
 - The API is Anthropic Messages-compatible, not the Bedrock wire protocol. The
   Bedrock backend carries text, and tool calls on a route that lists `tool_use`
-  (offline proof only so far); with the mock model, requests that offer tools
+  (run live once, on 2026-12-07, with Claude Haiku 4.5); with the mock model, requests that offer tools
   pass through, which MCP mode relies on. Claude Code is pointed at it with `ANTHROPIC_BASE_URL` and a disposable
   `ANTHROPIC_AUTH_TOKEN`; global Claude Code settings are never modified.
 
@@ -212,6 +212,11 @@ joined by dashes and share one name; decision records are
   the Bedrock worker notices a caller who has left only when it writes. Anything that
   keeps pieces must look for the departure itself and limit how many pieces it keeps,
   not only their size. The verifier found both in `bedrock-tool-use`.
+- A service's library does not say everything the service sends. Bedrock marks a
+  tool call with `type` set to `tool_use`, and the library lists only
+  `server_tool_use` for that member. A check that allows exactly the members it
+  knows is proven only against a live reply; plan the first live call as the one
+  that may be refused, with a way to see the reply's shape.
 - The web server (uvicorn) drops a write to a client that has left without an
   error, and tells whoever waits for a disconnect "disconnected" when a response
   is complete as well. Code that waits for "the response or a disconnect, whichever

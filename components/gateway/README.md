@@ -185,8 +185,9 @@ unsupported feature is rejected.
   that forces a tool, results that are not text, and more than 16 tools.
   [A tool call through the Bedrock adapter](../../docs/concepts/tool-call-on-bedrock.md)
   shows the translation and every refusal. Proven with the real Claude Code and
-  a stand-in for Bedrock (`uv run python manual_claude_check.py --bedrock-mcp`);
-  no live call to Bedrock has used it yet. On a live host, `lab_invoke.py --dpop
+  a stand-in for Bedrock (`uv run python manual_claude_check.py --bedrock-mcp`),
+  and by a live run on 2026-12-07
+  ([record](../../workflow/releases/0.9.0/real-model-tool-call/outcome.md)). On a live host, `lab_invoke.py --dpop
   --tool-check` asks the model for a tool call in both reply forms
   ([the procedure](../../deploy/aws/README.md#a-tool-call-by-a-real-model)).
 - One Bedrock route, one request at a time, at most 128 output tokens.

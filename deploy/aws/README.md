@@ -21,7 +21,10 @@ the idea with a diagram.
 > [the lab's AWS user](#a-user-made-for-the-lab)
 > ([record](../../workflow/releases/0.7.0/two-mac-live-run/outcome.md)). The
 > switch to Bedrock was last run on 2026-12-04
-> ([record](../../workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)).
+> ([record](../../workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)),
+> and with tool use, followed by
+> [a tool call by a real model](#a-tool-call-by-a-real-model), on 2026-12-07
+> ([record](../../workflow/releases/0.9.0/real-model-tool-call/outcome.md)).
 > The change of the owner's own address was also last run then. Never run: a
 > failed creation kept for reading, and the 3-hour power-off.
 
@@ -485,10 +488,14 @@ MCP tools: mcp__lab__lab_echo
 ```
 
 Without `--mcp-gateway-ca` the same command is the broker's ordinary text run
-on this route: one prompt, no tools, and the model's reply.
+on this route: one prompt, no tools, and the model's reply. The fixed prompt was
+written for the mock model, so a real model answers by asking what is meant.
 
 Signed in as `synthetic-analyst`, the first line lists `mcp__lab__lab_add` as
-well, and the model chooses between the two. On the host, the MCP gateway's log
+well, and the model chooses between the two. The browser remembers the first
+user and signs in again without asking: before this run, open
+`https://127.0.0.1:8080/realms/claude-security-lab/protocol/openid-connect/logout`
+and confirm. On the host, the MCP gateway's log
 has a `tool_called` line naming the user and the tool, and the gateway's log has
 a `bedrock event=response` line with Bedrock's request ID for each model
 request ([look at the host](#look-at-the-host)).

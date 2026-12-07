@@ -12,8 +12,9 @@ Tool use is off unless the route asks for it: the route's `capabilities` must
 list `tool_use`. On any other route a request that offers a tool gets a 400, as
 it did before release 0.9.0.
 
-So far this is proven with the real Claude Code and a stand-in for Bedrock. No
-live call to Bedrock has used it yet.
+It is proven with the real Claude Code and a stand-in for Bedrock, and by a live
+run on 2026-12-07 in which Claude Haiku 4.5 on Bedrock chose and called a tool
+([record](../../workflow/releases/0.9.0/real-model-tool-call/outcome.md)).
 
 ## The three trips
 

@@ -219,7 +219,8 @@ and a secret scan.
 - **Text and tool calls only on Bedrock.** Images, thinking and prompt caching
   are rejected by the Bedrock backend, and so is tool use unless the route lists
   the capability `tool_use`. Tool use there is proven with the real Claude Code
-  and a stand-in for Bedrock; no live call to Bedrock has used it yet. A model
+  and a stand-in for Bedrock, and by one live run with Claude Haiku 4.5
+  ([record](workflow/releases/0.9.0/real-model-tool-call/outcome.md)); no other model has been tried. A model
   cannot be made to call a tool (`tool_choice`), a tool's result must be text,
   and a tool call cut off by the output limit breaks the stream
   ([what is translated and refused](docs/concepts/tool-call-on-bedrock.md)).
@@ -251,8 +252,8 @@ and a secret scan.
   tools a user is allowed and calls `lab_echo`, because the mock model is written
   to ask for that one tool once. With the Bedrock backend on a route with tool
   use a real model can choose the tool
-  ([the procedure](deploy/aws/README.md#a-tool-call-by-a-real-model)); that has
-  been proven with a stand-in for Bedrock and not yet with a live call. The MCP gateway offers tools only,
+  ([the procedure](deploy/aws/README.md#a-tool-call-by-a-real-model)); that was
+  run live once, on 2026-12-07, with one model. The MCP gateway offers tools only,
   from one mock tool server. An ordinary MCP client cannot use the gateway directly, having no
   DPoP key.
 - **On AWS, one host holds everything.** With [`deploy/aws`](deploy/aws/README.md)
