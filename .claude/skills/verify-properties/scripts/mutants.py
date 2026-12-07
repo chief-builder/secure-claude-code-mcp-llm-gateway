@@ -34,8 +34,11 @@ def run_tests(copy, mutant):
                str(test_file), "-k", mutant["select"]]
     env = {**os.environ, "CI": "1", "PYTHONDONTWRITEBYTECODE": "1",
            "PYTHONPATH": os.pathsep.join(str(copy / "components" / name) for name in IMPORTABLE)}
-    done = subprocess.run(command, cwd=test_file.parent.parent, env=env,
-                          capture_output=True, text=True, timeout=600)
+    try:
+        done = subprocess.run(command, cwd=test_file.parent.parent, env=env,
+                              capture_output=True, text=True, timeout=600)
+    except subprocess.TimeoutExpired:
+        return -1, "The tests did not finish in ten minutes."
     return done.returncode, done.stdout[-2000:] + done.stderr[-2000:]
 
 
