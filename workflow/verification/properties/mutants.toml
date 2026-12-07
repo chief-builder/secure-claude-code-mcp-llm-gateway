@@ -1988,3 +1988,21 @@ find = '''if (not isinstance(value, dict) or set(value) - {"type"} != keys'''
 replace = 'if (not isinstance(value, dict) or set(value) != keys'
 tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
 select = 'test_p_toolreply_2'
+
+[[mutant]]
+id = 'M-TOOLREPLY-1v'
+rule = 'P-TOOLREPLY-1'
+file = 'components/gateway/bedrock.py'
+find = '''or value.get("type", "tool_use") != "tool_use"'''
+replace = '''or str(value.get("type", "tool_use")).strip().lower() != "tool_use"'''
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_1'
+
+[[mutant]]
+id = 'M-TOOLREPLY-1w'
+rule = 'P-TOOLREPLY-1'
+file = 'components/gateway/bedrock.py'
+find = '''or value.get("type", "tool_use") != "tool_use"'''
+replace = '''or not str(value.get("type", "tool_use")).endswith("tool_use") or value.get("type") == "server_tool_use"'''
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_1'
