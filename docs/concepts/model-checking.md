@@ -1,0 +1,85 @@
+# Every order of events, tried on a model
+
+A property test checks one request at a time against thousands of inputs
+([Rules checked on generated inputs](property-tests.md)). It cannot see a defect
+that needs two things to happen in an unlucky order: a client leaving in the
+instant the last data arrives, two processes writing to one database, a thread
+that fails to start after a lock was taken.
+
+For those the project describes the moving parts as a small **model** and lets a
+tool try every order of events in it. The language is TLA+ and the tool is TLC.
+Both run in Docker; nothing is installed.
+
+```mermaid
+flowchart TD
+    rule["A rule in plain words<br/>(committed before the model)"] --> model["A small model of the code<br/>each protection can be switched off"]
+    model --> main["Code as it is:<br/>does the rule hold in every order?"]
+    model --> weak["A protection switched off:<br/>the rule must break"]
+    model --> reach["Can the model get to the<br/>situation the rule is about?"]
+    main -- "holds" --> pass["A pass, for this model<br/>at these sizes"]
+    main -- "breaks" --> trace["A step-by-step trace"]
+    trace --> test["A test on the real code<br/>that follows the trace"]
+    test -- "shows the same" --> finding["A finding:<br/>test expected to fail, roadmap row"]
+    test -- "does not" --> wrong["The model was wrong:<br/>correct it"]
+    weak -- "holds" --> useless["The rule checks nothing: fix it"]
+    reach -- "cannot" --> useless
+```
+
+A model is a description of the code, written by a person, so it can be wrong.
+Three things keep it honest. A weakened model must break the rule. The model must
+be able to reach the situation the rule is about. And nothing a model shows
+counts until a test on the real code shows the same.
+
+## What is modelled
+
+| Model | The moving parts | Rules |
+| --- | --- | --- |
+| Replay store | Several processes, one database, a clock that can jump | A key is accepted at most once; a refused call changes nothing |
+| Bedrock worker | Requests, one lock, a worker thread, a queue of two places | One inference at a time; the lock is always freed; chunks in order |
+| Leaving client | A forwarding task, a watcher, the task that writes the audit event | One audit event; a failure or a half-delivered response is not a success |
+| Broker relay | Tool calls in flight, Claude Code ending, the exit code | Exit code 0 only if every answered tool call succeeded |
+
+The rules in full are in
+[rules.md](../../workflow/verification/tlaplus/rules.md), and the models beside
+it. How to run them and add one:
+[the `verify-tlaplus` skill](../../.claude/skills/verify-tlaplus/SKILL.md).
+
+## The order nobody tests by hand
+
+The first run found two orders of events that break a rule, both of low
+severity. This is one of them. The gateway forwards a response while a second
+task watches for the client leaving.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant W as Web server
+    participant F as Forwarding task
+    participant D as Watcher
+    participant M as Main task
+    F->>W: first piece
+    W->>C: first piece
+    C--xW: leaves
+    Note over F: the last piece is ready<br/>in the same instant
+    F->>W: last piece
+    Note over W: dropped, no error
+    Note over F: ends normally
+    W-->>D: "disconnected"
+    Note over D: ends
+    Note over M: both have ended:<br/>the forwarding task counts
+    M->>M: audit: invocation_succeeded
+```
+
+The client received half a response and the audit line says success. Only the
+audit record is wrong: the request was authorized and nothing crosses a
+boundary. Whether "succeeded" should mean "the client got it all" is the owner's
+decision, recorded on the roadmap.
+
+## What a pass does not say
+
+- Larger sizes were not tried: three keys, two processes, two requests, three
+  chunks, three tool calls.
+- The model may leave out the thing that matters. Each model's header lists what
+  it leaves out.
+- The checker is not part of continuous integration. The tests on the real code
+  are.

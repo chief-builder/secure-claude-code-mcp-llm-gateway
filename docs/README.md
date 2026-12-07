@@ -19,6 +19,7 @@ Explanations of the system as it is now.
 | [What moves to AWS and what stays](concepts/servers-on-aws.md) | The server side on one AWS host reached by tunnels: why no code changed, where each secret is made, and what got better and worse, with a diagram |
 | [When a request fails](concepts/when-a-request-fails.md) | How every service reports a refusal or a breakdown: a vague reply, an exact log line, and how to match them, in diagrams |
 | [Rules checked on generated inputs](concepts/property-tests.md) | How a rule in plain words becomes a test on thousands of generated inputs, how that test is itself tested, and what a pass means, in diagrams |
+| [Every order of events, tried on a model](concepts/model-checking.md) | How timing-dependent code is described as a small model, how a tool tries every order of events in it, and how a result is tied back to the real code, in diagrams |
 | [Authorization server walkthrough](concepts/authorization-server-walkthrough.md) | How a DPoP-bound token is issued, step by step through the code |
 | [Gateway walkthrough](concepts/gateway-walkthrough.md) | How a DPoP request is verified, step by step through the code |
 
