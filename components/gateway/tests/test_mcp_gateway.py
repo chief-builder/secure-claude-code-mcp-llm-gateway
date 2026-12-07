@@ -894,6 +894,72 @@ def test_a_reply_nested_too_deeply_is_a_bad_reply_not_a_broken_connection(lab, c
     lab.run(check)
 
 
+def test_a_reply_that_is_read_but_cannot_be_written_out_is_a_bad_reply(lab, caplog):
+    """Writing the answer needs more stack than reading the reply did. Just under the
+    reader's limit there are depths that are read and cannot be written: they must be
+    refused and logged as a bad reply, not logged as a call and then fail."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    called, refused = (200, "event=tool_called"), (502, "event=invalid_upstream_response")
+    seen = {}
+
+    async def outcome(client, depth):
+        body = (b'{"jsonrpc":"2.0","id":1,"result":{"resultType":"complete","content":[],'
+                b'"structuredContent":{"a":' + b"[" * depth + b"]" * depth + b"}}}")
+        lab.fake = lambda request: httpx.Response(200, stream=Bytes(body),
+                                                  headers={"content-type": "application/json"})
+        caplog.clear()
+        response = await lab.post(client, *call("lab_echo", {"text": "x"}))
+        seen[depth] = (response.status_code, mcp_events(caplog)[-1])
+        return seen[depth]
+
+    async def check(client):
+        low, high = 10, 400000
+        assert await outcome(client, low) == called and await outcome(client, high) == refused
+        try:
+            while high - low > 1:
+                middle = (low + high) // 2
+                low, high = (middle, high) if (await outcome(client, middle))[0] == 200 else (low, middle)
+            # The first depths that are not answered: every one is a planned refusal.
+            for depth in range(high, high + 40):
+                await outcome(client, depth)
+        except RecursionError:
+            pytest.fail("a reply that was read could not be written out")
+        assert set(seen.values()) == {called, refused}
+
+    lab.run(check)
+
+
+def test_arguments_that_are_read_but_cannot_be_sent_on_are_the_callers_mistake(lab, caplog):
+    """The same gap on the way in: just under the reader's limit a caller's arguments are
+    read and cannot be written for the tool server. Refused as the caller's bad request,
+    not as a bad reply, and nothing is sent."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    called, refused = (200, "event=tool_called", 1), (400, "event=invalid_json", 0)
+    seen = {}
+
+    async def outcome(client, depth):
+        body = (b'{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"lab_echo","_meta":'
+                + json.dumps(META).encode() + b',"arguments":{"text":"x","d":'
+                + b"[" * depth + b"]" * depth + b"}}}")
+        caplog.clear()
+        lab.sent.clear()
+        response = await lab.post(client, None, call("lab_echo", {})[1], content=body)
+        seen[depth] = (response.status_code, mcp_events(caplog)[-1], len(lab.sent))
+        return seen[depth]
+
+    async def check(client):
+        low, high = 10, 400000
+        assert await outcome(client, low) == called and await outcome(client, high) == refused
+        while high - low > 1:
+            middle = (low + high) // 2
+            low, high = (middle, high) if (await outcome(client, middle))[0] == 200 else (low, middle)
+        for depth in range(high, high + 40):
+            await outcome(client, depth)
+        assert set(seen.values()) == {called, refused}
+
+    lab.run(check)
+
+
 def test_a_stand_in_reply_that_cannot_be_read_in_pieces_fails_loudly(lab):
     """Such a stand-in is a mistake in a test. It must not pass for a refusal by the gateway."""
     lab.fake = lambda request: httpx.Response(200, content=json.dumps(GOOD).encode(),

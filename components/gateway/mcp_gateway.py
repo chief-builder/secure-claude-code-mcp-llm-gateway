@@ -237,10 +237,17 @@ async def fetch(client, request, limit):
 
 
 async def forward(client, credential, method, params, allowed):
+    if method == "tools/call":
+        try:
+            call = upstream_request(credential, method, params)
+        except RecursionError:
+            # The caller's arguments were read but cannot be written out again here.
+            # That is the caller's request, not a reply from the tool server.
+            raise Failure(400, "invalid_json") from None
     try:
         async with asyncio.timeout(DEADLINE):
             if method == "tools/call":
-                reply, _ = await fetch(client, upstream_request(credential, method, params), REPLY_LIMIT)
+                reply, _ = await fetch(client, call, REPLY_LIMIT)
                 return call_result(reply)
             # Every page is fetched here and the caller gets one list. Filtering page
             # by page would show, through empty pages and markers, that tools are hidden.
@@ -410,9 +417,17 @@ def create_app(as_ca, upstream_credential, policy, *, dpop_nonce_key, dpop_repla
             # An error of no known kind is passed on, with a line that says the request failed.
             audit("request_failed", request_id, subject, tool)
             raise
+        try:
+            # Written out before the success is logged. A reply was checked to be writable
+            # when it was read, but that was another place with another amount of stack to
+            # spare, so a reply nested just under the reader's limit can still fail here.
+            response = JSONResponse({"jsonrpc": "2.0", "id": call_id, "result": result}, headers=outgoing)
+        except RecursionError:
+            audit("invalid_upstream_response", request_id, subject, tool)
+            return refusal(Failure(502, "invalid_upstream_response"), request_id)
         audit({"server/discover": "discovered", "tools/list": "tools_listed",
                "tools/call": "tool_called"}[method], request_id, subject, tool)
-        return JSONResponse({"jsonrpc": "2.0", "id": call_id, "result": result}, headers=outgoing)
+        return response
 
     return app
 
