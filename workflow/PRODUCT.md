@@ -76,6 +76,16 @@ holds only Claude Code, the broker and the signing helper. Decisions:
 - Identity services and the gateway on separate hosts — planned
 - An always-on deployment with real host names, for people without tunnel access — idea
 
+### Windows laptops
+
+The laptop side on Windows as well as macOS, so the lab guides an enterprise with
+either mix of machines. The server side is the same for both. Direction set on
+2026-12-07; not shaped yet.
+
+- The broker launching Claude Code on Windows — idea
+- A DPoP key held in the machine's Trusted Platform Module, as the Secure Enclave holds it on a Mac — idea
+- Instructions for PowerShell beside the ones for zsh — idea
+
 ### Verification evidence
 
 What was checked, by which method, and how strong the result is, so that a reader
