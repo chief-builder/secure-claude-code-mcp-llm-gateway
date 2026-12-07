@@ -105,6 +105,7 @@ watches for a caller who has left, and it keeps at most 1 MB for one call.
 | A tool with a field other than `name`, `description`, `input_schema` and `defer_loading`, which covers the tools the Anthropic API defines itself and asks for by a `type` | A name of the wrong form, or an ID that is not 1 to 64 letters, digits, `_`, `-`, `.` or `:` |
 | A schema whose type is not `object` | Input that is not one JSON object |
 | `tool_choice` other than `{"type": "auto"}` | The stop reason `tool_use` with no call, or a call with any other stop reason |
+| | A call with a member other than its ID, name and input. One exception, seen in the live run: Bedrock marks a call with `type` set to `tool_use`, which is accepted and not passed on; any other `type` is refused |
 | A call or a result when no tool is sent on, a call that names a tool not sent on, a call outside an assistant message, a result outside a user message | Any block that is neither text nor a call |
 | A result that is empty or not text | A stop reason the adapter does not know, `malformed_tool_use` among them |
 | A number too large to send on, such as `1e999`, in a schema or a call's input | More than 1 MB kept for one call |

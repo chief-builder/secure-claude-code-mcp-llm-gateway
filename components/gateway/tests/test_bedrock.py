@@ -661,6 +661,15 @@ def test_an_ordinary_reply_with_a_tool_call_comes_out_in_the_anthropic_form():
     assert sdk.calls[0]["toolConfig"] == SENT_TOOLS
 
 
+@pytest.mark.parametrize("mark", [{}, {"type": "tool_use"}])
+def test_a_tool_call_is_taken_with_and_without_bedrocks_type_mark(mark):
+    sdk = Client(content=call_with(**mark), stop="tool_use")
+    assert post(sdk, tools=[ECHO]).json()["content"] == [EXPECTED_CALL]
+    seen = sse_events(b"".join(bedrock.stream_events(changed(3, **start(**mark)), "alias", "id",
+                                                     names={ECHO["name"]})))
+    assert seen[4]["content_block"] == {**EXPECTED_CALL, "input": {}}
+
+
 def sse_events(raw):
     return [json.loads(line[6:]) for line in raw.decode().split("\n") if line.startswith("data: ")]
 
@@ -714,7 +723,11 @@ def call_with(**changes):
     (call_with(toolUseId=7), "tool_use", [ECHO]), (call_with(toolUseId="i" * 65), "tool_use", [ECHO]),
     (call_with(input="{}"), "tool_use", [ECHO]), (call_with(input=[]), "tool_use", [ECHO]),
     (call_with(input=None), "tool_use", [ECHO]), (call_with(input={"n": float("nan")}), "tool_use", [ECHO]),
-    (call_with(type="server_tool_use"), "tool_use", [ECHO]),
+    (call_with(type="server_tool_use"), "tool_use", [ECHO]), (call_with(type=None), "tool_use", [ECHO]),
+    (call_with(type="text"), "tool_use", [ECHO]), (call_with(extra=1), "tool_use", [ECHO]),
+    (call_with(type="TOOL_USE"), "tool_use", [ECHO]), (call_with(type="tool_use "), "tool_use", [ECHO]),
+    (call_with(type="mcp_tool_use"), "tool_use", [ECHO]), (call_with(type=""), "tool_use", [ECHO]),
+    (call_with(type=0), "tool_use", [ECHO]), (call_with(type=False), "tool_use", [ECHO]), (call_with(type=["tool_use"]), "tool_use", [ECHO]),
     ([{"toolUse": {"toolUseId": "tooluse_1", "name": ECHO["name"]}}], "tool_use", [ECHO]),
     ([{"toolUse": None}], "tool_use", [ECHO]),
     ([{"text": "no call"}], "tool_use", [ECHO]),            # the stop reason without a call
@@ -744,6 +757,9 @@ def start(**tool_use):
 BAD_STREAMS = [
     changed(3, **start(name="other")), changed(3, **start(name=None)), changed(3, **start(toolUseId="a b")),
     changed(3, **start(toolUseId=None)), changed(3, **start(input={})), changed(3, **start(type="server_tool_use")),
+    changed(3, **start(type=None)), changed(3, **start(type="text")),
+    changed(3, **start(type="TOOL_USE")), changed(3, **start(type="tool_use ")),
+    changed(3, **start(type="mcp_tool_use")), changed(3, **start(type="")), changed(3, **start(extra=1)),
     changed(3, start={"toolUse": {"name": ECHO["name"]}}), changed(3, start={"toolUse": None}),
     changed(3, start={"toolResult": {}}), changed(3, start={"image": {}}), changed(3, start=None),
     changed(3, start={**start()["start"], "text": ""}), changed(3, contentBlockIndex=2),

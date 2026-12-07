@@ -1659,7 +1659,7 @@ select = 'test_p_toolreply_1'
 id = 'M-TOOLREPLY-1d'
 rule = 'P-TOOLREPLY-1'
 file = 'components/gateway/bedrock.py'
-find = 'if (not isinstance(value, dict) or set(value) != keys'
+find = '''if (not isinstance(value, dict) or set(value) - {"type"} != keys'''
 replace = 'if (not isinstance(value, dict) or not keys <= set(value)'
 tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
 select = 'test_p_toolreply_1'
@@ -1960,3 +1960,49 @@ replace = '''        except ValueError:
             raise AdapterError(400) from None'''
 tests = 'components/gateway/tests/test_bedrock.py'
 select = 'test_a_tool_input_nested_too_deep'
+
+[[mutant]]
+id = 'M-TOOLREPLY-1t'
+rule = 'P-TOOLREPLY-1'
+file = 'components/gateway/bedrock.py'
+find = '''            or value.get("type", "tool_use") != "tool_use"
+'''
+replace = ''
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_1'
+
+[[mutant]]
+id = 'M-TOOLREPLY-1u'
+rule = 'P-TOOLREPLY-1'
+file = 'components/gateway/bedrock.py'
+find = '''if (not isinstance(value, dict) or set(value) - {"type"} != keys'''
+replace = 'if (not isinstance(value, dict) or set(value) != keys'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_1'
+
+[[mutant]]
+id = 'M-TOOLREPLY-2r'
+rule = 'P-TOOLREPLY-2'
+file = 'components/gateway/bedrock.py'
+find = '''if (not isinstance(value, dict) or set(value) - {"type"} != keys'''
+replace = 'if (not isinstance(value, dict) or set(value) != keys'
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_2'
+
+[[mutant]]
+id = 'M-TOOLREPLY-1v'
+rule = 'P-TOOLREPLY-1'
+file = 'components/gateway/bedrock.py'
+find = '''or value.get("type", "tool_use") != "tool_use"'''
+replace = '''or str(value.get("type", "tool_use")).strip().lower() != "tool_use"'''
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_1'
+
+[[mutant]]
+id = 'M-TOOLREPLY-1w'
+rule = 'P-TOOLREPLY-1'
+file = 'components/gateway/bedrock.py'
+find = '''or value.get("type", "tool_use") != "tool_use"'''
+replace = '''or not str(value.get("type", "tool_use")).endswith("tool_use") or value.get("type") == "server_tool_use"'''
+tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
+select = 'test_p_toolreply_1'
