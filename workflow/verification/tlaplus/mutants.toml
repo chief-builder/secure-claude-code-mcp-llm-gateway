@@ -1,0 +1,29 @@
+# Deliberate changes to the real code that the tests in
+# components/gateway/tests/test_gateway_orders.py must notice. Run with
+#   uv run python .claude/skills/verify-properties/scripts/mutants.py workflow/verification/tlaplus/mutants.toml
+
+# The mistake the model's weak-await-after-last-write configuration describes.
+[[mutant]]
+id = 'O-INVOKE-5a'
+rule = 'T-INVOKE-5'
+file = 'components/gateway/gateway.py'
+find = '                await response.stream_response(send)'
+replace = '''                await response.stream_response(send)
+                await asyncio.sleep(0.01)'''
+tests = 'components/gateway/tests/test_gateway_orders.py'
+select = 'test_a_whole_response'
+
+# Not a mistake but the fix for TF-1: the test that is expected to fail must
+# notice it, by passing when it was expected not to.
+[[mutant]]
+id = 'O-BEDROCK-2a'
+rule = 'T-BEDROCK-2'
+file = 'components/gateway/bedrock.py'
+find = '        threading.Thread(target=worker, name="bedrock-inference", daemon=True).start()'
+replace = '''        try:
+            threading.Thread(target=worker, name="bedrock-inference", daemon=True).start()
+        except BaseException:
+            self.capacity.release()
+            raise'''
+tests = 'components/gateway/tests/test_gateway_orders.py'
+select = 'test_f_tf1'

@@ -65,6 +65,11 @@ the first byte, or be slow; the client may leave at any moment.
   `invocation_succeeded`.
 - **T-INVOKE-4** — A request logged as `invocation_succeeded` gave the whole
   response to a client that was still connected.
+- **T-INVOKE-5** — A request that gave the whole response to a client that is
+  still connected is logged as `invocation_succeeded`. Added after the other
+  rules, on reading the web server: it tells the watcher "disconnected" when a
+  response is complete as well, so the opposite mistake to T-INVOKE-4 is one
+  `await` away.
 
 ## The broker's MCP relay
 
