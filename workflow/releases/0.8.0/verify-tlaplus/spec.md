@@ -113,7 +113,7 @@ every finding is shown on the real code before it counts.
 - [x] Every finding has a test marked as expected to fail and a roadmap row.
 - [x] All six component suites, the tools suite, lint and the documentation check
       pass on this Mac, and the suites pass in a `python:3.12-slim` container.
-- [ ] Both continuous-integration runs of the pull request pass, every line read.
+- [x] Both continuous-integration runs of the pull request pass, every line read.
 - [x] No application file changed: only tests, the skill, `workflow/`, and a page
       with a diagram under `docs/concepts/`.
 - [x] An independent verifier pass, prompted to refute the claims above and in
@@ -122,4 +122,4 @@ every finding is shown on the real code before it counts.
 
 **Open questions.** None that block the build. Two are for the owner after the
 run: what `invocation_succeeded` is meant to say when the client has left, and
-whether to do `verify-lean`.
+whether to do `verify-lean`. The second was answered on 2026-12-06: skip it.
