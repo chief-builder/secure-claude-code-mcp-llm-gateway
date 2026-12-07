@@ -2,7 +2,9 @@
 
 Release: 0.9.0 · Roadmap line: `broker-deep-body-rewrite` · A bug fix
 
-Status: **waiting for the owner's approval**. Approval is needed because the
+Status: **approved** by the owner on 2026-12-07, with the name `invalid_json`. The
+reproduction below is narrower than what the verifier later measured; see
+[outcome.md](outcome.md). Approval is needed because the
 change is on the broker's local side, where Claude Code's requests are judged.
 
 ## The bug, reproduced
@@ -58,12 +60,12 @@ is never rewritten, at any depth.
 
 | # | Unit | Check | Status |
 | --- | --- | --- | --- |
-| 1 | A test that pins the bug: find the first depth that is not rewritten and check it and the depths after it, at the function and through `/v1/messages` (400, `invalid_json` logged, nothing sent) | It fails on the present code on Python 3.14 | todo |
-| 2 | The fix | The test passes; the reproduction no longer raises | todo |
-| 3 | Rule P-INLINE-1 gains the sentence "a body nested too deeply to be written back is refused"; one mutant that removes the new clause | The mutant is caught | todo |
-| 4 | Where else: every other place the broker writes out a value it read | Listed in the record; fixed if small, filed if not | todo |
-| 5 | Broker, gateway and tools suites here and in a `python:3.12-slim` container; linter; docs check | All pass | todo |
-| 6 | Independent verifier, its findings answered; record; roadmap row; pull request | CI, 12 lines; merge on the owner's word | todo |
+| 1 | A test that pins the bug: find the first depth that is not rewritten and check it and the depths after it, at the function and through `/v1/messages` (400, `invalid_json` logged, nothing sent) | It fails on the present code on Python 3.14 | **done** |
+| 2 | The fix | The test passes; the reproduction no longer raises | **done** |
+| 3 | Rule P-INLINE-1 gains the sentence "a body nested too deeply to be written back is refused"; one mutant that removes the new clause | The mutant is caught | **done** |
+| 4 | Where else: every other place the broker writes out a value it read | Listed in the record; fixed if small, filed if not | **done** |
+| 5 | Broker, gateway and tools suites here and in a `python:3.12-slim` container; linter; docs check | All pass | **done** |
+| 6 | Independent verifier, its findings answered; record; roadmap row; pull request | CI, 12 lines; merge on the owner's word | **done** |
 
 ## What will not be proven, said in advance
 

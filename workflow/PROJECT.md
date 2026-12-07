@@ -217,6 +217,12 @@ joined by dashes and share one name; decision records are
   and which place has less room cannot be reasoned out: it went both ways in the
   MCP gateway. Write the value where it is sent, before logging success, and
   refuse there. Found in `mcp-reply-write-failure`.
+- How deep Python's JSON reader and writer go differs between builds of one
+  version, not only between versions: on this Mac the Homebrew Python 3.14.7 and
+  the one `uv` installs disagree, and a fresh clone gets the second. A test that
+  needs "read but not writable" must nest objects as well as lists, and is proven
+  able to fail on each build it is meant to guard. Found by the verifier of
+  `broker-deep-body-rewrite`.
 - A service's library does not say everything the service sends. Bedrock marks a
   tool call with `type` set to `tool_use`, and the library lists only
   `server_tool_use` for that member. A check that allows exactly the members it
