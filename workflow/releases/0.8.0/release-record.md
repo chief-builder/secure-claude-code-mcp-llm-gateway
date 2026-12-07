@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: verified on 2026-12-07; not shipped yet
+Status: shipped 2026-12-07
 
 **Scope.** Eight tasks shipped: the two verification skills with their first
 runs, `verify-properties` and `verify-tlaplus`, and six fixes for what they
@@ -110,11 +110,30 @@ a reason the changelog does not give, a complete response logged as
 or a secret found in the tagged history. For a defect, the normal course is a
 fix and a new release.
 
-**Ship.** Not done. It waits for the owner's word: merge the release pull
-request, tag the merge `v0.8.0` after continuous integration passes on it, and
-publish the GitHub release with the 0.8.0 changelog section.
+**Ship.** The owner approved the ship on 2026-12-07. Commit `66b1b76` on
+`main`, the merge of the release pull request, was tagged `v0.8.0` after
+continuous integration passed on it (all six jobs), and the GitHub release was
+published with the 0.8.0 changelog section. Its content is the verified commit
+`1a26119` plus this record. Nothing is deployed.
+
+**Hygiene pass, after the ship.** The roadmap's eight rows all read shipped,
+and the two lines not done say so with the owner's decision. The four accepted
+decisions were listed; none is touched by this release, which changed no
+boundary and no deployment. The capability map already carried this release's
+lines under "Verification evidence": two done, the Lean proof not planned. The
+pitfalls in `workflow/PROJECT.md` were read; this release added one, about the
+web server's "disconnected" answer, and none is out of date. No task left
+working notes behind, and no task branch remains. Nothing was dropped from the
+backlog or the debt register; this release added backlog lines for what the
+two methods and the verifiers found and nobody fixed: the MCP gateway's 500 on
+a deeply nested reply, the connection to the model server that can stay taken,
+the broker's 500 on a deeply nested body, the orders of events not modelled,
+and the parsers left out of the property tests.
+
+Left with the owner: nothing new. From 0.7.0, the lab's AWS user and the bills
+are still as that record left them.
 
 ## Next action
 
-The owner approves the ship. After it, the close-out: this record's Ship and
-hygiene sections, and the roadmap moved on to the next release.
+None. The release is shipped. Next is planning the release after 0.8.0; the
+roadmap's tentative list starts with tool use in the Bedrock adapter.
