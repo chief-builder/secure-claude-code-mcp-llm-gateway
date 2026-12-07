@@ -1117,3 +1117,201 @@ find = 'and isinstance(block.get("text"), str) for block in content):'
 replace = 'for block in content):'
 tests = 'components/broker/tests/test_broker_properties.py'
 select = 'test_p_inline_1'
+
+# Mistakes the independent verifier made on 2026-12-06 that the first tests did not
+# catch. Each is caught now, by a fixed input.
+
+[[mutant]]
+id = 'V-PROOF-a'
+rule = 'P-PROOF-1'
+file = 'components/oauth-as/dpop.py'
+find = 'or claims.get("htu") != self.endpoint or type(issued) is not int'
+replace = 'or str(claims.get("htu")).lower() != self.endpoint.lower() or type(issued) is not int'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_1'
+
+[[mutant]]
+id = 'V-PROOF-b'
+rule = 'P-PROOF-1'
+file = 'components/oauth-as/dpop.py'
+find = 'or claims.get("htu") != self.endpoint or type(issued) is not int'
+replace = 'or str(claims.get("htu")).split("?")[0].split("#")[0] != self.endpoint or type(issued) is not int'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_1'
+
+[[mutant]]
+id = 'V-PROOF-c'
+rule = 'P-PROOF-1'
+file = 'components/oauth-as/dpop.py'
+find = 'not re.fullmatch(r"[A-Za-z0-9_-]{22,128}", jti)'
+replace = 'not re.match(r"[A-Za-z0-9_-]{22,128}$", jti)'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_1'
+
+[[mutant]]
+id = 'V-PROOF-h'
+rule = 'P-PROOF-1'
+file = 'components/oauth-as/dpop.py'
+find = ' or claims.get("htm") != "POST"'
+replace = ' or str(claims.get("htm")).strip() != "POST"'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_proof_1'
+
+[[mutant]]
+id = 'V-TIME-b'
+rule = 'P-TIME-1'
+file = 'components/oauth-as/exchange.py'
+find = 'nbf = claims.get("nbf", issued)'
+replace = 'nbf = claims.get("nbf") or issued'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_time_1'
+
+[[mutant]]
+id = 'V-REPLAY-a'
+rule = 'P-REPLAY-1'
+file = 'components/oauth-as/exchange.py'
+find = '''
+now = int(time.time())
+            high, ='''
+replace = '''
+now = round(time.time())
+            high, ='''
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_replay_1'
+
+[[mutant]]
+id = 'V-REPLAY-c'
+rule = 'P-REPLAY-2'
+file = 'components/oauth-as/exchange.py'
+find = '(reservation, until + 5))'
+replace = '(reservation, until + (5 if reservation == key else 0)))'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_replay_2'
+
+[[mutant]]
+id = 'V-AT-a'
+rule = 'P-AT-1'
+file = 'components/gateway/gateway.py'
+find = 'or type(issued) is not int or type(expiry) is not int'
+replace = 'or not isinstance(issued, (int, float)) or not isinstance(expiry, (int, float))'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_at_1'
+
+[[mutant]]
+id = 'V-AT-b'
+rule = 'P-AT-1'
+file = 'components/gateway/gateway.py'
+find = 'elif "cnf" in claims:'
+replace = 'elif binding is not None:'
+tests = 'components/gateway/tests/test_gateway_properties.py'
+select = 'test_p_at_1'
+
+[[mutant]]
+id = 'V-TOOLPOL-c'
+rule = 'P-TOOLPOL-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'NAME = re.compile(r"[A-Za-z0-9_.-]{1,128}", re.ASCII)'
+replace = 'NAME = re.compile(r"[A-Za-z0-9_.-]{1,128}\n?", re.ASCII)'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toolpol_1'
+
+[[mutant]]
+id = 'V-TOOLLIST-b'
+rule = 'P-TOOLLIST-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '''
+if cursor is None:
+                    break'''
+replace = '''
+if not cursor:
+                    break'''
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toollist_1'
+
+[[mutant]]
+id = 'V-TOOLCALL-b'
+rule = 'P-TOOLCALL-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'if params["name"] not in allowed:'
+replace = 'if not any(params["name"].startswith(name) for name in allowed):'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toolcall_1'
+
+[[mutant]]
+id = 'V-TOOLCALL-d'
+rule = 'P-TOOLCALL-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'if params["name"] not in allowed:'
+replace = 'if params["name"].strip() not in allowed:'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toolcall_1'
+
+[[mutant]]
+id = 'V-RESULT-a'
+rule = 'P-RESULT-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '            or result.get("resultType") != "complete"):'
+replace = '):'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_result_1'
+
+[[mutant]]
+id = 'V-RESULT-b'
+rule = 'P-RESULT-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'if (set(reply) != {"jsonrpc", "id", "result"} or'
+replace = 'if (not {"jsonrpc", "id", "result"} <= set(reply) or'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_result_1'
+
+[[mutant]]
+id = 'V-LOCAL-b'
+rule = 'P-LOCAL-1'
+file = 'components/broker/broker.py'
+find = 'if not hmac.compare_digest(supplied, session.secret):'
+replace = 'if not hmac.compare_digest(supplied.lower(), session.secret.lower()):'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_local_1'
+
+[[mutant]]
+id = 'V-LOCAL-c'
+rule = 'P-LOCAL-1'
+file = 'components/broker/broker.py'
+find = 'any(name.startswith("x-forwarded-") for name in request.headers)'
+replace = 'any(name.startswith("x-forwarded-") and request.headers[name] for name in request.headers)'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_local_1'
+
+[[mutant]]
+id = 'V-RELAY-b'
+rule = 'P-RELAY-1'
+file = 'components/broker/broker.py'
+find = '''
+        for attempt in range(2):
+            session.check_active()
+            headers = {
+                "authorization": f"DPoP {session.mcp_token}",'''
+replace = '''
+        for attempt in range(2):
+            headers = {
+                "authorization": f"DPoP {session.mcp_token}",'''
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_relay_1'
+
+[[mutant]]
+id = 'V-RELAY-c'
+rule = 'P-RELAY-2'
+file = 'components/broker/broker.py'
+find = 'if response.status_code in (401, 403):'
+replace = 'if response.status_code in (401, 403, 407):'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_relay_1_and_2'
+
+[[mutant]]
+id = 'V-TOOLOK-a'
+rule = 'P-TOOLOK-1'
+file = 'components/broker/broker.py'
+find = 'if isinstance(answer, dict) and "error" not in answer else None'
+replace = 'if isinstance(answer, dict) and answer.get("error") is None else None'
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_toolok_1'
