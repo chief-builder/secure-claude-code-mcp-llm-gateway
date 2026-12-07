@@ -29,8 +29,10 @@ broker's local boundary, so no plan approval was needed.
 - The check as it was (`float()` before the comparison) is in the mutant list
   as `M-PREPARE-1b`, and the seven tests fail on it.
 - `uv run python .claude/skills/verify-properties/scripts/mutants.py`, before
-  the call was removed: 136 mutants, 136 caught. After it, the seven that touch
-  `prepare` were run again: 7 of 7 caught.
+  the call was removed: 136 mutants, 136 caught. After it, the six that touch
+  `prepare` were run again: 6 of 6 caught. A seventh, written to show that the
+  range check refuses a not-a-number value, was dropped: no test can catch it,
+  because the JSON reader never produces one.
 
 ## The independent verifier
 
