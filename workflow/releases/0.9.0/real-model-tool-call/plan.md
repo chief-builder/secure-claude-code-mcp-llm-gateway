@@ -41,9 +41,9 @@ home folder, so the README that is followed is the published one.
 | 2 | `use-bedrock.sh tool-use` and its rehearsal checks | `bash deploy/aws/rehearse.sh`; `shellcheck deploy/aws/*.sh` | **done** |
 | 3 | `lab_invoke.py --tool-check` with tests | `test_lab_invoke.py` | **done** |
 | 4 | Documents for the procedure, written so the run can follow them | `tools/check_docs.py`; the new blocks pasted into an interactive shell where they need no host | **done**: every new block needs the host, so they are first pasted in the live run |
-| 5 | All suites here and on Linux; verifier pass; pull request; merge on the owner's word | CI, 12 lines | todo |
-| 6 | The live run, steps 1 to 5 of the spec, then delete | the acceptance criteria marked "Live" | todo |
-| 7 | Record, documents updated with what was seen, roadmap row, second pull request | CI; merge on the owner's word | todo |
+| 5 | All suites here and on Linux; verifier pass; pull request; merge on the owner's word | CI, 12 lines | **done** |
+| 6 | The live run, steps 1 to 5 of the spec, then delete | the acceptance criteria marked "Live" | **done** |
+| 7 | Record, documents updated with what was seen, roadmap row, second pull request | CI; merge on the owner's word | **done** |
 
 **Checks shown able to fail.** The pair's refusal is removed, not added, so there
 is no security check to break on purpose in unit 1; the test for it fails on

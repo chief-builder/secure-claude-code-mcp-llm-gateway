@@ -35,7 +35,7 @@ file says why it matters. Grown by the shape playbook; statuses kept true by hyg
 - Mock LLM backend — done
 - AWS Bedrock Converse backend, text — done
 - Naming the matched stop sequence in a streamed Bedrock reply, which live Bedrock does not do itself — done for a request with one stop sequence
-- Tool use in the Bedrock adapter, on a route that asks for it: tool definitions, calls and text results — done, proven with the real Claude Code and a stand-in for Bedrock; the live call is planned
+- Tool use in the Bedrock adapter, on a route that asks for it: tool definitions, calls and text results — done, proven with the real Claude Code and a stand-in for Bedrock, and live with Claude Haiku 4.5
 - Images and thinking — idea
 
 ### Local credential broker
@@ -54,7 +54,7 @@ Decision: [MCP through the broker, with its own tokens and per-tool rules](decis
 - MCP gateway: token, DPoP proof and replay checks, then per-tool rules, with a paged tool list joined into one before it is filtered — done
 - Broker as the local MCP endpoint for Claude Code, so it lists only the tools a user is allowed — done
 - Claude Code really calling a tool, driven by a scripted mock model — done
-- A real model on Bedrock choosing to call a tool — planned
+- A real model on Bedrock choosing to call a tool — done, run live on 2026-12-07 for both users
 - Upstream servers asking the user for input mid-call, and change notifications — idea
 - MCP's Enterprise-Managed Authorization extension as an alternative token flow — idea
 
