@@ -429,7 +429,8 @@ def valid_looking_routes(draw):
                          | st.text(min_size=1, max_size=30)),
         "resource_arns": draw(st.lists(st.text(max_size=20).map(lambda s: "arn:aws:" + s), min_size=1,
                                        max_size=3)),
-        "capabilities": draw(st.permutations(sorted(bedrock.REQUIRED_CAPABILITIES))),
+        "capabilities": draw(st.permutations(sorted(bedrock.REQUIRED_CAPABILITIES)
+                                              + ["tool_use"] * draw(st.booleans()))),
         "max_output_tokens": draw(st.integers(1, 128)),
         "allowed_parameters": allowed,
         "route_version": draw(st.from_regex(r"[A-Za-z0-9_.-]{1,64}", fullmatch=True)),
