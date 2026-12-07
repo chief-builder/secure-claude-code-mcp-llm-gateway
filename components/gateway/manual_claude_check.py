@@ -95,7 +95,7 @@ class ToolCallingClient(Client):
             self.events.values[1]["contentBlockDelta"]["delta"]["text"] = "BEDROCK_TOOL_OK — lab_echo returned: "
             self.events.values[2]["contentBlockDelta"]["delta"]["text"] = last["toolResult"]["content"][0]["text"]
         elif "toolConfig" in args:
-            self.events = Stream(tool_events())
+            self.events = Stream(tool_events(pieces=('{"text": "LAB', '_TOOL_CALL"}')))
         return super().converse_stream(**args)
 
 
@@ -165,12 +165,13 @@ async def check_mcp(claude, with_bedrock=False):
     print(printed.getvalue(), end="")
     if code != 0 or printed.getvalue().splitlines() != [
             "MCP tools: mcp__lab__lab_echo", ("BEDROCK" if with_bedrock else "MOCK")
-            + '_TOOL_OK — lab_echo returned: {"result":"MOCK_TOOL_CALL"}']:
+            + '_TOOL_OK — lab_echo returned: {"result":"' + ("LAB" if with_bedrock else "MOCK") + '_TOOL_CALL"}']:
         raise ValueError("CLI did not list exactly the allowed MCP tool, call it and print its result")
     if with_bedrock:
         sent = [client.calls[0] for client in calls if client.calls]
         offered = [[tool["toolSpec"]["name"] for tool in call["toolConfig"]["tools"]] for call in sent]
         if (len(sent) != 2 or offered != [["mcp__lab__lab_echo"]] * 2
+                or sent[0]["messages"][-1]["content"][-1] != {"text": broker.MCP_PROMPT}
                 or "toolResult" not in sent[1]["messages"][-1]["content"][0]):
             raise ValueError("The adapter did not send Bedrock one tool, then the tool's result")
     print("Offline Claude Code MCP check passed" + " with the Bedrock adapter" * with_bedrock)

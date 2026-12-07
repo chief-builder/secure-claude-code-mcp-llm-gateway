@@ -40,6 +40,8 @@ from lab_invoke import GATEWAY, ExchangeLogin, LoginError, ProofClient, exchange
 REPO = Path(__file__).resolve().parents[2]
 LOG = logging.getLogger("uvicorn.error")
 PROMPT = "Reply with the synthetic lab response."
+# In MCP mode, something a tool can answer. It names no tool: the model chooses.
+MCP_PROMPT = "Echo the text LAB_TOOL_CALL with a tool you have been given, then reply with what the tool returned."
 CHILD_ENV = ("HOME", "PATH", "USER", "LOGNAME", "SHELL", "TERM", "LANG", "LC_ALL", "TMPDIR")
 # The three headers MCP copies from the request body. The broker passes them on with
 # the body and reads neither: comparing them is the MCP gateway's job.
@@ -498,7 +500,7 @@ async def launch(claude, model, session, gateway, *, text_only=False, mcp_gatewa
                     claude, "--print", "--no-session-persistence", "--tools", "",
                     "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
                     "--settings", '{"disableAllHooks":true}', *mcp_options,
-                    "--model", model, "--", PROMPT, cwd=work,
+                    "--model", model, "--", PROMPT if mcp_gateway is None else MCP_PROMPT, cwd=work,
                     env=child_env(f"http://{host}", session.secret, config, text_only=text_only),
                     start_new_session=True, **output,
                 )
@@ -602,12 +604,10 @@ def main():
     parser.add_argument("--claude", default="claude")
     parser.add_argument("--model", default="sonnet")
     parser.add_argument("--secure-signer", type=Path)
-    parser.add_argument("--text-only", action="store_true", help="Use the bounded 8A text CLI profile")
+    parser.add_argument("--text-only", action="store_true", help="Use the bounded profile the Bedrock backend needs")
     parser.add_argument("--mcp-gateway-ca",
                         help="Also give Claude Code the MCP gateway's tools, through this broker")
     args = parser.parse_args()
-    if args.mcp_gateway_ca is not None and args.text_only:
-        parser.error("--mcp-gateway-ca cannot be used with --text-only: that profile rejects tools")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     for logger in ("httpx", "httpcore"):
         logging.getLogger(logger).setLevel(logging.WARNING)

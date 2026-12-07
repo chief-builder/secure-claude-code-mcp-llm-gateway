@@ -497,13 +497,22 @@ def test_one_sign_in_is_exchanged_for_both_tokens(monkeypatch, tmp_path):
     assert broker.acquire(args)[:2] == ("model", None) and len(exchanges) == 1
 
 
-def test_mcp_mode_is_refused_with_the_text_profile(monkeypatch, capsys):
-    monkeypatch.setattr(broker, "acquire", lambda *a: pytest.fail("signed in before refusing"))
+def test_mcp_mode_starts_with_the_bedrock_profile(monkeypatch):
+    """The command line takes both options, and both reach the launch."""
+    seen = {}
+
+    async def fake_run(args, claude, token, proof, mcp_token=None):
+        seen.update(text_only=args.text_only, mcp_gateway_ca=args.mcp_gateway_ca, model=args.model,
+                    mcp_token=mcp_token)
+        return 0
+
+    monkeypatch.setattr(broker, "acquire", lambda args, proof: ("model", "mcp", object()))
+    monkeypatch.setattr(broker, "run", fake_run)
+    monkeypatch.setattr(broker.shutil, "which", lambda name: "/synthetic/claude")
     monkeypatch.setattr("sys.argv", ["broker.py", "dir", "--keycloak-ca", "a", "--as-ca", "b", "--gateway-ca", "c",
-                                     "--mcp-gateway-ca", "d", "--text-only"])
-    with pytest.raises(SystemExit) as stopped:
-        broker.main()
-    assert stopped.value.code == 2 and "--mcp-gateway-ca cannot be used with" in capsys.readouterr().err
+                                     "--mcp-gateway-ca", "d", "--text-only", "--model", "lab-claude-text"])
+    assert broker.main() == 0
+    assert seen == {"text_only": True, "mcp_gateway_ca": "d", "model": "lab-claude-text", "mcp_token": "mcp"}
 
 
 def test_mcp_mode_runs_with_the_hardware_signer(monkeypatch, tmp_path):
@@ -570,7 +579,8 @@ print(json.dumps({"type": "result", "result": "MOCK_OK", "is_error": False}))
 """
 
 
-def test_claude_code_is_given_a_private_configuration_file_and_no_token(tmp_path, capsys):
+@pytest.mark.parametrize("text_only", [False, True], ids=["mock model", "Bedrock profile"])
+def test_claude_code_is_given_a_private_configuration_file_and_no_token(tmp_path, capsys, text_only):
     record = tmp_path / "record.json"
     claude = stand_in(tmp_path, RECORD % {"record": str(record)})
 
@@ -581,7 +591,8 @@ def test_claude_code_is_given_a_private_configuration_file_and_no_token(tmp_path
                     httpx.AsyncClient(transport=httpx.MockTransport(tools)) as mcp):
             # Well inside the five seconds the broker would wait if the report never ended.
             async with asyncio.timeout(4):
-                assert await broker.launch(claude, "sonnet", session, llm, mcp_gateway=mcp) == 0
+                assert await broker.launch(claude, "sonnet", session, llm, text_only=text_only,
+                                           mcp_gateway=mcp) == 0
         return session
 
     # With a permissive umask, so the file's own mode is what protects it.
@@ -593,6 +604,9 @@ def test_claude_code_is_given_a_private_configuration_file_and_no_token(tmp_path
     seen = json.loads(record.read_text())
     assert capsys.readouterr().out == "MCP tools: mcp__lab__lab_echo, mcp__lab__second\nMOCK_OK\n"
     assert seen["listed"]["result"] == {"tools": []}
+    # The Bedrock profile changes Claude Code's settings and nothing about what it may reach.
+    assert (seen["environment"].get("CLAUDE_CODE_MAX_OUTPUT_TOKENS") == "128") is text_only
+    assert ("DISABLE_PROMPT_CACHING" in seen["environment"]) is text_only
     # One server, this broker, with the session secret and nothing else.
     base = seen["environment"]["ANTHROPIC_BASE_URL"]
     assert seen["config"] == {"mcpServers": {"lab": {
@@ -609,7 +623,9 @@ def test_claude_code_is_given_a_private_configuration_file_and_no_token(tmp_path
         "--print", "--no-session-persistence", "--tools", "", "--setting-sources", "", "--strict-mcp-config",
         "--disable-slash-commands", "--settings", '{"disableAllHooks":true}', "--mcp-config", seen["path"],
         "--allowedTools", "mcp__lab", "--output-format", "stream-json", "--verbose",
-        "--model", "sonnet", "--", broker.PROMPT]
+        "--model", "sonnet", "--", broker.MCP_PROMPT]
+    # Something a tool can answer, and no tool's name: the model chooses.
+    assert "LAB_TOOL_CALL" in broker.MCP_PROMPT and "lab_echo" not in broker.MCP_PROMPT
     everything = json.dumps([arguments, seen["environment"], seen["config"]])
     for canary in (MODEL_TOKEN, MCP_TOKEN, "DPoP", "8083", "8082"):
         assert canary not in everything

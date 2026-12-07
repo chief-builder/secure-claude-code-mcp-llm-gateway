@@ -575,6 +575,12 @@ dropin=/etc/systemd/system/lab-gateway.service.d
 }
 check "the routes file belongs to the gateway's user alone" test "$(stat -c '%a %U' "$routes")" = "600 lab-gateway"
 check "it names the profile and the model in three Regions" test "$(grep -c 'arn:aws:bedrock' "$routes")" = 4
+refuse "without the word tool-use the route is text only" grep -q tool_use "$routes"
+# shellcheck disable=SC2086  # the two model words are separate arguments on purpose
+check "with the word tool-use the switch is accepted" env LAB_ACCOUNT=000000000000 LAB_REGION=us-east-1 \
+  bash deploy/aws/use-bedrock.sh prepare tool-use $model us-east-1 us-east-2 us-west-2
+check "and the route can carry tool calls" grep -q '"tool_use"' "$routes"
+check "the routes file still belongs to the gateway's user alone" test "$(stat -c '%a %U' "$routes")" = "600 lab-gateway"
 check "the changed start command can be altered by root alone" test "$(stat -c '%a %U' "$dropin/bedrock.conf")" = "644 root"
 same "the changed start command is the gateway's own, plus the backend and the routes file" \
   "$dropin/bedrock.conf" "$EXPECTED/bedrock.conf"
