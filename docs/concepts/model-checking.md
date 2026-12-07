@@ -34,7 +34,7 @@ counts until a test on the real code shows the same.
 
 | Model | The moving parts | Rules |
 | --- | --- | --- |
-| Replay store | Several processes, one database, a clock that can jump | A key is accepted at most once; a refused call changes nothing |
+| Replay store | Several processes, one database, a clock that can jump | A key is accepted at most once, as long as it is always offered with the same expiry; a refused call changes nothing |
 | Bedrock worker | Requests, one lock, a worker thread, a queue of two places | One inference at a time; the lock is always freed; chunks in order |
 | Leaving client | A forwarding task, a watcher, the task that writes the audit event | One audit event; a failure or a half-delivered response is not a success |
 | Broker relay | Tool calls in flight, Claude Code ending, the exit code | Exit code 0 only if every answered tool call succeeded |
@@ -46,8 +46,8 @@ it. How to run them and add one:
 
 ## The order nobody tests by hand
 
-The first run found two orders of events that break a rule, both of low
-severity. This is one of them. The gateway forwards a response while a second
+The first run reproduced four findings, listed on the roadmap. This is one of
+them. The gateway forwards a response while a second
 task watches for the client leaving.
 
 ```mermaid
@@ -73,7 +73,7 @@ sequenceDiagram
 The client received half a response and the audit line says success. Only the
 audit record is wrong: the request was authorized and nothing crosses a
 boundary. Whether "succeeded" should mean "the client got it all" is the owner's
-decision, recorded on the roadmap.
+decision, recorded on the roadmap as `audit-success-after-disconnect`.
 
 ## What a pass does not say
 

@@ -83,7 +83,7 @@ can judge what the lab's tests do and do not show.
 
 - Example tests, with every security check shown able to fail by breaking it on purpose — done
 - Property-based tests of 33 rules that judge one request at a time, each shown able to fail by a deliberate mistake — done
-- A model check of what depends on the order of events: the shared replay store, the Bedrock worker and a client that disconnects — planned
+- A model check of what depends on the order of events, with every result shown on the real code: the shared replay store, the Bedrock worker, a client that disconnects and the broker's relay — done
 - A machine-checked proof of the replay store's accept-once rule — idea
 
 ### Documentation

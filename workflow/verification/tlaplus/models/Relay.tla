@@ -22,7 +22,13 @@
      UseFlag           the exit code looks at the flag
      ResetOnSuccess    (a mistake) a call that succeeds clears the flag
 
-   Left out: requests that are not tool calls, the session secret and its
+   A "call" here is a request that passed the broker's own checks and whose
+   Mcp-Method header says tools/call. That header is the only thing the broker
+   goes by. A request the broker refuses itself (a wrong secret, an Origin
+   header, a repeated header) and a tool call sent without the header never
+   mark the flag, and are not in this model.
+
+   Left out: those requests, the session secret and its
    expiry, the report Claude Code prints, and the time limits. *)
 EXTENDS Integers, FiniteSets
 

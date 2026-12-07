@@ -1,10 +1,13 @@
-"""Run the model checker on every configuration and compare with what its name expects.
+r"""Run the model checker on every configuration and compare with what its name expects.
 
   <Model>.cfg                 every rule in it must hold
   <Model>.holds-<what>.cfg    the same, under another setting
   <Model>.weak-<what>.cfg     a protection is switched off: a rule must break
   <Model>.reach-<what>.cfg    claims a situation never happens: it must break
   <Model>.finding-<id>.cfg    a rule that breaks on the model of today's code
+
+A first line `\* expects: <Rule>` names the rule that must break; any other
+broken rule is then reported as not expected.
 
 Usage: check.py [--show] [name ...]   names select configurations by substring;
 --show prints the checker's output for each.
@@ -47,6 +50,9 @@ def main(arguments):
         text = run.stdout + run.stderr
         result = outcome(text)
         expected = "holds" if not kind or kind.startswith("holds-") else "broken"
+        named = re.match(r"\\\* expects: (\w+)", config.read_text())
+        if named:
+            expected = "broken: " + named.group(1)
         states = re.findall(r"([\d,]+) distinct states found", text)
         good = result.startswith(expected)
         wrong += not good

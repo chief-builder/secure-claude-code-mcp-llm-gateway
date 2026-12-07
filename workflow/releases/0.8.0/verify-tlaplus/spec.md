@@ -96,27 +96,27 @@ every finding is shown on the real code before it counts.
 
 **Acceptance criteria.**
 
-- [ ] `.claude/skills/verify-tlaplus/SKILL.md` exists, and a person who has not
+- [x] `.claude/skills/verify-tlaplus/SKILL.md` exists, and a person who has not
       read this conversation can follow it to add a rule, a model and a weakened
       variant, and to run them.
-- [ ] `rules.md` was committed before the first model, and every later change to
+- [x] `rules.md` was committed before the first model, and every later change to
       a rule is listed in the outcome with its reason.
-- [ ] Each of the four models has at least one rule that the checker passes or
+- [x] Each of the four models has at least one rule that the checker passes or
       reports as failing, with the sizes checked and the number of states in the
       outcome.
-- [ ] Every rule has at least one weakened variant on which the checker fails, or
+- [x] Every rule has at least one weakened variant on which the checker fails, or
       one sentence saying why none applies.
-- [ ] Every model has at least one reachability check that shows its interesting
+- [x] Every model has at least one reachability check that shows its interesting
       situation happens.
-- [ ] The friend's findings TF-1 and TI-1 are each reproduced in a model and by
+- [x] The friend's findings TF-1 and TI-1 are each reproduced in a model and by
       a test on the real code, or the outcome says why not.
-- [ ] Every finding has a test marked as expected to fail and a roadmap row.
-- [ ] All six component suites, the tools suite, lint and the documentation check
+- [x] Every finding has a test marked as expected to fail and a roadmap row.
+- [x] All six component suites, the tools suite, lint and the documentation check
       pass on this Mac, and the suites pass in a `python:3.12-slim` container.
 - [ ] Both continuous-integration runs of the pull request pass, every line read.
-- [ ] No application file changed: only tests, the skill, `workflow/`, and a page
+- [x] No application file changed: only tests, the skill, `workflow/`, and a page
       with a diagram under `docs/concepts/`.
-- [ ] An independent verifier pass, prompted to refute the claims above and in
+- [x] An independent verifier pass, prompted to refute the claims above and in
       particular to find where a model does not match its code, with its findings
       answered in the outcome.
 

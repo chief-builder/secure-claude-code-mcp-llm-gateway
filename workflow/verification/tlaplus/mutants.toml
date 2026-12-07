@@ -1,5 +1,6 @@
 # Deliberate changes to the real code that the tests in
-# components/gateway/tests/test_gateway_orders.py must notice. Run with
+# components/gateway/tests/test_gateway_orders.py and
+# components/broker/tests/test_broker_orders.py must notice. Run with
 #   uv run python .claude/skills/verify-properties/scripts/mutants.py workflow/verification/tlaplus/mutants.toml
 
 # The mistake the model's weak-await-after-last-write configuration describes.
@@ -27,3 +28,34 @@ replace = '''        try:
             raise'''
 tests = 'components/gateway/tests/test_gateway_orders.py'
 select = 'test_f_tf1'
+
+[[mutant]]
+id = 'O-INVOKE-5b'
+rule = 'T-INVOKE-5'
+file = 'components/gateway/gateway.py'
+find = '                await Response(body, media_type=media, headers=outgoing)(scope, receive, send)'
+replace = '''                await Response(body, media_type=media, headers=outgoing)(scope, receive, send)
+                await asyncio.sleep(0.01)'''
+tests = 'components/gateway/tests/test_gateway_orders.py'
+select = 'test_a_whole_response'
+
+# The same mistake in the broker's own forwarding class.
+[[mutant]]
+id = 'O-INVOKE-5c'
+rule = 'T-INVOKE-5'
+file = 'components/broker/broker.py'
+find = '            await super().forward(scope, receive, send)'
+replace = '''            await super().forward(scope, receive, send)
+            await asyncio.sleep(0.01)'''
+tests = 'components/broker/tests/test_broker_orders.py'
+select = 'test_a_whole_response'
+
+# The header is no longer what makes a request a tool call.
+[[mutant]]
+id = 'O-RELAY-2a'
+rule = 'T-RELAY-2'
+file = 'components/broker/broker.py'
+find = '            if tool_call and not succeeded:'
+replace = '            if False:'
+tests = 'components/broker/tests/test_broker_orders.py'
+select = 'test_a_refused_tool_call_that_names_itself'

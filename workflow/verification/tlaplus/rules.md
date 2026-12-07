@@ -22,7 +22,12 @@ needs it, and the clock may jump forwards or backwards between any two readings.
 A caller offers a key only after it has checked that the clock is before the
 key's expiry.
 
-- **T-REPLAY-1** — A key is accepted at most once.
+- **T-REPLAY-1** — A key is accepted at most once, as long as it is always
+  offered with the same expiry. The store does not enforce that condition. It
+  holds for a client assertion and for a DPoP proof. It does not hold for a
+  sign-in, whose key is the nonce and whose expiry comes from whichever ID token
+  carries it: without the condition the rule breaks, in the model and on the
+  real code.
 - **T-REPLAY-2** — A call that is refused leaves the database as it was: no key
   it named is spent, none is purged, and the stored clock is unchanged.
 - **T-REPLAY-3** — A call that reads a clock more than 5 seconds behind the
@@ -77,9 +82,11 @@ Model: `models/Relay.tla`. Code: the `/mcp` handler in `create_app` and the
 exit-code decision in `launch`, both in `components/broker/broker.py`.
 
 Claude Code sends several tool calls through the broker, some at once, and may
-end at any moment. Each call succeeds, is refused, fails or times out.
+end at any moment. Each call succeeds, is refused, fails or times out. A tool
+call here is a request that passed the broker's own checks and whose
+`Mcp-Method` header says `tools/call`: the header is all the broker goes by.
 
-- **T-RELAY-1** — The broker's exit code is 0 only if every tool call it
+- **T-RELAY-1** — The broker's exit code is 0 only if every such tool call it
   answered before Claude Code ended had succeeded.
 - **T-RELAY-2** — A tool call that did not succeed is marked as failed before
   its answer leaves the broker.

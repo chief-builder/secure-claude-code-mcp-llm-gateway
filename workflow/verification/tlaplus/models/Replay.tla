@@ -11,6 +11,8 @@
    0 to MaxClock, so it can differ between processes and jump either way.
 
    Each protection the code has is a constant. All TRUE is the code as it is.
+   FixedUntil is different: it is an assumption about the callers, and the
+   code does not enforce it. See the end of this comment.
 
      Immediate   BEGIN IMMEDIATE: one transaction at a time
      ClockGuard  a clock more than Skew behind the stored one is refused
@@ -18,7 +20,13 @@
      Grace       a key is kept until Skew after its expiry
      TimeCheck   the caller's action refuses a key whose expiry has passed
      Rollback    a refused call writes nothing
-     FixedUntil  a key is always offered with the same expiry
+
+     FixedUntil  (an assumption) a key is always offered with the same expiry.
+                 It holds for a client assertion and for a DPoP proof, whose
+                 key and expiry come from one signed object. It does not hold
+                 for a sign-in: the key is the nonce, and the expiry comes
+                 from whichever ID token carries that nonce. With it FALSE the
+                 accept-once rule breaks (Replay.finding-L1.cfg).
 
    Left out: a process that dies inside a transaction, the two-second wait for
    the lock (a waiting process simply waits), the file checks when the store
