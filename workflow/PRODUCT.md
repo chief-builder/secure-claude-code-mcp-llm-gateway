@@ -41,6 +41,7 @@ file says why it matters. Grown by the shape playbook; statuses kept true by hyg
 ### Local credential broker
 
 - Single-prompt broker that launches Claude Code — done
+- A session a person types in, for the five minutes a token lasts (`--interactive`) — done
 - Token refresh for interactive sessions — idea
 
 ### MCP gateway

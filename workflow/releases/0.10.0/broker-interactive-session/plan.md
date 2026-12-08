@@ -40,9 +40,9 @@ Plan approval is required: this changes the broker's local side.
 | 2 | Try the terminal design by hand with a throwaway change: real Claude Code under the real broker against the mock model, child in the broker's session | typed message answered; window resize follows; stopping the broker from another terminal leaves a usable prompt | **done** |
 | 3 | `--interactive`: command line, `seed_config`, plugin-list variable, terminal save and restore, stopping by process ID | new broker tests with a stand-in Claude Code on a pseudo-terminal; broker suite | **done** |
 | 4 | The five-minute end: wait limited to expiry, `session_ended`, the printed line, exit 0; the end time printed at the start | test with a short-lived session; request after expiry still 401 | **done** |
-| 5 | Linux check | broker suite in `python:3.12-slim` from a clone under the home folder | todo |
-| 6 | Real Claude Code through the real broker and gateway with the mock model and lab tools, in a fresh lab | the spec's fifth criterion, recorded in notes | todo |
-| 7 | Documents: broker and gateway READMEs, AWS README, root README limitations, `docs/concepts/interactive-session.md` (Mermaid), `docs/demo.md` | docs check; lint; `shellcheck`; AWS host rehearsal | todo |
+| 5 | Linux check | broker suite in `python:3.12-slim` from a clone under the home folder | **done** |
+| 6 | Real Claude Code through the real broker and gateway with the mock model and lab tools, in a fresh lab | the spec's fifth criterion, recorded in notes | **done** |
+| 7 | Documents: broker and gateway READMEs, AWS README, root README limitations, `docs/concepts/interactive-session.md` (Mermaid), `docs/demo.md` | docs check; lint; `shellcheck`; AWS host rehearsal | **done** |
 | 8 | Independent verifier pass; findings answered in `outcome.md` | verifier's report | todo |
 | 9 | Pull request with the roadmap row; all 12 CI lines | CI green; owner merges | todo |
 | 10 | Live rehearsal on AWS following `docs/demo.md` (owner runs the AWS scripts and signs in) | the spec's eighth criterion, recorded in the task folder | todo |

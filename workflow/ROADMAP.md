@@ -38,7 +38,7 @@ small fixes left over from 0.8.0 that sit on the path a tool call takes.
 
 ## Next release (tentative)
 
-- **broker-interactive-session**, first, set by the owner on 2026-12-07 for a recorded demo: an option that starts Claude Code attached to the terminal so a person can type, for the five minutes a token lasts, with the real model on the AWS host. A change on the broker's local side, so its plan needs approval. A probe showed it is feasible and what it needs: [intent and findings](releases/0.10.0/broker-interactive-session/intent.md) (Local credential broker)
+- **broker-interactive-session** — in progress: built and merged, its live rehearsal on the AWS host with the real model still to do. Set by the owner on 2026-12-07 for a recorded demo. The broker's `--interactive` option starts Claude Code on the terminal for a person to type, for the five minutes a token lasts; a Bedrock route may now allow 10,000 output tokens. [Task folder](releases/0.10.0/broker-interactive-session/) (Local credential broker)
 - Make the issuer, Keycloak, gateway and callback addresses configuration instead of constants, in Python and in the Swift signer's endpoint list; a change to accepted security modules, needed before the services can sit on separate hosts. Doing it before the Windows signing helper is written means that helper is written once (Hosted identity services, filed: 0.2.0)
 - Shape Windows support, then build it; see the backlog line (Windows laptops)
 - Two checks slipped from 0.2.0 because the owner will do them later, left out of every release since by the owner's choice, last confirmed on 2026-12-01: a gateway call with a debugger-recovered token and software key, and the operating system refusing to sign during screen lock. The third, reachability from a second device, was done in 0.7.0's live run for the arrangement on AWS; its local-lab half is on the backlog (Sender-constrained access)
@@ -79,6 +79,7 @@ pruned without guilt.
 Known structural debt, each with the pain it causes. Feeds the release-planning
 conversation alongside features.
 
+- The test counts quoted in the gateway's, MCP gateway's and authorization server's READMEs (221, 83, 88) are far behind the suites (578, 251); a reader who counts thinks something is missing (filed: 0.10.0)
 - Strict JSON parsing is duplicated in `oauth-lab/oidc.py` and `oauth-as/foundation.py`; a fix to one can miss the other (filed: 0.1.0)
 - The Bedrock request is validated twice, once in the gateway and once in the adapter transport (filed: 0.1.0)
 - The MCP gateway imports its token, proof and replay checks from `gateway/gateway.py`, a file named after the other gateway. A neutral shared module would be tidier but means rearranging accepted security code with no change in behavior (filed: 0.3.0)

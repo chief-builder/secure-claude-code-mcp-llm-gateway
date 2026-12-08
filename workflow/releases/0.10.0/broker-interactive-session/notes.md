@@ -1,6 +1,6 @@
 # Notes: broker-interactive-session
 
-Next action: unit 5, the Linux check, then unit 6, a real session against the mock model.
+Next action: unit 8, the verifier, then the pull request.
 
 ## Unit 1: the output limit
 
@@ -43,3 +43,51 @@ The design in the plan held, so the fallback was not needed:
   audit event; no end line; the end line on every end; no terminal required;
   the fixed prompt kept; the seeded file readable by others; the terminal
   handed over without the option; the terminal never handed over.
+
+## Unit 5: Linux
+
+In a `python:3.12-slim` container, from a clone under the home folder: broker
+suite 167 passed and 15 skipped, gateway suite 577 passed and 1 skipped (at
+commit `b8fd559`, before the log fix and its four tests).
+
+## Unit 6: real Claude Code, the real broker, the mock model (2026-12-07)
+
+A fresh lab from the quickstart's blocks and the MCP document's, in a clone
+under the home folder: Keycloak, the authorization server, both gateways, the
+mock model and the mock tool server. The owner signed in once as
+`synthetic-employee`. The broker was started with `--mcp-gateway-ca` and
+`--interactive` on a pseudo-terminal and Claude Code 2.1.337 was typed to by a
+script. Three runs:
+
+1. Left with Ctrl-C twice. No first-run screen; a typed message was answered;
+   the mock model asked for `lab_echo`, Claude Code called it through the broker
+   and the MCP gateway, and the reply held the result; broker exit code 0; the
+   terminal's settings were back; no process left.
+   **Found:** the broker's own log lines were written over Claude Code's screen.
+2. Left alone until the end. The end line appeared 300 seconds after the
+   session started, with a `session_ended` event; exit code 0; terminal back;
+   no process left.
+3. As run 1, after the fix below: nothing but Claude Code on the screen during
+   the session, and every log line written after it left.
+
+The lab, the clone and Keycloak's container were removed afterwards.
+
+Not covered here: a real model, the Bedrock profile, and a person's own hands
+on a real terminal window. Those are unit 10.
+
+## Decided on the owner's behalf
+
+- **Log lines are held while Claude Code has the screen** (`held_log`). The
+  spec did not foresee the broker's log landing on the screen. If the log goes
+  to the terminal, the lines are kept and written when the session ends; sent
+  to a file, they are written as they happen. Nothing is dropped, and nothing
+  new is logged. The documents and the demo send the log to a file, which also
+  gives the recording a second window to show.
+- **The roadmap line stays "in progress" in this pull request.** The live
+  rehearsal on AWS needs the merged code on the host, so it comes after; a
+  small second pull request records it and closes the line.
+- **The spec's eighth criterion names the wrong user.** It is the first user,
+  `synthetic-employee`, who has no adding tool; the second has both. The demo
+  script has it the right way round.
+- **Stale test counts** in three READMEs are filed in the debt register, not
+  fixed here. The broker's count, which this task changes, is corrected.

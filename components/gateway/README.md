@@ -172,7 +172,7 @@ across restarts. If the replay database is ever lost, replace the nonce key befo
 serving again, so nonces issued earlier cannot be accepted against empty state.
 
 The broker's `--text-only` profile, used with the Bedrock backend, caps output at
-128 tokens and turns off thinking, prompt caching and automatic retries. The adapter
+10,000 tokens and turns off thinking, prompt caching and automatic retries. The adapter
 strips only empty or disabled feature fields and bounded client metadata; any active
 unsupported feature is rejected.
 
@@ -190,7 +190,10 @@ unsupported feature is rejected.
   ([record](../../workflow/releases/0.9.0/real-model-tool-call/outcome.md)). On a live host, `lab_invoke.py --dpop
   --tool-check` asks the model for a tool call in both reply forms
   ([the procedure](../../deploy/aws/README.md#a-tool-call-by-a-real-model)).
-- One Bedrock route, one request at a time, at most 128 output tokens.
+- One Bedrock route, one request at a time, at most 10,000 output tokens: a
+  route file may say less, never more. A reply is also limited to 1 MB as the
+  adapter writes it, which is about 8,800 pieces of a streamed reply; a very
+  long reply that arrives one word at a time is cut off there with an error.
 - Request and response bodies are capped at 1 MB, and a call at 60 seconds.
 - A streamed Bedrock reply says that a stop sequence matched but not which one;
   an ordinary reply names it. Checked live with Claude Haiku 4.5 in December 2026.

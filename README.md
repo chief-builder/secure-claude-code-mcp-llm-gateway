@@ -157,6 +157,8 @@ Keys, certificates and replay databases are created under
   fit together.
 - [Tokens and modes](docs/concepts/tokens-and-modes.md) — Bearer against DPoP, and the
   two kinds of token, in diagrams.
+- [An interactive session](docs/concepts/interactive-session.md) — typing to the
+  model yourself through the broker, and [a demo to record](docs/demo.md).
 - [Two users, one set of services](docs/concepts/two-users.md) — what tells the
   lab's two synthetic users apart, from sign-in to a tool call.
 - [When a request fails](docs/concepts/when-a-request-fails.md) — how every service
@@ -214,8 +216,14 @@ and a secret scan.
   ([Component 6 design](docs/component-06/design-spec.md)).
 - **The broker is a smoke harness.** It launches Claude Code for one fixed
   prompt with its built-in tools disabled, a second fixed prompt in MCP mode; in MCP mode the lab's MCP tools
-  are the only ones it may call. There is no token refresh; a session ends
+  are the only ones it may call. With `--interactive` a person types instead
+  ([how](components/broker/README.md#with-a-person-typing)), under the same
+  restrictions. There is no token refresh; a session ends
   when the five-minute token expires.
+- **An interactive session is recorded on disk while it runs.** Claude Code
+  keeps the conversation in the broker's temporary folder, which only your
+  account can read and which the broker deletes at the end. A broker killed
+  with no chance to clean up leaves it behind.
 - **Text and tool calls only on Bedrock.** Images, thinking and prompt caching
   are rejected by the Bedrock backend, and so is tool use unless the route lists
   the capability `tool_use`. Tool use there is proven with the real Claude Code
@@ -225,7 +233,7 @@ and a secret scan.
   and a tool call cut off by the output limit breaks the stream
   ([what is translated and refused](docs/concepts/tool-call-on-bedrock.md)).
   With the mock model, requests that offer tools pass through, which MCP mode
-  relies on. The Bedrock adapter supports one route and caps output at 128 tokens.
+  relies on. The Bedrock adapter supports one route and caps output at 10,000 tokens.
 - **The software DPoP key can be extracted** by a debugger with macOS
   Developer Tools authorization
   ([evidence](docs/component-06/debugger-extraction-verification.md)).

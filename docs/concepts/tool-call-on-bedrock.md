@@ -92,7 +92,7 @@ sequenceDiagram
 ```
 
 A call is passed on only when the model stopped to wait for it, with the stop
-reason `tool_use`. A call cut off by the 128-token limit on a reply comes with
+reason `tool_use`. A call cut off by the limit on a reply's output tokens comes with
 the stop reason `max_tokens`, so the reply is refused and Claude Code never
 acts on half a call. While pieces are kept nothing is sent, so the adapter also
 watches for a caller who has left, and it keeps at most 1 MB for one call.
