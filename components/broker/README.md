@@ -66,6 +66,61 @@ to ask. Which tools that server has for this user is decided by the MCP gateway.
 [From Claude Code to a tool server](../../docs/concepts/claude-code-to-tool-server.md)
 shows the whole path in diagrams.
 
+### With a person typing
+
+With `--interactive` the broker gives Claude Code no prompt. It starts Claude
+Code on the terminal the broker was started in, and you type. Add the option to
+any of the commands above; with `--mcp-gateway-ca` the session has the lab's
+tools as well. The broker's log goes to standard error, so send it to a file to
+read it while the session runs:
+
+```sh
+uv run python broker.py "$as_work/exchanger" \
+  --keycloak-ca "$LAB_TLS_DIR/ca.pem" \
+  --as-ca "$as_work/tls/ca.pem" \
+  --gateway-ca "$gateway_work/tls/ca.pem" \
+  --interactive 2> "$as_work/broker.log"
+```
+
+After the sign-in the broker prints when the session will end, and Claude Code's
+prompt appears. The session ends when you leave Claude Code (Ctrl-C twice) or
+when the token expires, whichever is first. A token lasts five minutes at most,
+counted from just after the sign-in; the time the broker prints is exact. At
+the token's end the broker stops Claude Code, puts the terminal back, says so in
+one line and exits with code 0. No token is refreshed: start the broker again
+for a new session. If the broker returns to the shell at once instead, the
+sign-in or a check failed, and the reason is in the log file.
+
+What is different from a fixed prompt, and why:
+
+- Claude Code asks three questions on its first run: a theme, its security
+  notes, and whether it may trust the folder. The broker answers them beforehand
+  in the throwaway configuration folder it makes for the session
+  (`seed_config`). Your own Claude Code settings are not read or changed.
+- Claude Code is started with `--permission-mode default`. In its "auto" mode it
+  adds your local folder paths to every request, and the Bedrock adapter refuses
+  such a request. If you switch to auto mode during the session, requests are
+  refused until you switch back.
+- Claude Code shares the broker's terminal session, so it hears when the window
+  changes size. The broker saves the terminal's settings and restores them when
+  the session ends, however it ends.
+- If the log would go to the terminal, the broker holds its log lines until
+  Claude Code has left the screen and writes them then; a broker killed
+  outright, or a closed window, loses the lines it was holding. Sent to a file
+  as above, they are written as they happen. Claude Code's own error output
+  goes to the screen, never to that file.
+- Claude Code is stopped as one process, not as a group. If `--claude` names a
+  wrapper script, the script must end with `exec`, or the program behind it
+  outlives the session.
+- Claude Code keeps its own record of the conversation in the configuration
+  folder; it can only be told not to for a fixed prompt. The folder is readable
+  by your account only and the broker deletes it at the end. If the broker is
+  killed with no chance to clean up, the folder stays in the temporary
+  directory, named `llm-broker-` and some letters, until you delete it.
+
+[An interactive session](../../docs/concepts/interactive-session.md) shows the
+parts and the three ways a session ends.
+
 ### With the Secure Enclave signer
 
 Build the helper and add `--secure-signer` as described in the
@@ -81,7 +136,8 @@ the hardware key, and the helper signs the proofs for both gateways.
 | `--model NAME` | Model name passed to the CLI. Default `sonnet` |
 | `--claude PATH` | The Claude Code executable. Default `claude` on `PATH` |
 | `--secure-signer PATH` | Use the Secure Enclave helper for the DPoP key |
-| `--text-only` | The restricted profile required by the Bedrock backend: at most 128 output tokens, no thinking, no retries, no prompt caching. Despite its name it can be combined with MCP mode, for a Bedrock route that carries tool calls |
+| `--text-only` | The restricted profile required by the Bedrock backend: at most 10,000 output tokens, no thinking, no retries, no prompt caching. Despite its name it can be combined with MCP mode, for a Bedrock route that carries tool calls |
+| `--interactive` | Start Claude Code on this terminal with no prompt, for a person to type, until the token expires. Needs a terminal. Combines with every option above and below |
 | `--mcp-gateway-ca PATH` | MCP mode: also relay Claude Code's MCP requests to the MCP gateway, trusting this certificate authority. The broker's prompt then asks for something a tool can do, naming no tool |
 
 ## Test it
@@ -90,7 +146,7 @@ the hardware key, and the helper signs the proofs for both gateways.
 uv run python -m pytest -q
 ```
 
-Expect 127 passed and 15 skipped. The 15 are hardware tests that run only when
+Expect 175 passed and 15 skipped. The 15 are hardware tests that run only when
 `SECURE_SIGNER_TEST_BINARY` points at the built helper on a Mac with a Secure
 Enclave; the [signer README](native/README.md) gives the command.
 
@@ -119,8 +175,24 @@ So is a body with such a message and a number too large for a float, such as
 
 ## Limits
 
-- A smoke harness, not a daily tool: a fixed prompt, one for each mode, built-in tools disabled, and
-  no token refresh. The session ends when the first five-minute token expires.
+- A smoke harness, not a daily tool: a fixed prompt, one for each mode, or with
+  `--interactive` a person typing; built-in tools disabled either way, and no
+  token refresh. The session ends when the first five-minute token expires.
+- In an interactive session Claude Code shows two warnings at its start, that
+  prompt caching is off and that it does not recognise the model's name, and at
+  its end a line beginning "Resume this session with". The session that line
+  names is in the folder the broker deletes, so it cannot be resumed. A later
+  Claude Code version may ask a new first-run question; answer it by hand.
+- During an interactive session the conversation is on disk, in the broker's
+  temporary folder, until the broker exits.
+- "Built-in tools disabled" is about the model. At Claude Code's prompt the
+  person can still start a line with `!` to run a shell command on this Mac,
+  or write `@` and a path to attach a file, and what comes of it is sent to
+  the model with the next message. Claude Code documents no way to turn
+  either off. Do not attach or print anything you would not send to the model.
+- A long reply is cut by whichever limit it meets first: the route's output
+  tokens, 1 MB as the gateway writes it, or 60 seconds for one request, which
+  the gateway and the broker each count.
 - In MCP mode with the mock model, Claude Code calls a tool only because the mock
   is scripted to ask for `lab_echo`. With the Bedrock backend on a route with tool
   use, the model chooses; that was run live on 2026-12-07

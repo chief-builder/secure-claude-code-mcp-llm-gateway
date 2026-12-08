@@ -421,7 +421,7 @@ def arguments(**values):
     return argparse.Namespace(as_ca="as", gateway_ca="gw", mcp_gateway_ca="mcp", model="sonnet", text_only=False, **values)
 
 
-def start(monkeypatch, tokens, *, health=200):
+def start(monkeypatch, tokens, *, health=200, **options):
     """Run `broker.run` with stand-in services; return the session `launch` was given, or raise."""
     launched = {}
 
@@ -430,15 +430,15 @@ def start(monkeypatch, tokens, *, health=200):
             return httpx.Response(health if request.url.port == 8083 else 200, json={"status": "ok"})
         return trust(request)
 
-    async def fake_launch(claude, model, session, llm, *, text_only=False, mcp_gateway=None):
-        launched.update(session=session, mcp_gateway=mcp_gateway)
+    async def fake_launch(claude, model, session, llm, *, text_only=False, mcp_gateway=None, terminal=None):
+        launched.update(session=session, mcp_gateway=mcp_gateway, terminal=terminal)
         return 0
 
     monkeypatch.setattr(broker, "https_client", lambda ca: httpx.AsyncClient(transport=httpx.MockTransport(service)))
     monkeypatch.setattr(broker, "launch", fake_launch)
     proof = broker.ProofClient()
     model, mcp = tokens(proof)
-    assert asyncio.run(broker.run(arguments(), "claude", model, proof, mcp)) == 0
+    assert asyncio.run(broker.run(arguments(**options), "claude", model, proof, mcp)) == 0
     return launched
 
 
@@ -454,6 +454,14 @@ def test_verifies_both_tokens_before_starting_claude_code(monkeypatch):
     assert launched["session"].expiry == now + 80
     launched = start(monkeypatch, lambda proof: (signed(proof, gateway.TARGET, gateway.SCOPE), None))
     assert launched["session"].mcp_token is None and launched["mcp_gateway"] is None
+    # Without --interactive, Claude Code is not given the terminal.
+    assert launched["terminal"] is None
+    # With it, the broker's own input. The test runner's stand-in for input has no file behind it.
+    with open(os.devnull) as source:
+        monkeypatch.setattr(sys, "stdin", source)
+        launched = start(monkeypatch, lambda proof: (signed(proof, gateway.TARGET, gateway.SCOPE), None),
+                         interactive=True)
+        assert launched["terminal"] == source.fileno()
 
 
 @pytest.mark.parametrize(("mcp_token", "health"), [
@@ -605,7 +613,7 @@ def test_claude_code_is_given_a_private_configuration_file_and_no_token(tmp_path
     assert capsys.readouterr().out == "MCP tools: mcp__lab__lab_echo, mcp__lab__second\nMOCK_OK\n"
     assert seen["listed"]["result"] == {"tools": []}
     # The Bedrock profile changes Claude Code's settings and nothing about what it may reach.
-    assert (seen["environment"].get("CLAUDE_CODE_MAX_OUTPUT_TOKENS") == "128") is text_only
+    assert (seen["environment"].get("CLAUDE_CODE_MAX_OUTPUT_TOKENS") == "10000") is text_only
     assert ("DISABLE_PROMPT_CACHING" in seen["environment"]) is text_only
     # One server, this broker, with the session secret and nothing else.
     base = seen["environment"]["ANTHROPIC_BASE_URL"]

@@ -370,7 +370,7 @@ The units are `lab-as`, `lab-gateway`, `lab-mcp`, `lab-model`, `lab-tools` and
 Until now the mock model has answered. This switches the LLM gateway on the host to
 Amazon Bedrock, using the role the stack gave the host. It needs the administrator's
 key from step 1. Each request then costs a
-little: the route allows at most 128 output tokens. Your account must be allowed to
+little: the route allows at most 10,000 output tokens for one reply. Your account must be allowed to
 use the model, and it must be the one you named in `model_arns` in step 2.
 
 The script takes what the gateway asks Bedrock for, the model behind it, and every
@@ -503,6 +503,25 @@ request ([look at the host](#look-at-the-host)).
 [A tool call through the Bedrock adapter](../../docs/concepts/tool-call-on-bedrock.md)
 shows what the gateway changes on the way to Bedrock and back, and what it
 refuses.
+
+To type to the model yourself, add `--interactive` to the same command and send
+the broker's log to a file:
+
+```sh
+cd "$repo/components/broker"
+uv run python broker.py "$aws_work/exchanger" \
+  --keycloak-ca "$aws_work/ca/keycloak-ca.pem" \
+  --as-ca "$aws_work/ca/as-ca.pem" \
+  --gateway-ca "$aws_work/ca/gateway-ca.pem" \
+  --mcp-gateway-ca "$aws_work/ca/mcp-ca.pem" \
+  --text-only --model lab-claude-text \
+  --interactive 2> "$aws_work/broker.log"
+```
+
+Claude Code's prompt appears, and the session lasts until you leave it or the
+token expires after five minutes
+([what an interactive session is](../../components/broker/README.md#with-a-person-typing)).
+[A demo to record](../../docs/demo.md) is a script for such a session.
 
 ## A second Mac
 

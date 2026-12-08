@@ -15,9 +15,10 @@ import ssl
 import stat
 import sys
 import tempfile
+import termios
 import time
 import uuid
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -407,9 +408,11 @@ def child_env(url, secret, config_dir, *, text_only=False):
     env = {key: os.environ[key] for key in CHILD_ENV if key in os.environ}
     env.update(ANTHROPIC_BASE_URL=url, ANTHROPIC_AUTH_TOKEN=secret,
                CLAUDE_CONFIG_DIR=str(config_dir), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
-               DISABLE_TELEMETRY="1", DISABLE_ERROR_REPORTING="1", DISABLE_AUTOUPDATER="1")
+               DISABLE_TELEMETRY="1", DISABLE_ERROR_REPORTING="1", DISABLE_AUTOUPDATER="1",
+               # Without this, an interactive Claude Code downloads its plugin list from the internet.
+               CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL="1")
     if text_only:
-        env.update(CLAUDE_CODE_MAX_OUTPUT_TOKENS="128", MAX_THINKING_TOKENS="0",
+        env.update(CLAUDE_CODE_MAX_OUTPUT_TOKENS="10000", MAX_THINKING_TOKENS="0",
                    CLAUDE_CODE_DISABLE_THINKING="1", CLAUDE_CODE_MAX_RETRIES="0",
                    CLAUDE_CODE_EFFORT_LEVEL="unset", CLAUDE_CODE_DISABLE_STRUCTURED_OUTPUTS="1",
                    DISABLE_PROMPT_CACHING="1")
@@ -427,11 +430,25 @@ def write_mcp_config(work, host, secret):
 
     A file, not an argument: other processes can read a program's arguments.
     """
-    path = work / "mcp.json"
-    content = json.dumps({"mcpServers": {MCP_SERVER: {
+    return write_private(work / "mcp.json", {"mcpServers": {MCP_SERVER: {
         "type": "http", "url": f"http://{host}/mcp", "headers": {"Authorization": f"Bearer {secret}"}}}})
+
+
+def seed_config(config, work):
+    """Answer the three questions an interactive Claude Code asks on its first run.
+
+    Its theme, its security notes, and whether it may trust the folder it starts in.
+    This is the broker's own throwaway configuration and its own empty folder, not
+    the person's settings.
+    """
+    return write_private(config / ".claude.json", {
+        "hasCompletedOnboarding": True, "theme": "dark",
+        "projects": {str(work.resolve()): {"hasTrustDialogAccepted": True}}})
+
+
+def write_private(path, value):
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "w") as file:
-        file.write(content)
+        file.write(json.dumps(value))
     return path
 
 
@@ -462,7 +479,43 @@ async def read_report(stream, report):
             pass
 
 
-async def launch(claude, model, session, gateway, *, text_only=False, mcp_gateway=None):
+@contextmanager
+def held_log(hold):
+    """Keep the broker's log lines until the end, then write them.
+
+    For while Claude Code draws on the terminal the log would be written to.
+    """
+    root, records = logging.getLogger(), []
+    if not hold:
+        yield
+        return
+    writers, holder = root.handlers[:], logging.Handler()
+    holder.emit = records.append
+    root.handlers[:] = [holder]
+    try:
+        yield
+    finally:
+        root.handlers[:] = writers
+        for record in records:
+            root.handle(record)
+
+
+async def launch(claude, model, session, gateway, *, text_only=False, mcp_gateway=None, terminal=None):
+    """Run Claude Code against this broker until it exits or the session's token expires.
+
+    With `terminal`, the open terminal the broker was started in, a person types:
+    Claude Code is given no prompt and shares that terminal.
+    """
+    # The log goes to standard error. Sent to a file, it is written as it happens.
+    with held_log(terminal is not None and os.isatty(2)):
+        return await serve_claude(claude, model, session, gateway, text_only, mcp_gateway, terminal)
+
+
+async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, terminal):
+    interactive = terminal is not None
+    # A Claude Code that is stopped from outside can leave the terminal unusable.
+    saved = termios.tcgetattr(terminal) if interactive else None
+    ended = False
     with tempfile.TemporaryDirectory(prefix="llm-broker-") as directory, socket.socket() as listener:
         work = Path(directory)
         config = work / "config"
@@ -483,7 +536,18 @@ async def launch(claude, model, session, gateway, *, text_only=False, mcp_gatewa
                     await asyncio.sleep(0.01)
             session.check_active()
             mcp_options, output = [], {}
-            if mcp_gateway is not None:
+            if interactive:
+                seed_config(config, work)
+                # Not "auto": in that mode Claude Code adds local folder paths to every request.
+                mode = ["--permission-mode", "default"]
+                if mcp_gateway is not None:
+                    mcp_options = ["--mcp-config", str(write_mcp_config(work, host, session.secret)),
+                                   "--allowedTools", f"mcp__{MCP_SERVER}"]
+                print("This session ends at", time.strftime("%H:%M:%S", time.localtime(session.expiry)),
+                      "when its token expires.", flush=True)
+            else:
+                mode = ["--print", "--no-session-persistence"]
+            if mcp_gateway is not None and not interactive:
                 # Built-in tools stay off; MCP tools are still listed. The report
                 # format lets the broker say which tools Claude Code was shown.
                 # Nobody is there to approve a tool call, so the tools of this broker's
@@ -500,24 +564,40 @@ async def launch(claude, model, session, gateway, *, text_only=False, mcp_gatewa
                     lambda: asyncio.StreamReaderProtocol(reader), os.fdopen(read_end, "rb", 0))
                 output = {"stdout": write_end, "stdin": asyncio.subprocess.DEVNULL}
             try:
+                prompt = [] if interactive else ["--", PROMPT if mcp_gateway is None else MCP_PROMPT]
                 process = await asyncio.create_subprocess_exec(
-                    claude, "--print", "--no-session-persistence", "--tools", "",
+                    claude, *mode, "--tools", "",
                     "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
                     "--settings", '{"disableAllHooks":true}', *mcp_options,
-                    "--model", model, "--", PROMPT if mcp_gateway is None else MCP_PROMPT, cwd=work,
+                    "--model", model, *prompt, cwd=work,
                     env=child_env(f"http://{host}", session.secret, config, text_only=text_only),
-                    start_new_session=True, **output,
+                    # An interactive Claude Code stays in the broker's session, so that it
+                    # shares the terminal and hears when the window changes size.
+                    start_new_session=not interactive, **output,
+                    # Claude Code's own error output belongs on the screen, not in the
+                    # broker's log, which standard error may be sent to.
+                    **({"stderr": asyncio.subprocess.STDOUT} if interactive else {}),
                 )
             finally:
-                if mcp_gateway is not None:
+                if output:
                     os.close(write_end)
             report, report_task = {}, None
-            if mcp_gateway is not None:
+            if output:
                 report_task = asyncio.create_task(read_report(reader, report))
             child_task = asyncio.create_task(process.wait())
             try:
-                async with asyncio.timeout(max(1, session.expiry - time.time()) + 60):
-                    done, _ = await asyncio.wait({child_task, server_task}, return_when=asyncio.FIRST_COMPLETED)
+                try:
+                    # A fixed prompt gets a minute past the token's end to report a refusal.
+                    # A person does not: the session is over when the token is.
+                    async with asyncio.timeout(max(1, session.expiry - time.time()) + 60 * (not interactive)):
+                        done, _ = await asyncio.wait({child_task, server_task},
+                                                     return_when=asyncio.FIRST_COMPLETED)
+                except TimeoutError:
+                    if not interactive:
+                        raise
+                    audit("session_ended", uuid.uuid4().hex)
+                    ended = True
+                    return 0
                 if child_task not in done:
                     raise OSError("Local listener stopped unexpectedly")
                 if report_task is None:
@@ -542,19 +622,36 @@ async def launch(claude, model, session, gateway, *, text_only=False, mcp_gatewa
             server.should_exit = True
             if report_pipe is not None:
                 report_pipe.close()
-            if process is not None:
+
+            def stop(how):
+                # A fixed-prompt child leads a group of its own, which can outlive it. An
+                # interactive one is a single process, signalled only while it runs:
+                # afterwards its number may belong to another program.
                 try:
-                    os.killpg(process.pid, signal.SIGTERM)
+                    if not interactive:
+                        os.killpg(process.pid, how)
+                    elif process.returncode is None:
+                        os.kill(process.pid, how)
                 except ProcessLookupError:
                     pass
-                try:
-                    await asyncio.wait_for(process.wait(), timeout=2)
-                except TimeoutError:
+
+            try:
+                if process is not None:
+                    stop(signal.SIGTERM)
                     try:
-                        os.killpg(process.pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
-                    await process.wait()
+                        await asyncio.wait_for(process.wait(), timeout=2)
+                    except TimeoutError:
+                        stop(signal.SIGKILL)
+                        await process.wait()
+            finally:
+                # Reached too when the broker is told to stop a second time while it waits.
+                if interactive:
+                    if process is not None:
+                        stop(signal.SIGKILL)
+                    termios.tcsetattr(terminal, termios.TCSAFLUSH, saved)
+            if ended:
+                print("\nThis session is over: its token has expired. "
+                      "Start the broker again for a new session.", flush=True)
             await asyncio.wait_for(server_task, timeout=5)
 
 
@@ -591,7 +688,8 @@ async def run(args, claude, token, proof, mcp_token=None):
                 expiry = min(expiry, mcp_claims["exp"])
             audit("exchange_verified", uuid.uuid4().hex)
             return await launch(claude, args.model, Session(token, proof, expiry, mcp_token=mcp_token),
-                                gateway, text_only=getattr(args, "text_only", False), mcp_gateway=mcp_gateway)
+                                gateway, text_only=getattr(args, "text_only", False), mcp_gateway=mcp_gateway,
+                                terminal=sys.stdin.fileno() if getattr(args, "interactive", False) else None)
     finally:
         if monitor is not None:
             monitor.cancel()
@@ -611,7 +709,11 @@ def main():
     parser.add_argument("--text-only", action="store_true", help="Use the bounded profile the Bedrock backend needs")
     parser.add_argument("--mcp-gateway-ca",
                         help="Also give Claude Code the MCP gateway's tools, through this broker")
+    parser.add_argument("--interactive", action="store_true",
+                        help="Start Claude Code on this terminal for a person to type, until the token expires")
     args = parser.parse_args()
+    if args.interactive and not (sys.stdin.isatty() and sys.stdout.isatty()):
+        parser.error("--interactive needs a terminal")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     for logger in ("httpx", "httpcore"):
         logging.getLogger(logger).setLevel(logging.WARNING)

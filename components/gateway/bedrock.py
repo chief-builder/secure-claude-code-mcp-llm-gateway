@@ -58,7 +58,7 @@ def validate_routes(routes):
             or any(not isinstance(c, str) for c in route["capabilities"])
             or set(route["capabilities"]) - {"tool_use"} != REQUIRED_CAPABILITIES
             or len(route["capabilities"]) != len(set(route["capabilities"]))
-            or type(route["max_output_tokens"]) is not int or not 1 <= route["max_output_tokens"] <= 128
+            or type(route["max_output_tokens"]) is not int or not 1 <= route["max_output_tokens"] <= 10_000
             or not isinstance(route["allowed_parameters"], list)
             or any(not isinstance(p, str) or p not in PARAMETERS for p in route["allowed_parameters"])
             or len(set(route["allowed_parameters"])) != len(route["allowed_parameters"])
