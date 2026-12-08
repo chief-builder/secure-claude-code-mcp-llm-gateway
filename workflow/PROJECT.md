@@ -233,3 +233,11 @@ joined by dashes and share one name; decision records are
   is complete as well. Code that waits for "the response or a disconnect, whichever
   is first" must not wait for anything after its last write, or a complete response
   is logged as a disconnect. Read the server before modelling or changing that code.
+- A child process that was killed and never waited for still has an entry on Linux,
+  and asking "is this process there" says yes; on this Mac the entry is gone at
+  once. A test that checks a child has ended waits for it instead. The Linux run
+  caught this in `broker-interactive-session`.
+- An interactive Claude Code lets the person run a shell command (`!`) and attach
+  a file (`@`) whatever tools are turned off for the model, and documents no switch
+  for either. "Built-in tools off" describes the model, not the person. Found by
+  the verifier of `broker-interactive-session`.

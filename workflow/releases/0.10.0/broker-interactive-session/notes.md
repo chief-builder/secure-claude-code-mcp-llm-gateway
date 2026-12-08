@@ -98,3 +98,8 @@ Seven findings, answered in [outcome.md](outcome.md). Two changed code (the
 clean-up on a second stop, Claude Code's error output), two added tests only,
 and three are documented. The one the owner may want to overrule is the first:
 `!` and `@` at Claude Code's prompt.
+
+The Linux check was run again on the final code (`4299d42`): broker suite 175
+passed and 15 skipped. Its first run there failed one new test, for a reason in
+the test: a killed child nobody had waited for still counted as running. The
+test now waits for the child. Two pitfalls were added to `workflow/PROJECT.md`.
