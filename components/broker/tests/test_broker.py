@@ -149,6 +149,8 @@ def test_child_environment_has_only_local_credential(tmp_path, monkeypatch):
     assert env["ANTHROPIC_BASE_URL"] == "http://127.0.0.1:43210"
     assert env["CLAUDE_CONFIG_DIR"] == str(tmp_path)
     assert "untrusted-canary" not in env.values()
+    # In every mode: Claude Code is not to fetch its plugin list from the internet.
+    assert env["CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL"] == "1"
 
 
 def test_lab_exchange_key_requires_safe_path_and_permissions(tmp_path):

@@ -1,0 +1,170 @@
+"""The broker's --interactive option: Claude Code on the terminal, for a person to type."""
+import asyncio
+import json
+import logging
+import os
+import pty
+import shlex
+import sys
+import termios
+import time
+import tty
+from pathlib import Path
+
+import httpx
+import pytest
+
+import broker
+from test_broker_mcp import MCP_TOKEN, MODEL_TOKEN, json_reply
+
+RECORD = """
+import json, os, sys, time
+from pathlib import Path
+config = Path(os.environ["CLAUDE_CONFIG_DIR"])
+seeded = config / ".claude.json"
+arguments = sys.argv[1:]
+mcp = None
+if "--mcp-config" in arguments:
+    mcp = json.loads(Path(arguments[arguments.index("--mcp-config") + 1]).read_text())
+Path(%(record)r).write_text(json.dumps({
+    "arguments": arguments, "environment": dict(os.environ), "folder": os.getcwd(), "pid": os.getpid(),
+    "seeded": json.loads(seeded.read_text()), "seeded_mode": seeded.stat().st_mode & 0o777,
+    "files": sorted(str(path) for path in Path.cwd().rglob("*") if path.is_file()), "mcp": mcp,
+    "own_session": os.getsid(0) == os.getpid(),
+    "streams": [[os.fstat(n).st_dev, os.fstat(n).st_ino] for n in (0, 1, 2)]}))
+time.sleep(%(sleep)r)
+"""
+
+
+def stand_in(tmp_path, body):
+    """A program in place of `claude`. Its input is left alone, so it is whatever the broker gave it."""
+    program, script = tmp_path / "client.py", tmp_path / "client"
+    program.write_text(body)
+    script.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(program))} \"$@\"\n")
+    script.chmod(0o700)
+    return str(script)
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def session_with(tmp_path, *, mcp, lifetime=120, sleep=0, during=None, cancel=False):
+    """Run `launch` with a stand-in Claude Code and a pseudo-terminal; return what happened."""
+    record = tmp_path / "record.json"
+    claude = stand_in(tmp_path, RECORD % {"record": str(record), "sleep": sleep})
+    terminal, other_end = pty.openpty()
+    before = termios.tcgetattr(terminal)
+
+    async def check():
+        session = broker.Session(MODEL_TOKEN, broker.ProofClient(), int(time.time()) + lifetime,
+                                 mcp_token=MCP_TOKEN if mcp else None)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: json_reply({}))) as client:
+            task = asyncio.create_task(broker.launch(claude, "sonnet", session, client, text_only=True,
+                                                     mcp_gateway=client if mcp else None, terminal=terminal))
+            if during is not None:
+                async with asyncio.timeout(5):
+                    while not record.exists() and not task.done():
+                        await asyncio.sleep(0.01)
+                during(terminal)
+                if cancel:
+                    task.cancel()
+            async with asyncio.timeout(10):
+                result = (await asyncio.gather(task, return_exceptions=True))[0]
+        return session, result
+
+    try:
+        session, result = asyncio.run(check())
+        return {"session": session, "result": result, "seen": json.loads(record.read_text()),
+                "before": before, "after": termios.tcgetattr(terminal)}
+    finally:
+        os.close(terminal)
+        os.close(other_end)
+
+
+@pytest.mark.parametrize("mcp", [False, True], ids=["model only", "with the lab's tools"])
+def test_claude_code_is_started_on_the_terminal_with_no_prompt_and_no_token(tmp_path, capfd, mcp):
+    happened = session_with(tmp_path, mcp=mcp)
+    seen, session = happened["seen"], happened["session"]
+    assert happened["result"] == 0
+    folder = Path(seen["folder"])
+    tools = []
+    if mcp:
+        tools = ["--mcp-config", seen["arguments"][11], "--allowedTools", "mcp__lab"]
+        assert Path(tools[1]).parent.resolve() == folder and Path(tools[1]).name == "mcp.json"
+    # The whole command line: no --print, no prompt, and not "auto" permission mode.
+    assert seen["arguments"] == [
+        "--permission-mode", "default", "--tools", "", "--setting-sources", "", "--strict-mcp-config",
+        "--disable-slash-commands", "--settings", '{"disableAllHooks":true}', *tools, "--model", "sonnet"]
+    # The same terminal session and the same three streams as the broker.
+    assert not seen["own_session"]
+    assert seen["streams"] == [[os.fstat(n).st_dev, os.fstat(n).st_ino] for n in (0, 1, 2)]
+    # The three first-run questions are answered, in the broker's own folder only.
+    assert seen["seeded"] == {"hasCompletedOnboarding": True, "theme": "dark",
+                              "projects": {str(folder.resolve()): {"hasTrustDialogAccepted": True}}}
+    assert seen["seeded_mode"] == 0o600
+    assert seen["files"] == sorted(str(folder / name) for name in ["config/.claude.json"] + ["mcp.json"] * mcp)
+    assert not folder.exists()
+    # Claude Code holds the session secret and neither gateway token.
+    environment = seen["environment"]
+    assert environment["ANTHROPIC_AUTH_TOKEN"] == session.secret
+    assert environment["CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL"] == "1"
+    everything = json.dumps(seen)
+    assert MODEL_TOKEN not in everything and MCP_TOKEN not in everything
+    if mcp:
+        assert seen["mcp"]["mcpServers"]["lab"]["headers"] == {"Authorization": f"Bearer {session.secret}"}
+    assert "This session ends at" in capfd.readouterr().out
+
+
+def test_the_session_ends_when_the_token_does_and_the_terminal_is_put_back(tmp_path, capfd, caplog):
+    caplog.set_level(logging.INFO)
+    started = time.time()
+    # Claude Code changes the terminal's settings; the stand-in cannot, so the test does.
+    happened = session_with(tmp_path, mcp=False, lifetime=2, sleep=60, during=tty.setraw)
+    # At the token's end, not a minute after it as for a fixed prompt.
+    assert happened["result"] == 0 and time.time() - started < 8
+    assert happened["after"] == happened["before"]
+    assert not alive(happened["seen"]["pid"]) and not Path(happened["seen"]["folder"]).exists()
+    assert not happened["session"].active
+    assert "five minutes are over" in capfd.readouterr().out
+    assert sum("event=session_ended" in record.getMessage() for record in caplog.records) == 1
+
+
+def test_a_broker_stopped_from_outside_stops_claude_code_and_puts_the_terminal_back(tmp_path, capfd, caplog):
+    caplog.set_level(logging.INFO)
+    happened = session_with(tmp_path, mcp=False, sleep=60, during=tty.setraw, cancel=True)
+    assert isinstance(happened["result"], asyncio.CancelledError)
+    assert happened["after"] == happened["before"]
+    assert not alive(happened["seen"]["pid"]) and not Path(happened["seen"]["folder"]).exists()
+    # Not the planned end: no line about five minutes, no such event.
+    assert "five minutes" not in capfd.readouterr().out
+    assert not any("session_ended" in record.getMessage() for record in caplog.records)
+
+
+def test_a_fixed_prompt_still_gets_its_minute_after_the_token_ends(tmp_path, monkeypatch):
+    limits = []
+    real = asyncio.timeout
+    monkeypatch.setattr(broker.asyncio, "timeout", lambda delay: limits.append(delay) or real(delay))
+    claude = stand_in(tmp_path, "")
+
+    async def check():
+        session = broker.Session(MODEL_TOKEN, broker.ProofClient(), int(time.time()) + 100)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: json_reply({}))) as client:
+            return await broker.launch(claude, "sonnet", session, client)
+
+    assert asyncio.run(check()) == 0
+    assert any(155 < limit <= 160 for limit in limits)
+
+
+def test_interactive_without_a_terminal_is_refused_before_any_sign_in(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(broker, "acquire", lambda *_: pytest.fail("Signed in without a terminal"))
+    monkeypatch.setattr(sys, "argv", ["broker.py", str(tmp_path), "--keycloak-ca", "a", "--as-ca", "b",
+                                      "--gateway-ca", "c", "--interactive"])
+    monkeypatch.setattr(sys, "stdin", open(os.devnull))
+    with pytest.raises(SystemExit) as stopped:
+        broker.main()
+    assert stopped.value.code == 2 and "needs a terminal" in capsys.readouterr().err
