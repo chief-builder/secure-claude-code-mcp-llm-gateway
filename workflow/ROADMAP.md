@@ -26,7 +26,7 @@ Target: not set · Theme: a real model chooses to call a tool — until now the 
 | bedrock-tool-use | Gateway and inference | shipped | [workflow/releases/0.9.0/bedrock-tool-use/](releases/0.9.0/bedrock-tool-use/) |
 | real-model-tool-call | MCP gateway | shipped | [workflow/releases/0.9.0/real-model-tool-call/](releases/0.9.0/real-model-tool-call/) |
 | mcp-reply-write-failure | MCP gateway | shipped | [workflow/releases/0.9.0/mcp-reply-write-failure/](releases/0.9.0/mcp-reply-write-failure/) |
-| broker-deep-body-rewrite | Local credential broker | backlog | |
+| broker-deep-body-rewrite | Local credential broker | shipped | [workflow/releases/0.9.0/broker-deep-body-rewrite/](releases/0.9.0/broker-deep-body-rewrite/) |
 
 What each task is, in build order. The first two are the release. The last two are
 small fixes left over from 0.8.0 that sit on the path a tool call takes.

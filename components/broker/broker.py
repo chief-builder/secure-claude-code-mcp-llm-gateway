@@ -213,6 +213,10 @@ def mock_compatible_body(body):
     except ValueError:
         # A number too large for a float was read as infinity, which JSON cannot write.
         raise Failure(400, "unsupported_number") from None
+    except RecursionError:
+        # Nested too deeply to write, although it was read. The reader's own answer
+        # for a body nested a little deeper.
+        raise Failure(400, "invalid_json") from None
     if len(adapted) > BODY_LIMIT:
         raise Failure(413, "body_too_large")
     return adapted

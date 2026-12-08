@@ -242,6 +242,44 @@ PYTHON
     asyncio.run(check())
 
 
+@pytest.mark.parametrize(("opening", "closing", "deepest"), [(b"[", b"]", 400000), (b'{"a":', b"}", 149000)])
+def test_a_body_that_is_read_but_cannot_be_rewritten_is_refused_and_nothing_is_sent(caplog, opening, closing, deepest):
+    """Through the endpoint: every depth is either sent on without its inline system
+    message, or a 400 logged as invalid JSON."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    sent, seen = [], {}
+
+    def upstream(request):
+        assert b'"role":"system"' not in request.content
+        sent.append(request)
+        return httpx.Response(200, stream=Chunks(b"{}"),
+                              headers={"content-type": "application/json", "request-id": "0" * 32})
+
+    async def check(client, session):
+        async def outcome(depth):
+            body = (b'{"model":"lab","messages":[{"role":"system","content":"s"},{"role":"user","content":"u"}],"x":'
+                    + opening * depth + b"1" + closing * depth + b"}")
+            caplog.clear()
+            sent.clear()
+            response = await client.post("/v1/messages", content=body, headers={
+                "authorization": f"Bearer {session.secret}", "content-type": "application/json"})
+            events = [line.split()[1] for line in caplog.messages if line.startswith("broker event=")]
+            seen[depth] = (response.status_code, events[-1], len(sent))
+            return seen[depth]
+
+        low, high = 10, deepest
+        forwarded, refused = (200, "event=invocation_succeeded", 1), (400, "event=invalid_json", 0)
+        assert await outcome(low) == forwarded and await outcome(high) == refused
+        while high - low > 1:
+            middle = (low + high) // 2
+            low, high = (middle, high) if (await outcome(middle))[0] == 200 else (low, middle)
+        for depth in range(high, high + 40):
+            await outcome(depth)
+        assert set(seen.values()) == {forwarded, refused}
+
+    run_app(check, upstream)
+
+
 def test_adapts_single_inline_system_message_for_text_mock():
     import json
 
