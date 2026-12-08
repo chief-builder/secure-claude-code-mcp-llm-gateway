@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: waiting for ship approval
+Status: shipped 2026-12-08
 
 **Scope.** Four tasks shipped, all that were planned: `bedrock-tool-use`,
 `real-model-tool-call` with its live run on AWS, and the two fixes
@@ -108,9 +108,29 @@ changelog does not give, a tool call passed on that the model did not make or
 to a tool that was not offered, or a secret found in the tagged history. For a
 defect, the normal course is a fix and a new release.
 
+**Ship.** The owner approved the ship on 2026-12-08. Commit `e6fb57f` on
+`main`, the merge of the release pull request, was tagged `v0.9.0` after
+continuous integration passed on it (all six jobs), and the GitHub release was
+published with the 0.9.0 changelog section. Its content is the verified commit
+`3b7632a` plus this record. Nothing is deployed.
+
+**Hygiene pass, after the ship.** The roadmap's four rows all read shipped. The
+four accepted decisions were listed; the one this release came near, MCP
+through the broker with its own tokens, still describes the code: the broker's
+relay and its tokens did not change, only which options may be combined. The
+capability map already carried this release's lines, both done. The pitfalls in
+`workflow/PROJECT.md` were read; this release added four and none is out of
+date. Three of them are now about how deep JSON may be nested and where it is
+written; if a fourth arrives they belong together in a project skill. No task
+left working notes behind, and no task branch remains. Nothing was dropped
+from the backlog or the debt register; this release added one backlog line,
+for a reason in the gateway's `bedrock_rejected` log line.
+
+Left with the owner: the lab's AWS user `secure-claude-lab-operator` still
+exists with its access key inactive, and the stack of the live run is deleted.
+
 ## Next action
 
-Waiting for the owner to approve the ship. Then: merge the release pull
-request, wait for continuous integration on `main`, tag that commit `v0.9.0`,
-publish the GitHub release with the 0.9.0 changelog section, fill in "Ship"
-and the hygiene pass here.
+None. The release is shipped. Next is planning the release after 0.9.0; the
+roadmap's tentative list starts with addresses as configuration, then Windows
+support.
