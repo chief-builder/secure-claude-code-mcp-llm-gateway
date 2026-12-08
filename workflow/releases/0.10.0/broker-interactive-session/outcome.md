@@ -3,9 +3,9 @@
 Release: 0.10.0 (not yet planned) · Roadmap line: `broker-interactive-session`
 Spec and plan approved by the owner on 2026-12-07.
 
-Status: built and checked offline and against the mock model. The live
-rehearsal on the AWS host with the real model (plan unit 10) is still to do and
-will be added here.
+Status: done. Built, checked offline and against the mock model, merged
+([pull request 76](https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway/pull/76)),
+and rehearsed live on the AWS host with a real model on 2026-12-08.
 
 ## What was built
 
@@ -35,7 +35,7 @@ each unit showed.
 | AWS host rehearsal in Docker | passed |
 | Broker and gateway suites on Linux, Python 3.12 | passed (see notes for the commit) |
 | Real Claude Code 2.1.337, real broker and gateways, mock model, one sign-in by the owner | typed message answered, lab tool called, left with Ctrl-C, ended by itself at 300 seconds, clean screen |
-| Live on AWS with a real model | **not yet run** |
+| Live on AWS with Claude Haiku 4.5, the owner typing | passed, see below |
 
 Checks shown able to fail, by breaking the code and seeing a test fail: the
 route bound in both directions, and 26 behaviours of the new option (17 listed
@@ -92,3 +92,40 @@ as on `main` except the one variable and the limit; held log lines are written
 once and after the terminal is back; a failure before Claude Code starts; a
 single stop, the expiry and a normal exit with the real Claude Code; what
 Claude Code is given; the route bound; the documents' commands and links.
+
+## The live rehearsal on AWS (2026-12-08)
+
+The owner created the host from `main` at `32b670c` with their own AWS user,
+and the host was switched to Amazon Bedrock with tool use (Claude Haiku 4.5,
+through the `us.` inference profile). The gateway's tool check passed in both
+reply forms. Then the owner held two sessions in their own terminal, following
+[A demo to record](../../../../docs/demo.md), with the broker's log in a second
+window.
+
+| | What was typed | What happened |
+|---|---|---|
+| `synthetic-employee` | A question asking for about 150 words on DPoP | A streamed answer of several paragraphs, complete, well past the old limit of 128 tokens |
+| | "Use a tool to echo the text HELLO_FROM_THE_DEMO…" | Claude Code called `lab_echo`; the model reported the text |
+| | "Add 2 and 3 with a tool." | The model said the only tool it has is `lab_echo`, and gave the sum itself |
+| `synthetic-analyst` | "Add 2 and 3 with a tool" | Claude Code called `lab_add`; the model answered 5 |
+| | Nothing more, until the token expired | The broker ended the session itself |
+
+What the logs show:
+
+- The broker's log for the second session: 20 lines, every one an event name
+  with request IDs or the web server's own start-up lines. It ends with
+  `session_ended`. Nothing typed is in it.
+- The MCP gateway's log on the host: `tool_called` for
+  `synthetic-gateway-subject-01` with `lab_echo`, twice, and for
+  `synthetic-gateway-subject-02` with `lab_add`, once. The first user's second
+  call is one the screen did not show: asked to add, the model tried the only
+  tool it had before answering.
+- After the second session the broker's temporary folder was gone and no
+  broker was running.
+
+The screen showed Claude Code only, with its two expected warnings at the
+start. No first-run question appeared. No reply was cut off, so neither the
+1 MB limit nor the 60 seconds was reached; the longest reply took 4 seconds.
+
+Not covered: the Secure Enclave signer with `--interactive`, a reply long
+enough to meet a limit, and a second Mac.
