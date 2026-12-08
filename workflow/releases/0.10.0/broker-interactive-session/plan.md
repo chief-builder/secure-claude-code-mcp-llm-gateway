@@ -36,7 +36,7 @@ Plan approval is required: this changes the broker's local side.
 
 | # | Unit | Check | Status |
 |---|------|-------|--------|
-| 1 | Output limit to 10,000 in `validate_routes`, `use-bedrock.sh`, the broker's profile, fixtures; tests and property rules for the new bound; measure how many one-token pieces fit in 1 MiB | gateway, broker and tools suites; the bound's mutants fail a test; the measured number written in notes | todo |
+| 1 | Output limit to 10,000 in `validate_routes`, `use-bedrock.sh`, the broker's profile, fixtures; tests and property rules for the new bound; measure how many one-token pieces fit in 1 MiB | gateway, broker and tools suites; the bound's mutants fail a test; the measured number written in notes | **done** |
 | 2 | Try the terminal design by hand with a throwaway change: real Claude Code under the real broker against the mock model, child in the broker's session | typed message answered; window resize follows; stopping the broker from another terminal leaves a usable prompt | todo |
 | 3 | `--interactive`: command line, `seed_config`, plugin-list variable, terminal save and restore, stopping by process ID | new broker tests with a stand-in Claude Code on a pseudo-terminal; broker suite | todo |
 | 4 | The five-minute end: wait limited to expiry, `session_ended`, the printed line, exit 0; the end time printed at the start | test with a short-lived session; request after expiry still 401 | todo |

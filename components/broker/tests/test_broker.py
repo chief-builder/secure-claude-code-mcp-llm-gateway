@@ -320,7 +320,7 @@ def test_text_only_profile_is_explicit_and_bounded(tmp_path):
     normal = broker.child_env("http://127.0.0.1:12345", "local", tmp_path)
     assert "CLAUDE_CODE_MAX_OUTPUT_TOKENS" not in normal
     restricted = broker.child_env("http://127.0.0.1:12345", "local", tmp_path, text_only=True)
-    assert restricted["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] == "128"
+    assert restricted["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] == "10000"
     assert restricted["CLAUDE_CODE_DISABLE_THINKING"] == "1"
     assert restricted["MAX_THINKING_TOKENS"] == "0"
     assert restricted["CLAUDE_CODE_EFFORT_LEVEL"] == "unset"

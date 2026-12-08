@@ -409,7 +409,7 @@ def child_env(url, secret, config_dir, *, text_only=False):
                CLAUDE_CONFIG_DIR=str(config_dir), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
                DISABLE_TELEMETRY="1", DISABLE_ERROR_REPORTING="1", DISABLE_AUTOUPDATER="1")
     if text_only:
-        env.update(CLAUDE_CODE_MAX_OUTPUT_TOKENS="128", MAX_THINKING_TOKENS="0",
+        env.update(CLAUDE_CODE_MAX_OUTPUT_TOKENS="10000", MAX_THINKING_TOKENS="0",
                    CLAUDE_CODE_DISABLE_THINKING="1", CLAUDE_CODE_MAX_RETRIES="0",
                    CLAUDE_CODE_EFFORT_LEVEL="unset", CLAUDE_CODE_DISABLE_STRUCTURED_OUTPUTS="1",
                    DISABLE_PROMPT_CACHING="1")

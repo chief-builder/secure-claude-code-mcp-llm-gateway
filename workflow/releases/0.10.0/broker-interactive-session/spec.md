@@ -1,7 +1,7 @@
 # Spec: broker-interactive-session
 
 Consumes: [intent.md](intent.md)
-Status: draft
+Status: **approved** (owner, 2026-12-07)
 
 Decided by the owner on 2026-12-07: the output limit may rise to 10,000 tokens;
 Claude Code is started outside "auto" permission mode; the session ends when

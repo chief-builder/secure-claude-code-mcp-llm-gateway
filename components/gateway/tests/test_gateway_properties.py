@@ -431,7 +431,7 @@ def valid_looking_routes(draw):
                                        max_size=3)),
         "capabilities": draw(st.permutations(sorted(bedrock.REQUIRED_CAPABILITIES)
                                               + ["tool_use"] * draw(st.booleans()))),
-        "max_output_tokens": draw(st.integers(1, 128)),
+        "max_output_tokens": draw(st.integers(1, 128) | st.sampled_from([9_999, 10_000])),
         "allowed_parameters": allowed,
         "route_version": draw(st.from_regex(r"[A-Za-z0-9_.-]{1,64}", fullmatch=True)),
     }
@@ -450,7 +450,7 @@ def route_documents(draw):
     if kind == "field":
         name = draw(st.sampled_from(sorted(route) + ["additional_model_request_fields"]))
         route[name] = draw(json_values | st.sampled_from(
-            [0, 129, True, 1.0, ["*"], ["arn:aws:*"], [], {"thinking": {"type": "enabled"}},
+            [0, 129, 10_001, True, 1.0, ["*"], ["arn:aws:*"], [], {"thinking": {"type": "enabled"}},
              sorted(bedrock.REQUIRED_CAPABILITIES) + ["converse"], ["max_tokens", "max_tokens"]]))
     elif kind == "drop":
         route.pop(draw(st.sampled_from(sorted(route))))

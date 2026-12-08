@@ -90,7 +90,7 @@ routes = {"lab-claude-text": {
     "model_id": model_id,
     "resource_arns": arns,
     "capabilities": ["text_input", "text_output", "converse", "converse_stream"] + ["tool_use"] * (tool_use == "yes"),
-    "max_output_tokens": 128,
+    "max_output_tokens": 10000,
     "allowed_parameters": ["max_tokens", "stop_sequences"],
     "route_version": "lab-route-1",
 }}

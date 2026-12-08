@@ -410,8 +410,17 @@ def test_workload_factory_selects_only_instance_role_and_disables_retries(monkey
     assert captured["config"].ignore_configured_endpoint_urls is True
 
 
+def test_route_may_allow_up_to_ten_thousand_output_tokens():
+    configured = routes()
+    configured["lab-claude-text"]["max_output_tokens"] = 10_000
+    assert bedrock.validate_routes(configured) == configured
+    assert bedrock.prepare(json.dumps(payload(max_tokens=10_000)).encode(), configured)
+    with pytest.raises(bedrock.AdapterError):
+        bedrock.prepare(json.dumps(payload(max_tokens=10_001)).encode(), configured)
+
+
 @pytest.mark.parametrize("route_change", [
-    {"max_output_tokens": 129}, {"capabilities": ["text_input"]},
+    {"max_output_tokens": 10_001}, {"max_output_tokens": 0}, {"capabilities": ["text_input"]},
     {"model_id": "<unselected>"}, {"resource_arns": ["arn:aws:bedrock:*"]},
     {"allowed_parameters": ["unknown"]},
 ])
