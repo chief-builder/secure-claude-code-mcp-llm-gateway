@@ -1,6 +1,6 @@
 # Notes: broker-interactive-session
 
-Next action: the pull request (unit 9), then the live rehearsal on AWS (unit 10).
+Next action: none. The task is done; the owner records the demo when they choose.
 
 ## Unit 1: the output limit
 
