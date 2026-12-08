@@ -2,6 +2,79 @@
 
 What changed in each release, for someone using the lab. Newest first.
 
+## 0.9.0 — A real model chooses to call a tool
+
+Until now a tool was called only because the mock model is scripted to ask for
+it. In this release the gateway's Bedrock backend carries tool calls, and on
+2026-12-07 Claude Haiku 4.5 on Amazon Bedrock was shown the lab's tools, chose
+one, and Claude Code called it through the broker and the MCP gateway, for both
+of the lab's users
+([record](workflow/releases/0.9.0/real-model-tool-call/outcome.md)). Two small
+fixes on the path a tool call takes are included.
+
+### For someone running the lab
+
+- **Existing lab folders keep working.** No file a lab holds changed format, no
+  dependency changed, and the Secure Enclave signer does not need rebuilding.
+  The quickstart, the AWS template and the host's set-up script are unchanged.
+- **With the mock model nothing changes for a caller,** apart from the prompt
+  the broker sends in MCP mode, which is now `Echo the text LAB_TOOL_CALL with
+  a tool you have been given, then reply with what the tool returned.` The mock
+  answers as before, and the broker still ends with `MOCK_TOOL_OK`.
+- **The broker accepts `--mcp-gateway-ca` together with `--text-only`.** It
+  refused the pair before. The Bedrock backend needs both, with `--model
+  lab-claude-text`.
+- **A Bedrock route may list a fifth capability, `tool_use`.** A route without
+  it refuses tools as before. On the AWS host, `use-bedrock.sh tool-use ...`
+  writes such a route; without the word the route is text-only.
+- **Three refusals changed their status or their log line,** all for bodies
+  nested tens of thousands of levels deep, which no lab step sends; see
+  "Fixed".
+
+### What is new
+
+- **Tool use in the Bedrock adapter.** On a route that lists `tool_use`, the
+  gateway carries tool definitions, tool calls and text results between the
+  Anthropic Messages form and Bedrock Converse, for ordinary and streamed
+  replies. It is strict about what comes back: a reply can only call a tool
+  that was sent, a streamed call is held until its input is one whole JSON
+  object, and a call is passed on only when the model stopped to wait for it.
+  [A tool call through the Bedrock adapter](docs/concepts/tool-call-on-bedrock.md)
+  shows the translation and every refusal.
+- **A probe for a live tool call,** `lab_invoke.py --dpop --tool-check`: it
+  offers the model one tool, as an ordinary request and as a stream, and says
+  whether the model asked for it. It calls nothing.
+- **The procedure for a tool call by a real model** on the AWS host, in
+  [`deploy/aws/README.md`](deploy/aws/README.md#a-tool-call-by-a-real-model),
+  written from the run.
+- **Four more property rules, 37 in all,** for what the adapter accepts in a
+  request with tools and in a reply with a call, and 68 more deliberate changes
+  to the code that a test must catch, 210 in all.
+
+### What the live run showed, and what it did not
+
+- Bedrock marks every tool call with a member `type` set to `tool_use`, which
+  its library does not list. The adapter refused the first live reply for it
+  and now accepts that one value.
+- Proven with one model, Claude Haiku 4.5, and one tool call per reply. A call
+  cut off by the 128-token limit, a block for thinking, and two calls in one
+  reply are handled as tested offline only.
+- A model cannot be made to call a tool (`tool_choice`), a tool's result must
+  be text, and a route carries at most 16 tools.
+
+### Fixed
+
+- A tool server's reply nested just under the JSON reader's limit was logged
+  by the MCP gateway as `tool_called` or `tools_listed` and then could not be
+  written to the caller, who got a 500. It is refused with a 502 and logged as
+  `invalid_upstream_response`.
+- A caller's tool arguments nested that deeply were refused by the MCP gateway
+  with a 502 that blamed the tool server. They get a 400, logged as
+  `invalid_json`. Nothing was or is sent to the tool server.
+- A request with an inline system message and a value nested that deeply got a
+  500 from the broker on Python 3.14. It gets a 400, logged as `invalid_json`.
+  Nothing was or is sent to the gateway.
+
 ## 0.8.0 — Stronger verification, and what it found is fixed
 
 Two methods that look for the cases nobody thought of were built as project
