@@ -38,6 +38,7 @@ small fixes left over from 0.8.0 that sit on the path a tool call takes.
 
 ## Next release (tentative)
 
+- **broker-interactive-session**, first, set by the owner on 2026-12-08 for a recorded demo: an option that starts Claude Code attached to the terminal so a person can type, for the five minutes a token lasts, with the real model on the AWS host. A change on the broker's local side, so its plan needs approval. A probe showed it is feasible and what it needs: [intent and findings](releases/0.10.0/broker-interactive-session/intent.md) (Local credential broker)
 - Make the issuer, Keycloak, gateway and callback addresses configuration instead of constants, in Python and in the Swift signer's endpoint list; a change to accepted security modules, needed before the services can sit on separate hosts. Doing it before the Windows signing helper is written means that helper is written once (Hosted identity services, filed: 0.2.0)
 - Shape Windows support, then build it; see the backlog line (Windows laptops)
 - Two checks slipped from 0.2.0 because the owner will do them later, left out of every release since by the owner's choice, last confirmed on 2026-12-01: a gateway call with a debugger-recovered token and software key, and the operating system refusing to sign during screen lock. The third, reachability from a second device, was done in 0.7.0's live run for the arrangement on AWS; its local-lab half is on the backlog (Sender-constrained access)
