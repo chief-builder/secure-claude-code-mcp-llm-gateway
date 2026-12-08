@@ -217,8 +217,9 @@ and a secret scan.
 - **The broker is a smoke harness.** It launches Claude Code for one fixed
   prompt with its built-in tools disabled, a second fixed prompt in MCP mode; in MCP mode the lab's MCP tools
   are the only ones it may call. With `--interactive` a person types instead
-  ([how](components/broker/README.md#with-a-person-typing)), under the same
-  restrictions. There is no token refresh; a session ends
+  ([how](components/broker/README.md#with-a-person-typing)); the model is under
+  the same restrictions, but the person can run a shell command or attach a
+  file from Claude Code's prompt, and the result goes to the model. There is no token refresh; a session ends
   when the five-minute token expires.
 - **An interactive session is recorded on disk while it runs.** Claude Code
   keeps the conversation in the broker's temporary folder, which only your

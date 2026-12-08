@@ -1,6 +1,6 @@
 # Notes: broker-interactive-session
 
-Next action: unit 8, the verifier, then the pull request.
+Next action: the pull request (unit 9), then the live rehearsal on AWS (unit 10).
 
 ## Unit 1: the output limit
 
@@ -91,3 +91,10 @@ on a real terminal window. Those are unit 10.
   script has it the right way round.
 - **Stale test counts** in three READMEs are filed in the debt register, not
   fixed here. The broker's count, which this task changes, is corrected.
+
+## Unit 8: the verifier
+
+Seven findings, answered in [outcome.md](outcome.md). Two changed code (the
+clean-up on a second stop, Claude Code's error output), two added tests only,
+and three are documented. The one the owner may want to overrule is the first:
+`!` and `@` at Claude Code's prompt.

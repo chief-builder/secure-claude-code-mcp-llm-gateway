@@ -78,8 +78,11 @@ with the real model.
 **Non-goals.**
 
 - Token refresh, or a session longer than five minutes (stays on the backlog).
-- Built-in tools (reading files, running commands), slash commands, or the
-  person's own settings inside the session.
+- Built-in tools for the model (reading files, running commands), slash
+  commands, or the person's own settings inside the session. Corrected after
+  the verifier's pass: the person can still run a shell command with `!` and
+  attach a file with `@` at Claude Code's prompt, and Claude Code documents no
+  way to turn either off. Accepted and documented; see the outcome.
 - Removing the two warnings Claude Code shows at its start (prompt caching is
   off; the model name is not recognised). They will be in the recording.
 - Preventing the switch to auto mode. Refusal is the safe outcome.

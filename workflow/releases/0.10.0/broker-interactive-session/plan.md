@@ -43,7 +43,7 @@ Plan approval is required: this changes the broker's local side.
 | 5 | Linux check | broker suite in `python:3.12-slim` from a clone under the home folder | **done** |
 | 6 | Real Claude Code through the real broker and gateway with the mock model and lab tools, in a fresh lab | the spec's fifth criterion, recorded in notes | **done** |
 | 7 | Documents: broker and gateway READMEs, AWS README, root README limitations, `docs/concepts/interactive-session.md` (Mermaid), `docs/demo.md` | docs check; lint; `shellcheck`; AWS host rehearsal | **done** |
-| 8 | Independent verifier pass; findings answered in `outcome.md` | verifier's report | todo |
+| 8 | Independent verifier pass; findings answered in `outcome.md` | verifier's report | **done** |
 | 9 | Pull request with the roadmap row; all 12 CI lines | CI green; owner merges | todo |
 | 10 | Live rehearsal on AWS following `docs/demo.md` (owner runs the AWS scripts and signs in) | the spec's eighth criterion, recorded in the task folder | todo |
 

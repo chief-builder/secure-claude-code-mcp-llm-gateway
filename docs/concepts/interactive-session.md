@@ -50,7 +50,8 @@ checked by its gateway exactly as for a fixed prompt.
 | Conversation saved by Claude Code | No | Yes, in the throwaway folder, until the broker exits |
 | Broker's log on a terminal | Written as it happens | Held until Claude Code has left the screen |
 | Wait after the token's end | One minute, for Claude Code to report a refusal | None |
-| Built-in tools, slash commands, hooks, the person's settings | Off | Off |
+| Built-in tools for the model, slash commands, hooks, the person's settings | Off | Off |
+| Claude Code's own error output | With the broker's | On the screen |
 
 ## How a session ends
 
@@ -60,7 +61,7 @@ stateDiagram-v2
     SignIn --> Typing: tokens checked,<br/>end time printed
     SignIn --> [*]: sign-in or a check fails<br/>(exit 1)
     Typing --> Left: the person leaves<br/>(Ctrl-C twice)
-    Typing --> Expired: the token's five minutes are over
+    Typing --> Expired: the token expires,<br/>five minutes at most
     Typing --> Stopped: the broker is stopped,<br/>or its signer fails
     Left --> CleanUp: Claude Code's exit code
     Expired --> CleanUp: Claude Code is stopped,<br/>one line says why (exit 0)
@@ -75,9 +76,16 @@ sign-in.
 
 ## What it does not do
 
-- It does not turn the lab into a daily tool. Claude Code cannot read files or
-  run commands in the session; it can talk to the model and call the lab's
-  tools.
+- It does not turn the lab into a daily tool. The model cannot read files or
+  run commands: Claude Code's built-in tools are off, and the model can only
+  answer and call the lab's tools.
+- It does not stop the person from doing two things by hand that Claude Code
+  offers at its prompt and that no option turns off: a line starting with `!`
+  runs a shell command on this Mac, and `@` followed by a path attaches a
+  file. The command, its output and the file's content are then part of the
+  conversation and go to the model. The person could do both in any terminal;
+  what is new is that the result is sent through the gateway. The shell such a
+  command runs in holds the session secret, and no token or key.
 - It does not stop the person from switching Claude Code to "auto" permission
   mode. Requests are then refused by the Bedrock adapter until they switch
   back.

@@ -574,6 +574,9 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                     # An interactive Claude Code stays in the broker's session, so that it
                     # shares the terminal and hears when the window changes size.
                     start_new_session=not interactive, **output,
+                    # Claude Code's own error output belongs on the screen, not in the
+                    # broker's log, which standard error may be sent to.
+                    **({"stderr": asyncio.subprocess.STDOUT} if interactive else {}),
                 )
             finally:
                 if output:
@@ -619,25 +622,35 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
             server.should_exit = True
             if report_pipe is not None:
                 report_pipe.close()
-            if process is not None:
-                # A fixed-prompt child leads a group of its own. An interactive one does not.
-                stop = os.kill if interactive else os.killpg
+
+            def stop(how):
+                # A fixed-prompt child leads a group of its own, which can outlive it. An
+                # interactive one is a single process, signalled only while it runs:
+                # afterwards its number may belong to another program.
                 try:
-                    stop(process.pid, signal.SIGTERM)
+                    if not interactive:
+                        os.killpg(process.pid, how)
+                    elif process.returncode is None:
+                        os.kill(process.pid, how)
                 except ProcessLookupError:
                     pass
-                try:
-                    await asyncio.wait_for(process.wait(), timeout=2)
-                except TimeoutError:
+
+            try:
+                if process is not None:
+                    stop(signal.SIGTERM)
                     try:
-                        stop(process.pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
-                    await process.wait()
-            if interactive:
-                termios.tcsetattr(terminal, termios.TCSAFLUSH, saved)
+                        await asyncio.wait_for(process.wait(), timeout=2)
+                    except TimeoutError:
+                        stop(signal.SIGKILL)
+                        await process.wait()
+            finally:
+                # Reached too when the broker is told to stop a second time while it waits.
+                if interactive:
+                    if process is not None:
+                        stop(signal.SIGKILL)
+                    termios.tcsetattr(terminal, termios.TCSAFLUSH, saved)
             if ended:
-                print("\nThis session's five minutes are over: its token has expired. "
+                print("\nThis session is over: its token has expired. "
                       "Start the broker again for a new session.", flush=True)
             await asyncio.wait_for(server_task, timeout=5)
 

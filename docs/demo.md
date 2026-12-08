@@ -103,7 +103,7 @@ different person: the token says who, and the policy says what.
 
 To finish, either leave with Ctrl-C twice, or stay on the prompt until the
 broker ends the session itself: at the time it printed at the start, Claude
-Code is stopped and the broker says the session's five minutes are over.
+Code is stopped and the broker says the session is over.
 
 ## Optional closing shot: the host's own record
 
@@ -116,6 +116,12 @@ event=response` line for each model request:
 
 Delete the host: [the AWS README](../deploy/aws/README.md), the step that
 deletes the stack and checks nothing is left.
+
+## What not to type
+
+At Claude Code's prompt a line starting with `!` runs a shell command on your
+Mac, and `@` with a path attaches a file. Both end up in what is sent to the
+model, and in the recording. The script above uses neither.
 
 ## What you will see that is not part of the lab
 

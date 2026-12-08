@@ -194,6 +194,7 @@ unsupported feature is rejected.
   route file may say less, never more. A reply is also limited to 1 MB as the
   adapter writes it, which is about 8,800 pieces of a streamed reply; a very
   long reply that arrives one word at a time is cut off there with an error.
+  The 60 seconds below cut a slow long reply first.
 - Request and response bodies are capped at 1 MB, and a call at 60 seconds.
 - A streamed Bedrock reply says that a stop sequence matched but not which one;
   an ordinary reply names it. Checked live with Claude Haiku 4.5 in December 2026.
