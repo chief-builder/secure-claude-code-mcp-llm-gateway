@@ -10,11 +10,11 @@ and hold a session themselves, with a real model on Bedrock and the lab's
 tools. Today the broker starts Claude Code with one fixed prompt, with no
 terminal attached, and Claude Code exits after its answer. Nobody can type.
 
-Agreed with the owner on 2026-12-08: the demo is a recording, the model is the
+Agreed with the owner on 2026-12-07: the demo is a recording, the model is the
 real one on the AWS host, and a session of up to five minutes is enough. Token
 refresh stays on the backlog.
 
-## What a probe showed (2026-12-08, offline)
+## What a probe showed (2026-12-07, offline)
 
 The installed Claude Code 2.1.337 was started in a terminal of its own with
 the broker's environment and options, without `--print` and the prompt,
@@ -51,6 +51,9 @@ against a stand-in for the gateway that recorded every request.
    the broker deletes at the end. The option that prevents saving works only in
    the fixed-prompt mode.
 8. Ending the session with Ctrl-C twice gave exit code 0.
+
+Decided by the owner on 2026-12-07:
+the limit rises to 10,000 tokens, no auto mode, the five-minute end stands.
 
 Not probed: the real broker in the middle, a real model, the five-minute end,
 and what the screen looks like when a request is refused.
