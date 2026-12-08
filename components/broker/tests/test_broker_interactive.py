@@ -168,3 +168,41 @@ def test_interactive_without_a_terminal_is_refused_before_any_sign_in(tmp_path, 
     with pytest.raises(SystemExit) as stopped:
         broker.main()
     assert stopped.value.code == 2 and "needs a terminal" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("log_on_terminal", [True, False], ids=["log on the terminal", "log sent elsewhere"])
+def test_log_lines_are_kept_off_the_screen_claude_code_draws_on(tmp_path, monkeypatch, caplog, log_on_terminal):
+    caplog.set_level(logging.INFO)
+    monkeypatch.setattr(broker.os, "isatty", lambda number: log_on_terminal)
+    during = []
+
+    def while_running(_terminal):
+        broker.audit("written_during_the_session", "request-1")
+        during.append(sum("written_during_the_session" in record.getMessage() for record in caplog.records))
+
+    session_with(tmp_path, mcp=False, during=while_running, sleep=0.5)
+    # Held until Claude Code has left the terminal, then written once. Never lost.
+    assert during == [0 if log_on_terminal else 1]
+    assert sum("written_during_the_session" in record.getMessage() for record in caplog.records) == 1
+
+
+def test_held_log_lines_are_written_when_the_session_fails(caplog):
+    caplog.set_level(logging.INFO)
+    with pytest.raises(OSError), broker.held_log(True):
+        broker.audit("before_the_failure", "request-1")
+        raise OSError
+    assert sum("before_the_failure" in record.getMessage() for record in caplog.records) == 1
+
+
+def test_a_fixed_prompt_writes_its_log_lines_as_they_happen(tmp_path, monkeypatch):
+    asked, real = [], broker.held_log
+    monkeypatch.setattr(broker, "held_log", lambda hold: asked.append(hold) or real(hold))
+    monkeypatch.setattr(broker.os, "isatty", lambda number: True)
+    claude = stand_in(tmp_path, "")
+
+    async def check():
+        session = broker.Session(MODEL_TOKEN, broker.ProofClient(), int(time.time()) + 100)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: json_reply({}))) as client:
+            return await broker.launch(claude, "sonnet", session, client)
+
+    assert asyncio.run(check()) == 0 and asked == [False]

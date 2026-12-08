@@ -18,7 +18,7 @@ import tempfile
 import termios
 import time
 import uuid
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -479,12 +479,39 @@ async def read_report(stream, report):
             pass
 
 
+@contextmanager
+def held_log(hold):
+    """Keep the broker's log lines until the end, then write them.
+
+    For while Claude Code draws on the terminal the log would be written to.
+    """
+    root, records = logging.getLogger(), []
+    if not hold:
+        yield
+        return
+    writers, holder = root.handlers[:], logging.Handler()
+    holder.emit = records.append
+    root.handlers[:] = [holder]
+    try:
+        yield
+    finally:
+        root.handlers[:] = writers
+        for record in records:
+            root.handle(record)
+
+
 async def launch(claude, model, session, gateway, *, text_only=False, mcp_gateway=None, terminal=None):
     """Run Claude Code against this broker until it exits or the session's token expires.
 
     With `terminal`, the open terminal the broker was started in, a person types:
     Claude Code is given no prompt and shares that terminal.
     """
+    # The log goes to standard error. Sent to a file, it is written as it happens.
+    with held_log(terminal is not None and os.isatty(2)):
+        return await serve_claude(claude, model, session, gateway, text_only, mcp_gateway, terminal)
+
+
+async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, terminal):
     interactive = terminal is not None
     # A Claude Code that is stopped from outside can leave the terminal unusable.
     saved = termios.tcgetattr(terminal) if interactive else None
