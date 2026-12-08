@@ -53,6 +53,21 @@ def alive(pid):
     return True
 
 
+def ended(pid):
+    """Whether this test's own child has ended, within two seconds.
+
+    A killed child nobody waited for still has an entry on Linux, so `alive` would say yes.
+    """
+    for _ in range(100):
+        try:
+            if os.waitpid(pid, os.WNOHANG)[0] == pid:
+                return True
+        except ChildProcessError:
+            return True
+        time.sleep(0.02)
+    return False
+
+
 def session_with(tmp_path, *, mcp, lifetime=120, sleep=0, during=None, cancel=False):
     """Run `launch` with a stand-in Claude Code and a pseudo-terminal; return what happened."""
     record = tmp_path / "record.json"
@@ -214,11 +229,7 @@ def test_a_second_stop_while_claude_code_is_slow_to_leave_still_cleans_up(tmp_pa
         asyncio.run(check())
         assert termios.tcgetattr(terminal) == before
         pid = json.loads(record.read_text())["pid"]
-        for _ in range(100):
-            if not alive(pid):
-                break
-            time.sleep(0.02)
-        assert not alive(pid)
+        assert ended(pid)
     finally:
         os.close(terminal)
         os.close(other_end)
