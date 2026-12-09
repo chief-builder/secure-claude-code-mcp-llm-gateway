@@ -19,11 +19,26 @@ gateway, and it will not handle real identities or data.
 
 ## Current release: 0.10.0
 
-Planned on 2026-12-09 · Theme: a person can work in Claude Code through the lab for longer than five minutes
+Planned on 2026-12-09, and cut down the same day by the owner · Theme: a person can type in Claude Code through the lab, and the work so far has a demo
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
 | broker-interactive-session | Local credential broker | shipped | [workflow/releases/0.10.0/broker-interactive-session/](releases/0.10.0/broker-interactive-session/) |
+
+The release is what is already on `main`: the interactive session, the slide deck
+with the documentation corrections that came with it, and the explainer video
+brought up to date. A session still ends when its five-minute token expires. The
+four tasks first planned here moved to 0.11.0 with token refresh, which grew into
+a release of its own when it was shaped.
+
+- **broker-interactive-session** — shipped on 2026-12-08, ahead of this release's planning, for a recorded demo. The broker's `--interactive` option starts Claude Code on the terminal for a person to type, until the token expires; a Bedrock route may allow 10,000 output tokens. Rehearsed live on AWS with a real model and both users
+
+## Next release: 0.11.0 (tentative)
+
+Theme: a person can work in Claude Code through the lab for longer than five minutes
+
+| Task | Capability | Status | Artifacts |
+|------|------------|--------|-----------|
 | signer-keycloak-endpoint | Sender-constrained access | backlog | — |
 | broker-token-refresh | Local credential broker | backlog | — |
 | bedrock-rejected-reason | Gateway and inference | backlog | — |
@@ -34,14 +49,13 @@ What each task is, in build order. The release closes with a live run on AWS in
 which an interactive session lasts longer than five minutes; the owner runs every
 AWS command.
 
-- **broker-interactive-session** — shipped on 2026-12-08, ahead of this release's planning, for a recorded demo. The broker's `--interactive` option starts Claude Code on the terminal for a person to type, until the token expires; a Bedrock route may allow 10,000 output tokens. Rehearsed live on AWS with a real model and both users
 - **signer-keycloak-endpoint** — The sign-in at Keycloak carries a DPoP proof, so that what Keycloak issues is bound to the key. The Secure Enclave helper's list of addresses it signs for gains Keycloak's token address, and the software key does the same. Comes first because the refresh token in the next task is only as good as this binding. Starts with a probe that the lab's Keycloak binds a refresh token to the key and refuses a refresh without a proof. Key-handling code, so its plan needs approval. Shaped on 2026-12-09, [decision 0005](decisions/0005-sessions-renewed-with-a-key-bound-keycloak-refresh-token.md)
 - **broker-token-refresh** — The main piece. Today an interactive session ends when the five-minute token expires. Shaped on 2026-12-09, [decision 0005](decisions/0005-sessions-renewed-with-a-key-bound-keycloak-refresh-token.md): Keycloak issues a key-bound refresh token at sign-in; before a token runs out the broker asks Keycloak for a fresh ID token and exchanges it as it does the first, for the model token and the MCP token. One sign-in lasts at most one hour. A renewal that fails is tried again while the token is valid, and otherwise the session ends at the token's expiry with a line that says why. The authorization server's rule that a sign-in is accepted once per target becomes one that accepts each fresh ID token once; a probe first settles whether a refreshed ID token still carries the sign-in's nonce. A change to an accepted security check and to token handling on the broker's local side, so its plan needs approval, and it closes with a live run. On the backlog since 0.1.0
 - **bedrock-rejected-reason** — Say why in the gateway's `bedrock_rejected` log line: a short fixed word for which check refused Bedrock's reply, never content. In the live run of `real-model-tool-call` the log showed that a reply was refused and not why, and finding out took a script on the host that the owner had to run. Filed in 0.9.0
 - **signer-invalid-json-close** — When the Secure Enclave helper answers with a line that is not valid JSON, `HardwareProofClient.request` lets the error out without closing the helper, because that error is not one of the two kinds it catches. The broker already ends the session and signs nothing more; the helper process is left running until the broker exits, which a long session makes longer. A one-line change to key-handling code, so its plan needs approval. Found by the verifier in `signer-failure-reporting`, filed in 0.5.0
 - **hardware-proof-nonblocking** — A hardware proof is requested with a blocking call that can wait up to five seconds inside the broker's event loop, so one slow proof stalls every other request the broker is serving. An interactive session sends requests side by side, so this now shows. On the broker's local side and next to key handling, so its plan needs approval. Filed in 0.5.0
 
-## Next release (tentative)
+Tentative for the release after that, as before:
 
 - Make the issuer, Keycloak, gateway and callback addresses configuration instead of constants, in Python and in the Swift signer's endpoint list; a change to accepted security modules, needed before the services can sit on separate hosts. Doing it before the Windows signing helper is written means that helper is written once (Hosted identity services, filed: 0.2.0)
 - Shape Windows support, then build it; see the backlog line (Windows laptops)
