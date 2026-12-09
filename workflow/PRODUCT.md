@@ -23,6 +23,7 @@ file says why it matters. Grown by the shape playbook; statuses kept true by hyg
 - RFC 8693 token exchange with one-time use — done
 - Client assertions that follow RFC 10070: issuer-only audience and explicit type — done
 - Two synthetic users, each with their own identity in every token and their own tools — done
+- The Keycloak sign-in itself bound to the DPoP key, so a refresh token from it does not work without the key — planned
 - An exchange service that keeps the exchange client's key off laptops — idea
 
 ### Sender-constrained access
@@ -42,7 +43,7 @@ file says why it matters. Grown by the shape playbook; statuses kept true by hyg
 
 - Single-prompt broker that launches Claude Code — done
 - A session a person types in, for at most the five minutes a token lasts (`--interactive`) — done
-- Token refresh for interactive sessions — idea
+- A session that goes on past five minutes, for at most an hour: the broker gets each next token with a refresh token from Keycloak that is bound to the DPoP key ([decision 0005](decisions/0005-sessions-renewed-with-a-key-bound-keycloak-refresh-token.md)) — planned
 
 ### MCP gateway
 
