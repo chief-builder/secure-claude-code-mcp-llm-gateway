@@ -92,10 +92,10 @@ instance role:
 [`bedrock-routes.example.json`](bedrock-routes.example.json) shows the shape of that
 file. Its placeholders fail validation on purpose; replace them with a reviewed
 model alias, Region, model and IAM resources. The example route is text-only. To
-let it carry tool calls, add `"tool_use"` to its `capabilities`. Its `max_output_tokens` is 128, and a
-request that asks for more is refused; a route may allow up to 10,000, which is
-what the broker's `--text-only` profile lets Claude Code ask for and what the AWS
-host's route uses. The live deployment, its transport
+let it carry tool calls, add `"tool_use"` to its `capabilities`. Its `max_output_tokens` is 10,000, the most a route may allow. That
+is what the broker's `--text-only` profile has Claude Code ask for and what the AWS
+host's route uses; a route that allows less refuses every request Claude Code
+sends through that profile. The live deployment, its transport
 and its cost plan are described in the
 [Component 8 design](../../docs/component-08/design-spec.md). Nothing in this
 repository calls AWS unless you start the gateway this way on a host with AWS
@@ -129,8 +129,11 @@ virtual environment, as the original live run did, start the gateway with
 
 ### The real Claude Code CLI, offline
 
-This has two modes. The second, `--mcp`, is described in the
-[MCP gateway README](README-mcp.md#the-real-claude-code-cli-offline).
+This has three modes. The second, `--mcp`, is described in the
+[MCP gateway README](README-mcp.md#the-real-claude-code-cli-offline). The third,
+`--bedrock-mcp`, is the second with the Bedrock adapter and a stand-in for Bedrock
+in place of the mock model; expect `BEDROCK_TOOL_OK`, followed by
+`Offline Claude Code MCP check passed with the Bedrock adapter`.
 
 With the lab services stopped, this runs the installed Claude Code CLI through the
 broker's local listener, the DPoP gateway and the Bedrock adapter, using synthetic
