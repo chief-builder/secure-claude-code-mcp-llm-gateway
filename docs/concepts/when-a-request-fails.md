@@ -61,10 +61,11 @@ The message text depends only on the status code, never on the cause:
 
 | Status | Means | Examples of the event name in the log |
 |---|---|---|
-| 400 | The request itself is malformed | `invalid_json`, `invalid_query`, `local_boundary_rejected` |
+| 400 | The request itself is malformed | `invalid_json`, `invalid_query`, `local_boundary_rejected`, `bedrock_request_rejected` |
 | 401 | No valid credential, or a new proof is needed | `authentication_failed`, `dpop_nonce_required`, `dpop_rejected`, `session_expired` |
 | 403 | The credential is valid but not allowed this | `policy_denied` |
 | 413, 415, 431 | Too large, or the wrong kind of content | `body_too_large`, `unsupported_media`, `header_too_large` |
+| 429 | The model service is busy or limiting requests (Bedrock backend only) | `bedrock_rejected` |
 | 502 | The next part answered badly or not at all | `mock_failed`, `bedrock_failed`, `gateway_failed`, `upstream_failed`, `mcp_gateway_failed`, `invalid_mcp_gateway_response` |
 | 503 | Something this service depends on is unavailable | `trust_unavailable`, `replay_unavailable`, `signer_unavailable` |
 | 504 | The next part took too long | `mock_timeout`, `bedrock_timeout`, `gateway_timeout`, `upstream_timeout`, `mcp_gateway_timeout` |
@@ -145,10 +146,13 @@ prints `A tool call failed or was refused` and exits with code 1.
 
 - The 503 message reads "Authorization service unavailable" whatever the cause,
   the signer included. The event name is the place to look.
-- On the Bedrock backend one event name, `bedrock_rejected`, covers every
-  refusal by the adapter, a 503 included. The adapter's own line just before it
-  says why: `bedrock event=sdk_error` with a category, or
-  `bedrock event=worker_not_started` when the process had no thread left.
+- On the Bedrock backend a request the adapter refuses before it is sent is
+  logged as `bedrock_request_rejected`. A refusal after that is `bedrock_rejected`,
+  a 503 included, and one in the middle of a stream is `bedrock_failed`. Only an
+  AWS SDK error or a thread that could not start is explained, by the adapter's
+  own line just before: `bedrock event=sdk_error` with a category, or
+  `bedrock event=worker_not_started`. A reply from Bedrock that the adapter
+  refuses, and a 429 because the adapter is busy, have no reason in the log.
 - An unplanned error still produces a plain 500 with no request ID in the reply,
   so it cannot be looked up from the reply. Since release 0.6.0 the five handlers
   that carry a request write one line for it, with the request ID, next to the

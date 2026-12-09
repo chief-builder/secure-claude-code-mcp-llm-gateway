@@ -5,10 +5,14 @@ the broker and type to a real model on Amazon Bedrock, with the lab's tools.
 It shows two sessions, one for each synthetic user. Each session ends by itself
 five minutes after its sign-in, so keep each one short.
 
+[Sixteen slides](media/secure-claude-code-deck.pdf) show one run of this script, on
+2026-12-08, with screenshots of each scene.
+
 ## Before you record
 
 1. Create the host and open the tunnels:
-   [the AWS README](../deploy/aws/README.md), steps 1 to 4.
+   [the AWS README](../deploy/aws/README.md), steps 1 to 4. In step 1 also make the
+   administrator's key: the switch to Bedrock and the closing shot need it.
 2. Switch the host to Bedrock with tool use:
    [Optional: use Amazon Bedrock](../deploy/aws/README.md#optional-use-amazon-bedrock)
    and [A tool call by a real model](../deploy/aws/README.md#a-tool-call-by-a-real-model),
@@ -90,7 +94,9 @@ gone.
 
 ## Scene 4: the second user
 
-Sign out in the browser (the address in "Before you record"), then start the
+Sign out in the browser (the address in "Before you record"); without that,
+Keycloak signs the next session in as the first user with no question. If a
+password manager fills the form, check it chose the right user. Then start the
 broker again in the left window with the same command as in scene 1. Sign in as
 `synthetic-analyst`, same password. Type:
 

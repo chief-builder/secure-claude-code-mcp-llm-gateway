@@ -103,7 +103,7 @@ gateway's DPoP probe exercises this when run with `--mcp`; see the
 uv run python -m pytest -q
 ```
 
-Expect 88 passed. All tests run offline. A change here can break the gateway and
+Expect 251 passed. All tests run offline. A change here can break the gateway and
 broker, which import from this directory, so run their suites too.
 
 ## How it works

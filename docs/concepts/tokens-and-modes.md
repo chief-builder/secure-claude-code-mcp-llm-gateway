@@ -107,7 +107,7 @@ flowchart TD
     MT["Model token<br/>audience: urn:lab:llm-gateway<br/>scope: llm:invoke"]
     XT["MCP token<br/>audience: https://127.0.0.1:8083/mcp<br/>scope: mcp:invoke"]
     LG["Model gateway"]
-    MG["MCP gateway (not built yet)"]
+    MG["MCP gateway"]
     ID -->|"exchanged once per kind"| AS
     AS -->|"asked for with audience"| MT
     AS -->|"asked for with resource, DPoP mode only,<br/>user must be listed in the policy"| XT
@@ -122,8 +122,8 @@ sending the user through the browser twice. A second request for the same kind i
 refused as a replay.
 
 Whether a user may have an MCP token at all is decided here, by the `mcp_subjects`
-list in the exchange policy. Which tools that user may call will be decided later,
-by the MCP gateway, on every request.
+list in the exchange policy. Which tools that user may call is decided by the
+MCP gateway, on every request ([how](mcp-gateway.md)).
 
 Code: [`oauth-as/exchange.py`](../../components/oauth-as/exchange.py) issues both
 kinds; [`gateway/gateway.py`](../../components/gateway/gateway.py) checks the

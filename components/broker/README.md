@@ -93,6 +93,9 @@ sign-in or a check failed, and the reason is in the log file.
 
 What is different from a fixed prompt, and why:
 
+- With `--mcp-gateway-ca`, the broker prints no tool list and does not report a
+  failed or refused tool call itself: Claude Code shows it, and the exit code is
+  Claude Code's own.
 - Claude Code asks three questions on its first run: a theme, its security
   notes, and whether it may trust the folder. The broker answers them beforehand
   in the throwaway configuration folder it makes for the session
@@ -167,7 +170,7 @@ Enclave; the [signer README](native/README.md) gives the command.
   [Component 7](../../docs/component-07/design-spec.md).
 
 The child gets a minimal environment and a temporary configuration directory, with
-built-in tools, hooks and slash commands disabled. For the mock, the broker moves
+built-in tools, hooks and slash commands disabled. Before forwarding, the broker moves
 one inline system message from the CLI into the request's top-level `system` field,
 at any point in the conversation; a second one, or one that is not text, is refused.
 So is a body with such a message and a number too large for a float, such as
@@ -204,7 +207,7 @@ So is a body with such a message and a number too large for a float, such as
   supported.
 - While a model reply is streaming, an MCP request waits for it, up to 35 seconds:
   the broker makes one proof at a time.
-- In MCP mode the broker reads Claude Code's machine-readable session report to
+- In MCP mode with a fixed prompt, the broker reads Claude Code's machine-readable session report to
   print the tool list. That format is not a contract and may change with a Claude
   Code update; `manual_claude_check.py --mcp` in the gateway folder checks it in
   seconds.

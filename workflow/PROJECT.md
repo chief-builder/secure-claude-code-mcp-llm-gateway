@@ -58,7 +58,7 @@ component directories that are importable.
   IPv4 loopback.
 - The API is Anthropic Messages-compatible, not the Bedrock wire protocol. The
   Bedrock backend carries text, and tool calls on a route that lists `tool_use`
-  (run live once, on 2026-12-07, with Claude Haiku 4.5); with the mock model, requests that offer tools
+  (run live on 2026-12-07 and 2026-12-08, with Claude Haiku 4.5); with the mock model, requests that offer tools
   pass through, which MCP mode relies on. Claude Code is pointed at it with `ANTHROPIC_BASE_URL` and a disposable
   `ANTHROPIC_AUTH_TOKEN`; global Claude Code settings are never modified.
 

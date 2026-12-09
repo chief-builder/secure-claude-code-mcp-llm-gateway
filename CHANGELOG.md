@@ -2,6 +2,22 @@
 
 What changed in each release, for someone using the lab. Newest first.
 
+## Unreleased
+
+On `main` after 0.9.0, not yet in a tagged release.
+
+- **A session a person types in.** The broker's `--interactive` option starts
+  Claude Code on the terminal, with no fixed prompt, until you leave or the
+  token expires, at most five minutes after the sign-in
+  ([how](components/broker/README.md#with-a-person-typing)). Run on AWS with a
+  real model for both of the lab's users on 2026-12-08
+  ([record](workflow/releases/0.10.0/broker-interactive-session/outcome.md)).
+- **A Bedrock route may allow up to 10,000 output tokens.** The limit was 128.
+  The broker's `--text-only` profile asks for 10,000, and `use-bedrock.sh`
+  writes a route with that limit.
+- **[A demo to record](docs/demo.md)** and
+  [a slide deck of one recorded run](docs/media/secure-claude-code-deck.pdf).
+
 ## 0.9.0 — A real model chooses to call a tool
 
 Until now a tool was called only because the mock model is scripted to ask for

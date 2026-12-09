@@ -44,7 +44,7 @@ checked by its gateway exactly as for a fixed prompt.
 | | Fixed prompt | Interactive |
 |---|---|---|
 | What Claude Code is asked | One prompt the broker wrote | Whatever the person types |
-| Claude Code's input and output | Not a terminal | The terminal the broker was started in |
+| Claude Code's input and output | Print mode: no screen for a person; in MCP mode its output goes to the broker | The terminal the broker was started in |
 | First-run questions | Never asked | Answered beforehand, in the throwaway folder |
 | Permission mode | Not set | `default`, because "auto" adds local folder paths to every request |
 | Conversation saved by Claude Code | No | Yes, in the throwaway folder, until the broker exits |

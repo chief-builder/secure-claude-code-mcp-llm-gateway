@@ -34,7 +34,7 @@ sequenceDiagram
     A->>D: Begin transaction and record use of the proof and ID token
     A->>A: Recheck freshness and sign the token with cnf.jkt
     A->>D: Commit both records
-    Note over A,D: The proof's record lasts minutes. The sign-in's record lasts<br/>as long as the Keycloak session can: 10 hours
+    Note over A,D: The proof's record lasts at most 30 seconds. The sign-in's record lasts<br/>as long as the Keycloak session can: 10 hours
     A-->>C: Access token with token_type set to DPoP
 ```
 
@@ -158,7 +158,7 @@ and signs the token within the transaction. If signing fails, both records
 roll back. The client assertion was consumed in its own earlier transaction.
 
 The two records are kept for different lengths of time. A proof's record lasts
-as long as the proof could be offered, a few minutes. A sign-in is recorded by
+as long as the proof could be offered, at most 30 seconds. A sign-in is recorded by
 the nonce in its ID token, and every ID token Keycloak issues for that sign-in
 carries the same nonce. So the record is kept for as long as the session at
 Keycloak can last, 10 hours (`ssoSessionMaxLifespan` in the lab's realm), plus

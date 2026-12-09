@@ -92,7 +92,10 @@ instance role:
 [`bedrock-routes.example.json`](bedrock-routes.example.json) shows the shape of that
 file. Its placeholders fail validation on purpose; replace them with a reviewed
 model alias, Region, model and IAM resources. The example route is text-only. To
-let it carry tool calls, add `"tool_use"` to its `capabilities`. The live deployment, its transport
+let it carry tool calls, add `"tool_use"` to its `capabilities`. Its `max_output_tokens` is 128, and a
+request that asks for more is refused; a route may allow up to 10,000, which is
+what the broker's `--text-only` profile lets Claude Code ask for and what the AWS
+host's route uses. The live deployment, its transport
 and its cost plan are described in the
 [Component 8 design](../../docs/component-08/design-spec.md). Nothing in this
 repository calls AWS unless you start the gateway this way on a host with AWS
@@ -147,7 +150,7 @@ Expect the CLI to print `MOCK_OK`, followed by
 uv run python -m pytest -q
 ```
 
-Expect 221 passed: 138 for the LLM gateway and its probe, and 83 for the MCP gateway. All tests run
+Expect 578 passed: 472 for the LLM gateway and its probe, and 106 for the MCP gateway. All tests run
 offline. The Bedrock tests use injected SDK clients
 or the SDK's own stubber with synthetic credentials; they never resolve AWS
 credentials or call Bedrock.
@@ -166,6 +169,23 @@ credentials or call Bedrock.
   [Component 5](../../docs/component-05/design-spec.md),
   [Component 8](../../docs/component-08/design-spec.md).
 
+What a refused token looks like in DPoP mode. Every refusal is a 401 whose body says only
+"Authentication required"; the name is in the `WWW-Authenticate` header and the event is
+in the gateway's log:
+
+| What was presented | `WWW-Authenticate` | Log event |
+|---|---|---|
+| The token as `Authorization: Bearer` | `DPoP error="invalid_token"` | `authentication_failed` |
+| The token with no `DPoP` proof | `DPoP error="invalid_dpop_proof"` | `dpop_rejected` |
+| The token with a proof signed by another key | `DPoP error="invalid_dpop_proof"` | `dpop_rejected` |
+| A proof that was already used | `DPoP error="invalid_dpop_proof"` | `dpop_rejected` |
+| A good proof with a missing or old nonce | `DPoP error="use_dpop_nonce"`, with a fresh `DPoP-Nonce` | `dpop_nonce_required` |
+
+So `invalid_token` means the token itself or the way it was sent, and
+`invalid_dpop_proof` means the token was fine and the proof of holding its key was
+not. A stolen token fails with the second name. The first four rows were run
+against a live host on 2026-12-08. The MCP gateway answers with the same names.
+
 Keep the nonce key and the replay database
 (`llm-gateway-request-proof-replay.sqlite3`, in the `--dpop-replay-dir`) together
 across restarts. If the replay database is ever lost, replace the nonce key before
@@ -181,8 +201,8 @@ unsupported feature is rejected.
 - Text and tool calls only. Images, thinking and prompt caching are rejected by
   the Bedrock adapter. Tool use is rejected too unless the route's `capabilities`
   list `tool_use` beside the four in the example file. With it, the adapter
-  carries tool definitions, calls and text results; it refuses `tool_choice`
-  that forces a tool, results that are not text, and more than 16 tools.
+  carries tool definitions, calls and text results; it refuses any `tool_choice`
+  other than `{"type": "auto"}`, results that are not text, and more than 16 tools.
   [A tool call through the Bedrock adapter](../../docs/concepts/tool-call-on-bedrock.md)
   shows the translation and every refusal. Proven with the real Claude Code and
   a stand-in for Bedrock (`uv run python manual_claude_check.py --bedrock-mcp`),
