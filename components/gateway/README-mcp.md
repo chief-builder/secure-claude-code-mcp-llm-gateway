@@ -165,10 +165,10 @@ rm -rf "$mcp_work"
 ## Test it
 
 ```sh
-uv run python -m pytest -q tests/test_mcp_gateway.py
+uv run python -m pytest -q tests/test_mcp_gateway.py tests/test_mcp_gateway_properties.py
 ```
 
-Expect 83 passed. All tests run offline, against the SDK-built
+Expect 106 passed. All tests run offline, against the SDK-built
 [mock tool server](../mock-mcp/README.md) in the same process and against
 hand-made stand-ins for malformed replies.
 
@@ -200,7 +200,7 @@ among the log lines before them.
   and the authorization server's folder. They are the same code the LLM gateway
   runs, given a different audience and scope.
 - `upstream_request` builds the tool server's request from named fields only, and
-  `checked_result` accepts back only a complete result.
+  `complete_result` accepts back only a complete result.
 - The tool policy is a JSON file naming each user's tools by their mapped identity,
   read once at startup by `load_tool_policy`.
 - [The MCP gateway, step by step](../../docs/concepts/mcp-gateway.md), with

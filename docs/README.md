@@ -15,7 +15,9 @@ Explanations of the system as it is now.
 | [Tokens and modes](concepts/tokens-and-modes.md) | Bearer mode against DPoP mode, and the two kinds of token, in diagrams |
 | [From Claude Code to a tool server](concepts/claude-code-to-tool-server.md) | The whole MCP path: one sign-in, what each part holds, how a tool call works, and what Claude Code is told, in diagrams |
 | [An interactive session](concepts/interactive-session.md) | A person typing to Claude Code through the broker: what differs from a fixed prompt and the three ways a session ends, in diagrams |
+| [Two users, one set of services](concepts/two-users.md) | What tells the lab's two synthetic users apart, from sign-in to a tool call, and how to be the second user on one Mac |
 | [A demo to record](demo.md) | A script for a five-minute recording with a real model on AWS and both synthetic users |
+| [The recorded run, as slides](media/secure-claude-code-deck.pdf) | Sixteen slides (PDF) of one run of that demo on 2026-12-08: the sign-in, the two sessions, a stolen token refused five ways, the Secure Enclave key, and the limits |
 | [The MCP gateway, step by step](concepts/mcp-gateway.md) | The path of a tool call, the order of the checks, and how a tool is hidden, in diagrams |
 | [A tool call through the Bedrock adapter](concepts/tool-call-on-bedrock.md) | What the gateway changes between Claude Code's form of a tool call and Amazon Bedrock's, and what it refuses, in diagrams |
 | [The shape of an MCP request](concepts/mcp-request.md) | What Claude Code sends to a tool server, and why each request says the same facts twice, in diagrams |

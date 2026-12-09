@@ -24,13 +24,16 @@ the idea with a diagram.
 > ([record](../../workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)),
 > and with tool use, followed by
 > [a tool call by a real model](#a-tool-call-by-a-real-model), on 2026-12-07
-> ([record](../../workflow/releases/0.9.0/real-model-tool-call/outcome.md)).
+> ([record](../../workflow/releases/0.9.0/real-model-tool-call/outcome.md));
+> both again on 2026-12-08, with
+> [a session a person types in](#a-tool-call-by-a-real-model) for both users
+> ([record](../../workflow/releases/0.10.0/broker-interactive-session/outcome.md)).
 > The change of the owner's own address was also last run then. Never run: a
 > failed creation kept for reading, and the 3-hour power-off.
 
 | File | What it is |
 |---|---|
-| [`template.yaml`](template.yaml) | The CloudFormation template: the host, its firewall rule, its AWS role and a key pair |
+| [`template.yaml`](template.yaml) | The CloudFormation template: the host, its firewall rule, its AWS role, and a key pair only when an administrator's key is given |
 | [`host-setup.sh`](host-setup.sh) | What the host runs once at first start to create its keys and start the services |
 | [`use-bedrock.sh`](use-bedrock.sh) | Run on the host to switch the LLM gateway from the mock model to Amazon Bedrock, with or without tool use |
 | [`operator-policy.json`](operator-policy.json) | The AWS permissions the person running these steps needs |
@@ -47,7 +50,7 @@ Docker, plus:
   anything else in the account. The default network (VPC) of the Region must
   exist.
 - The commit you want to run pushed to the public repository. The host clones it.
-- Ports 8080 to 8083 free on the Mac. Stop the local lab if it is running.
+- Ports 8080 to 8083 and 8090 free on the Mac. Stop the local lab if it is running.
 - The quickstart's first step done once: `uv sync` in the repository root.
 
 Run every block from the repository root unless it says otherwise.
@@ -363,7 +366,8 @@ ssh -i "$aws_work/admin" -o IdentitiesOnly=yes \
 ```
 
 The units are `lab-as`, `lab-gateway`, `lab-mcp`, `lab-model`, `lab-tools` and
-`lab-public`.
+`lab-public` for the services, and `lab-role-guard`, which puts back the role's
+firewall rule and the 3-hour power-off at each start.
 
 ## Optional: use Amazon Bedrock
 
@@ -519,7 +523,7 @@ uv run python broker.py "$aws_work/exchanger" \
 ```
 
 Claude Code's prompt appears, and the session lasts until you leave it or the
-token expires after five minutes
+token expires, at most five minutes after the sign-in
 ([what an interactive session is](../../components/broker/README.md#with-a-person-typing)).
 [A demo to record](../../docs/demo.md) is a script for such a session.
 

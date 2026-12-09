@@ -19,7 +19,7 @@ gateway, and it will not handle real identities or data.
 
 ## Current release: 0.9.0
 
-Target: not set · Theme: a real model chooses to call a tool — until now the tool path was proven only with a scripted mock model
+Shipped on 2026-12-08 and tagged `v0.9.0`; the next release, 0.10.0, is not yet planned · Theme: a real model chooses to call a tool — until now the tool path was proven only with a scripted mock model
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
@@ -72,14 +72,12 @@ pruned without guilt.
 - When a client leaves in the same instant the model server finishes, the cancel can land inside the close of the connection to the model server, and the connection stays taken in the HTTP client's pool of 100 for good: 1 to 5 in 150 such requests on this Mac, none on Linux in Docker. `Invocation.__call__` in `components/gateway/gateway.py`; there before 0.8.0. The `Invocation` model cannot show it, because the close is one step there. Found by the verifier of `audit-success-after-disconnect` (Gateway and inference, filed: 0.8.0)
 - Read the bills, in the AWS billing console: what AWS charged for the 0.5.0, 0.6.0 and 0.7.0 runs, and the November 2026 bill for the 0.2.0 run. Owed since 0.6.0; the owner's to read, and each run's charge appears a day after it (Hosted identity services, filed: 0.7.0)
 - Reachability of the local lab's own services from a second device, the half of the 0.2.0 check that `two-mac-live-run` did not do: the lab running on one Mac, a second Mac on a network that lets devices reach each other, and a listener opened on purpose as a control. Left for later by the owner's choice on 2026-12-06 (Sender-constrained access, filed: 0.7.0)
-- The gateway's README does not say what a wrong proof key gets: a model token presented with a proof key other than its own is refused with `invalid_dpop_proof`, where a reader may expect `invalid_token`. The walkthrough page shows it; say which name means what in the gateway's README too. Noticed in `two-mac-live-run` (Sender-constrained access, filed: 0.7.0)
 
 ## Debt register
 
 Known structural debt, each with the pain it causes. Feeds the release-planning
 conversation alongside features.
 
-- The test counts quoted in the gateway's, MCP gateway's and authorization server's READMEs (221, 83, 88) are far behind the suites (578, 251); a reader who counts thinks something is missing (filed: 0.10.0)
 - Strict JSON parsing is duplicated in `oauth-lab/oidc.py` and `oauth-as/foundation.py`; a fix to one can miss the other (filed: 0.1.0)
 - The Bedrock request is validated twice, once in the gateway and once in the adapter transport (filed: 0.1.0)
 - The MCP gateway imports its token, proof and replay checks from `gateway/gateway.py`, a file named after the other gateway. A neutral shared module would be tidier but means rearranging accepted security code with no change in behavior (filed: 0.3.0)

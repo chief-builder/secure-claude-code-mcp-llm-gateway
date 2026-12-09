@@ -41,7 +41,7 @@ file says why it matters. Grown by the shape playbook; statuses kept true by hyg
 ### Local credential broker
 
 - Single-prompt broker that launches Claude Code — done
-- A session a person types in, for the five minutes a token lasts (`--interactive`) — done
+- A session a person types in, for at most the five minutes a token lasts (`--interactive`) — done
 - Token refresh for interactive sessions — idea
 
 ### MCP gateway
@@ -93,7 +93,7 @@ What was checked, by which method, and how strong the result is, so that a reade
 can judge what the lab's tests do and do not show.
 
 - Example tests, with every security check shown able to fail by breaking it on purpose — done
-- Property-based tests of 33 rules that judge one request at a time, each shown able to fail by a deliberate mistake — done
+- Property-based tests of 37 rules that judge one request at a time, each shown able to fail by a deliberate mistake — done
 - A model check of what depends on the order of events, with every result shown on the real code: the shared replay store, the Bedrock worker, a client that disconnects and the broker's relay — done
 - A machine-checked proof of the replay store's accept-once rule — not planned (decided 2026-12-06: the model check reproduced the one finding it had)
 
@@ -105,7 +105,7 @@ Documentation — done: a one-page quickstart, task-based component READMEs, a g
 
 - Not a production gateway. It is accepted for a synthetic lab only.
 - Not for real identities, production credentials or sensitive data.
-- Not a general-purpose proxy: one route, text only, fixed loopback addresses.
+- Not a general-purpose proxy: one route, text and tool calls only (no images or thinking), fixed loopback addresses.
 - Not a supported product: no guaranteed fixes or response times.
 - Not a gateway for ordinary MCP clients that sign in on their own: those get bearer
   tokens, which is the weakness this project exists to remove.

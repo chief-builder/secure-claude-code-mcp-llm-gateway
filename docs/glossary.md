@@ -149,7 +149,7 @@ The first request without one is answered with a challenge and retried.
 
 Refusing a credential that has been used before. The
 authorization server records used client assertions, subject tokens and proofs, and
-the gateway records used proofs, each in a small SQLite database until they expire.
+each gateway records used proofs, each in a small SQLite database until they expire.
 
 ## The lab's own parts
 
@@ -162,8 +162,10 @@ that holds AWS credentials.
 ### Credential broker
 
 A local process that signs in, exchanges tokens, holds the
-gateway token and DPoP key, and launches Claude Code. Claude Code talks only to the
-broker, on loopback, with a random secret that is valid for one session.
+gateway tokens (one for the model, and one for the MCP gateway in MCP mode) and the
+DPoP key, and launches Claude Code. Claude Code talks only to the
+broker, on loopback, with a random secret that is valid for one session. With `--secure-signer` the key
+is in the Secure Enclave, and the broker holds only the means to ask for a proof.
 
 ### Secure Enclave
 
@@ -226,7 +228,8 @@ converts Messages requests to Converse and the replies back again.
 ### Instance role
 
 Temporary AWS credentials given to a virtual machine by AWS
-itself. The gateway host uses one, so no long-lived AWS key exists anywhere.
+itself. The gateway host uses one, so no long-lived AWS key exists on the
+host or reaches the gateway.
 
 ### Permissions boundary
 

@@ -121,13 +121,13 @@ advises a gateway that decides from the headers to refuse any request whose
 | The method does not exist | Refused, HTTP 404 |
 
 A list of tools also says how long it may be cached and whether a shared cache may
-hand it to other users. That matters later: a gateway that shows each user only the
+hand it to other users. That matters: a gateway that shows each user only the
 tools they are allowed must mark its list as private.
 
 ## What a gateway cannot leave to the lab's mock
 
 The mock is built with the official MCP software kit. Its tests record the
-following, and the MCP gateway will be strict about each.
+following, and the MCP gateway is strict about each ([how](mcp-gateway.md)).
 
 One departure from the protocol's text:
 

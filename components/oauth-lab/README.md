@@ -38,12 +38,12 @@ to `realm.json`.
 uv run python -m pytest -q
 ```
 
-The 11 live protocol tests run whenever `LAB_TLS_DIR` is set, so the result depends
+The 13 live protocol tests run whenever `LAB_TLS_DIR` is set, so the result depends
 on your terminal:
 
-- lab paths loaded and Keycloak up: 45 passed;
-- `LAB_TLS_DIR` unset: 34 passed and 11 skipped;
-- lab paths loaded but Keycloak stopped: the 11 fail. Run `unset LAB_TLS_DIR` first.
+- lab paths loaded and Keycloak up: 47 passed;
+- `LAB_TLS_DIR` unset: 34 passed and 13 skipped;
+- lab paths loaded but Keycloak stopped: the 13 fail. Run `unset LAB_TLS_DIR` first.
  Do not run
 the tests during an interactive sign-in, because both use callback port 8766.
 

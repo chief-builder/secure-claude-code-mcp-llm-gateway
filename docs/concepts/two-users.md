@@ -67,7 +67,7 @@ MCP tools: mcp__lab__lab_add, mcp__lab__lab_echo
 ```
 
 Both runs end in `MOCK_TOOL_OK`, because the mock model asks for `lab_echo`. In
-the MCP gateway's terminal, each audit line names the user it served, as
+the MCP gateway's terminal, each audit line written after the token was accepted names the user it served, as
 `subject=synthetic-gateway-subject-01` or `-02`. The model gateway's log names
 nobody: it carries event names and request IDs only.
 
@@ -80,8 +80,8 @@ user, sign out first: open
 and confirm. The next sign-in shows the form again. On two Macs this does not
 arise.
 
-The lab's two test clients, `lab_invoke.py --mcp` and `lab_exchange.py probe`,
-are written for `synthetic-employee` and fail when the browser is signed in as
+The lab's two test clients, `lab_invoke.py --mcp` and `lab_exchange.py probe`
+as its README runs it, expect `synthetic-employee` and fail when the browser is signed in as
 the other user. Sign out before running them.
 
 Only one sign-in can be waiting at a time on one Mac, because every broker

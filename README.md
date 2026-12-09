@@ -30,6 +30,10 @@ Select the picture, then **View raw** to download the video and watch it (3 minu
 22 seconds, 7 MB, with captions and narration). GitHub does not play a file of this
 size in the page.
 
+For the real thing instead of the story, [sixteen slides](docs/media/secure-claude-code-deck.pdf)
+show one recorded run on 2026-12-08, with a real model on Amazon Bedrock: the
+sign-in, two people with different tools, a stolen token refused, and the limits.
+
 ## What it demonstrates
 
 | Standard | Where it is used |
@@ -172,14 +176,15 @@ Keys, certificates and replay databases are created under
 ## Tests
 
 Run `uv run python -m pytest -q` in a component directory. Continuous
-integration runs the offline tests on every push, along with a linter
-(`uv run ruff check`), a documentation check (`uv run python tools/check_docs.py`)
-and a secret scan.
+integration runs the offline tests on every push and pull request, along with a
+linter (`uv run ruff check`), a documentation check
+(`uv run python tools/check_docs.py`), a rehearsal of the AWS host's set-up in a
+container, `shellcheck` on its scripts, and a secret scan.
 
 | Suite | Runs offline | Needs a live dependency |
 |---|---|---|
-| `mock-llm`, `mock-mcp`, `oauth-as`, `gateway` | All tests | — |
-| `oauth-lab` | Fixture tests | 11 tests need the running Keycloak realm; they run when `LAB_TLS_DIR` is set, so unset it when Keycloak is down |
+| `mock-llm`, `mock-mcp`, `oauth-as`, `gateway`, `tools` | All tests | — |
+| `oauth-lab` | Fixture tests | 13 tests need the running Keycloak realm; they run when `LAB_TLS_DIR` is set, so unset it when Keycloak is down |
 | `broker` | Broker tests | 15 tests need the built signer and Secure Enclave hardware (`SECURE_SIGNER_TEST_BINARY` set) |
 
 ## Threat model
@@ -249,7 +254,7 @@ and a secret scan.
   several, the reply has the stop reason `stop_sequence` and a `stop_sequence` of
   `null`. The one-sequence case was seen against live Bedrock on 2026-12-04
   ([record](workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)).
-- **One exchange per sign-in holds for 10 hours.** The authorization server
+- **One exchange per sign-in, for each kind of token, holds for 10 hours.** The authorization server
   remembers a sign-in for as long as a session lasts in the lab's Keycloak
   realm. An identity provider whose sessions last longer, and that issues a
   later ID token for the same sign-in, is not covered; the realm file and
