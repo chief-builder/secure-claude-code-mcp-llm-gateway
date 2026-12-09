@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: waiting for ship approval
+Status: shipped 2026-12-09
 
 **Scope.** Approved by the owner on 2026-12-09. One task shipped,
 `broker-interactive-session`, with the demo page, the slide deck and the
@@ -139,11 +139,32 @@ after the update, a fixed-prompt run that worked under 0.9.0 and fails under
 leaves a process or an unusable terminal behind, or a secret found in the
 tagged history. For a defect, the normal course is a fix and a new release.
 
-**Ship.** Not yet approved.
+**Ship.** The owner approved the ship on 2026-12-09. Commit `666ed4f` on
+`main`, the merge of the release pull request (82), was tagged `v0.10.0` after
+continuous integration passed on it (all six jobs), and the GitHub release was
+published with the 0.10.0 changelog section, its links pointed at the tag. The
+pull request's own twelve checks passed before the merge. Its content is the
+verified commit `9478df6` plus the changelog, this record, the pitfall line and
+the two answers to the verifier. Nothing is deployed.
+
+**Hygiene pass, after the ship.** The roadmap's one row for this release reads
+shipped. The five accepted decisions were listed. The one this release came
+near, MCP through the broker with its own tokens, still describes the code: an
+interactive session uses the same local listener, secret and relay. Decision
+0005, written during this release, describes 0.11.0's plan and no code yet. The
+capability map already carried this release's line, done, and the two planned
+lines for token refresh. The pitfalls in `workflow/PROJECT.md` were read; this
+release added three and none is out of date. Nothing was dropped from the
+backlog or the debt register; the release added one debt line, for the output
+limit written in two places. The task's `notes.md` is kept, not deleted: its
+outcome cites it for the list of 17 behaviours that were broken on purpose,
+which the project's rules ask a task to keep. No task branch remains.
+
+Not done by this pass: the roadmap still shows 0.10.0 as the current release.
+Making 0.11.0 current is release planning, and its five tasks are already
+chosen and listed under "Next release".
 
 ## Next action
 
-The owner approves the ship. Then: merge the release pull request once every
-check has passed, tag the merge commit `v0.10.0`, publish the GitHub release
-with the 0.10.0 changelog section, fill in "Ship" above, and run the hygiene
-pass.
+None. The release is shipped. Next is planning 0.11.0, whose tasks are chosen:
+`signer-keycloak-endpoint` first, then `broker-token-refresh`.
