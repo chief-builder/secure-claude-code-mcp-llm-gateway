@@ -241,3 +241,8 @@ joined by dashes and share one name; decision records are
   a file (`@`) whatever tools are turned off for the model, and documents no switch
   for either. "Built-in tools off" describes the model, not the person. Found by
   the verifier of `broker-interactive-session`.
+- The three offline checks with the installed Claude Code (`manual_claude_check.py`
+  with no option, with `--mcp` and with `--bedrock-mcp`) are not in CI, which has no
+  Claude Code. A change to what the broker asks of Claude Code, or to what a route
+  allows, reruns all three before its pull request. Two of them failed from
+  2026-12-08, when the output limit was raised, until the 0.10.0 release checks.

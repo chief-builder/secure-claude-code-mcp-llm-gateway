@@ -2,21 +2,67 @@
 
 What changed in each release, for someone using the lab. Newest first.
 
-## Unreleased
+## 0.10.0 — A session a person types in
 
-On `main` after 0.9.0, not yet in a tagged release.
+Until now the broker sent Claude Code one fixed prompt and stopped. In this
+release a person can type: the broker's `--interactive` option starts Claude
+Code on the terminal and keeps it going until you leave or the token expires.
+It was run on AWS with a real model for both of the lab's users on 2026-12-08
+([record](workflow/releases/0.10.0/broker-interactive-session/outcome.md)).
+The release also brings the lab's first demo material.
 
-- **A session a person types in.** The broker's `--interactive` option starts
-  Claude Code on the terminal, with no fixed prompt, until you leave or the
-  token expires, at most five minutes after the sign-in
-  ([how](components/broker/README.md#with-a-person-typing)). Run on AWS with a
-  real model for both of the lab's users on 2026-12-08
-  ([record](workflow/releases/0.10.0/broker-interactive-session/outcome.md)).
+### For someone running the lab
+
+- **Existing lab folders keep working.** No file a lab holds changed format, no
+  dependency changed, and the Secure Enclave signer does not need rebuilding.
+  The quickstart is unchanged.
+- **Without `--interactive` the broker behaves as before,** with one
+  difference: its `--text-only` profile now asks for 10,000 output tokens,
+  where it asked for 128.
 - **A Bedrock route may allow up to 10,000 output tokens.** The limit was 128.
-  The broker's `--text-only` profile asks for 10,000, and `use-bedrock.sh`
-  writes a route with that limit.
-- **[A demo to record](docs/demo.md)** and
-  [a slide deck of one recorded run](docs/media/secure-claude-code-deck.pdf).
+  On the AWS host, `use-bedrock.sh` now writes a route with 10,000. A route
+  file written by 0.9.0 allows 128 and refuses the new profile's requests:
+  run `use-bedrock.sh` again after updating.
+
+### What is new
+
+- **A session a person types in.** `broker.py --interactive` starts Claude Code
+  on the terminal the broker was started in, with no fixed prompt
+  ([how](components/broker/README.md#with-a-person-typing)). With
+  `--mcp-gateway-ca`, the model can call the tools the user is allowed. The
+  broker's own log lines are held back
+  while Claude Code has the screen, or written as they happen when the log
+  goes to a file. [An interactive session](docs/concepts/interactive-session.md)
+  shows the parts.
+- **[A demo to record](docs/demo.md)**, a
+  [slide deck of one recorded run](docs/media/secure-claude-code-deck.pdf), and
+  the README's explainer video brought up to date: its closing credits now say
+  that a real model has called a tool.
+
+### What it does not do
+
+- **A session ends when its token expires, at most five minutes after the
+  sign-in.** There is no refresh yet. It is planned for the next release, with
+  a refresh token from Keycloak that is bound to the DPoP key
+  ([decision](workflow/decisions/0005-sessions-renewed-with-a-key-bound-keycloak-refresh-token.md)).
+- **"Built-in tools off" describes the model, not the person.** At Claude
+  Code's prompt a person can still run a shell command with `!` and attach a
+  file with `@`; Claude Code documents no switch for either.
+- On leaving, Claude Code prints a line that offers to resume the session. The
+  session it names is in a folder the broker deletes, so the line leads
+  nowhere.
+
+### Fixed
+
+- **Two of the three offline checks with the installed Claude Code failed**
+  after the output limit was raised: `manual_claude_check.py` with no option
+  and with `--bedrock-mcp` ended with "check incomplete", because their
+  stand-in route still allowed 128 output tokens. The route now allows 10,000.
+  Found while checking this release; nothing a lab runs was affected.
+- **The example route file allowed 128 output tokens,** which refuses every
+  request Claude Code sends through the broker's `--text-only` profile.
+  [`bedrock-routes.example.json`](components/gateway/bedrock-routes.example.json)
+  now allows 10,000, as the AWS host's route does.
 
 ## 0.9.0 — A real model chooses to call a tool
 
