@@ -25,9 +25,9 @@ the smaller change.
 - The refresh token is bound to the DPoP key, as RFC 9449 describes for a public
   client, which the lab's Keycloak client is. The sign-in and every renewal carry a
   proof from the key, so the Secure Enclave helper also signs for Keycloak's token
-  address. Keycloak replaces the refresh token at each use. This point was decided
-  on the owner's behalf: the alternative, a refresh token anyone holding it can
-  use, is the weakness this project exists to remove.
+  address. Keycloak replaces the refresh token at each use. The owner confirmed
+  this point separately the same day: the alternative, a refresh token anyone
+  holding it can use, is the weakness this project exists to remove.
 - One sign-in keeps a session going for at most one hour. Then the person starts
   the broker and signs in again.
 - If a renewal fails, the broker tries again while the current token is valid. If
