@@ -27,11 +27,12 @@ def reply(data):
                           headers={"content-type": "application/json"})
 
 
-def routes(tool_use=False):
+def routes(tool_use=False, max_output_tokens=128):
     return {"lab-claude-text": {
         "region": "us-east-1", "model_id": "synthetic.claude",
         "resource_arns": ["arn:aws:bedrock:us-east-1::foundation-model/synthetic.claude"],
-        "capabilities": sorted(bedrock.REQUIRED_CAPABILITIES) + ["tool_use"] * tool_use, "max_output_tokens": 128,
+        "capabilities": sorted(bedrock.REQUIRED_CAPABILITIES) + ["tool_use"] * tool_use,
+        "max_output_tokens": max_output_tokens,
         "allowed_parameters": ["max_tokens", "stop_sequences", "temperature", "top_p"],
         "route_version": "lab-route-1",
     }}
