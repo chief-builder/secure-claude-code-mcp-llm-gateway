@@ -106,7 +106,7 @@ def test_a_request_in_a_session_reports_such_an_answer_as_the_signer(tmp_path, a
     session = broker.Session("synthetic-token", signer, int(time.time()) + 120)
     try:
         with pytest.raises(broker.Failure) as failure:
-            broker.sign(session, GATEWAY, "synthetic-token")
+            asyncio.run(broker.sign(session, GATEWAY, "synthetic-token"))
         assert (failure.value.status, failure.value.event) == (503, "signer_unavailable")
         assert not session.active and closed(signer)
     finally:
@@ -124,7 +124,7 @@ def test_such_an_answer_ends_the_brokers_run_as_any_helper_that_stops_does(tmp_p
         await asyncio.sleep(0.3)
         assert not run.done()
         with pytest.raises(broker.Failure):
-            broker.sign(session, GATEWAY, "synthetic-token")
+            await broker.sign(session, GATEWAY, "synthetic-token")
         async with asyncio.timeout(5):
             await asyncio.wait({run, watch})
         return run.cancelled()

@@ -223,14 +223,24 @@ class Session:
             raise Failure(401, "session_expired", "Bearer")
 
 
-def sign(session, endpoint, token):
-    """Ask for a proof. The hardware signer can die, refuse or answer badly; the software key cannot."""
-    try:
-        return session.proof.sign(endpoint, token)
-    except Exception:
-        # Whatever went wrong, a signer that failed once is not asked again.
-        session.active = False
-        raise Failure(503, "signer_unavailable") from None
+async def sign(session, endpoint, token):
+    """Ask for a proof. The hardware signer can die, refuse or answer badly; the software key cannot.
+
+    The hardware signer can also take up to five seconds, so it is asked on a worker
+    thread and the event loop goes on. The session may have ended by the time the
+    proof arrives; then it is not used.
+    """
+    def ask():
+        try:
+            return session.proof.sign(endpoint, token)
+        except Exception:
+            # Whatever went wrong, a signer that failed once is not asked again. Noted
+            # here, on the thread: the caller may have left and would never be told.
+            session.active = False
+            raise Failure(503, "signer_unavailable") from None
+    proof = await asyncio.to_thread(ask)
+    session.check_active()
+    return proof
 
 
 class BrokerInvocation(Invocation):
@@ -252,9 +262,12 @@ class BrokerInvocation(Invocation):
         url = GATEWAY + ("?beta=true" if self.query else "")
         for attempt in range(2):
             self.session.check_active()
+            # Read once: a renewal may replace the token while the proof is made, and
+            # the proof must be for the token that is sent.
+            token = self.session.token
             headers = {
-                "authorization": f"DPoP {self.session.token}",
-                "dpop": sign(self.session, GATEWAY, self.session.token),
+                "authorization": f"DPoP {token}",
+                "dpop": await sign(self.session, GATEWAY, token),
                 "content-type": "application/json", "accept": media, "accept-encoding": "identity",
             }
             response = await self.client.send(httpx.Request("POST", url, headers=headers,
@@ -358,9 +371,11 @@ async def forward_mcp(client, session, body, passed, request_id):
     async with session.lock:
         for attempt in range(2):
             session.check_active()
+            # Read once, as for a model request.
+            token = session.mcp_token
             headers = {
-                "authorization": f"DPoP {session.mcp_token}",
-                "dpop": sign(session, MCP_RESOURCE, session.mcp_token),
+                "authorization": f"DPoP {token}",
+                "dpop": await sign(session, MCP_RESOURCE, token),
                 "content-type": "application/json", "accept": "application/json",
                 "accept-encoding": "identity", **passed,
             }
