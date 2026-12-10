@@ -377,6 +377,34 @@ def test_a_refresh_tells_a_service_that_cannot_be_reached_from_one_that_refuses(
     assert keycloak.refresh_token == "refresh-1"
 
 
+@pytest.mark.parametrize("failure", [httpx.Response(503), httpx.ConnectError("refused"), ConnectionResetError()])
+def test_a_refresh_whose_reply_could_not_be_checked_keeps_the_new_refresh_token(signing_key, failure):
+    """Keycloak answered and replaced the refresh token; then its keys could not be fetched."""
+    sent = []
+
+    def respond(request):
+        if request.method == "GET":
+            if isinstance(failure, Exception):
+                raise failure
+            return failure
+        if b"authorization_code" in request.content:
+            return httpx.Response(200, json=keycloak.sign_in_reply)
+        sent.append(request.content)
+        return httpx.Response(200, json=refreshed(signing_key, len(sent) + 1))
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        keycloak = signed_in(client, signing_key)
+        keycloak.redeem("synthetic-code", keycloak.transaction)
+        for _ in range(2):
+            # The keys are old enough to be fetched again, as at every second renewal,
+            # and the broker's next try comes 15 seconds later.
+            keycloak.keys_loaded_at = float("-inf")
+            with pytest.raises(LoginUnavailable):
+                keycloak.refresh()
+    # The second try sent the token the first reply brought, not the one Keycloak had replaced.
+    assert b"refresh_token=refresh-2" in sent[1] and keycloak.refresh_token == "refresh-3"
+
+
 class FakeKeycloak:
     def __init__(self):
         self.redemptions = []

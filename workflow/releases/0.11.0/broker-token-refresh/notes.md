@@ -2,7 +2,7 @@
 
 Working notes while the task is open. Distilled into `outcome.md` at the end.
 
-**Next action:** the verifier pass (unit 9's first half, brought forward because it needs no one), then unit 8, the live run, which needs the owner at the keyboard.
+**Next action:** the owner decides how the authorization server's sign-in record changes (verifier finding 1, below). Then that change, its model and tests, the whole checks again, unit 8 (the live run, which needs the owner at the keyboard) and unit 9.
 
 ## Decided or found while building
 
@@ -116,3 +116,39 @@ interactive session is renewed and how it ends":
   of 42 caught.
 - `manual_claude_check.py` with no option, `--mcp` and `--bedrock-mcp`, with
   Claude Code 2.1.337: all three passed.
+
+## Verifier pass, 2026-12-10
+
+Brought forward, before the live run. Six findings.
+
+1. **A second sign-in from the same browser is refused. Confirmed, open.** The
+   record ties a `sid` to one key and one hour; each broker run makes a new key;
+   Keycloak gives every sign-in from one browser the same `sid`
+   ([probe, second part](probe/README.md#second-part-after-the-verifiers-pass)).
+   So the second DPoP command within an hour fails with `session_key_mismatch`,
+   the fixed prompt included. Asking Keycloak to re-authenticate does not change
+   the `sid`. The fix changes token validation, so it waits for the owner.
+   Proposed: keep the record per `sid` and key, so each key has its own hour, and
+   keep none without a key.
+2. **The leak test was flaky** (2 failures in 18 runs): tokens of one second could
+   end before the stand-in Claude Code had started. Fixed: three seconds, and the
+   closing-line tests likewise.
+3. **A refresh whose reply could not be checked lost the new refresh token.** When
+   Keycloak's keys could not be fetched after a good reply, the broker tried again
+   with the token Keycloak had already replaced, which Keycloak answers by ending
+   the sign-in. Fixed in `Keycloak.refresh`: the new refresh token is kept when
+   the check could not be made (not when it failed). O-RENEW-8c.
+4. **Three checks no test noticed.** An ID token written to the log: the test
+   looked for a marker a real ID token does not contain; it now looks for the ID
+   tokens themselves (O-RENEW-8d). The first ID token kept after its exchange: now
+   tested (O-RENEW-8b). The third, `alive_task in done` alone in `serve_claude`,
+   is left: it differs only when Claude Code exits in the same instant as the
+   tokens end, and then either exit is right. Accepted.
+5. **The form of Keycloak's `jti` and `sid`.** Checked in the probe's second part:
+   both fit the pattern.
+6. **A signer that failed on a request ended with "its token has expired".**
+   Fixed: `keep_alive` gives the signer as the reason (O-RENEW-8a).
+
+Also from the verifier: the gateway suite is 581 passed, 1 skipped on the Python
+that `uv` installs (the known build difference), 582 on this Mac's own.
+

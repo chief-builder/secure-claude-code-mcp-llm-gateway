@@ -651,6 +651,9 @@ async def keep_alive(session, renew=None, ends=None):
                     reason = "expired"
                     audit("session_renewed", uuid.uuid4().hex)
         await asyncio.sleep(1)
+    if not session.active:
+        # A request found that the signer had failed.
+        return "signer"
     return reason
 
 

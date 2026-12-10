@@ -212,7 +212,9 @@ class Keycloak:
         """Trade the refresh token for the next ID token of the same sign-in.
 
         Keycloak replaces the refresh token at each use; the new one is kept in place
-        of the old. Nothing is kept from a reply that fails a check.
+        of the old. Nothing is kept from a reply that fails a check. When the check
+        could not be made, because Keycloak's keys could not be fetched, the new
+        refresh token is kept: Keycloak no longer accepts the old one.
         """
         if self.refresh_token is None or self.session is None:
             raise LoginError("No refresh token for this sign-in")
@@ -225,7 +227,11 @@ class Keycloak:
             raise LoginUnavailable("Issuer request failed") from None
         if tokens.get("refresh_token") is None:
             raise LoginError("Invalid access token response")
-        identity = self.validate_id_token(tokens.get("id_token"), access_token, None, renewal=True)
+        try:
+            identity = self.validate_id_token(tokens.get("id_token"), access_token, None, renewal=True)
+        except (LoginUnavailable, OSError):
+            self.refresh_token = tokens["refresh_token"]
+            raise LoginUnavailable("Issuer request failed") from None
         self.refresh_token = tokens["refresh_token"]
         return identity
 

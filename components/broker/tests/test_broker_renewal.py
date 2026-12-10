@@ -179,6 +179,17 @@ def test_a_signer_that_fails_ends_the_session_at_once(monkeypatch, caplog):
     assert events(caplog) == ["session_renewal_signer_failed"]
 
 
+def test_a_signer_that_fails_on_a_request_ends_the_session_with_that_reason(monkeypatch):
+    async def renew(clock, session):
+        if clock.elapsed > 400:
+            # What `sign` does when a request's proof cannot be made.
+            session.active = False
+        return "model", "mcp", clock.now + 300
+
+    reason, session, clock = kept_alive(monkeypatch, renew)
+    assert reason == "signer" and clock.elapsed < 600
+
+
 @pytest.mark.parametrize(("asleep", "renewals"), [((100, 2000), 0), ((400, 2000), 2)],
                          ids=["before the first renewal", "between renewals"])
 def test_a_computer_that_slept_past_the_tokens_end_has_ended_its_session(monkeypatch, asleep, renewals):
@@ -292,7 +303,7 @@ class Services:
     def __init__(self, monkeypatch, tmp_path, *, refresh_token="refresh-1", sid="sign-in-1"):
         self.key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         self.transaction = Transaction()
-        self.requests, self.exchanged, self.closed = [], [], []
+        self.requests, self.exchanged, self.closed, self.id_tokens = [], [], [], []
         self.first = {"refresh_token": refresh_token, "sid": sid}
         self.answer = None
         monkeypatch.setattr(broker, "read_exchange_key", lambda directory: "assertion-key")
@@ -309,9 +320,11 @@ class Services:
 
     def id_token(self, **claims):
         now = int(time.time())
-        return jwt.encode({"iss": KEYCLOAK_ISSUER, "sub": "synthetic", "aud": [CLIENT_ID], "azp": CLIENT_ID,
-                           "iat": now, "exp": now + 299, **{k: v for k, v in claims.items() if v is not None}},
-                          self.key, algorithm="RS256", headers={"kid": "test"})
+        token = jwt.encode({"iss": KEYCLOAK_ISSUER, "sub": "synthetic", "aud": [CLIENT_ID], "azp": CLIENT_ID,
+                            "iat": now, "exp": now + 299, **{k: v for k, v in claims.items() if v is not None}},
+                           self.key, algorithm="RS256", headers={"kid": "test"})
+        self.id_tokens.append(token)
+        return token
 
     def keycloak(self, request):
         self.requests.append(request)
@@ -344,6 +357,8 @@ def test_a_renewal_refreshes_at_keycloak_and_exchanges_the_new_id_token_for_both
     token, mcp_token, key, renewal = broker.acquire(services.args, given)
     assert (token, mcp_token) == ("model-1", "mcp-1") and (key is given) == hardware
     assert abs(renewal.ends - time.time() - HOUR) < 5 and not services.closed
+    # The ID token and Keycloak's access token are dropped once the first exchange is done.
+    assert (renewal.identity.subject_token, renewal.identity.upstream_access_token) == (None, None)
 
     assert renewal.renew() == ("model-2", "mcp-2")
     assert renewal.renew() == ("model-3", "mcp-3")
@@ -511,26 +526,28 @@ async def once(session):
 
 
 @pytest.mark.parametrize(("renew", "line", "logged", "lasted"), [
-    (refused, "it could not be renewed, because the request was refused.", ["session_renewal_refused"], 2),
+    (refused, "it could not be renewed, because the request was refused.", ["session_renewal_refused"], 3),
     (unreachable, "it could not be renewed, because a service could not be reached.",
-     ["session_renewal_unavailable"], 2),
+     ["session_renewal_unavailable"], 3),
     (signer, "the signing helper failed.", ["session_renewal_signer_failed"], 0),
-    (once, "its sign-in has lasted one hour.", ["session_renewed"], 4),
+    (once, "its sign-in has lasted one hour.", ["session_renewed"], 5),
 ], ids=["refused", "unreachable", "signer", "the hour"])
 def test_the_closing_line_and_the_log_say_why_the_session_ended(
         tmp_path, capfd, caplog, monkeypatch, renew, line, logged, lasted):
     caplog.set_level(logging.INFO)
-    # Renewal is due at once: the tokens last two seconds, and the "hour" four.
+    # Renewal is due at once: the tokens last three seconds, and the "hour" five. The
+    # stand-in Claude Code has that long to start, on a busy machine too.
     monkeypatch.setattr(broker, "RENEW_BEFORE", 5)
     monkeypatch.setattr(broker, "LAST_SECONDS", 0)
     started = time.time()
-    happened = session_with(tmp_path, mcp=False, lifetime=2, sleep=60, renew=renew, ends=4)
-    assert happened["result"] == 0 and lasted - 0.5 <= time.time() - started < lasted + 4
+    happened = session_with(tmp_path, mcp=False, lifetime=3, sleep=60, renew=renew, ends=5)
+    # The session's end is a whole second, so up to a second less.
+    assert happened["result"] == 0 and lasted - 1.5 <= time.time() - started < lasted + 4
     assert not happened["session"].active
     printed = capfd.readouterr().out
     assert f"This session is over: {line} Start the broker again for a new session." in printed
     # At the start the person is told the latest end, not the first tokens' end.
-    latest = time.strftime("%H:%M:%S", time.localtime(happened["session"].expiry if renew is once else started + 4))
+    latest = time.strftime("%H:%M:%S", time.localtime(happened["session"].expiry if renew is once else started + 5))
     assert "at the latest, one hour after the sign-in." in printed and "when its token expires" not in printed
     assert latest[:5] in printed
     assert events(caplog) == logged + ["session_ended"]
@@ -591,7 +608,7 @@ def test_the_refresh_token_reaches_no_log_file_environment_argument_or_configura
 
     workspace = tmp_path / "session"
     workspace.mkdir()
-    happened = session_with(workspace, mcp=False, lifetime=1, sleep=60, renew=renew, ends=4)
+    happened = session_with(workspace, mcp=False, lifetime=3, sleep=60, renew=renew, ends=6)
     assert happened["result"] == 0 and renewed[:2] == ["model-2", "model-3"]
     held = renewal.identity.refresh_token
     assert held.startswith("refresh-") and held != "refresh-canary-1"
@@ -600,8 +617,9 @@ def test_the_refresh_token_reaches_no_log_file_environment_argument_or_configura
                   + "".join(path.read_text() for path in tmp_path.rglob("*") if path.is_file())
                   + repr(vars(services.args)))
     # Nor the tokens Keycloak gave with it.
-    for secret in ("refresh-", "keycloak-access", "id-token"):
+    for secret in ("refresh-", "keycloak-access", *services.id_tokens):
         assert secret not in everything
+    assert len(services.id_tokens) >= 3
     # Nor the gateway tokens each renewal brought.
     for token in renewed:
         assert token not in output.out + output.err + caplog.text + json.dumps(happened["seen"])

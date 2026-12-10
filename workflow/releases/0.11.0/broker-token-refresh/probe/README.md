@@ -51,3 +51,20 @@ What follows from it:
   the earlier probe showed ends the whole session. Not tried here.
 - The lab's real address (HTTPS on port 8080) and a proof from the Secure Enclave
   helper. The task's live run covers both.
+
+## Second part, after the verifier's pass
+
+Run the same day, the same way, with [probe2.py](probe2.py). The verifier pointed
+out that the first part's "two sign-ins by one person" shared no browser cookies,
+and a person's browser does keep them.
+
+| Question | What Keycloak did |
+|---|---|
+| Two sign-ins from one browser, each with its own key: one `sid` or two? | One. Keycloak did not ask for the password the second time, and both ID tokens carry the same `sid`. Only `jti`, `nonce` and `at_hash` differ between them. |
+| Does asking Keycloak to make the person sign in again (`prompt=login`) give a new `sid`? | No. The same `sid`, and the first sign-in's refresh token still works. |
+| What tells the two apart in the refresh tokens? | `cnf` (the key), `jti` and `reuse_id`. Nothing in an ID token names the one authorization it came from. |
+| Do `jti` and `sid` fit the pattern the authorization server allows? | Yes. `jti` has the form of a UUID; `sid` is 24 letters and digits. |
+
+So "one `sid`, one key" at the authorization server refuses a second broker or
+`lab_invoke.py` run from the same browser, because each run makes its own key.
+

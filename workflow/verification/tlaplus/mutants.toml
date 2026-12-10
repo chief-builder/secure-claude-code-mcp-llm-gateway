@@ -447,3 +447,54 @@ replace = '''                if True:
                     print("This session ends at"'''
 tests = 'components/broker/tests/test_broker_renewal.py'
 select = 'test_the_closing_line'
+
+# A signer that failed on a request is reported as an expired token.
+[[mutant]]
+id = 'O-RENEW-8a'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''    if not session.active:
+        # A request found'''
+replace = '''    if False:
+        # A request found'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_signer_that_fails_on_a_request'
+
+# The first ID token stays on the sign-in object after its exchange.
+[[mutant]]
+id = 'O-RENEW-8b'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''        finally:
+            forget(identity)
+    except BaseException:'''
+replace = '''        finally:
+            pass
+    except BaseException:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_renewal_refreshes_at_keycloak'
+
+# The new refresh token is lost when the reply could not be checked.
+[[mutant]]
+id = 'O-RENEW-8c'
+rule = 'renewal'
+file = 'components/oauth-lab/oidc.py'
+find = '''        except (LoginUnavailable, OSError):
+            self.refresh_token = tokens["refresh_token"]'''
+replace = '''        except (LoginUnavailable, OSError):
+            pass'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_a_refresh_whose_reply'
+
+# A renewed ID token is written to the broker's error output.
+[[mutant]]
+id = 'O-RENEW-8d'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''            self.identity.refresh()
+'''
+replace = '''            self.identity.refresh()
+            print(self.identity.subject_token, file=sys.stderr)
+'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_the_refresh_token_reaches_no'
