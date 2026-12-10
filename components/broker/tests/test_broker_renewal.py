@@ -17,6 +17,7 @@ from dpop import token_hash
 from foundation import MCP_RESOURCE, MCP_SCOPE
 from oidc import CLIENT_ID, ENDPOINTS, LoginError, LoginUnavailable, SignerFailed, Transaction
 from oidc import ISSUER as KEYCLOAK_ISSUER
+from test_broker_interactive import session_with
 from test_broker_mcp import LIST, MCP_TOKEN, MODEL_TOKEN, json_reply, local, run_app, signed, start
 
 START = 1_800_000_000
@@ -485,3 +486,123 @@ def test_a_session_with_a_fixed_prompt_is_given_nothing_to_renew_with(monkeypatc
     launched = start(monkeypatch, lambda proof: (signed(proof, gateway.TARGET, gateway.SCOPE),
                                                  signed(proof, MCP_RESOURCE, MCP_SCOPE)))
     assert launched["renew"] is None and launched["ends"] is None
+
+
+# --- the session as the person sees it ---
+
+async def refused(session):
+    raise LoginError("x")
+
+
+async def unreachable(session):
+    raise LoginUnavailable("x")
+
+
+async def signer(session):
+    # Long enough for the stand-in Claude Code to have started.
+    await asyncio.sleep(0.7)
+    raise SignerFailed("x")
+
+
+async def once(session):
+    if session.token == "model-renewed":
+        raise AssertionError("asked again with the hour reached")
+    return "model-renewed", None, session.expiry + 2
+
+
+@pytest.mark.parametrize(("renew", "line", "logged", "lasted"), [
+    (refused, "it could not be renewed, because the request was refused.", ["session_renewal_refused"], 2),
+    (unreachable, "it could not be renewed, because a service could not be reached.",
+     ["session_renewal_unavailable"], 2),
+    (signer, "the signing helper failed.", ["session_renewal_signer_failed"], 0),
+    (once, "its sign-in has lasted one hour.", ["session_renewed"], 4),
+], ids=["refused", "unreachable", "signer", "the hour"])
+def test_the_closing_line_and_the_log_say_why_the_session_ended(
+        tmp_path, capfd, caplog, monkeypatch, renew, line, logged, lasted):
+    caplog.set_level(logging.INFO)
+    # Renewal is due at once: the tokens last two seconds, and the "hour" four.
+    monkeypatch.setattr(broker, "RENEW_BEFORE", 5)
+    monkeypatch.setattr(broker, "LAST_SECONDS", 0)
+    started = time.time()
+    happened = session_with(tmp_path, mcp=False, lifetime=2, sleep=60, renew=renew, ends=4)
+    assert happened["result"] == 0 and lasted - 0.5 <= time.time() - started < lasted + 4
+    assert not happened["session"].active
+    printed = capfd.readouterr().out
+    assert f"This session is over: {line} Start the broker again for a new session." in printed
+    # At the start the person is told the latest end, not the first tokens' end.
+    latest = time.strftime("%H:%M:%S", time.localtime(happened["session"].expiry if renew is once else started + 4))
+    assert "at the latest, one hour after the sign-in." in printed and "when its token expires" not in printed
+    assert latest[:5] in printed
+    assert events(caplog) == logged + ["session_ended"]
+    if renew is once:
+        assert happened["session"].token == "model-renewed"
+
+
+def test_an_interactive_start_without_a_refresh_token_stops_before_claude_code_and_names_the_fix(
+        monkeypatch, tmp_path, capsys):
+    """A Keycloak made from an older realm file issues none."""
+    for missing in ({"refresh_token": None}, {"sid": None}):
+        services = Services(monkeypatch, tmp_path, **missing)
+        with pytest.raises(LoginError):
+            broker.acquire(services.args)
+        # Nothing was exchanged, and the connection is not left open.
+        assert services.exchanged == [] and services.closed == [True]
+        assert "docker compose down" in capsys.readouterr().err
+
+
+def test_a_start_that_fails_at_the_exchange_closes_the_connection_to_keycloak(monkeypatch, tmp_path):
+    services = Services(monkeypatch, tmp_path)
+
+    def exchange(*args, **options):
+        raise broker.Failure(401, "exchange_refused")
+
+    monkeypatch.setattr(broker, "exchange_token", exchange)
+    with pytest.raises(broker.Failure):
+        broker.acquire(services.args)
+    assert services.closed == [True]
+
+
+def test_a_session_with_a_fixed_prompt_sends_no_refresh_and_keeps_no_connection(monkeypatch, tmp_path, capsys):
+    for missing in ({}, {"refresh_token": None}):
+        services = Services(monkeypatch, tmp_path, **missing)
+        services.args.interactive = False
+        token, mcp_token, _, renewal = broker.acquire(services.args)
+        # It starts whether or not Keycloak issued a refresh token, and has nothing to use one with.
+        assert (token, mcp_token, renewal) == ("model-1", "mcp-1", None)
+        assert len(services.requests) == 1 and services.closed == [True]
+        assert capsys.readouterr().err == ""
+
+
+def test_the_refresh_token_reaches_no_log_file_environment_argument_or_configuration(
+        monkeypatch, tmp_path, capfd, caplog):
+    """The real renewal, twice, under a session with a stand-in Claude Code."""
+    caplog.set_level(logging.DEBUG)
+    services = Services(monkeypatch, tmp_path, refresh_token="refresh-canary-1")
+    services.args.mcp_gateway_ca = None
+    *_, renewal = broker.acquire(services.args)
+    monkeypatch.setattr(broker, "RENEW_BEFORE", 5)
+    monkeypatch.setattr(broker, "LAST_SECONDS", 0)
+    renewed = []
+
+    async def renew(session):
+        token, mcp_token = await asyncio.to_thread(renewal.renew)
+        renewed.append(token)
+        return token, mcp_token, session.expiry + 1
+
+    workspace = tmp_path / "session"
+    workspace.mkdir()
+    happened = session_with(workspace, mcp=False, lifetime=1, sleep=60, renew=renew, ends=4)
+    assert happened["result"] == 0 and renewed[:2] == ["model-2", "model-3"]
+    held = renewal.identity.refresh_token
+    assert held.startswith("refresh-") and held != "refresh-canary-1"
+    output = capfd.readouterr()
+    everything = (json.dumps(happened["seen"]) + output.out + output.err + caplog.text
+                  + "".join(path.read_text() for path in tmp_path.rglob("*") if path.is_file())
+                  + repr(vars(services.args)))
+    # Nor the tokens Keycloak gave with it.
+    for secret in ("refresh-", "keycloak-access", "id-token"):
+        assert secret not in everything
+    # Nor the gateway tokens each renewal brought.
+    for token in renewed:
+        assert token not in output.out + output.err + caplog.text + json.dumps(happened["seen"])
+    assert "broker event=session_renewed" in caplog.text

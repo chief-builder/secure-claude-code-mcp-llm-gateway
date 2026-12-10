@@ -226,7 +226,7 @@ select = 'test_a_refusal_is_not_tried_again'
 id = 'O-RENEW-3b'
 rule = 'T-RENEW-3'
 file = 'components/broker/broker.py'
-find = '''if renewing and session.expiry >= ends - 5:'''
+find = '''if renewing and session.expiry >= ends - LAST_SECONDS:'''
 replace = '''if False:'''
 tests = 'components/broker/tests/test_broker_renewal.py'
 select = 'test_tokens_are_renewed_with_two_minutes_left'
@@ -382,3 +382,68 @@ find = '''                    reason = "expired"
 replace = '''                    break'''
 tests = 'components/broker/tests/test_broker_renewal.py'
 select = 'test_tokens_that_arrive_after'
+
+# An interactive session starts without a refresh token.
+[[mutant]]
+id = 'O-RENEW-7a'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''if identity.refresh_token is None or identity.session is None:'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_an_interactive_start_without'
+
+# The refresh token is put into Claude Code's environment.
+[[mutant]]
+id = 'O-RENEW-7b'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''    env = {key: os.environ[key] for key in CHILD_ENV if key in os.environ}'''
+replace = '''    import gc
+    env = {key: os.environ[key] for key in CHILD_ENV if key in os.environ}
+    env.update(LAB_REFRESH=next((str(o.identity.refresh_token) for o in gc.get_objects() if isinstance(o, Renewal)), ""))'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_the_refresh_token_reaches_no'
+
+# A renewed token is written to the log.
+[[mutant]]
+id = 'O-RENEW-7c'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''                    audit("session_renewed", uuid.uuid4().hex)'''
+replace = '''                    audit("session_renewed", token)'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_the_refresh_token_reaches_no or test_tokens_are_renewed'
+
+# A session with a fixed prompt keeps its connection to Keycloak open.
+[[mutant]]
+id = 'O-RENEW-7d'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''    if renewal is None:
+        client.close()'''
+replace = '''    pass'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_session_with_a_fixed_prompt'
+
+# Every ending is reported as an expired token.
+[[mutant]]
+id = 'O-RENEW-7e'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''        print(f"\nThis session is over: {ENDINGS[ended]} "'''
+replace = '''        print("\nThis session is over: its token has expired. "'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_the_closing_line'
+
+# The start names the first tokens' end as the session's end.
+[[mutant]]
+id = 'O-RENEW-7f'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''                if renew is None:
+                    print("This session ends at"'''
+replace = '''                if True:
+                    print("This session ends at"'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_the_closing_line'

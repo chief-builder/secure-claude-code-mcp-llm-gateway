@@ -57,6 +57,8 @@ REPORT_LIMIT = 4 * 1024 * 1024
 # and after a try that got no answer waits this long before the next.
 RENEW_BEFORE = 120
 RETRY_AFTER = 15
+# Tokens that end within this many seconds of the hour are the last: nothing later is to be had.
+LAST_SECONDS = 5
 # How a session that was not ended by the person ends, as the closing line says it.
 ENDINGS = {
     "expired": "its token has expired.",
@@ -615,7 +617,7 @@ async def keep_alive(session, renew=None, ends=None):
     """
     reason, renewing, retry_at = "expired", renew is not None, 0
     while (now := time.time()) < session.expiry and session.active:
-        if renewing and session.expiry >= ends - 5:
+        if renewing and session.expiry >= ends - LAST_SECONDS:
             reason, renewing = "hour", False
         if renewing and now >= session.expiry - RENEW_BEFORE and now >= retry_at:
             try:
