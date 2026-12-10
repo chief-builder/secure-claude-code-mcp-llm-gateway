@@ -39,7 +39,6 @@ Each change was made, the suite run, and the file restored.
 
 | Unit | What was broken | Tests that failed |
 |---|---|---|
-|---|---|---|
 | 1 | `redeem` sends no `DPoP` header | `test_token_response` (both cases) |
 | 1 | The token type check accepts `Bearer` again | `test_token_response` (both), `test_a_reply_that_is_not_bound_is_refused` (2 cases) |
 | 1 | The token type check removed | `test_a_reply_that_is_not_bound_is_refused` (all 6 cases) |
