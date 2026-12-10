@@ -18,8 +18,8 @@ from oidc import SignInKey
 # Answers the public-key request properly and every later request with one fixed line.
 # Each request it receives is recorded, so a test can show that nothing more was sent.
 HELPER = '''
-import json, sys
-jwk, answer, record = json.loads(sys.argv[1]), sys.argv[2], sys.argv[3]
+import json, sys, time
+jwk, answer, record, delay = json.loads(sys.argv[1]), sys.argv[2], sys.argv[3], float(sys.argv[4])
 for line in sys.stdin:
     with open(record, "a") as file:
         file.write(line)
@@ -27,6 +27,7 @@ for line in sys.stdin:
     if request["op"] == "public":
         reply = json.dumps({"id": request["id"], "jwk": jwk})
     else:
+        time.sleep(delay)
         reply = answer.replace("ID", request["id"])
     sys.stdout.write(reply + "\\n")
     sys.stdout.flush()
@@ -38,12 +39,14 @@ for line in sys.stdin:
 BAD_ANSWERS = ["not json", '["ID"]', '{"id":"ID","proof":"a","proof":"b"}', "[" * 5000 + "]" * 5000]
 
 
-def stand_in(folder, answer):
-    """A client whose helper is the stand-in. Returns the client and the file of requests it received."""
+def stand_in(folder, answer, delay=0):
+    """A client whose helper is the stand-in. Returns the client and the file of requests it received.
+
+    `delay` is how many seconds the stand-in takes to answer a request for a proof."""
     program, record = folder / "helper.py", folder / "requests"
     program.write_text(HELPER)
     # The public half of a key made here, in memory. The stand-in never signs.
-    arguments = [sys.executable, str(program), json.dumps(SignInKey().jwk), answer, str(record)]
+    arguments = [sys.executable, str(program), json.dumps(SignInKey().jwk), answer, str(record), str(delay)]
     script = folder / "helper"
     script.write_text("#!/bin/sh\nexec " + " ".join(shlex.quote(part) for part in arguments) + "\n")
     script.chmod(0o700)
