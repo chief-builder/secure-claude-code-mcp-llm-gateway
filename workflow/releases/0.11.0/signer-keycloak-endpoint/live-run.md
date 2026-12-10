@@ -52,6 +52,9 @@ passed against the same image), and, for the refusal, by the probe.
   `shellcheck deploy/aws/*.sh`: passed.
 - The three offline checks with the installed Claude Code
   (`manual_claude_check.py` with no option, `--mcp`, `--bedrock-mcp`): passed.
+- `bash deploy/aws/rehearse.sh`, the AWS host's set-up in a container: `REHEARSAL PASSED`,
+  675 checks. It sets the host up and checks it; it does not sign in at Keycloak, so
+  it says nothing about the new realm setting on AWS.
 - Not done: a run of the suite on Linux with Python 3.12. No code that starts
   processes changed.
 - Not done: the new diagram was not rendered; it was written after the page's
