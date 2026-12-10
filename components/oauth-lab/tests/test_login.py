@@ -290,3 +290,15 @@ def test_correlated_error_consumes_without_redemption():
             login(keycloak, open_browser)
         assert result.result().status_code == 400
     assert not keycloak.redemptions
+
+
+def test_the_realm_makes_keycloak_require_a_proof_and_issue_no_refresh_token():
+    """Read from the realm file, because the live tests that show it do not run in CI."""
+    import json
+    from pathlib import Path
+
+    realm = json.loads((Path(__file__).resolve().parents[1] / "realm.json").read_text())
+    client, = realm["clients"]
+    assert client["clientId"] == CLIENT_ID and client["publicClient"] is True
+    assert client["attributes"]["dpop.bound.access.tokens"] == "true"
+    assert client["attributes"]["use.refresh.tokens"] == "false"
