@@ -1,8 +1,7 @@
 # Plan: broker-token-refresh
 
 Consumes: [spec.md](spec.md)
-Status: **draft**, waiting for the owner's approval (token validation, replay
-protection and the broker's local side change)
+Status: **approved** (owner, 2026-12-10)
 
 **Design summary.**
 
