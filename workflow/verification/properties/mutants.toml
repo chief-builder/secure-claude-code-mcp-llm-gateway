@@ -929,7 +929,7 @@ rule = 'P-STREAM-1'
 file = 'components/gateway/bedrock.py'
 find = '''
         if not isinstance(value, dict):
-            raise AdapterError(502)
+            raise AdapterError(502, "event_shape")
 '''
 replace = ''
 tests = 'components/gateway/tests/test_gateway_properties.py'

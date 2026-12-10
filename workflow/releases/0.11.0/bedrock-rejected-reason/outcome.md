@@ -63,4 +63,16 @@ the backlog.
 
 ## Checks
 
-RESULTS
+All offline, at the last code commit, on 2026-12-10. No live run: no accepted
+protocol behavior changed, and the release's closing run on AWS will show the new
+lines against real Bedrock.
+
+- Suites on this Mac: mock-llm 27, mock-mcp 28, oauth-lab 86 (23 skipped, live
+  Keycloak), oauth-as 257, gateway 621, broker 229 (20 skipped, hardware signer),
+  tools 185. All passed.
+- The `gateway` suite on Linux with Python 3.12 in a container: 620 passed, 1 skipped.
+- `uv run ruff check` and `uv run python tools/check_docs.py`: passed.
+- The property tests' list of deliberate mistakes: 215 of 215 caught, after two
+  entries that quote lines this task changed were brought up to date.
+- Not run: the three checks with the installed Claude Code. Nothing the broker asks
+  of Claude Code and nothing a route allows changed.
