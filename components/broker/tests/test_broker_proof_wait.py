@@ -318,3 +318,19 @@ def test_the_broker_does_not_wait_at_its_end_for_a_proof_nobody_wants(monkeypatc
     start = time.monotonic()
     assert asyncio.run(broker.run(arguments(), "claude", token, proof)) == 0
     assert proof.closed.is_set() and time.monotonic() - start < 3
+
+
+@pytest.mark.parametrize("first", REQUESTS)
+@pytest.mark.parametrize("second", REQUESTS)
+def test_a_request_that_waited_its_turn_does_not_ask_a_signer_that_failed_meanwhile(first, second):
+    """The session is checked once the lock is held, before the signer is asked."""
+    async def check(client, session):
+        one = asyncio.create_task(REQUESTS[first][0](client, session))
+        in_time = await asked(session)
+        two = asyncio.create_task(REQUESTS[second][0](client, session))
+        # Time for the second to pass the broker's own checks and wait for the lock.
+        await asyncio.sleep(0.2)
+        session.proof.release.set()
+        return in_time, (await one).status_code, (await two).status_code, len(session.proof.asks)
+    (in_time, one, two, asks), seen = held_app(check, Held(fail=True))
+    assert in_time and (one, two, asks) == (503, 401, 1) and seen == []
