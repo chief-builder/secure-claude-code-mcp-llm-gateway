@@ -1,7 +1,7 @@
 # Spec: signer-invalid-json-close
 
 Consumes: [intent.md](intent.md)
-Status: draft
+Status: **approved** (by the owner on 2026-12-10)
 
 **Behavior.** When the Secure Enclave helper answers a request with a line that is
 not one JSON object, the broker's helper client does what it does for every other
