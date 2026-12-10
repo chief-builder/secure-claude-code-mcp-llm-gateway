@@ -124,11 +124,11 @@ sequenceDiagram
 With the hardware key, the Secure Enclave helper signs this proof as it signs the
 others; Keycloak's token address is on the helper's list.
 
-Today this changes little that can be seen: the lab discards Keycloak's access
-token, and Keycloak issues no refresh token. It is the ground for sessions longer
-than five minutes, where the broker will keep a Keycloak refresh token, and that
-token must not work without the key
-([decision 0005](../../workflow/decisions/0005-sessions-renewed-with-a-key-bound-keycloak-refresh-token.md)).
+The lab discards Keycloak's access token. What the binding protects is the
+refresh token Keycloak issues with it: an interactive session keeps that token to
+get its next tokens, and it does not work without the key
+([how a session is kept alive](interactive-session.md#how-a-session-is-kept-alive),
+[decision 0005](../../workflow/decisions/0005-sessions-renewed-with-a-key-bound-keycloak-refresh-token.md)).
 
 Three commands have no session key: the stand-alone sign-in (`login.py`), the token
 exchange check (`lab_exchange.py probe`) and `lab_invoke.py` in Bearer mode. Each

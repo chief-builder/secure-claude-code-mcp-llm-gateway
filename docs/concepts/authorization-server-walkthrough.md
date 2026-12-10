@@ -34,7 +34,7 @@ sequenceDiagram
     A->>D: Begin transaction and record use of the proof and ID token
     A->>A: Recheck freshness and sign the token with cnf.jkt
     A->>D: Commit both records
-    Note over A,D: The proof's record lasts at most 30 seconds. The sign-in's record lasts<br/>as long as the Keycloak session can: 10 hours
+    Note over A,D: The proof's record lasts at most 30 seconds, the ID token's until it expires.<br/>The sign-in's first use is remembered for a day
     A-->>C: Access token with token_type set to DPoP
 ```
 
@@ -158,12 +158,20 @@ and signs the token within the transaction. If signing fails, both records
 roll back. The client assertion was consumed in its own earlier transaction.
 
 The two records are kept for different lengths of time. A proof's record lasts
-as long as the proof could be offered, at most 30 seconds. A sign-in is recorded by
-the nonce in its ID token, and every ID token Keycloak issues for that sign-in
-carries the same nonce. So the record is kept for as long as the session at
-Keycloak can last, 10 hours (`ssoSessionMaxLifespan` in the lab's realm), plus
-the 60 seconds a token may be offered. One sign-in gives one exchange per
-target, however many ID tokens carry its nonce.
+as long as the proof could be offered, at most 30 seconds. An ID token is recorded by
+its own identifier (`jti`) until 60 seconds after it expires, so each ID token
+gives one exchange per target.
+
+The same transaction keeps a third record, of the sign-in. Every ID token
+Keycloak issues for one sign-in, the first and each one from a refresh, carries
+the same session identifier (`sid`). At the first exchange the server writes down
+the time and the thumbprint of the proof's key. A later ID token of that sign-in
+is refused with `session_expired` once an hour has passed (`SESSION_LIFETIME`),
+and with `session_key_mismatch` when its proof is from another key; a token it
+does issue never lasts past the hour. This is what holds an interactive session
+to [one hour and one key](interactive-session.md#how-a-session-is-kept-alive).
+The record is kept for a day, not removed at the hour: removed then, the next ID
+token of the same sign-in would start a new hour.
 [Exchange validation](../../components/oauth-as/exchange.py) (`Exchange.issue`) · [Replay transaction](../../components/oauth-as/exchange.py) (`ReplayStore.reserve`)
 
 The AS returns the token after commit with `token_type=DPoP`.

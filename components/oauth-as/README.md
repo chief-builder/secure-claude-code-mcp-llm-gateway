@@ -93,7 +93,7 @@ policy file next to `subjects`:
 
 A policy without the list issues no MCP tokens. A request asks for one with
 `resource=https://127.0.0.1:8083/mcp` and `scope=mcp:invoke` in place of `audience`
-and `scope=llm:invoke`. One sign-in can be exchanged once for each kind. The
+and `scope=llm:invoke`. One ID token can be exchanged once for each kind. The
 gateway's DPoP probe exercises this when run with `--mcp`; see the
 [gateway README](../gateway/README.md#dpop-profile).
 
@@ -142,13 +142,15 @@ accepted against empty state.
   exchanged once per target, so a stolen one that was already used for a model
   token could still be exchanged once for an MCP token by someone holding the
   exchange client's key.
-- A sign-in is remembered for 10 hours and 65 seconds, the longest a session
-  lasts in the lab's Keycloak realm plus the time a token may be offered. An
-  identity provider that issues a later ID token for the same sign-in after
-  that is not covered: `SESSION_LIFETIME` in `exchange.py` must be at least as
-  long as its sessions, whatever setting extends them (in Keycloak, also
-  "remember me" and offline sessions, both off in the lab).
-- No refresh tokens. Access tokens last at most five minutes.
+- The ID tokens of one sign-in (one `sid`) are accepted for one hour after the
+  first, `SESSION_LIFETIME` in `exchange.py`, and only with proofs from the key
+  the first came with. When a sign-in was first used is remembered for a day
+  (`SESSION_KEPT`). An identity provider that still issues ID tokens for the
+  same sign-in after a day would get a second hour; the lab's Keycloak ends a
+  sign-in after one hour. Without DPoP there is no key to hold a sign-in to.
+- The server issues no refresh tokens of its own. Access tokens last at most
+  five minutes; a session that goes on gets its next ID token from Keycloak
+  and exchanges it here.
 - The server accepts a client assertion typed `client-authentication+jwt`, typed
   `JWT`, or untyped, and rejects any other declared type. The type is compared as
   a media type name: case and a leading `application/` do not matter. It does not

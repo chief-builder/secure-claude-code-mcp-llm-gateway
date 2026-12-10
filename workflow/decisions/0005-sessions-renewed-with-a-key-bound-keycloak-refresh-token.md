@@ -91,6 +91,23 @@ lab's Keycloak (26.7.5), not by reading.
 - Whether Bearer mode, the "without the protection" comparison, renews at all. The
   first version renews in DPoP mode only.
 
+**Note, 2026-12-10: built in `broker-token-refresh`, and what was found.** The
+open points above were settled by a probe against Keycloak 26.7.5 and by the
+build ([task record](../releases/0.11.0/broker-token-refresh/probe/README.md)):
+
+- Keycloak does bind the refresh token to the key and refuses a refresh with a
+  proof from another key or with none.
+- A refreshed ID token carries no `nonce`. Every ID token has its own `jti`, and
+  all of one sign-in share a `sid`. The one-use record is now keyed on `jti`.
+- The hour is enforced twice: by Keycloak's `ssoSessionMaxLifespan`, now 3,600
+  seconds, and by the authorization server, which counts an hour from a sign-in's
+  first exchange. It remembers that first exchange for a day, because a record
+  removed at the hour would let the next ID token start a new hour.
+- The authorization server does insist that every exchange of one sign-in comes
+  with a proof from the same key.
+- The broker has no Bearer mode, so the question of renewing there did not arise.
+- A refusal ends renewal; the session runs on until its tokens expire.
+
 **What was read.** Search results on 2026-12-09 for
 [RFC 8693](https://www.rfc-editor.org/rfc/rfc8693),
 [RFC 9449](https://www.rfc-editor.org/rfc/rfc9449), Keycloak's guides to

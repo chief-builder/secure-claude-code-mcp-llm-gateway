@@ -2,7 +2,7 @@
 
 Working notes while the task is open. Distilled into `outcome.md` at the end.
 
-**Next action:** unit 5 of [plan.md](plan.md), the broker's edges.
+**Next action:** unit 7 of [plan.md](plan.md), the whole checks.
 
 ## Decided or found while building
 
@@ -81,6 +81,7 @@ Working notes while the task is open. Distilled into `outcome.md` at the end.
 | 2 | The sign-in no longer needs a nonce; the nonce not compared | `test_a_refreshed_id_token_is_not_accepted_as_a_sign_in`; `test_invalid_identity` |
 | 3 | Each of four realm settings, offline: refresh tokens off; not replaced at each use; one reuse allowed; a ten-hour session | `test_the_realm_makes_keycloak_require_a_proof_and_issue_one_use_refresh_tokens_for_an_hour`, each |
 | 4 | Nineteen changes to the renewal code (O-RENEW-1a to 6k in `workflow/verification/tlaplus/mutants.toml`): revived after expiry; no cut to the hour; a refusal tried again; no stop at the hour; a failed signer asked again; no end when nothing later is to be had; a wait never given up; a stale reason; tried every second; one minute left; only the model token replaced; renewed tokens not checked; a target left out; the event loop blocked; a signer failure not named (two ways); used tokens kept; an unwrapped connection error; a 4xx tried again | a test in `test_broker_renewal.py` for each; the list names it |
+| 5 | Six changes (O-RENEW-7a to 7f): an interactive start without a refresh token; the refresh token put into Claude Code's environment; a renewed token written to the log; a fixed-prompt session that keeps its connection to Keycloak; every ending reported as an expired token; the start naming the first tokens' end | a test in `test_broker_renewal.py` for each. The log one was not caught at first: the leak test looked only for Keycloak's tokens, and now looks for the renewed gateway tokens too |
 
 Model checker, 2026-12-10: `Sessions`, 9 configurations, all as expected (the
 main one holds at 2 processes, 2 keys, 12 clock steps; 5 weakened ones break; 3
@@ -92,3 +93,11 @@ model at those sizes, not that the model matches the code.
 weakened ones break, 5 situations are reached. Sizes: tokens of 3 clock steps, an
 hour of 8, a clock of 10. The model does not show that a wait ends; the test
 `test_a_renewal_that_outlasts_the_tokens_is_given_up` does, on the real code.
+
+Linux, Python 3.12 in Docker, 2026-12-10, after unit 5: the broker suite, 228
+passed, 20 skipped (the hardware signer tests).
+
+Unit 6: the docs check passes. Not verified: that the two new Mermaid diagrams in
+`docs/concepts/interactive-session.md` render. Rendering them with the Mermaid
+command-line tool in Docker was refused by the permission rules; look at the page
+on GitHub once the branch is pushed.
