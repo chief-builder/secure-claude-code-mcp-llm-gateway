@@ -26,7 +26,7 @@ Planned on 2026-12-09 · Theme: a person can work in Claude Code through the lab
 | signer-keycloak-endpoint | Sender-constrained access | shipped | [workflow/releases/0.11.0/signer-keycloak-endpoint/](releases/0.11.0/signer-keycloak-endpoint/) |
 | broker-token-refresh | Local credential broker | shipped | [workflow/releases/0.11.0/broker-token-refresh/](releases/0.11.0/broker-token-refresh/) |
 | bedrock-rejected-reason | Gateway and inference | shipped | [workflow/releases/0.11.0/bedrock-rejected-reason/](releases/0.11.0/bedrock-rejected-reason/) |
-| signer-invalid-json-close | Sender-constrained access | backlog | — |
+| signer-invalid-json-close | Sender-constrained access | shipped | [workflow/releases/0.11.0/signer-invalid-json-close/](releases/0.11.0/signer-invalid-json-close/) |
 | hardware-proof-nonblocking | Local credential broker | backlog | — |
 
 What each task is, in build order. The release closes with a live run on AWS in
@@ -57,6 +57,7 @@ pruned without guilt.
 - Reword the `component_03_succeeded` message that `lab_exchange.py init-client` prints during setup, where it reads like a test result (Sign-in and token issuance, filed: 0.1.0)
 - Bring the slide deck (`docs/media/secure-claude-code-deck.pdf`) up to date when the next demo is recorded: it says the helper signs for three addresses, and since `signer-keycloak-endpoint` it is four; it says a session ends after five minutes, and since `broker-token-refresh` an interactive one is renewed for up to an hour. It is a record of the run on 2026-12-08 and true of that day (Sender-constrained access, filed: 0.11.0)
 - A throttle that Bedrock sends in the middle of a stream is answered with 502 where a throttle at the start is answered with 429. The AWS library raises it as `EventStreamError` with the code `throttlingException` in lower case, and `sdk_error` in `components/gateway/bedrock.py` knows only `ThrottlingException`. Shown by the verifier of `bedrock-rejected-reason` with hand-built frames, not yet seen live; since that task the log names it `throttled` (Gateway and inference, filed: 0.11.0)
+- Two loose ends in the broker's helper client (`components/broker/hardware_signer.py`), neither reachable today. A request too large to send raises "Hardware signer unavailable" and leaves the helper open and usable; nothing can send one, because a nonce is at most 256 characters and a token is short. A proof from the helper is checked only for being a string of at most 8,192 characters, so one that is not a proof fails later, when it is sent. Key-handling code, so a plan needs approval. Found by the verifier of `signer-invalid-json-close` (Sender-constrained access, filed: 0.11.0)
 - Add a type checker; the linter added in 0.2.0 covers names and imports only (Gateway and inference, filed: 0.2.0)
 - Split identity (Keycloak and the authorization server) and the gateway onto separate hosts, so the signing key and the Bedrock role no longer share a machine (Hosted identity services, filed: 0.2.0)
 - Turn the components into real packages so a service can be deployed without the whole repository; the units are the identity host and the gateway host (Hosted identity services, filed: 0.2.0)

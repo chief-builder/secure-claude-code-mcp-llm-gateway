@@ -11,7 +11,7 @@ import uuid
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from dpop import decode, thumbprint
-from foundation import read_object
+from foundation import FoundationError, read_object
 from lab_invoke import ProofClient
 
 
@@ -64,7 +64,8 @@ class HardwareProofClient(ProofClient):
                 if set(result) != expected or result["id"] != identity:
                     raise ValueError("Invalid signer response")
                 return result
-            except (OSError, ValueError):
+            except (OSError, ValueError, FoundationError):
+                # FoundationError: the answer was not one JSON object.
                 self.close()
                 raise ValueError("Hardware signer unavailable") from None
 
