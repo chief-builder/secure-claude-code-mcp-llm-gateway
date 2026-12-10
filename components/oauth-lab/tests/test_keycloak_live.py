@@ -137,8 +137,73 @@ def test_live_tokens_name_the_key_that_signed_in(client):
     # The only place the lab reads Keycloak's access token: evidence of the binding.
     access = jwt.decode(tokens["access_token"], options={"verify_signature": False})
     assert tokens["token_type"] == "DPoP" and access["cnf"]["jkt"] == thumbprint
-    # Refresh tokens stay off until the broker renews sessions.
-    assert "refresh_token" not in tokens
+    # Read once, as evidence: the refresh token is tied to the same key.
+    refresh = jwt.decode(tokens["refresh_token"], options={"verify_signature": False})
+    assert refresh["typ"] == "Refresh" and refresh["cnf"]["jkt"] == thumbprint
+
+
+class Recording(Keycloak):
+    """Keeps the claims of each ID token the sign-in code accepted."""
+
+    def validate_id_token(self, token, *args, **kwargs):
+        identity = super().validate_id_token(token, *args, **kwargs)
+        self.accepted = [*getattr(self, "accepted", []), jwt.decode(token, options={"verify_signature": False})]
+        return identity
+
+
+def sign_in(client, key=None):
+    keycloak = Recording(client, key)
+    keycloak.discover()
+    transaction = Transaction()
+    identity = keycloak.redeem(obtain_code(client, transaction), transaction)
+    return keycloak, identity
+
+
+def refresh_raw(client, token, headers):
+    return client.post(ENDPOINTS["token_endpoint"], headers=headers, data={
+        "grant_type": "refresh_token", "client_id": CLIENT_ID, "refresh_token": token})
+
+
+def test_live_a_refresh_continues_the_sign_in_with_a_new_id_token_and_refresh_token(client):
+    keycloak, identity = sign_in(client)
+    seen = [keycloak.refresh_token]
+    for _ in range(2):
+        assert keycloak.refresh() == identity
+        seen.append(keycloak.refresh_token)
+    assert len(set(seen)) == 3
+    first, *later = keycloak.accepted
+    assert "nonce" in first and all("nonce" not in claims for claims in later)
+    # What the authorization server keys its records on.
+    assert len({claims["jti"] for claims in keycloak.accepted}) == 3
+    assert {claims["sid"] for claims in keycloak.accepted} == {keycloak.session}
+    assert all(0 < claims["exp"] - claims["iat"] <= 300 for claims in keycloak.accepted)
+
+
+@pytest.mark.parametrize("how", ["no proof", "another key", "another address", "not a proof"])
+def test_live_a_refresh_without_a_valid_proof_from_the_session_key_is_refused(client, how):
+    key = SignInKey()
+    keycloak, _ = sign_in(client, key)
+    headers = {"no proof": {}, "another key": proof_header(SignInKey()),
+               "another address": proof_header(key, ENDPOINTS["authorization_endpoint"]),
+               "not a proof": {"DPoP": "not-a-proof"}}[how]
+    response = refresh_raw(client, keycloak.refresh_token, headers)
+    assert response.status_code == 400
+    assert not {"access_token", "id_token", "refresh_token"} & response.json().keys()
+    assert "DPoP" in response.json()["error_description"]
+    # The refusal did not use the refresh token up.
+    assert keycloak.refresh()[0] == ISSUER
+
+
+def test_live_a_refresh_token_works_once_and_using_it_again_ends_the_sign_in(client):
+    key = SignInKey()
+    keycloak, _ = sign_in(client, key)
+    used = keycloak.refresh_token
+    keycloak.refresh()
+    again = refresh_raw(client, used, proof_header(key))
+    assert again.status_code == 400 and again.json()["error"] == "invalid_grant"
+    with pytest.raises(LoginError, match="Issuer request failed") as caught:
+        keycloak.refresh()
+    assert type(caught.value) is LoginError
 
 
 def test_live_token_and_code_replay(client):

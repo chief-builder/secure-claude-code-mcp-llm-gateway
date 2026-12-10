@@ -464,7 +464,7 @@ def test_correlated_error_consumes_without_redemption():
     assert not keycloak.redemptions
 
 
-def test_the_realm_makes_keycloak_require_a_proof_and_issue_no_refresh_token():
+def test_the_realm_makes_keycloak_require_a_proof_and_issue_one_use_refresh_tokens_for_an_hour():
     """Read from the realm file, because the live tests that show it do not run in CI."""
     import json
     from pathlib import Path
@@ -473,4 +473,7 @@ def test_the_realm_makes_keycloak_require_a_proof_and_issue_no_refresh_token():
     client, = realm["clients"]
     assert client["clientId"] == CLIENT_ID and client["publicClient"] is True
     assert client["attributes"]["dpop.bound.access.tokens"] == "true"
-    assert client["attributes"]["use.refresh.tokens"] == "false"
+    # A refresh token is issued, replaced at each use, and the sign-in ends after an hour.
+    assert client["attributes"]["use.refresh.tokens"] == "true"
+    assert realm["revokeRefreshToken"] is True and realm["refreshTokenMaxReuse"] == 0
+    assert realm["ssoSessionMaxLifespan"] == 3600

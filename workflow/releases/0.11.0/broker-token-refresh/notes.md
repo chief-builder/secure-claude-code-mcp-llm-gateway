@@ -2,7 +2,7 @@
 
 Working notes while the task is open. Distilled into `outcome.md` at the end.
 
-**Next action:** unit 3 of [plan.md](plan.md), the realm and the live Keycloak tests.
+**Next action:** unit 4 of [plan.md](plan.md), the broker's renewal.
 
 ## Decided or found while building
 
@@ -29,6 +29,16 @@ Working notes while the task is open. Distilled into `outcome.md` at the end.
   `SignerFailed`; everything else is the plain `LoginError`, which the broker will
   treat as a refusal. A refreshed ID token that carries a `nonce` is not refused
   for it; the spec says none is expected, not that one is forbidden.
+- *Unit 3, live, 2026-12-10.* A fresh Keycloak 26.7.5 from this branch's realm, on
+  the lab's real address (HTTPS, port 8080), with a throwaway TLS folder outside
+  `~/secure-claude-lab`; both removed afterwards. With `LAB_TLS_DIR` set the
+  `oauth-lab` suite ran 106 tests and all passed: 83 offline and 23 live (17
+  before this task, 6 new). The new ones show a refresh through the real sign-in
+  class, twice, with three different ID token `jti` values and one `sid`; a
+  refresh refused with no proof, another key, a proof for another address and a
+  malformed proof, none of which used the refresh token up; and a used refresh
+  token refused, after which the newer one is refused too. This settles the
+  plan's first risk: the real address works.
 
 ## Checks broken on purpose
 
@@ -47,6 +57,7 @@ Working notes while the task is open. Distilled into `outcome.md` at the end.
 | 2 | Always the first refresh token sent | `test_a_refresh_sends_the_latest_refresh_token_with_a_proof_from_the_session_key` |
 | 2 | A reply without a new refresh token accepted | `test_a_refresh_reply_that_fails_a_check_is_refused_and_nothing_is_kept` |
 | 2 | The sign-in no longer needs a nonce; the nonce not compared | `test_a_refreshed_id_token_is_not_accepted_as_a_sign_in`; `test_invalid_identity` |
+| 3 | Each of four realm settings, offline: refresh tokens off; not replaced at each use; one reuse allowed; a ten-hour session | `test_the_realm_makes_keycloak_require_a_proof_and_issue_one_use_refresh_tokens_for_an_hour`, each |
 
 Model checker, 2026-12-10: `Sessions`, 9 configurations, all as expected (the
 main one holds at 2 processes, 2 keys, 12 clock steps; 5 weakened ones break; 3
