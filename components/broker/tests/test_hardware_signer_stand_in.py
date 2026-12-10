@@ -1,8 +1,10 @@
 """The helper client against a stand-in helper that answers badly, so no Secure Enclave is needed."""
 
+import asyncio
 import json
 import shlex
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -30,7 +32,9 @@ for line in sys.stdin:
     sys.stdout.flush()
 '''
 
-# Four ways for a line not to be one JSON object.
+# Four ways for a line not to be one JSON object. The last is refused as nested too deep
+# by a build with little room and as a list by the others: no line short enough for the
+# client was found that is too deep on every build.
 BAD_ANSWERS = ["not json", '["ID"]', '{"id":"ID","proof":"a","proof":"b"}', "[" * 5000 + "]" * 5000]
 
 
@@ -95,12 +99,33 @@ def test_a_sign_in_reports_such_an_answer_as_a_signer_failure(tmp_path, answer):
 def test_a_request_in_a_session_reports_such_an_answer_as_the_signer(tmp_path, answer):
     signer, _ = stand_in(tmp_path, answer)
 
-    class Session:
-        proof, active = broker.Signing(signer), True
+    # The session holds the helper client itself, as `broker.run` gives it.
+    session = broker.Session("synthetic-token", signer, int(time.time()) + 120)
     try:
         with pytest.raises(broker.Failure) as failure:
-            broker.sign(Session, GATEWAY, "synthetic-token")
+            broker.sign(session, GATEWAY, "synthetic-token")
         assert (failure.value.status, failure.value.event) == (503, "signer_unavailable")
-        assert not Session.active and closed(signer)
+        assert not session.active and closed(signer)
+    finally:
+        signer.close()
+
+
+def test_such_an_answer_ends_the_brokers_run_as_any_helper_that_stops_does(tmp_path):
+    """The broker watches the helper and stops its run when the helper is gone."""
+    signer, _ = stand_in(tmp_path, "not json")
+    session = broker.Session("synthetic-token", signer, int(time.time()) + 120)
+
+    async def check():
+        run = asyncio.create_task(asyncio.sleep(30))
+        watch = asyncio.create_task(broker.supervise_signer(signer, run))
+        await asyncio.sleep(0.3)
+        assert not run.done()
+        with pytest.raises(broker.Failure):
+            broker.sign(session, GATEWAY, "synthetic-token")
+        async with asyncio.timeout(5):
+            await asyncio.wait({run, watch})
+        return run.cancelled()
+    try:
+        assert asyncio.run(check())
     finally:
         signer.close()

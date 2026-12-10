@@ -46,20 +46,36 @@ made in the test's memory.
 
 **Acceptance criteria.**
 
-- [ ] With a stand-in helper that answers its first proof request with each of: a
+- [x] With a stand-in helper that answers its first proof request with each of: a
       line that is not JSON, a list, an object with a member named twice, and JSON
       nested too deep, `sign` raises `ValueError`, the helper process has ended,
       and both pipes are closed.
-- [ ] After that, a second `sign` raises `ValueError` and the stand-in received no
+- [x] After that, a second `sign` raises `ValueError` and the stand-in received no
       second request.
-- [ ] The sign-in code, given a client whose helper answers that way, raises its
+- [x] The sign-in code, given a client whose helper answers that way, raises its
       own signer failure (the one that becomes "Login failed"), not another error.
-- [ ] The check is really tested: with the fix taken out, at least one of these
+- [x] The check is really tested: with the fix taken out, at least one of these
       tests fails. Recorded in the task's record.
-- [ ] The existing hardware tests pass against the real helper on this Mac, if the
+- [x] The existing hardware tests pass against the real helper on this Mac, if the
       helper can be built here; otherwise reported as skipped.
-- [ ] All suites, the linter and the docs check pass; the `broker` suite also on
+- [x] All suites, the linter and the docs check pass; the `broker` suite also on
       Linux with Python 3.12, because the tests start a process.
-- [ ] An independent verifier pass, with its findings answered in the task's record.
+- [x] An independent verifier pass, with its findings answered in the task's record.
 
 **Open questions.** None.
+
+**Changed during the build.** Two statements above were not exact, as the verifier
+showed:
+
+- "The session ends as it already does" left something out. The broker watches the
+  helper and stops its whole run when the helper is gone: it writes
+  `session_cancelled` and exits with code 130. Before this task an answer that was
+  not JSON left the helper running, so the broker stayed up, refusing every
+  request with 503, until Claude Code ended. Now it stops within a tenth of a
+  second, as it always has for any other bad answer, a wrong ID for instance. This
+  is the "ends the same way" the intent asks for; a test now shows it.
+- "JSON nested too deep" could not be produced on the builds tried (Python 3.12 and
+  3.14 on this Mac): nothing short enough for the client's 16,384-byte line limit
+  is too deep to read there. The fourth test answer is a list nested 5,000 deep,
+  which such a build refuses as a list. The reader turns "too deep" into the same
+  error either way, and the fix catches that error.

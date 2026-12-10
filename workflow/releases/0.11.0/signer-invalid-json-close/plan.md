@@ -26,9 +26,9 @@ existing file is skipped as a whole without the real helper.
 |---|------|-------|--------|
 | 1 | The stand-in helper and the tests of the four bad answers, the closed helper, the silent second request, and the sign-in's error | The new tests fail on today's code for the reason the spec gives | **done** |
 | 2 | The one-clause fix | The new tests pass; taking the fix out makes them fail again | **done** |
-| 3 | Roadmap row, README limitation if any, task record | Docs check passes | todo |
-| 4 | Whole checks: all suites, linter, the `broker` suite on Linux with Python 3.12, the hardware tests against the real helper if it builds here | Results in the task record | todo |
-| 5 | Independent verifier pass; findings answered | Record updated | todo |
+| 3 | Roadmap row, README limitation if any, task record | Docs check passes | **done** |
+| 4 | Whole checks: all suites, linter, the `broker` suite on Linux with Python 3.12, the hardware tests against the real helper if it builds here | Results in the task record | **done** |
+| 5 | Independent verifier pass; findings answered | Record updated | **done** |
 
 **Risks.**
 
