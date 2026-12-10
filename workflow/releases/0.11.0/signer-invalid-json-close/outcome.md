@@ -71,11 +71,11 @@ first by me, before the fix existed; the rest by the verifier.
 All offline, at the last code commit, on 2026-12-10.
 
 - Suites on this Mac: mock-llm 27, mock-mcp 28, oauth-lab 86 (23 skipped, live
-  Keycloak), oauth-as 257, gateway 621, broker RESULT, tools 185. All passed.
+  Keycloak), oauth-as 257, gateway 621, broker 243 (20 skipped, hardware signer), tools 185. All passed.
 - The `broker` suite with the hardware tests, against the real helper built on this
-  Mac: 262 passed, none skipped. This was before the verifier's two test changes,
-  which touch only the stand-in file.
-- The `broker` suite on Linux with Python 3.12 in a container: LINUX.
+  Mac: 263 passed, none skipped.
+- The `broker` suite on Linux with Python 3.12 in a container: 243 passed, 20 skipped;
+  the stand-in tests five more times in a row, all passed.
 - `uv run ruff check` and `uv run python tools/check_docs.py`: passed.
 - No live lab run. The real helper cannot be made to answer with a line that is not
   JSON, so a live run could not reach the changed line; the stand-in is the proof.
