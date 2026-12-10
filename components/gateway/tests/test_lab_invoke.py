@@ -125,7 +125,7 @@ def test_the_option_runs_the_check_with_the_dpop_token_and_returns_its_verdict(m
             return httpx.Response(200, stream=Chunks(stream(sequence=None)), headers={"content-type": "text/event-stream"})
         return httpx.Response(200, stream=Chunks(json.dumps(PLAIN).encode()))
 
-    monkeypatch.setattr(lab_invoke, "ExchangeLogin", lambda client: SimpleNamespace(subject_token="subject"))
+    monkeypatch.setattr(lab_invoke, "ExchangeLogin", lambda client, proof: SimpleNamespace(subject_token="subject"))
     monkeypatch.setattr(lab_invoke, "login", lambda keycloak: None)
     monkeypatch.setattr(lab_invoke, "exchange_token", lambda args, subject, proof, **more: "bound-token")
     monkeypatch.setattr(lab_invoke, "tls_client", lambda ca: httpx.Client(transport=httpx.MockTransport(gateway)))
@@ -276,7 +276,7 @@ def test_the_tool_option_runs_the_check_with_the_dpop_token(monkeypatch, capsys)
             return httpx.Response(200, stream=Chunks(call_stream()), headers={"content-type": "text/event-stream"})
         return httpx.Response(200, stream=Chunks(json.dumps(PLAIN_CALL).encode()))
 
-    monkeypatch.setattr(lab_invoke, "ExchangeLogin", lambda client: SimpleNamespace(subject_token="subject"))
+    monkeypatch.setattr(lab_invoke, "ExchangeLogin", lambda client, proof: SimpleNamespace(subject_token="subject"))
     monkeypatch.setattr(lab_invoke, "login", lambda keycloak: None)
     monkeypatch.setattr(lab_invoke, "exchange_token", lambda args, subject, proof, **more: "bound-token")
     monkeypatch.setattr(lab_invoke, "tls_client", lambda ca: httpx.Client(transport=httpx.MockTransport(gateway)))
@@ -381,3 +381,42 @@ def test_a_reply_nested_too_deep_to_read_is_a_request_that_did_not_complete(monk
     monkeypatch.setattr(lab_invoke, "probe", too_deep)
     assert lab_invoke.main() == 1
     assert capsys.readouterr().err == "tool_check_failed: a request did not complete\n"
+
+
+@pytest.mark.parametrize("dpop", [True, False])
+def test_the_sign_in_is_signed_by_the_session_key_and_bearer_mode_has_none(monkeypatch, dpop):
+    signers, exchanged, sent = [], [], []
+
+    def sign_in(client, proof):
+        signers.append(proof)
+        return SimpleNamespace(subject_token="subject")
+
+    def exchange(args, subject, proof, **more):
+        exchanged.append(proof)
+        return "gateway-token"
+
+    def gateway(request):
+        sent.append(request)
+        if json.loads(request.content).get("stream"):
+            return httpx.Response(200, stream=Chunks(events(
+                ("content_block_delta", {"delta": {"text": "MOCK_OK"}}), ("message_stop", {}))),
+                headers={"content-type": "text/event-stream"})
+        return httpx.Response(200, stream=Chunks(json.dumps({"content": [{"text": "MOCK_OK"}]}).encode()))
+
+    monkeypatch.setattr(lab_invoke, "ExchangeLogin", sign_in)
+    monkeypatch.setattr(lab_invoke, "login", lambda keycloak: None)
+    monkeypatch.setattr(lab_invoke, "exchange_token", exchange)
+    monkeypatch.setattr(lab_invoke, "tls_client", lambda ca: httpx.Client(transport=httpx.MockTransport(gateway)))
+    lab_invoke.probe(SimpleNamespace(keycloak_ca="a", as_ca="b", gateway_ca="c", dpop=dpop, mcp=False,
+                                     mcp_gateway_ca=None, stop_sequence_check=False))
+    assert len(signers) == 1 and exchanged == signers and len(sent) == 2
+    if dpop:
+        # One key: it signs the sign-in, the exchange and the gateway requests.
+        assert isinstance(signers[0], lab_invoke.ProofClient)
+        assert all(request.headers["authorization"] == "DPoP gateway-token" and "dpop" in request.headers
+                   for request in sent)
+    else:
+        # No session key is handed to the sign-in, and the gateway request is as it was.
+        assert signers == [None]
+        assert all(request.headers["authorization"] == "Bearer gateway-token" and "dpop" not in request.headers
+                   for request in sent)

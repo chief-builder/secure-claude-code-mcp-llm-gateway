@@ -481,11 +481,13 @@ def test_a_bad_mcp_token_or_a_gateway_that_is_down_stops_the_session(monkeypatch
 def test_one_sign_in_is_exchanged_for_both_tokens(monkeypatch, tmp_path):
     exchanges = []
 
+    signers = []
+
     class Login:
         subject_token = "id-token-canary"
 
-        def __init__(self, client):
-            pass
+        def __init__(self, client, proof):
+            signers.append(proof)
 
     def exchange(args, subject, proof, *, signing_key=None, mcp=False):
         exchanges.append((subject, mcp, proof))
@@ -500,6 +502,11 @@ def test_one_sign_in_is_exchanged_for_both_tokens(monkeypatch, tmp_path):
     assert (token, mcp_token) == ("model", "mcp")
     # The model token first, then the MCP token, from the same sign-in and for the same key.
     assert exchanges == [("id-token-canary", False, proof), ("id-token-canary", True, proof)]
+    # The sign-in at Keycloak is signed by that key as well: one key for the whole session.
+    assert signers == [proof] and isinstance(proof, broker.ProofClient)
+    hardware = object()
+    assert broker.acquire(args, hardware)[2] is hardware and signers[1] is hardware
+    assert [used for _, _, used in exchanges[2:]] == [hardware, hardware]
     exchanges.clear()
     args.mcp_gateway_ca = None
     assert broker.acquire(args)[:2] == ("model", None) and len(exchanges) == 1

@@ -267,10 +267,11 @@ def tool_check(client, token, proof):
 
 
 def probe(args):
-    with tls_client(args.keycloak_ca) as keycloak_client:
-        keycloak = ExchangeLogin(keycloak_client)
-        login(keycloak)
+    # In Bearer mode there is no session key, and the sign-in makes a key of its own.
     proof = ProofClient() if args.dpop else None
+    with tls_client(args.keycloak_ca) as keycloak_client:
+        keycloak = ExchangeLogin(keycloak_client, proof)
+        login(keycloak)
     token = exchange_token(args, keycloak.subject_token, proof)
     if args.stop_sequence_check:
         with tls_client(args.gateway_ca) as client:

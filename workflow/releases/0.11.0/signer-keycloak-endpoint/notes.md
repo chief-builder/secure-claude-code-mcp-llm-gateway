@@ -45,3 +45,7 @@ first unit in `plan.md` that is not done.
 | 1 | A signer's `ValueError` no longer becomes `LoginError` | `test_a_signer_that_fails_ends_the_sign_in_before_any_request` |
 | 1 | The proof made for the authorization address instead of the token address | `test_token_response` (both cases) |
 | 2 | The realm setting `dpop.bound.access.tokens` removed, Keycloak recreated | `test_live_sign_in_without_a_valid_proof_is_refused` (the case with no proof), live |
+| 3 | The broker's `acquire` passes no key to the sign-in | `test_one_sign_in_is_exchanged_for_both_tokens` |
+| 3 | The broker's `acquire` signs in with a second, different key | `test_one_sign_in_is_exchanged_for_both_tokens` |
+| 3 | `lab_invoke.py` passes no key to the sign-in | `test_the_sign_in_is_signed_by_the_session_key_and_bearer_mode_has_none` (with `--dpop`) |
+| 3 | `lab_invoke.py` signs in with a second key in both modes | the same test, both cases |
