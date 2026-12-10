@@ -73,7 +73,7 @@ sequenceDiagram
     K->>K: Is the sign-in still alive, the person still enabled,<br/>the proof from the key the token is tied to?
     K-->>B: A fresh ID token and the next refresh token.<br/>The used one no longer works
     B->>A: ID token, client assertion, proof (model gateway)
-    A->>A: This ID token: not used before for this target.<br/>This sign-in: under an hour old, same key as at first
+    A->>A: This ID token: not used before for this target.<br/>This sign-in with this key: under an hour old
     A-->>B: Model token, ending within the hour
     B->>A: The same ID token, for the MCP gateway (MCP mode)
     A-->>B: MCP token
@@ -85,11 +85,10 @@ sequenceDiagram
 What holds this together:
 
 - **One key for the whole session.** The refresh token works only with a proof
-  from the session's DPoP key, and the authorization server accepts a sign-in's
-  later ID tokens only with proofs from the key the first came with. With
-  `--secure-signer` that key never leaves the Secure Enclave.
+  from the session's DPoP key, and every token the session gets is tied to that
+  key. With `--secure-signer` it never leaves the Secure Enclave.
 - **One hour.** Keycloak ends the sign-in after an hour, and the authorization
-  server counts an hour of its own from the first exchange and issues no token
+  server counts an hour of its own from the session key's first exchange and issues no token
   that lasts past it. The broker asks for nothing once its tokens reach the hour.
 - **Keycloak decides at every renewal.** A person who was disabled, or whose
   sign-in was ended, gets no fresh ID token. The session then runs on the tokens

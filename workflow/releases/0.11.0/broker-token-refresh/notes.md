@@ -2,7 +2,7 @@
 
 Working notes while the task is open. Distilled into `outcome.md` at the end.
 
-**Next action:** the owner decides how the authorization server's sign-in record changes (verifier finding 1, below). Then that change, its model and tests, the whole checks again, unit 8 (the live run, which needs the owner at the keyboard) and unit 9.
+**Next action:** unit 8, the live run, which needs the owner at the keyboard; then unit 9.
 
 ## Decided or found while building
 
@@ -121,15 +121,20 @@ interactive session is renewed and how it ends":
 
 Brought forward, before the live run. Six findings.
 
-1. **A second sign-in from the same browser is refused. Confirmed, open.** The
+1. **A second sign-in from the same browser is refused. Confirmed, fixed.** The
    record ties a `sid` to one key and one hour; each broker run makes a new key;
    Keycloak gives every sign-in from one browser the same `sid`
    ([probe, second part](probe/README.md#second-part-after-the-verifiers-pass)).
    So the second DPoP command within an hour fails with `session_key_mismatch`,
    the fixed prompt included. Asking Keycloak to re-authenticate does not change
-   the `sid`. The fix changes token validation, so it waits for the owner.
-   Proposed: keep the record per `sid` and key, so each key has its own hour, and
-   keep none without a key.
+   the `sid`. The owner chose, the same day: the record is per `sid` and key, so
+   each key has its own hour, and there is none without a key. Rules restated
+   first, then the model (`PerKey` in place of `KeyCheck`; 8 configurations, all
+   as expected; the no-lock configuration was removed because no rule of this
+   model depends on the lock any more), the code, the tests
+   (`test_each_key_of_a_sign_in_has_an_hour_of_its_own`) and two deliberate
+   mistakes (O-SESSION-2a, 2b). All 47 order mistakes and the five of P-REPLAY-4
+   are caught.
 2. **The leak test was flaky** (2 failures in 18 runs): tokens of one second could
    end before the stand-in Claude Code had started. Fixed: three seconds, and the
    closing-line tests likewise.

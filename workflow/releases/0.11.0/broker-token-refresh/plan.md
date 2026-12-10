@@ -26,6 +26,11 @@ session to check, and does the check inside the transaction it already opens:
 - a row older than `SESSION_LIFETIME` (now 3,600): refuse, event `session_expired`;
 - a row with another thumbprint: refuse, event `session_key_mismatch`.
 
+(Changed on 2026-12-10, after the verifier's pass and by the owner's decision: the
+row is keyed on the `sid` and the key thumbprint together and holds only the
+time, there is no `session_key_mismatch`, and Bearer mode has no row. See the
+spec's last section.)
+
 Both refusals answer `invalid_request`, as `subject_replay` does. The one-use
 record is keyed on the ID token's `jti` and the target, and kept until the token's
 `exp` plus the 60 seconds and the store's 5. `Exchange.issue` requires `jti` and

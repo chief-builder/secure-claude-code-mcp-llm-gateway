@@ -100,11 +100,18 @@ build ([task record](../releases/0.11.0/broker-token-refresh/probe/README.md)):
 - A refreshed ID token carries no `nonce`. Every ID token has its own `jti`, and
   all of one sign-in share a `sid`. The one-use record is now keyed on `jti`.
 - The hour is enforced twice: by Keycloak's `ssoSessionMaxLifespan`, now 3,600
-  seconds, and by the authorization server, which counts an hour from a sign-in's
-  first exchange. It remembers that first exchange for a day, because a record
+  seconds, and by the authorization server, which counts an hour from the first
+  exchange of a sign-in with a key. It remembers that first exchange for a day, because a record
   removed at the hour would let the next ID token start a new hour.
-- The authorization server does insist that every exchange of one sign-in comes
-  with a proof from the same key.
+- The authorization server does not insist that every exchange of one sign-in
+  comes with a proof from the same key. It was built that way first, and the
+  verifier showed why it cannot hold: Keycloak gives every sign-in from one
+  browser the same `sid`, also when asked to make the person sign in again, and
+  each broker makes its own key, so the second broker within the hour was
+  refused. The owner chose on 2026-12-10 to count the hour for each sign-in and
+  key. A stolen ID token is therefore no harder to use than before this
+  decision: it still needs the exchange client's key, within a minute, for a
+  target it was not yet exchanged for.
 - The broker has no Bearer mode, so the question of renewing there did not arise.
 - A refusal ends renewal; the session runs on until its tokens expire.
 

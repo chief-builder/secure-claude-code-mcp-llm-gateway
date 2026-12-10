@@ -162,14 +162,17 @@ as long as the proof could be offered, at most 30 seconds. An ID token is record
 its own identifier (`jti`) until 60 seconds after it expires, so each ID token
 gives one exchange per target.
 
-The same transaction keeps a third record, of the sign-in. Every ID token
-Keycloak issues for one sign-in, the first and each one from a refresh, carries
-the same session identifier (`sid`). At the first exchange the server writes down
-the time and the thumbprint of the proof's key. A later ID token of that sign-in
-is refused with `session_expired` once an hour has passed (`SESSION_LIFETIME`),
-and with `session_key_mismatch` when its proof is from another key; a token it
-does issue never lasts past the hour. This is what holds an interactive session
-to [one hour and one key](interactive-session.md#how-a-session-is-kept-alive).
+The same transaction keeps a third record, of the sign-in and the key. Every ID
+token Keycloak issues for one sign-in, the first and each one from a refresh,
+carries the same session identifier (`sid`). At the first exchange of a sign-in
+with a key the server writes down the time. A later ID token of that sign-in
+with that key is refused with `session_expired` once an hour has passed
+(`SESSION_LIFETIME`), and a token the server does issue never lasts past the
+hour. This is what holds an interactive session to
+[one hour](interactive-session.md#how-a-session-is-kept-alive). The record is per
+key because Keycloak gives a second sign-in from the same browser the same
+`sid`, and a second broker has a key of its own. A token without a key has no
+such record.
 The record is kept for a day, not removed at the hour: removed then, the next ID
 token of the same sign-in would start a new hour.
 [Exchange validation](../../components/oauth-as/exchange.py) (`Exchange.issue`) · [Replay transaction](../../components/oauth-as/exchange.py) (`ReplayStore.reserve`)

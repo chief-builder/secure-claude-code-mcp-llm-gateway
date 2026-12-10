@@ -6,15 +6,18 @@
 
    One sign-in. Its ID tokens are offered by several processes, each with a
    proof from some key, from time 0 until the sign-in service stops issuing
-   them (IssuedFor). The first accepted exchange writes a row: the key and the
-   time. Later exchanges are checked against the row. Rows older than Keep are
-   removed.
+   them (IssuedFor). The first accepted exchange with a key writes that key's
+   row: the time. Later exchanges with the key are checked against its row.
+   Rows older than Keep are removed.
 
    Each protection the code has is a constant. All TRUE is the code as it is.
 
-     Immediate  BEGIN IMMEDIATE: one transaction at a time
+     Immediate  BEGIN IMMEDIATE: one transaction at a time. With a row per
+                key no rule here depends on it any more (two transactions
+                that both find no row write the same time); the Replay
+                model shows what it is for
      HourCheck  an exchange Lifetime or more after the row's time is refused
-     KeyCheck   an exchange with another key than the row's is refused
+     PerKey     each key has a row of its own; FALSE is one row for the sign-in
      Rollback   a refused call writes nothing
 
    Keep and IssuedFor are sizes, and the rule about the hour depends on them:
@@ -28,26 +31,28 @@
 EXTENDS Integers
 
 CONSTANTS Procs, Keys, MaxClock, Lifetime, Keep, IssuedFor,
-          Immediate, HourCheck, KeyCheck, Rollback
+          Immediate, HourCheck, PerKey, Rollback
 
 VARIABLES clock,
-          row,     \* the stored row; first = -1 when there is none
+          row,     \* key -> the time in its row, or -1 when there is none
           lock, pc,
-          snap,    \* process -> the row it read when its transaction began
+          snap,    \* process -> the rows it read when its transaction began
           req,     \* process -> the key of its proof, and whether minting fails
-          start,   \* time of the first accepted exchange, or -1
+          start,   \* key -> time of the first accepted exchange with it, or -1
           keys,    \* keys of accepted exchanges
           seen
 
 vars == <<clock, row, lock, pc, snap, req, start, keys, seen>>
 
-NoRow == [key |-> 0, first |-> -1]
+NoRow == [k \in Keys |-> -1]
+\* Where a key's row is kept. Without PerKey every key shares one place.
+Slot(k) == IF PerKey THEN k ELSE CHOOSE one \in Keys : TRUE
 
 Init == /\ clock = 0 /\ row = NoRow /\ lock = "none"
         /\ pc = [p \in Procs |-> "idle"]
         /\ snap = [p \in Procs |-> NoRow]
         /\ req = [p \in Procs |-> [key |-> 0, fails |-> FALSE]]
-        /\ start = -1 /\ keys = {} /\ seen = {}
+        /\ start = [k \in Keys |-> -1] /\ keys = {} /\ seen = {}
 
 Tick == /\ clock < MaxClock
         /\ \A p \in Procs : pc[p] = "idle"
@@ -67,22 +72,24 @@ Begin(p) ==
 Commit(p) ==
   /\ pc[p] = "tx"
   /\ LET r == req[p]
-         s == snap[p]
-         kept == IF s.first # -1 /\ s.first < clock - Keep THEN NoRow ELSE s
-         fresh == kept.first = -1
-         after == IF fresh THEN [key |-> r.key, first |-> clock] ELSE kept
-         tooLate == ~fresh /\ HourCheck /\ clock >= kept.first + Lifetime
-         otherKey == ~fresh /\ KeyCheck /\ r.key # kept.key
-         refused == tooLate \/ otherKey \/ r.fails
+         at == Slot(r.key)
+         read == snap[p][at]
+         kept == IF read # -1 /\ read < clock - Keep THEN -1 ELSE read
+         fresh == kept = -1
+         first == IF fresh THEN clock ELSE kept
+         tooLate == ~fresh /\ HourCheck /\ clock >= kept + Lifetime
+         refused == tooLate \/ r.fails
+         after == [row EXCEPT ![at] = first]
+         own == start[r.key]
      IN /\ row' = IF ~refused THEN after ELSE IF Rollback THEN row ELSE after
-        /\ start' = IF ~refused /\ start = -1 THEN clock ELSE start
+        /\ start' = IF ~refused /\ own = -1 THEN [start EXCEPT ![r.key] = clock] ELSE start
         /\ keys' = IF refused THEN keys ELSE keys \cup {r.key}
         /\ seen' = seen
-             \cup (IF ~refused /\ start # -1 /\ clock >= start + Lifetime THEN {"late accepted"} ELSE {})
+             \cup (IF ~refused /\ own # -1 /\ clock >= own + Lifetime THEN {"late accepted"} ELSE {})
              \cup (IF refused /\ row' # row THEN {"refusal wrote"} ELSE {})
              \cup (IF tooLate THEN {"hour refused"} ELSE {})
-             \cup (IF otherKey /\ ~tooLate THEN {"key refused"} ELSE {})
-             \cup (IF ~refused /\ start # -1 THEN {"second accepted"} ELSE {})
+             \cup (IF tooLate /\ (own = -1 \/ clock < own + Lifetime) THEN {"refused for another key"} ELSE {})
+             \cup (IF ~refused /\ own # -1 THEN {"second accepted"} ELSE {})
   /\ lock' = IF lock = p THEN "none" ELSE lock
   /\ pc' = [pc EXCEPT ![p] = "idle"]
   /\ req' = [req EXCEPT ![p] = [key |-> 0, fails |-> FALSE]]
@@ -96,11 +103,11 @@ Spec == Init /\ [][Next]_vars
 
 \* The rules.
 WithinTheHour         == "late accepted" \notin seen    \* T-SESSION-1
-OneKey                == \A a \in keys, b \in keys : a = b   \* T-SESSION-2
+OwnHour               == "refused for another key" \notin seen   \* T-SESSION-2
 RefusalChangesNothing == "refusal wrote" \notin seen    \* T-SESSION-3
 
 \* Reachability: each of these must be broken, or the model never gets there.
 NeverHourRefused    == "hour refused" \notin seen
-NeverKeyRefused     == "key refused" \notin seen
+NeverTwoKeys        == \A a \in keys, b \in keys : a = b
 NeverSecondAccepted == "second accepted" \notin seen
 =============================================================================

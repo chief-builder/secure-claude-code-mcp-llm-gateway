@@ -2,7 +2,6 @@
 
 import base64
 import hashlib
-import hmac
 import json
 import logging
 import os
@@ -131,7 +130,7 @@ class ReplayStore:
         with closing(self.connect()) as db, db:
             db.execute("CREATE TABLE IF NOT EXISTS spent (digest TEXT PRIMARY KEY, expires INTEGER NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS sessions "
-                       "(digest TEXT PRIMARY KEY, jkt TEXT NOT NULL, first INTEGER NOT NULL)")
+                       "(digest TEXT PRIMARY KEY, first INTEGER NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS clock (id INTEGER PRIMARY KEY CHECK(id = 1), high INTEGER NOT NULL)")
             db.execute("INSERT OR IGNORE INTO clock VALUES (1, ?)", (int(time.time()),))
 
@@ -143,9 +142,9 @@ class ReplayStore:
     def reserve(self, key, expiry, rejection, action, *, additional=(), session=None):
         """Spend the keys and run `action(now)`, all or nothing.
 
-        With `session`, a sign-in's digest and the thumbprint of the key that signed
-        this request's proof, the sign-in is checked too and `action(now, first)` is
-        given the time of the sign-in's first exchange.
+        With `session`, the digest of a sign-in and the key that signed this request's
+        proof, the hour of that sign-in with that key is checked too, and
+        `action(now, first)` is given the time of their first exchange.
         """
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
@@ -162,18 +161,15 @@ class ReplayStore:
                     raise error
             if session is None:
                 return action(now)
-            sign_in, jkt = session
             db.execute("DELETE FROM sessions WHERE first < ?", (now - SESSION_KEPT,))
-            row = db.execute("SELECT jkt, first FROM sessions WHERE digest = ?", (sign_in,)).fetchone()
+            row = db.execute("SELECT first FROM sessions WHERE digest = ?", (session,)).fetchone()
             if row is None:
-                # The first exchange of a sign-in fixes its key and its start.
-                db.execute("INSERT INTO sessions VALUES (?, ?, ?)", (sign_in, jkt, now))
-                row = (jkt, now)
-            if now >= row[1] + SESSION_LIFETIME:
+                # The first exchange of a sign-in with a key starts their hour.
+                db.execute("INSERT INTO sessions VALUES (?, ?)", (session, now))
+                row = (now,)
+            if now >= row[0] + SESSION_LIFETIME:
                 raise Rejected("invalid_request", "session_expired")
-            if not hmac.compare_digest(row[0], jkt):
-                raise Rejected("invalid_request", "session_key_mismatch")
-            return action(now, row[1])
+            return action(now, row[0])
 
 
 async def read_form(request):
@@ -295,12 +291,12 @@ class Exchange:
         except (KeyError, TypeError, ValueError, jwt.PyJWTError):
             raise rejected from None
 
-        def mint(now, first):
+        def mint(now, first=None):
             if not valid_times(claims, now, 300, 60):
                 raise rejected
             if proof is not None:
                 proof.check_time(now)
-            expires = min(now + 300, claims["exp"], first + SESSION_LIFETIME)
+            expires = min(now + 300, claims["exp"], *([first + SESSION_LIFETIME] if first is not None else []))
             try:
                 token = jwt.encode({
                     "iss": ISSUER, "aud": audience, "sub": subject, "client_id": CLIENT,
@@ -322,7 +318,10 @@ class Exchange:
         return await run_in_threadpool(
             self.store.reserve, spent, claims["exp"] + 60,
             Rejected("invalid_request", "subject_replay"), mint, additional=additional,
-            session=(digest("session", UPSTREAM, SOURCE, sid), proof.jkt if proof is not None else ""),
+            # A sign-in is used for one hour with one key. Keycloak gives every sign-in
+            # from one browser the same `sid`, so the hour is counted for each key.
+            # A token without a key is renewed by nobody, and has no such record.
+            session=digest("session", UPSTREAM, SOURCE, sid, proof.jkt) if proof is not None else None,
         )
 
 

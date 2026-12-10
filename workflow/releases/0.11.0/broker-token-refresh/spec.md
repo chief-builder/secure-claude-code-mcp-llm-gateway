@@ -206,3 +206,28 @@ above:
    minutes shows two renewals; the hour's end is shown offline with a controlled
    clock, and the earlier probe watched Keycloak end a 75-second session. A
    one-hour run can be added to the release's closing run on AWS if wanted.
+
+## Changed during the build
+
+**2026-12-10, the sign-in's record is per key (owner's decision).** The spec
+above says a later exchange of the same `sid` "is refused ... if its proof comes
+from another key". That was built and then withdrawn. The verifier's pass and a
+[second probe](probe/README.md#second-part-after-the-verifiers-pass) showed that
+Keycloak gives every sign-in from one browser the same `sid`, also when asked to
+make the person sign in again, while each broker makes its own key. So the second
+broker run within the hour was refused, the fixed prompt included.
+
+What holds now: the authorization server counts one hour for each sign-in and
+key, from their first exchange, and counts none for a token without a key. The
+acceptance line "one whose proof comes from a different key than the `sid`'s
+first exchange is refused" no longer applies; in its place, a second key is
+accepted and has an hour of its own. Open decision 1 is therefore answered "the
+hour yes, one key no". What is given up: an ID token that was stolen can again be
+exchanged with a different key, as it could before this task, by someone who also
+holds the exchange client's key, within a minute, for a target it was not yet
+exchanged for.
+
+Two smaller changes, from the plan: the refused-renewal log events are
+`session_renewal_unavailable`, `session_renewal_refused` and
+`session_renewal_signer_failed`, and there are five closing lines, not three.
+

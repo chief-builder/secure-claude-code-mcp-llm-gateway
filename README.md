@@ -288,13 +288,16 @@ container, `shellcheck` on its scripts, and a secret scan.
   several, the reply has the stop reason `stop_sequence` and a `stop_sequence` of
   `null`. The one-sequence case was seen against live Bedrock on 2026-12-04
   ([record](workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)).
-- **One sign-in is good for one hour, as long as the identity provider's sessions
-  last under a day.** The authorization server accepts each ID token once for each
-  kind of token, and accepts the ID tokens of one sign-in for one hour after the
-  first, from one DPoP key. It remembers when a sign-in was first used for a day.
-  An identity provider that still issues ID tokens for the same sign-in a day
-  later would get a second hour. The lab's Keycloak ends a sign-in after one hour
-  (`ssoSessionMaxLifespan` in the realm file).
+- **One sign-in is good for one hour with each key, as long as the identity
+  provider's sessions last under a day.** The authorization server accepts each ID
+  token once for each kind of token, and accepts the ID tokens of one sign-in with
+  one DPoP key for one hour after the first. It remembers that first use for a
+  day; an identity provider that still issues ID tokens for the same sign-in a
+  day later would get a second hour. The hour is counted for each key because
+  Keycloak gives every sign-in from one browser the same name (`sid`) and each
+  broker makes its own key. So the server does not tie a sign-in to one key: what
+  ends a browser's sign-in is Keycloak, after one hour (`ssoSessionMaxLifespan`
+  in the realm file). Tokens without a key (Bearer mode) have no such hour.
 - **The broker knows a tool call by its header.** It goes by the `Mcp-Method`
   header alone. A tool call sent without it is refused by the MCP gateway, and
   the broker's exit code can still be 0. Claude Code sends the header.

@@ -89,7 +89,7 @@ def test_a_sign_in_is_honoured_for_one_hour_from_its_first_exchange(profile, loc
     The ID tokens say nothing about when the person signed in, so the server
     remembers the first exchange. The last token is cut to end with the hour, and
     the row is still there long after the hour, when a row kept only for the hour
-    would be gone.
+    would be gone. A token without a key is renewed by nobody: no hour is counted.
     """
     hour, kept = exchange.SESSION_LIFETIME, exchange.SESSION_KEPT
     sign_in = {"sid": "one-sign-in"}
@@ -102,20 +102,28 @@ def test_a_sign_in_is_honoured_for_one_hour_from_its_first_exchange(profile, loc
         (hour + 400, sign_in, False, False),
         (kept, sign_in, False, False),
     ], bound=bound)
+    if not bound:
+        assert answers == [(200, None, later + 120) for later in (0, hour - 100, hour - 1, hour, hour, hour + 400, kept)]
+        with sqlite3.connect(local[0] / exchange.AS_REPLAY_DATABASE) as db:
+            assert db.execute("SELECT count(*) FROM sessions").fetchone() == (0,)
+        return
     assert answers == [(200, None, 120), (200, None, hour), (200, None, hour),
                        REFUSED, (200, None, hour + 120), REFUSED, REFUSED]
 
 
-def test_every_exchange_of_a_sign_in_needs_the_key_of_the_first(profile, local, monkeypatch, caplog):  # noqa: F811
-    """T-SESSION-2 and T-SESSION-3. Model: Sessions.weak-no-key-check.cfg and
-    Sessions.weak-no-rollback.cfg.
+def test_each_key_of_a_sign_in_has_an_hour_of_its_own(profile, local, monkeypatch, caplog):  # noqa: F811
+    """T-SESSION-2 and T-SESSION-3. Model: Sessions.weak-one-row-for-all-keys.cfg
+    and Sessions.weak-no-rollback.cfg.
 
-    A first exchange that is refused, here because its scope is wrong, does not fix
-    the sign-in's key: the other key may still be the first.
+    Keycloak gives every sign-in from one browser the same `sid`, and each broker
+    makes its own key, so a second key is not refused. Its hour starts at its own
+    first exchange, and a first exchange that is refused, here because its scope
+    is wrong, starts nothing.
     """
     caplog.set_level("INFO", logger="uvicorn.error")
     app, form = profile
     original = form
+    hour = exchange.SESSION_LIFETIME
 
     def wrong_scope_once(*args, **kwargs):
         request = original(*args, **kwargs)
@@ -123,17 +131,20 @@ def test_every_exchange_of_a_sign_in_needs_the_key_of_the_first(profile, local, 
             request["scope"] = "other"
         return request
 
+    sign_in = {"sid": "one-sign-in"}
     answers = exchanges((app, wrong_scope_once), local, monkeypatch, [
-        (0, {"sid": "one-sign-in", "jti": "refused"}, True, False),
-        (1, {"sid": "one-sign-in"}, False, False),
-        (2, {"sid": "one-sign-in"}, True, False),
-        (3, {"sid": "one-sign-in"}, True, True),
-        (4, {"sid": "one-sign-in"}, False, True),
-        (5, {"sid": "another-sign-in"}, True, False),
+        (0, {**sign_in, "jti": "refused"}, True, False),
+        (10, sign_in, False, False),
+        (1000, sign_in, True, False),
+        (hour + 9, sign_in, False, True),
+        (hour + 10, sign_in, False, False),
+        (hour + 10, sign_in, True, True),
+        (hour + 999, sign_in, True, False),
+        (hour + 1000, sign_in, True, False),
     ])
-    assert answers == [(400, "invalid_scope", None), (200, None, 121), REFUSED, REFUSED,
-                       (200, None, 124), (200, None, 125)]
-    assert caplog.text.count("event=session_key_mismatch") == 2
+    assert answers == [(400, "invalid_scope", None), (200, None, 130), (200, None, 1120), (200, None, hour + 10),
+                       REFUSED, (200, None, hour + 130), (200, None, hour + 1000), REFUSED]
+    assert caplog.text.count("event=session_expired") == 2 and "session_key_mismatch" not in caplog.text
     assert "one-sign-in" not in caplog.text
 
 

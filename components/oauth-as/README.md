@@ -142,12 +142,13 @@ accepted against empty state.
   exchanged once per target, so a stolen one that was already used for a model
   token could still be exchanged once for an MCP token by someone holding the
   exchange client's key.
-- The ID tokens of one sign-in (one `sid`) are accepted for one hour after the
-  first, `SESSION_LIFETIME` in `exchange.py`, and only with proofs from the key
-  the first came with. When a sign-in was first used is remembered for a day
-  (`SESSION_KEPT`). An identity provider that still issues ID tokens for the
+- The ID tokens of one sign-in (one `sid`) are accepted with one DPoP key for one
+  hour after the first, `SESSION_LIFETIME` in `exchange.py`. Another key has an
+  hour of its own: Keycloak gives every sign-in from one browser the same `sid`,
+  so the server cannot tie a sign-in to one key. When a sign-in was first used
+  with a key is remembered for a day (`SESSION_KEPT`). An identity provider that still issues ID tokens for the
   same sign-in after a day would get a second hour; the lab's Keycloak ends a
-  sign-in after one hour. Without DPoP there is no key to hold a sign-in to.
+  sign-in after one hour. Without DPoP no hour is counted.
 - The server issues no refresh tokens of its own. Access tokens last at most
   five minutes; a session that goes on gets its next ID token from Keycloak
   and exchanges it here.
