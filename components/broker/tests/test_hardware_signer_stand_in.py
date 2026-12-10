@@ -11,7 +11,7 @@ import broker
 import oidc
 from broker import GATEWAY
 from hardware_signer import HardwareProofClient
-from oidc import ENDPOINTS, SignInKey
+from oidc import SignInKey
 
 # Answers the public-key request properly and every later request with one fixed line.
 # Each request it receives is recorded, so a test can show that nothing more was sent.
