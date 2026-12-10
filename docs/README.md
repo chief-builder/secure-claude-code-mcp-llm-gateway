@@ -18,6 +18,9 @@ Explanations of the system as it is now.
 | [Two users, one set of services](concepts/two-users.md) | What tells the lab's two synthetic users apart, from sign-in to a tool call, and how to be the second user on one Mac |
 | [A demo to record](demo.md) | A script for a five-minute recording with a real model on AWS and both synthetic users |
 | [The recorded run, as slides](media/secure-claude-code-deck.pdf) | Sixteen slides (PDF) of one run of that demo on 2026-12-08: the sign-in, the two sessions, a stolen token refused five ways, the Secure Enclave key, and the limits |
+| [Watch it run](media/secure-claude-code-watch-it-run.mp4) | A video (2 minutes 51 seconds) of that recorded run, narrated over its screenshots |
+| [Two people, one gate](media/secure-claude-code-two-people-one-gate.mp4) | A video (1 minute 42 seconds) of how each of two users gets only their own tools, in plain language |
+| [How do you know it works?](media/secure-claude-code-how-do-you-know.mp4) | A video (2 minutes 34 seconds) of how the lab tests its own checks with property tests and model checking, what they found, and what a pass does not prove |
 | [The MCP gateway, step by step](concepts/mcp-gateway.md) | The path of a tool call, the order of the checks, and how a tool is hidden, in diagrams |
 | [A tool call through the Bedrock adapter](concepts/tool-call-on-bedrock.md) | What the gateway changes between Claude Code's form of a tool call and Amazon Bedrock's, and what it refuses, in diagrams |
 | [The shape of an MCP request](concepts/mcp-request.md) | What Claude Code sends to a tool server, and why each request says the same facts twice, in diagrams |

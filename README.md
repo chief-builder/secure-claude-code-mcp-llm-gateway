@@ -34,6 +34,18 @@ For the real thing instead of the story, [sixteen slides](docs/media/secure-clau
 show one recorded run on 2026-12-08, with a real model on Amazon Bedrock: the
 sign-in, two people with different tools, a stolen token refused, and the limits.
 
+Three more short videos, each narrated with captions. As with the first, select
+**View raw** to download one:
+
+- [Watch it run](docs/media/secure-claude-code-watch-it-run.mp4) (2 minutes 51
+  seconds, 7 MB): that recorded run, narrated over its screenshots.
+- [Two people, one gate](docs/media/secure-claude-code-two-people-one-gate.mp4)
+  (1 minute 42 seconds, 4 MB): how each user gets only their own tools, in the
+  story's plain language.
+- [How do you know it works?](docs/media/secure-claude-code-how-do-you-know.mp4)
+  (2 minutes 34 seconds, 7 MB): how the lab tests its own checks, what that
+  found, and what a pass does not prove.
+
 ## What it demonstrates
 
 | Standard | Where it is used |
