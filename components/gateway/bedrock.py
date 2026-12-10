@@ -25,9 +25,21 @@ TOOL_LIMIT = 16
 LOG = logging.getLogger("uvicorn.error")
 
 
+# Why a reply from Bedrock was refused, for the log: one word for each group of checks.
+REASONS = ("event_shape", "stream_error", "throttled", "event_order", "role", "content", "tool_call",
+           "tool_input", "stop_reason", "usage", "too_large", "incomplete")
+
+
 class AdapterError(Exception):
-    def __init__(self, status):
+    def __init__(self, status, reason=None):
         self.status = status
+        self.reason = reason
+
+
+def note(event, gateway_id):
+    """A log line of the adapter's own. Only fixed words and the gateway's request ID."""
+    known = isinstance(gateway_id, str) and re.fullmatch(r"[0-9a-f]{32}", gateway_id)
+    LOG.warning("bedrock event=%s%s", event, f" gateway_request_id={gateway_id}" if known else "")
 
 
 def load_routes(path):
@@ -220,7 +232,7 @@ def prepare(body, routes):
 def usage(value):
     if (not isinstance(value, dict) or any(type(value.get(name)) is not int or value[name] < 0
                                           for name in ("inputTokens", "outputTokens"))):
-        raise AdapterError(502)
+        raise AdapterError(502, "usage")
     return {"input_tokens": value["inputTokens"], "output_tokens": value["outputTokens"]}
 
 
@@ -233,13 +245,13 @@ def tool_call(value, names, keys):
             or not isinstance(value["toolUseId"], str) or not CALL_ID.fullmatch(value["toolUseId"])
             or not isinstance(value["name"], str) or value["name"] not in names
             or not isinstance(value.get("input", {}), dict)):
-        raise AdapterError(502)
+        raise AdapterError(502, "tool_call")
     return {"type": "tool_use", "id": value["toolUseId"], "name": value["name"], "input": value.get("input", {})}
 
 
 def output_blocks(value, names=()):
     if not isinstance(value, list) or not value:
-        raise AdapterError(502)
+        raise AdapterError(502, "content")
     blocks = []
     for block in value:
         if isinstance(block, dict) and set(block) == {"toolUse"}:
@@ -247,14 +259,14 @@ def output_blocks(value, names=()):
         elif isinstance(block, dict) and set(block) == {"text"} and isinstance(block["text"], str):
             blocks.append({"type": "text", "text": block["text"]})
         else:
-            raise AdapterError(502)
+            raise AdapterError(502, "content")
     return blocks
 
 
 def packed(value):
     data = json.dumps(value, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode()
     if len(data) > LIMIT:
-        raise AdapterError(502)
+        raise AdapterError(502, "too_large")
     return data
 
 
@@ -277,7 +289,7 @@ def message(alias, identity, content, stop, tokens, sequence=None):
     if (not isinstance(stop, str) or stop not in STOP
             # A call is passed on only when the model stopped to wait for it, and the other way round.
             or (stop == "tool_use") != any(block["type"] == "tool_use" for block in content)):
-        raise AdapterError(502)
+        raise AdapterError(502, "stop_reason")
     return {"id": identity, "type": "message", "role": "assistant", "model": alias,
             "content": content, "stop_reason": STOP[stop], "stop_sequence": sequence, "usage": tokens}
 
@@ -292,15 +304,16 @@ def stream_events(events, alias, identity, requested=(), names=()):
     reason = sequence = None
     for event in events:
         if not isinstance(event, dict) or len(event) != 1:
-            raise AdapterError(502)
+            raise AdapterError(502, "event_shape")
         kind, value = next(iter(event.items()))
         if kind.endswith("Exception"):
-            raise AdapterError(429 if kind == "throttlingException" else 502)
+            raise (AdapterError(429, "throttled") if kind == "throttlingException"
+                   else AdapterError(502, "stream_error"))
         if not isinstance(value, dict):
-            raise AdapterError(502)
+            raise AdapterError(502, "event_shape")
         if kind == "messageStart" and not started:
             if value.get("role") != "assistant":
-                raise AdapterError(502)
+                raise AdapterError(502, "role")
             started = True
             initial = message(alias, identity, [], "end_turn", {"input_tokens": 0, "output_tokens": 0})
             initial["stop_reason"] = None
@@ -309,11 +322,11 @@ def stream_events(events, alias, identity, requested=(), names=()):
             # Text blocks can start implicitly at the first delta. A tool call always starts here.
             start = value.get("start")
             if value.get("contentBlockIndex") != next_index or not isinstance(start, dict):
-                raise AdapterError(502)
+                raise AdapterError(502, "event_order")
             block = {"type": "text", "text": ""}
             if start:
                 if set(start) != {"toolUse"}:
-                    raise AdapterError(502)
+                    raise AdapterError(502, "content")
                 block = tool_call(start["toolUse"], names, {"toolUseId", "name"})
                 pieces = []
                 kept = 0
@@ -325,34 +338,34 @@ def stream_events(events, alias, identity, requested=(), names=()):
             if (value.get("contentBlockIndex") != active or not isinstance(delta, dict) or set(delta) != {"toolUse"}
                     or not isinstance(delta["toolUse"], dict) or set(delta["toolUse"]) != {"input"}
                     or not isinstance(delta["toolUse"]["input"], str)):
-                raise AdapterError(502)
+                raise AdapterError(502, "tool_input")
             pieces.append(delta["toolUse"]["input"])
             # Counts each piece as well as its length, so empty pieces cannot be kept without end.
             kept += len(pieces[-1]) + 1
             if kept > LIMIT:
-                raise AdapterError(502)
+                raise AdapterError(502, "too_large")
         elif kind == "contentBlockDelta" and started and not stopped:
             index, delta = value.get("contentBlockIndex"), value.get("delta")
             if type(index) is not int or not isinstance(delta, dict) or set(delta) != {"text"} or not isinstance(delta["text"], str):
-                raise AdapterError(502)
+                raise AdapterError(502, "content")
             if active is None:
                 if index != next_index:
-                    raise AdapterError(502)
+                    raise AdapterError(502, "event_order")
                 active = index
                 yield sse("content_block_start", index=index, content_block={"type": "text", "text": ""})
             if index != active:
-                raise AdapterError(502)
+                raise AdapterError(502, "event_order")
             yield sse("content_block_delta", index=index, delta={"type": "text_delta", "text": delta["text"]})
         elif kind == "contentBlockStop" and active is not None and not stopped:
             if value.get("contentBlockIndex") != active:
-                raise AdapterError(502)
+                raise AdapterError(502, "event_order")
             if pieces is not None:
                 # Sent on only once the pieces are known to be one JSON object.
                 text = "".join(pieces) or "{}"
                 try:
                     read_object(text.encode())
                 except Exception:
-                    raise AdapterError(502) from None
+                    raise AdapterError(502, "tool_input") from None
                 yield sse("content_block_delta", index=active, delta={"type": "input_json_delta", "partial_json": text})
                 pieces = None
             yield sse("content_block_stop", index=active)
@@ -361,7 +374,7 @@ def stream_events(events, alias, identity, requested=(), names=()):
         elif kind == "messageStop" and started and not stopped and active is None and next_index:
             reason = value.get("stopReason")
             if not isinstance(reason, str) or reason not in STOP or (reason == "tool_use") != called:
-                raise AdapterError(502)
+                raise AdapterError(502, "stop_reason")
             sequence = matched_stop(reason, value.get("additionalModelResponseFields"), requested)
             stopped = True
         elif kind == "metadata" and stopped and not metadata:
@@ -370,9 +383,9 @@ def stream_events(events, alias, identity, requested=(), names=()):
             # Update input usage after Bedrock supplies its trailing metadata.
             yield sse("message_delta", delta={"stop_reason": reason, "stop_sequence": sequence}, usage=tokens)
         else:
-            raise AdapterError(502)
+            raise AdapterError(502, "event_order")
     if not (started and stopped and metadata):
-        raise AdapterError(502)
+        raise AdapterError(502, "incomplete")
     yield sse("message_stop")
 
 
@@ -457,7 +470,9 @@ class BedrockTransport(httpx.AsyncBaseTransport):
         # Made before the lock is taken, so that nothing between taking it and starting
         # the worker can fail.
         stopped = threading.Event()
+        gateway_id = request.headers.get("x-gateway-request-id", "")
         if not self.capacity.acquire(blocking=False):
+            note("busy", gateway_id)
             return httpx.Response(429, json={"error": "Inference capacity unavailable"})
         loop = asyncio.get_running_loop()
         queue = asyncio.Queue(maxsize=2)
@@ -465,7 +480,6 @@ class BedrockTransport(httpx.AsyncBaseTransport):
         requested = args["inferenceConfig"].get("stopSequences", ())
         names = {tool["toolSpec"]["name"] for tool in args.get("toolConfig", {}).get("tools", ())}
         identity = "msg_" + uuid.uuid4().hex
-        gateway_id = request.headers.get("x-gateway-request-id", "")
 
         def emit(value):
             if stopped.is_set() or loop.is_closed():
@@ -508,7 +522,7 @@ class BedrockTransport(httpx.AsyncBaseTransport):
                 else:
                     output = result["output"]["message"]
                     if output["role"] != "assistant":
-                        raise AdapterError(502)
+                        raise AdapterError(502, "role")
                     sequence = matched_stop(result["stopReason"],
                                             result.get("additionalModelResponseFields"), requested)
                     chunks = [packed(message(alias, identity, output_blocks(output["content"], names),
@@ -517,11 +531,16 @@ class BedrockTransport(httpx.AsyncBaseTransport):
                 for chunk in chunks:
                     size += len(chunk)
                     if size > LIMIT:
-                        raise AdapterError(502)
+                        raise AdapterError(502, "too_large")
                     if not emit(chunk):
                         break
             except Exception as error:
-                emit(error if isinstance(error, AdapterError) else sdk_error(error))
+                if not isinstance(error, AdapterError):
+                    error = sdk_error(error)
+                elif error.reason in REASONS and not stopped.is_set():
+                    # Not for a caller who has left: cutting the events short looks like "incomplete".
+                    note(f"reply_refused reason={error.reason}", gateway_id)
+                emit(error)
             finally:
                 try:
                     for resource in (events, client):

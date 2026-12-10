@@ -873,7 +873,8 @@ def test_kept_pieces_are_limited_by_their_number_as_well_as_their_size(monkeypat
                                       names={ECHO["name"]}))
 
 
-def test_a_caller_who_leaves_during_a_tool_call_stops_the_worker():
+def test_a_caller_who_leaves_during_a_tool_call_stops_the_worker(caplog):
+    caplog.set_level(logging.WARNING, logger="uvicorn.error")
     released = threading.Event()
 
     class Endless(Stream):
@@ -901,3 +902,120 @@ def test_a_caller_who_leaves_during_a_tool_call_stops_the_worker():
         assert asyncio.run(check()), "the worker kept reading for a caller who had left"
     finally:
         released.set()
+    # Cutting the events short for a caller who left is not a reply that was refused.
+    assert "reply_refused" not in caplog.text
+
+
+REQUEST_ID = "0123456789abcdef0123456789abcdef"
+MARK = "reply-canary"
+# One stand-in reply for each word: (what Bedrock sends, the request's extra fields).
+REFUSALS = {
+    "event_shape": (Client([events()[0], {"contentBlockStop": {}, "messageStop": {}}]), {"stream": True}),
+    "stream_error": (Client(events()[:2] + [{"internalServerException": {"message": MARK}}]), {"stream": True}),
+    "throttled": (Client(events()[:2] + [{"throttlingException": {"message": MARK}}]), {"stream": True}),
+    "event_order": (Client(events()[:2] + [{"contentBlockDelta": {"contentBlockIndex": 2, "delta": {"text": MARK}}}]),
+                    {"stream": True}),
+    "role": (Client([{"messageStart": {"role": "user"}}]), {"stream": True}),
+    "content": (Client(content=[{"image": {"source": MARK}}]), {}),
+    "tool_call": (Client(content=[{"text": MARK}, {"toolUse": {"toolUseId": MARK, "name": MARK, "input": {MARK: MARK}}}],
+                         stop="tool_use"), {"tools": [ECHO]}),
+    "tool_input": (Client(tool_events(pieces=('["' + MARK + '"]',))), {"tools": [ECHO], "stream": True}),
+    "stop_reason": (Client(content=[{"text": MARK}], stop="guardrail_intervened"), {}),
+    "usage": (Client(events()[:-1] + [{"metadata": {"usage": {"inputTokens": MARK}}}]), {"stream": True}),
+    "too_large": (Client(content=[{"text": MARK * bedrock.LIMIT}]), {}),
+    "incomplete": (Client(events()[:-1]), {"stream": True}),
+}
+
+
+def refused_reply(sdk, request_id=REQUEST_ID, **overrides):
+    async def call():
+        transport = bedrock.BedrockTransport(routes(tool_use=True), lambda _: sdk)
+        async with httpx.AsyncClient(transport=transport) as client:
+            try:
+                response = await client.post("http://fixture", json=payload(**overrides),
+                                             headers={"x-gateway-request-id": request_id})
+            except httpx.RemoteProtocolError:
+                response = None
+        while sdk.calls and not sdk.closed:
+            await asyncio.sleep(0.001)
+        return response
+    return asyncio.run(call())
+
+
+def test_every_word_for_a_refused_reply_has_a_stand_in():
+    assert set(REFUSALS) == set(bedrock.REASONS) and len(bedrock.REASONS) == len(set(bedrock.REASONS))
+
+
+@pytest.mark.parametrize("word", bedrock.REASONS)
+def test_a_refused_reply_is_logged_with_its_reason_and_nothing_from_the_reply(word, caplog):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    sdk, overrides = REFUSALS[word]
+    sdk = Client(sdk.events.values, content=sdk.content, stop=sdk.stop)
+    response = refused_reply(sdk, **overrides)
+    assert response is None or response.status_code == (429 if word == "throttled" else 502)
+    lines = [record.getMessage() for record in caplog.records if "reply_refused" in record.getMessage()]
+    assert lines == [f"bedrock event=reply_refused reason={word} gateway_request_id={REQUEST_ID}"]
+    assert MARK not in caplog.text
+    assert response is None or (MARK not in response.text and word not in response.text)
+
+
+@pytest.mark.parametrize("request_id", ["", "not-the-gateways-form", "0123456789ABCDEF0123456789ABCDEF",
+                                        REQUEST_ID + "\n" + MARK])
+def test_a_request_id_of_another_form_is_left_out_of_the_line(request_id, caplog):
+    caplog.set_level(logging.WARNING, logger="uvicorn.error")
+    sdk, overrides = REFUSALS["content"]
+    refused_reply(Client(content=sdk.content), request_id, **overrides)
+    assert "bedrock event=reply_refused reason=content" in [r.getMessage() for r in caplog.records]
+    assert MARK not in caplog.text
+
+
+def test_an_aws_library_error_keeps_its_own_line_and_gets_no_second_one(caplog):
+    caplog.set_level(logging.WARNING, logger="uvicorn.error")
+    assert refused_reply(Client(failure=SDKFailure("ValidationException"))).status_code == 502
+    assert "bedrock event=sdk_error" in caplog.text and "reply_refused" not in caplog.text
+
+
+def test_a_request_turned_away_because_the_adapter_is_busy_is_logged(caplog):
+    caplog.set_level(logging.WARNING, logger="uvicorn.error")
+    adapter = bedrock.BedrockTransport(routes(), lambda _: pytest.fail("Bedrock must not be called"))
+    adapter.capacity.acquire()
+
+    async def check():
+        async with httpx.AsyncClient(transport=adapter) as client:
+            return await client.post("http://fixture", json=payload(), headers={"x-gateway-request-id": REQUEST_ID})
+    assert asyncio.run(check()).status_code == 429
+    assert [r.getMessage() for r in caplog.records] == [f"bedrock event=busy gateway_request_id={REQUEST_ID}"]
+
+
+def test_the_gateway_logs_the_reason_next_to_its_own_line(lab, tmp_path, caplog):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    setup_gateway_dpop(lab, tmp_path)
+    replies = [Client([{"messageStart": {"role": "user"}}]), Client(events()[:-1])]
+    app = gateway.create_app(
+        __import__("certifi").where(), "", dpop_nonce_key=tmp_path / "nonce.key",
+        dpop_replay_dir=tmp_path, trust_transport=httpx.MockTransport(lab.trust),
+        bedrock_routes=routes(), bedrock_client_factory=lambda _: replies.pop(0),
+    )
+    signer = ProofClient()
+    token = lab.token(cnf={"jkt": signer.jkt})
+
+    async def check():
+        async with app.router.lifespan_context(app):
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                         base_url="https://127.0.0.1:8082") as client:
+                challenge = await client.post("/v1/messages", json=payload(),
+                                               headers=dpop_headers(token, signer.sign(GATEWAY, token)))
+                signer.remember_nonce(GATEWAY, challenge)
+                before = await client.post("/v1/messages", json=payload(stream=True),
+                                            headers=dpop_headers(token, signer.sign(GATEWAY, token)))
+                assert before.status_code == 502
+                during = await client.post("/v1/messages", json=payload(stream=True),
+                                            headers=dpop_headers(token, signer.sign(GATEWAY, token)))
+                assert during.status_code == 200 and "event: error" in during.text
+                assert "message_stop" not in during.text
+                return before.headers["request-id"], during.headers["request-id"]
+    before, during = asyncio.run(check())
+    lines = [record.getMessage() for record in caplog.records]
+    for request_id, word, event in ((before, "role", "bedrock_rejected"), (during, "incomplete", "bedrock_failed")):
+        reason = lines.index(f"bedrock event=reply_refused reason={word} gateway_request_id={request_id}")
+        assert reason < lines.index(f"gateway event={event} request_id={request_id}")
