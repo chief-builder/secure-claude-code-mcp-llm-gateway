@@ -13,6 +13,13 @@ first unit in `plan.md` that is not done.
   the refresh token at each use when the realm says so, and reuse ends the
   session; Keycloak enforces the session's length itself.
 
+- 2026-12-09, unit 2: 17 live Keycloak tests passed (13 before, 4 new) against a
+  fresh Keycloak 26.7.5 over HTTPS on port 8080, with a throwaway TLS folder at
+  `~/scc-signer-keycloak-tls`. Keycloak accepts a proof that names the lab's real
+  token address, so the plan's first risk did not happen. The four existing
+  code-binding tests now send a valid proof; without one they would have passed
+  for the wrong reason, refused for the missing proof.
+
 **Found while reading, for the plan.**
 
 - Four places sign in: `login.py`, `lab_exchange.py run`, `lab_invoke.py` and the
@@ -37,3 +44,4 @@ first unit in `plan.md` that is not done.
 | 1 | The token type check removed | `test_a_reply_that_is_not_bound_is_refused` (all 6 cases) |
 | 1 | A signer's `ValueError` no longer becomes `LoginError` | `test_a_signer_that_fails_ends_the_sign_in_before_any_request` |
 | 1 | The proof made for the authorization address instead of the token address | `test_token_response` (both cases) |
+| 2 | The realm setting `dpop.bound.access.tokens` removed, Keycloak recreated | `test_live_sign_in_without_a_valid_proof_is_refused` (the case with no proof), live |

@@ -27,7 +27,8 @@
         "oauth2.device.authorization.grant.enabled": "false",
         "oidc.ciba.grant.enabled": "false",
         "standard.token.exchange.enabled": "false",
-        "use.refresh.tokens": "false"
+        "use.refresh.tokens": "false",
+        "dpop.bound.access.tokens": "true"
       }
     }
   ],
