@@ -40,8 +40,15 @@ POLICY_FIELDS = {"exchange_enabled", "issuance_enabled", "candidate", "subjects"
 HEADERS = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 LOG = logging.getLogger("uvicorn.error")
 AS_REPLAY_DATABASE = "auth-server-token-exchange-replay.sqlite3"
-# The longest a sign-in's session lasts at Keycloak: ssoSessionMaxLifespan in the lab's realm.
-SESSION_LIFETIME = 36000
+# The longest one sign-in is honoured, counted from its first exchange here. The lab's
+# realm ends a session at Keycloak after the same time (ssoSessionMaxLifespan).
+SESSION_LIFETIME = 3600
+# How long a sign-in's row is kept. The limit above holds only while Keycloak stops
+# issuing ID tokens for a sign-in before its row is removed; Keycloak's own default
+# session length is 10 hours.
+SESSION_KEPT = 86400
+# A token identifier or session identifier from Keycloak.
+NAME = re.compile(r"[A-Za-z0-9._-]{1,128}")
 
 
 class Rejected(Exception):
@@ -122,6 +129,8 @@ class ReplayStore:
                 raise FoundationError("Invalid replay database")
         with closing(self.connect()) as db, db:
             db.execute("CREATE TABLE IF NOT EXISTS spent (digest TEXT PRIMARY KEY, expires INTEGER NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS sessions "
+                       "(digest TEXT PRIMARY KEY, first INTEGER NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS clock (id INTEGER PRIMARY KEY CHECK(id = 1), high INTEGER NOT NULL)")
             db.execute("INSERT OR IGNORE INTO clock VALUES (1, ?)", (int(time.time()),))
 
@@ -130,7 +139,13 @@ class ReplayStore:
         db.execute("PRAGMA synchronous=FULL")
         return db
 
-    def reserve(self, key, expiry, rejection, action, *, additional=()):
+    def reserve(self, key, expiry, rejection, action, *, additional=(), session=None):
+        """Spend the keys and run `action(now)`, all or nothing.
+
+        With `session`, the digest of a sign-in and the key that signed this request's
+        proof, the hour of that sign-in with that key is checked too, and
+        `action(now, first)` is given the time of their first exchange.
+        """
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             now = int(time.time())
@@ -144,7 +159,17 @@ class ReplayStore:
                                       (reservation, until + 5))
                 if not inserted.rowcount:
                     raise error
-            return action(now)
+            if session is None:
+                return action(now)
+            db.execute("DELETE FROM sessions WHERE first < ?", (now - SESSION_KEPT,))
+            row = db.execute("SELECT first FROM sessions WHERE digest = ?", (session,)).fetchone()
+            if row is None:
+                # The first exchange of a sign-in with a key starts their hour.
+                db.execute("INSERT INTO sessions VALUES (?, ?)", (session, now))
+                row = (now,)
+            if now >= row[0] + SESSION_LIFETIME:
+                raise Rejected("invalid_request", "session_expired")
+            return action(now, row[0])
 
 
 async def read_form(request):
@@ -254,21 +279,24 @@ class Exchange:
             subject = self.subjects[claims["sub"]]
             if mcp and claims["sub"] not in self.mcp_subjects:
                 raise ValueError
-            nonce = claims.get("nonce")
+            # Every ID token has an identifier of its own (`jti`) and names its sign-in
+            # (`sid`). A token got with a refresh token carries no nonce, so none is asked for.
+            jti, sid = claims.get("jti"), claims.get("sid")
             if (claims.get("iss") != UPSTREAM or claims.get("aud") not in (SOURCE, [SOURCE])
                     or claims.get("azp", SOURCE) != SOURCE or claims.get("typ") != "ID"
-                    or not isinstance(nonce, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", nonce)
+                    or not isinstance(jti, str) or not NAME.fullmatch(jti)
+                    or not isinstance(sid, str) or not NAME.fullmatch(sid)
                     or not valid_times(claims, int(time.time()), 300, 60)):
                 raise ValueError
         except (KeyError, TypeError, ValueError, jwt.PyJWTError):
             raise rejected from None
 
-        def mint(now):
+        def mint(now, first=None):
             if not valid_times(claims, now, 300, 60):
                 raise rejected
             if proof is not None:
                 proof.check_time(now)
-            expires = min(now + 300, claims["exp"])
+            expires = min(now + 300, claims["exp"], *([first + SESSION_LIFETIME] if first is not None else []))
             try:
                 token = jwt.encode({
                     "iss": ISSUER, "aud": audience, "sub": subject, "client_id": CLIENT,
@@ -283,15 +311,17 @@ class Exchange:
         additional = () if proof is None else (
             (digest("dpop-as", proof.jkt, proof.jti), proof.replay_until, InvalidProof()),
         )
-        # A sign-in is accepted once per target. The model target keeps the record
+        # Each ID token is accepted once per target. The model target keeps the record
         # format it always had; the MCP target adds its audience to the record.
-        # The record outlives the session: every ID token of the sign-in carries its nonce,
-        # none is issued after the session ends, and one may be offered for 60 seconds.
-        spent = digest("subject", UPSTREAM, SOURCE, nonce, *([MCP_RESOURCE] if mcp else []))
+        # The record lasts until the token can no longer be offered.
+        spent = digest("subject", UPSTREAM, SOURCE, jti, *([MCP_RESOURCE] if mcp else []))
         return await run_in_threadpool(
-            self.store.reserve, spent,
-            claims["iat"] + SESSION_LIFETIME + 60,
+            self.store.reserve, spent, claims["exp"] + 60,
             Rejected("invalid_request", "subject_replay"), mint, additional=additional,
+            # A sign-in is used for one hour with one key. Keycloak gives every sign-in
+            # from one browser the same `sid`, so the hour is counted for each key.
+            # A token without a key is renewed by nobody, and has no such record.
+            session=digest("session", UPSTREAM, SOURCE, sid, proof.jkt) if proof is not None else None,
         )
 
 

@@ -5,6 +5,7 @@ import re
 import secrets
 import sqlite3
 import time
+import uuid
 
 import certifi
 import httpx
@@ -44,11 +45,13 @@ def profile(local, upstream_key):
              client_type=ASSERTION_TYPE, client_kid=registered["kid"]):
         now = int(time.time())
         if subject is None:
-            subject = jwt.encode({
+            # A claim given as None is left out of the token.
+            subject = jwt.encode({name: value for name, value in {
                 "iss": UPSTREAM, "sub": SUBJECT, "aud": CANDIDATE["source_audience"],
                 "typ": "ID", "iat": now, "exp": now + 120,
+                "jti": str(uuid.uuid4()), "sid": secrets.token_urlsafe(18),
                 "nonce": secrets.token_urlsafe(32), **(source_claims or {}),
-            }, upstream_key, algorithm="RS256",
+            }.items() if value is not None}, upstream_key, algorithm="RS256",
                 headers={"kid": public_jwk(upstream_key.public_key())["kid"]})
         assertion = jwt.encode({
             "iss": CLIENT, "sub": CLIENT, "aud": ISSUER, "iat": now,
@@ -211,7 +214,9 @@ def test_subject_claims_and_dependencies(profile, monkeypatch):
             start = int(time.time())
             for claims in [
                 {"iss": ISSUER}, {"aud": "else"}, {"azp": "else"}, {"sub": "unknown"},
-                {"typ": "Bearer"}, {"nonce": ""}, {"iat": start, "exp": start + 301},
+                {"typ": "Bearer"}, {"iat": start, "exp": start + 301},
+                {"jti": ""}, {"jti": None}, {"jti": 7}, {"jti": "a b"}, {"jti": "j" * 129},
+                {"sid": ""}, {"sid": None}, {"sid": 7}, {"sid": "a/b"}, {"sid": "s" * 129},
                 {"iat": start - 61}, {"iat": True},
             ]:
                 rejected(await client.post("/token", data=form(source_claims=claims)))
@@ -292,9 +297,12 @@ def test_replay_with_resigned_subject_and_unknown_key(profile, upstream_key):
 
     async def check():
         async with running(app()) as client:
-            nonce = secrets.token_urlsafe(32)
-            assert (await client.post("/token", data=form(source_claims={"nonce": nonce}))).status_code == 200
-            rejected(await client.post("/token", data=form(source_claims={"nonce": nonce, "jti": "new"})))
+            # The record is the token's identifier, not its bytes or its nonce.
+            same = {"jti": "one-token", "sid": "one-sign-in"}
+            assert (await client.post("/token", data=form(source_claims=same))).status_code == 200
+            rejected(await client.post("/token", data=form(source_claims={**same, "nonce": "another"})))
+            # A token got with a refresh token carries no nonce.
+            assert (await client.post("/token", data=form(source_claims={"nonce": None}))).status_code == 200
 
             claims = jwt.decode(form()["subject_token"], options={"verify_signature": False})
             unknown = jwt.encode(claims, upstream_key, algorithm="RS256", headers={"kid": "unknown"})

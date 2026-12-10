@@ -421,7 +421,7 @@ def arguments(**values):
     return argparse.Namespace(as_ca="as", gateway_ca="gw", mcp_gateway_ca="mcp", model="sonnet", text_only=False, **values)
 
 
-def start(monkeypatch, tokens, *, health=200, **options):
+def start(monkeypatch, tokens, *, health=200, renewal=None, launch=None, **options):
     """Run `broker.run` with stand-in services; return the session `launch` was given, or raise."""
     launched = {}
 
@@ -430,15 +430,16 @@ def start(monkeypatch, tokens, *, health=200, **options):
             return httpx.Response(health if request.url.port == 8083 else 200, json={"status": "ok"})
         return trust(request)
 
-    async def fake_launch(claude, model, session, llm, *, text_only=False, mcp_gateway=None, terminal=None):
-        launched.update(session=session, mcp_gateway=mcp_gateway, terminal=terminal)
+    async def fake_launch(claude, model, session, llm, *, text_only=False, mcp_gateway=None, terminal=None,
+                          renew=None, ends=None):
+        launched.update(session=session, mcp_gateway=mcp_gateway, terminal=terminal, renew=renew, ends=ends)
         return 0
 
     monkeypatch.setattr(broker, "https_client", lambda ca: httpx.AsyncClient(transport=httpx.MockTransport(service)))
-    monkeypatch.setattr(broker, "launch", fake_launch)
+    monkeypatch.setattr(broker, "launch", launch or fake_launch)
     proof = broker.ProofClient()
     model, mcp = tokens(proof)
-    assert asyncio.run(broker.run(arguments(**options), "claude", model, proof, mcp)) == 0
+    assert asyncio.run(broker.run(arguments(**options), "claude", model, proof, mcp, renewal)) == 0
     return launched
 
 
@@ -498,8 +499,9 @@ def test_one_sign_in_is_exchanged_for_both_tokens(monkeypatch, tmp_path):
     monkeypatch.setattr(broker, "login", lambda identity: None)
     monkeypatch.setattr(broker, "exchange_token", exchange)
     args = argparse.Namespace(client_dir=tmp_path, keycloak_ca=certifi.where(), mcp_gateway_ca="ca")
-    token, mcp_token, proof = broker.acquire(args)
-    assert (token, mcp_token) == ("model", "mcp")
+    token, mcp_token, proof, renewal = broker.acquire(args)
+    # A session with a fixed prompt keeps nothing to renew with.
+    assert (token, mcp_token, renewal) == ("model", "mcp", None)
     # The model token first, then the MCP token, from the same sign-in and for the same key.
     assert exchanges == [("id-token-canary", False, proof), ("id-token-canary", True, proof)]
     # The sign-in at Keycloak is signed by that key as well: one key for the whole session.
@@ -516,12 +518,12 @@ def test_mcp_mode_starts_with_the_bedrock_profile(monkeypatch):
     """The command line takes both options, and both reach the launch."""
     seen = {}
 
-    async def fake_run(args, claude, token, proof, mcp_token=None):
+    async def fake_run(args, claude, token, proof, mcp_token=None, renewal=None):
         seen.update(text_only=args.text_only, mcp_gateway_ca=args.mcp_gateway_ca, model=args.model,
                     mcp_token=mcp_token)
         return 0
 
-    monkeypatch.setattr(broker, "acquire", lambda args, proof: ("model", "mcp", object()))
+    monkeypatch.setattr(broker, "acquire", lambda args, proof: ("model", "mcp", object(), None))
     monkeypatch.setattr(broker, "run", fake_run)
     monkeypatch.setattr(broker.shutil, "which", lambda name: "/synthetic/claude")
     monkeypatch.setattr("sys.argv", ["broker.py", "dir", "--keycloak-ca", "a", "--as-ca", "b", "--gateway-ca", "c",
@@ -547,12 +549,12 @@ def test_mcp_mode_runs_with_the_hardware_signer(monkeypatch, tmp_path):
     helper.touch()
     seen = {}
 
-    async def run(args, claude, token, proof, mcp_token):
+    async def run(args, claude, token, proof, mcp_token, renewal):
         seen.update(proof=proof, tokens=(token, mcp_token))
         return 0
 
     monkeypatch.setattr(hardware_signer, "HardwareProofClient", Signer)
-    monkeypatch.setattr(broker, "acquire", lambda args, proof: ("model", "mcp", proof))
+    monkeypatch.setattr(broker, "acquire", lambda args, proof: ("model", "mcp", proof, None))
     monkeypatch.setattr(broker, "run", run)
     monkeypatch.setattr("sys.argv", ["broker.py", "dir", "--keycloak-ca", "a", "--as-ca", "b", "--gateway-ca", "c",
                                      "--mcp-gateway-ca", "d", "--secure-signer", str(helper),
@@ -1148,7 +1150,7 @@ def test_the_request_to_keycloak_is_signed_by_the_key_the_tokens_are_bound_to(mo
     monkeypatch.setattr(broker, "exchange_token", exchange)
     given = StandInHardware() if hardware else None
     args = argparse.Namespace(client_dir=tmp_path, keycloak_ca="ca", mcp_gateway_ca=None)
-    _, _, session_key = broker.acquire(args, given)
+    _, _, session_key, _ = broker.acquire(args, given)
 
     assert (session_key is given) == hardware and exchanged == [session_key]
     request, = requests

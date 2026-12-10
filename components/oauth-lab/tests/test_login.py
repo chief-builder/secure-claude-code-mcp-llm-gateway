@@ -9,8 +9,8 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from login import CallbackServer, HOST, callback_code, login
-from oidc import (CLIENT_ID, ENDPOINTS, ISSUER, REDIRECT_URI, Keycloak, LoginError, SignInKey,
-                  Transaction, b64url)
+from oidc import (CLIENT_ID, ENDPOINTS, ISSUER, REDIRECT_URI, Keycloak, LoginError, LoginUnavailable,
+                  SignerFailed, SignInKey, Transaction, b64url)
 
 
 @pytest.fixture(scope="module")
@@ -205,6 +205,206 @@ def test_bad_signature_and_algorithm(signing_key):
             keycloak.validate_id_token(token, "opaque-access", "nonce")
 
 
+# A session renewed with a refresh token -------------------------------------------
+
+def signed_in(client, signing_key, proof=None, **sign_in_claims):
+    """A sign-in object after a sign-in that gave the refresh token `refresh-1`."""
+    keycloak = ready(client, signing_key, proof)
+    tx = Transaction()
+    reply = token_reply(signing_key, tx, refresh_token="refresh-1")
+    payload = {**jwt.decode(reply["id_token"], options={"verify_signature": False}),
+               "sid": "sign-in-1", **sign_in_claims}
+    reply["id_token"] = jwt.encode(payload, signing_key, algorithm="RS256", headers={"kid": "test"})
+    keycloak.sign_in_reply, keycloak.transaction = reply, tx
+    return keycloak
+
+
+def refreshed(signing_key, number, key=None, headers=None, **changes):
+    """Keycloak's reply to a refresh: an ID token with no nonce and the next refresh token."""
+    access = f"opaque-access-{number}"
+    payload = claims(None)
+    del payload["nonce"]
+    payload.update(sid="sign-in-1", at_hash=b64url(hashlib.sha256(access.encode()).digest()[:16]))
+    reply = {"access_token": access, "token_type": "DPoP", "expires_in": 300,
+             "refresh_token": f"refresh-{number}"}
+    for name in [name for name in changes if name in reply or name == "id_token"]:
+        reply[name] = changes.pop(name)
+    payload = {name: value for name, value in {**payload, **changes}.items() if value is not None}
+    reply.setdefault("id_token", jwt.encode(payload, key or signing_key, algorithm="RS256",
+                                            headers={"kid": "test", **(headers or {})}))
+    return {name: value for name, value in reply.items() if value is not None}
+
+
+def test_a_refresh_sends_the_latest_refresh_token_with_a_proof_from_the_session_key(signing_key):
+    session_key = SignInKey()
+    forms, proofs = [], []
+
+    def respond(request):
+        assert request.method == "POST" and str(request.url) == ENDPOINTS["token_endpoint"]
+        proofs.append(check_proof(request, session_key.jwk))
+        form = parse_qs(request.content.decode())
+        forms.append(form)
+        if form["grant_type"] == ["authorization_code"]:
+            return httpx.Response(200, json=keycloak.sign_in_reply)
+        return httpx.Response(200, json=refreshed(signing_key, len(forms)))
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        keycloak = signed_in(client, signing_key, session_key)
+        assert keycloak.refresh_token is None
+        assert keycloak.redeem("synthetic-code", keycloak.transaction) == (ISSUER, "synthetic")
+        assert (keycloak.subject, keycloak.session, keycloak.refresh_token) == (
+            "synthetic", "sign-in-1", "refresh-1")
+        assert keycloak.refresh() == (ISSUER, "synthetic")
+        assert keycloak.refresh() == (ISSUER, "synthetic")
+    assert forms[1:] == [
+        {"grant_type": ["refresh_token"], "client_id": [CLIENT_ID], "refresh_token": ["refresh-1"]},
+        {"grant_type": ["refresh_token"], "client_id": [CLIENT_ID], "refresh_token": ["refresh-2"]},
+    ]
+    assert keycloak.refresh_token == "refresh-3" and len(set(proofs)) == 3
+
+
+@pytest.mark.parametrize("changes", [
+    {"sub": "another-person"}, {"sub": None}, {"sub": ""},
+    {"sid": "another-sign-in"}, {"sid": None}, {"sid": ""}, {"sid": 7}, {"sid": ["sign-in-1"]},
+    {"iss": "https://untrusted.example"}, {"aud": ["other"]}, {"aud": [CLIENT_ID, "other"]},
+    {"azp": "other"}, {"exp": 0}, {"at_hash": "bad"},
+    {"key": rsa.generate_private_key(public_exponent=65537, key_size=2048)},
+    {"headers": {"kid": "unknown"}}, {"id_token": None}, {"id_token": "not.a.token"},
+    {"token_type": "Bearer"}, {"token_type": None}, {"expires_in": 301}, {"access_token": ""},
+    {"refresh_token": None}, {"refresh_token": ""}, {"refresh_token": 7}, {"refresh_token": "caf\u00e9"},
+])
+def test_a_refresh_reply_that_fails_a_check_is_refused_and_nothing_is_kept(signing_key, changes):
+    def respond(request):
+        if b"authorization_code" in request.content:
+            return httpx.Response(200, json=keycloak.sign_in_reply)
+        return httpx.Response(200, json=refreshed(signing_key, 2, **changes))
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        keycloak = signed_in(client, signing_key)
+        keycloak.redeem("synthetic-code", keycloak.transaction)
+        with pytest.raises(LoginError) as caught:
+            keycloak.refresh()
+    assert type(caught.value) is LoginError
+    assert (keycloak.subject, keycloak.session, keycloak.refresh_token) == ("synthetic", "sign-in-1", "refresh-1")
+
+
+def test_a_refreshed_id_token_is_not_accepted_as_a_sign_in(signing_key):
+    """The sign-in still needs its nonce: only `refresh` may do without one."""
+    tx = Transaction()
+
+    def respond(request):
+        return httpx.Response(200, json=refreshed(signing_key, 2))
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        keycloak = ready(client, signing_key)
+        with pytest.raises(LoginError):
+            keycloak.redeem("synthetic-code", tx)
+    assert (keycloak.subject, keycloak.session, keycloak.refresh_token) == (None, None, None)
+
+
+@pytest.mark.parametrize("reply, sign_in", [
+    ({"refresh_token": None}, {}),
+    ({}, {"sid": None}),
+    ({}, {"sid": 7}),
+])
+def test_a_sign_in_without_a_refresh_token_or_a_session_cannot_be_refreshed(signing_key, reply, sign_in):
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        return httpx.Response(200, json={name: value for name, value in keycloak.sign_in_reply.items()
+                                         if reply.get(name, value) is not None})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        keycloak = signed_in(client, signing_key, **sign_in)
+        if sign_in:
+            payload = jwt.decode(keycloak.sign_in_reply["id_token"], options={"verify_signature": False})
+            payload = {name: value for name, value in payload.items() if sign_in.get(name, value) is not None}
+            keycloak.sign_in_reply["id_token"] = jwt.encode(payload, signing_key, algorithm="RS256",
+                                                            headers={"kid": "test"})
+        assert keycloak.redeem("synthetic-code", keycloak.transaction) == (ISSUER, "synthetic")
+        with pytest.raises(LoginError, match="No refresh token"):
+            keycloak.refresh()
+    assert len(requests) == 1
+
+
+def test_a_signer_that_fails_ends_a_refresh_before_any_request(signing_key):
+    class Breaks(SignInKey):
+        broken = False
+
+        def sign(self, endpoint):
+            if self.broken:
+                raise ValueError("Hardware signer unavailable")
+            return super().sign(endpoint)
+
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        return httpx.Response(200, json=keycloak.sign_in_reply)
+
+    key = Breaks()
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        keycloak = signed_in(client, signing_key, key)
+        keycloak.redeem("synthetic-code", keycloak.transaction)
+        key.broken = True
+        with pytest.raises(SignerFailed):
+            keycloak.refresh()
+    assert len(requests) == 1 and keycloak.refresh_token == "refresh-1"
+
+
+@pytest.mark.parametrize("answer, unavailable", [
+    (httpx.Response(500), True), (httpx.Response(503), True), (httpx.ConnectError("refused"), True),
+    (httpx.ReadTimeout("slow"), True), (ConnectionResetError(), True),
+    (httpx.Response(400, json={"error": "invalid_grant", "error_description": "User disabled"}), False),
+    (httpx.Response(401), False),
+])
+def test_a_refresh_tells_a_service_that_cannot_be_reached_from_one_that_refuses(signing_key, answer, unavailable):
+    def respond(request):
+        if b"authorization_code" in request.content:
+            return httpx.Response(200, json=keycloak.sign_in_reply)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        keycloak = signed_in(client, signing_key)
+        keycloak.redeem("synthetic-code", keycloak.transaction)
+        with pytest.raises(LoginError) as caught:
+            keycloak.refresh()
+    assert (type(caught.value) is LoginUnavailable) == unavailable
+    assert "User disabled" not in str(caught.value)
+    assert keycloak.refresh_token == "refresh-1"
+
+
+@pytest.mark.parametrize("failure", [httpx.Response(503), httpx.ConnectError("refused"), ConnectionResetError()])
+def test_a_refresh_whose_reply_could_not_be_checked_keeps_the_new_refresh_token(signing_key, failure):
+    """Keycloak answered and replaced the refresh token; then its keys could not be fetched."""
+    sent = []
+
+    def respond(request):
+        if request.method == "GET":
+            if isinstance(failure, Exception):
+                raise failure
+            return failure
+        if b"authorization_code" in request.content:
+            return httpx.Response(200, json=keycloak.sign_in_reply)
+        sent.append(request.content)
+        return httpx.Response(200, json=refreshed(signing_key, len(sent) + 1))
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        keycloak = signed_in(client, signing_key)
+        keycloak.redeem("synthetic-code", keycloak.transaction)
+        for _ in range(2):
+            # The keys are old enough to be fetched again, as at every second renewal,
+            # and the broker's next try comes 15 seconds later.
+            keycloak.keys_loaded_at = float("-inf")
+            with pytest.raises(LoginUnavailable):
+                keycloak.refresh()
+    # The second try sent the token the first reply brought, not the one Keycloak had replaced.
+    assert b"refresh_token=refresh-2" in sent[1] and keycloak.refresh_token == "refresh-3"
+
+
 class FakeKeycloak:
     def __init__(self):
         self.redemptions = []
@@ -292,7 +492,7 @@ def test_correlated_error_consumes_without_redemption():
     assert not keycloak.redemptions
 
 
-def test_the_realm_makes_keycloak_require_a_proof_and_issue_no_refresh_token():
+def test_the_realm_makes_keycloak_require_a_proof_and_issue_one_use_refresh_tokens_for_an_hour():
     """Read from the realm file, because the live tests that show it do not run in CI."""
     import json
     from pathlib import Path
@@ -301,4 +501,7 @@ def test_the_realm_makes_keycloak_require_a_proof_and_issue_no_refresh_token():
     client, = realm["clients"]
     assert client["clientId"] == CLIENT_ID and client["publicClient"] is True
     assert client["attributes"]["dpop.bound.access.tokens"] == "true"
-    assert client["attributes"]["use.refresh.tokens"] == "false"
+    # A refresh token is issued, replaced at each use, and the sign-in ends after an hour.
+    assert client["attributes"]["use.refresh.tokens"] == "true"
+    assert realm["revokeRefreshToken"] is True and realm["refreshTokenMaxReuse"] == 0
+    assert realm["ssoSessionMaxLifespan"] == 3600

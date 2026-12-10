@@ -522,8 +522,8 @@ uv run python broker.py "$aws_work/exchanger" \
   --interactive 2> "$aws_work/broker.log"
 ```
 
-Claude Code's prompt appears, and the session lasts until you leave it or the
-token expires, at most five minutes after the sign-in
+Claude Code's prompt appears, and the session lasts until you leave it, for at
+most one hour after the sign-in
 ([what an interactive session is](../../components/broker/README.md#with-a-person-typing)).
 [A demo to record](../../docs/demo.md) is a script for such a session.
 

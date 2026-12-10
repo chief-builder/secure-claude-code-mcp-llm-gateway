@@ -110,7 +110,9 @@ What that means for each part:
 - **Claude Code** only ever holds a random secret that is valid for one broker
   session on loopback. It never receives a token, a key or an AWS credential.
 - **The broker** holds both tokens. Each lasts five minutes and is tied to the DPoP
-  key, so every request also needs a fresh proof signed with that key. With
+  key, so every request also needs a fresh proof signed with that key. In an
+  interactive session it gets the next pair before these run out, for up to an hour
+  ([how](docs/concepts/interactive-session.md#how-a-session-is-kept-alive)). With
   `--secure-signer` the key stays in the Secure Enclave, as drawn; without it the
   broker holds the key itself. The broker's client key is a separate key: it signs
   the request to the authorization server, to prove the request comes from the
@@ -236,8 +238,19 @@ container, `shellcheck` on its scripts, and a secret scan.
   are the only ones it may call. With `--interactive` a person types instead
   ([how](components/broker/README.md#with-a-person-typing)); the model is under
   the same restrictions, but the person can run a shell command or attach a
-  file from Claude Code's prompt, and the result goes to the model. There is no token refresh; a session ends
-  when the five-minute token expires.
+  file from Claude Code's prompt, and the result goes to the model. A fixed
+  prompt has the five minutes of its tokens. An interactive session is renewed
+  for at most one hour after the sign-in, and then ends; a new session is a new
+  sign-in.
+- **Renewal keeps a refresh token in the broker's memory.** For up to an hour an
+  interactive broker holds a Keycloak refresh token. It is tied to the session's
+  DPoP key, so a copy is useless without that key, and Keycloak replaces it at
+  each use; it is never written to a file, a log or Claude Code's environment.
+  With the software signer the key is in the same memory, so whoever can read
+  that memory has both. With `--secure-signer` the key cannot be copied.
+- **A person disabled at Keycloak keeps a running session for up to five
+  minutes.** The next renewal is refused and the session ends when the tokens it
+  already has expire. Nothing revokes a gateway token before its end.
 - **An interactive session is recorded on disk while it runs.** Claude Code
   keeps the conversation in the broker's temporary folder, which only your
   account can read and which the broker deletes at the end. A broker killed
@@ -275,11 +288,16 @@ container, `shellcheck` on its scripts, and a secret scan.
   several, the reply has the stop reason `stop_sequence` and a `stop_sequence` of
   `null`. The one-sequence case was seen against live Bedrock on 2026-12-04
   ([record](workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)).
-- **One exchange per sign-in, for each kind of token, holds for 10 hours.** The authorization server
-  remembers a sign-in for as long as a session lasts in the lab's Keycloak
-  realm. An identity provider whose sessions last longer, and that issues a
-  later ID token for the same sign-in, is not covered; the realm file and
-  `SESSION_LIFETIME` in `components/oauth-as/exchange.py` must agree.
+- **One sign-in is good for one hour with each key, as long as the identity
+  provider's sessions last under a day.** The authorization server accepts each ID
+  token once for each kind of token, and accepts the ID tokens of one sign-in with
+  one DPoP key for one hour after the first. It remembers that first use for a
+  day; an identity provider that still issues ID tokens for the same sign-in a
+  day later would get a second hour. The hour is counted for each key because
+  Keycloak gives every sign-in from one browser the same name (`sid`) and each
+  broker makes its own key. So the server does not tie a sign-in to one key: what
+  ends a browser's sign-in is Keycloak, after one hour (`ssoSessionMaxLifespan`
+  in the realm file). Tokens without a key (Bearer mode) have no such hour.
 - **The broker knows a tool call by its header.** It goes by the `Mcp-Method`
   header alone. A tool call sent without it is refused by the MCP gateway, and
   the broker's exit code can still be 0. Claude Code sends the header.

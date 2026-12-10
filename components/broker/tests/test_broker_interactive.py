@@ -68,7 +68,7 @@ def ended(pid):
     return False
 
 
-def session_with(tmp_path, *, mcp, lifetime=120, sleep=0, during=None, cancel=False):
+def session_with(tmp_path, *, mcp, lifetime=120, sleep=0, during=None, cancel=False, renew=None, ends=None):
     """Run `launch` with a stand-in Claude Code and a pseudo-terminal; return what happened."""
     record = tmp_path / "record.json"
     claude = stand_in(tmp_path, RECORD % {"record": str(record), "sleep": sleep})
@@ -80,7 +80,9 @@ def session_with(tmp_path, *, mcp, lifetime=120, sleep=0, during=None, cancel=Fa
                                  mcp_token=MCP_TOKEN if mcp else None)
         async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: json_reply({}))) as client:
             task = asyncio.create_task(broker.launch(claude, "sonnet", session, client, text_only=True,
-                                                     mcp_gateway=client if mcp else None, terminal=terminal))
+                                                     mcp_gateway=client if mcp else None, terminal=terminal,
+                                                     renew=renew and (lambda: renew(session)),
+                                                     ends=ends and session.expiry - lifetime + ends))
             if during is not None:
                 async with asyncio.timeout(5):
                     while not record.exists() and not task.done():

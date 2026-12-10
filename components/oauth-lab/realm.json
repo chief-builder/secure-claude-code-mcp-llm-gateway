@@ -6,7 +6,9 @@
   "resetPasswordAllowed": false,
   "accessTokenLifespan": 300,
   "accessCodeLifespan": 60,
-  "ssoSessionMaxLifespan": 36000,
+  "ssoSessionMaxLifespan": 3600,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
   "defaultSignatureAlgorithm": "RS256",
   "clients": [
     {
@@ -27,7 +29,7 @@
         "oauth2.device.authorization.grant.enabled": "false",
         "oidc.ciba.grant.enabled": "false",
         "standard.token.exchange.enabled": "false",
-        "use.refresh.tokens": "false",
+        "use.refresh.tokens": "true",
         "dpop.bound.access.tokens": "true"
       }
     }

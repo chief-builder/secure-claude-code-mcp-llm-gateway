@@ -637,6 +637,9 @@ SHORT_SIGNATURE = b64(b'{"alg":"RS256","kid":"k"}') + "." + b64(b"{}") + ".A"
 @example(SHORT_SIGNATURE)
 @example(b64(b'{"alg":"RS256","kid":"k"}') + "." + b64(b"{}") + ".")
 @example(b64(b'{"alg":"RS256","kid":"k"}') + "." + b64(b"{}") + ".AA=")
+# Pinned: which generated tokens are tried shifts when any constant in the project changes.
+@example(SHORT_SIGNATURE + "." + b64(b"x"))
+@example(b64(b'{"alg":"RS256","kid":"k"}') + "." + b64(b"{}"))
 def test_p_tparts_1_token_parts_matches_the_model(token):
     expected = expected_token_parts(token)
     if expected is None:
@@ -739,7 +742,8 @@ class ReplayLab:
         with closing(self.store.connect()) as db:
             rows = sorted(db.execute("SELECT digest, expires FROM spent").fetchall())
             high, = db.execute("SELECT high FROM clock WHERE id = 1").fetchone()
-        return rows, high
+            sessions = sorted(db.execute("SELECT digest, first FROM sessions").fetchall())
+        return rows, high, sessions
 
     def close(self):
         self.temp.cleanup()
@@ -938,6 +942,74 @@ def test_p_replay_3_refused_call_changes_nothing(data, start, history, how):
         lab.close()
 
 
+
+
+# P-REPLAY-4
+
+HOUR, KEPT = exchange.SESSION_LIFETIME, exchange.SESSION_KEPT
+session_step = st.fixed_dictionaries({
+    "clock": st.sampled_from([0, 1, 7, HOUR - 1, HOUR, HOUR + 1, KEPT - HOUR, KEPT - 1, KEPT, KEPT + 1]),
+    "sign_in": st.sampled_from("abc"),
+    "action_fails": st.integers(min_value=0, max_value=5).map(lambda n: n == 0),
+})
+
+
+@settings(max_examples=200)
+@given(st.integers(min_value=1000, max_value=2**33), st.lists(session_step, min_size=1, max_size=20))
+@example(NOW, [{"clock": 0, "sign_in": "a", "action_fails": False},
+               {"clock": HOUR - 1, "sign_in": "a", "action_fails": False},
+               {"clock": 1, "sign_in": "a", "action_fails": False},
+               {"clock": KEPT - HOUR, "sign_in": "a", "action_fails": False},
+               {"clock": 1, "sign_in": "a", "action_fails": False}])
+@example(NOW, [{"clock": 0, "sign_in": "a", "action_fails": True},
+               {"clock": 0, "sign_in": "a", "action_fails": False},
+               {"clock": HOUR - 1, "sign_in": "a", "action_fails": False},
+               {"clock": 1, "sign_in": "a", "action_fails": False}])
+def test_p_replay_4_sign_in_rows_agree_with_the_plain_model(start, steps):
+    lab = ReplayLab(start)
+    rows = {}
+    try:
+        for number, item in enumerate(steps):
+            lab.now += item["clock"]
+            now, sign_in = lab.now, item["sign_in"]
+            seen = []
+
+            def action(when, first):
+                seen.append((when, first))
+                if item["action_fails"]:
+                    raise ActionFailed
+                return "done"
+
+            def call():
+                with lab.at():
+                    return lab.store.reserve(f"token-{number}", now + 10, Refusal(), action,
+                                             session=sign_in)
+
+            before = lab.snapshot()
+            live = {name: first for name, first in rows.items() if first >= now - KEPT}
+            known = live.get(sign_in)
+            refusal = None
+            if known is not None and now >= known + HOUR:
+                refusal = "session_expired"
+            if refusal is not None:
+                with pytest.raises(exchange.Rejected) as caught:
+                    call()
+                assert (caught.value.code, caught.value.event) == ("invalid_request", refusal)
+                assert seen == []
+                assert lab.snapshot() == before
+            elif item["action_fails"]:
+                with pytest.raises(ActionFailed):
+                    call()
+                assert seen == [(now, known if known is not None else now)]
+                assert lab.snapshot() == before
+            else:
+                assert call() == "done"
+                rows = live
+                rows.setdefault(sign_in, now)
+                assert seen == [(now, rows[sign_in])]
+                assert lab.snapshot()[2] == sorted(rows.items())
+    finally:
+        lab.close()
 # P-JSON-1 and P-JSON-2
 
 def json_text_tree(depth=3):

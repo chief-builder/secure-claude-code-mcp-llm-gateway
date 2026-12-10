@@ -64,7 +64,7 @@ sequenceDiagram
 ```
 
 The broker asks for the two tokens one after the other, straight after sign-in.
-The authorization server accepts a sign-in once per target, so a stolen sign-in
+The authorization server accepts each ID token once per target, so a stolen ID
 token cannot be turned into a second MCP token.
 
 ## How a tool call works
@@ -218,7 +218,9 @@ token is for its own address and bound to the key that signed the proof. Code:
 - **The tool server's descriptions travel to the model.** When Claude Code has
   tools it describes them in every model request, so text written by the tool
   server passes through the LLM gateway to the model. Neither gateway inspects it.
-- **Five minutes.** The session ends when the first of the two tokens expires.
+- **Five minutes for a fixed prompt.** The session ends when the first of the two
+  tokens expires. An interactive session renews both together, for up to an hour
+  ([how](interactive-session.md#how-a-session-is-kept-alive)).
 
 Code: [`broker.py`](../../components/broker/broker.py), functions `forward_mcp`,
 `write_mcp_config` and `check_local_request`. How to run it:

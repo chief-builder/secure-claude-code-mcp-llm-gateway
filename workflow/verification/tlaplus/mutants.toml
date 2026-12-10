@@ -1,39 +1,100 @@
 # Deliberate changes to the real code that the tests in
 # components/gateway/tests/test_gateway_orders.py,
 # components/broker/tests/test_broker_orders.py and
-# components/oauth-as/tests/test_oauth_as_orders.py must notice. Run with
+# components/oauth-as/tests/test_oauth_as_orders.py, and for session renewal
+# components/broker/tests/test_broker_renewal.py, must notice. Run with
 #   uv run python .claude/skills/verify-properties/scripts/mutants.py workflow/verification/tlaplus/mutants.toml
 
-# The code as it was before finding L-1 was fixed: a sign-in is remembered for as
-# long as one token lasts.
+# The one-use record names the sign-in, as it did before refresh tokens: a second ID token is refused.
 [[mutant]]
 id = 'O-REPLAY-1a'
 rule = 'T-REPLAY-1'
 file = 'components/oauth-as/exchange.py'
-find = '''            claims["iat"] + SESSION_LIFETIME + 60,'''
-replace = '''            min(claims["exp"], claims["iat"] + 60),'''
+find = '''spent = digest("subject", UPSTREAM, SOURCE, jti,'''
+replace = '''spent = digest("subject", UPSTREAM, SOURCE, sid,'''
 tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
-select = 'test_a_second_token_from_one_sign_in'
+select = 'test_an_id_token_is_accepted_once'
 
-# The record ends one second before the last token of the session can no longer be offered.
+# The record is gone while the token can still be offered.
 [[mutant]]
 id = 'O-REPLAY-1b'
 rule = 'T-REPLAY-1'
 file = 'components/oauth-as/exchange.py'
-find = '''            claims["iat"] + SESSION_LIFETIME + 60,'''
-replace = '''            claims["iat"] + SESSION_LIFETIME + 59,'''
+find = '''self.store.reserve, spent, claims["exp"] + 60,'''
+replace = '''self.store.reserve, spent, claims["iat"] + 30,'''
 tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
-select = 'test_a_second_token_from_one_sign_in'
+select = 'test_an_id_token_is_accepted_once'
 
-# Only the model target's record is kept for the session.
+# Only the model target keeps a one-use record.
 [[mutant]]
 id = 'O-REPLAY-1c'
 rule = 'T-REPLAY-1'
 file = 'components/oauth-as/exchange.py'
-find = '''            claims["iat"] + SESSION_LIFETIME + 60,'''
-replace = '''            claims["iat"] + (0 if mcp else SESSION_LIFETIME) + 60,'''
+find = '''jti, *([MCP_RESOURCE] if mcp else []))'''
+replace = '''jti if not mcp else uuid.uuid4().hex, *([MCP_RESOURCE] if mcp else []))'''
 tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
-select = 'test_a_second_token_from_one_sign_in'
+select = 'test_an_id_token_is_accepted_once'
+
+# Sessions.weak-no-hour-check: nothing is refused for being late.
+[[mutant]]
+id = 'O-SESSION-1a'
+rule = 'T-SESSION-1'
+file = 'components/oauth-as/exchange.py'
+find = '''if now >= row[0] + SESSION_LIFETIME:'''
+replace = '''if False:'''
+tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
+select = 'test_a_sign_in_is_honoured_for_one_hour'
+
+# Sessions.weak-row-removed-early: a row is kept only for the hour.
+[[mutant]]
+id = 'O-SESSION-1b'
+rule = 'T-SESSION-1'
+file = 'components/oauth-as/exchange.py'
+find = '''(now - SESSION_KEPT,)'''
+replace = '''(now - SESSION_LIFETIME,)'''
+tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
+select = 'test_a_sign_in_is_honoured_for_one_hour'
+
+# The last token of a sign-in outlasts the hour.
+[[mutant]]
+id = 'O-SESSION-1c'
+rule = 'T-SESSION-1'
+file = 'components/oauth-as/exchange.py'
+find = '''expires = min(now + 300, claims["exp"], *([first + SESSION_LIFETIME] if first is not None else []))'''
+replace = '''expires = min(now + 300, claims["exp"])'''
+tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
+select = 'test_a_sign_in_is_honoured_for_one_hour'
+
+# Sessions.weak-one-row-for-all-keys: the row is for the sign-in, whatever the key.
+[[mutant]]
+id = 'O-SESSION-2a'
+rule = 'T-SESSION-2'
+file = 'components/oauth-as/exchange.py'
+find = '''session=digest("session", UPSTREAM, SOURCE, sid, proof.jkt) if proof is not None else None,'''
+replace = '''session=digest("session", UPSTREAM, SOURCE, sid) if proof is not None else None,'''
+tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
+select = 'test_each_key_of_a_sign_in'
+
+# A token without a key gets a record too, so an older lab refuses after an hour.
+[[mutant]]
+id = 'O-SESSION-2b'
+rule = 'T-SESSION-2'
+file = 'components/oauth-as/exchange.py'
+find = '''session=digest("session", UPSTREAM, SOURCE, sid, proof.jkt) if proof is not None else None,'''
+replace = '''session=digest("session", UPSTREAM, SOURCE, sid, proof.jkt if proof is not None else ""),'''
+tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
+select = 'test_a_sign_in_is_honoured_for_one_hour'
+
+# Sessions.weak-no-rollback: the row is written before the token is made.
+[[mutant]]
+id = 'O-SESSION-3a'
+rule = 'T-SESSION-3'
+file = 'components/oauth-as/exchange.py'
+find = '''                db.execute("INSERT INTO sessions VALUES (?, ?)", (session, now))'''
+replace = '''                db.execute("INSERT INTO sessions VALUES (?, ?)", (session, now))
+                db.commit()'''
+tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
+select = 'test_a_first_exchange_that_fails_to_mint'
 
 # The mistake the model's weak-await-after-last-write configuration describes.
 [[mutant]]
@@ -137,3 +198,313 @@ replace = '''            try:
             except OSError:'''
 tests = 'components/gateway/tests/test_gateway_orders.py'
 select = 'test_a_whole_response'
+
+# Renewal.weak-revived: tokens that arrive after the old ones expired are put in place.
+[[mutant]]
+id = 'O-RENEW-1a'
+rule = 'T-RENEW-1'
+file = 'components/broker/broker.py'
+find = '''                if time.time() >= session.expiry:
+                    # The tokens ran out'''
+replace = '''                if False:
+                    # The tokens ran out'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_that_arrive_after'
+
+# Renewal.weak-no-cap: the broker takes whatever expiry the services give.
+[[mutant]]
+id = 'O-RENEW-2a'
+rule = 'T-RENEW-2'
+file = 'components/broker/broker.py'
+find = '''expiry = min(expiry, ends)'''
+replace = '''expiry = expiry'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_that_would_outlast'
+
+# Renewal.weak-retry-after-refusal: a refusal is tried again.
+[[mutant]]
+id = 'O-RENEW-3a'
+rule = 'T-RENEW-3'
+file = 'components/broker/broker.py'
+find = '''renewing, retry_at = reason == "unreachable", time.time() + RETRY_AFTER'''
+replace = '''renewing, retry_at = True, time.time() + RETRY_AFTER'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_refusal_is_not_tried_again'
+
+# Renewal.weak-no-hour-stop: a renewal is tried when the tokens already reach the hour.
+[[mutant]]
+id = 'O-RENEW-3b'
+rule = 'T-RENEW-3'
+file = 'components/broker/broker.py'
+find = '''if renewing and session.expiry >= ends - LAST_SECONDS:'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_are_renewed_with_two_minutes_left'
+
+# Renewal.weak-signer-asked-again: a signer that failed is asked again.
+[[mutant]]
+id = 'O-RENEW-3c'
+rule = 'T-RENEW-3'
+file = 'components/broker/broker.py'
+find = '''if reason == "signer":'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_signer_that_fails_ends_the_session'
+
+# Renewal.weak-no-progress-check: a renewal that brings nothing later is repeated.
+[[mutant]]
+id = 'O-RENEW-5a'
+rule = 'T-RENEW-5'
+file = 'components/broker/broker.py'
+find = '''if expiry <= session.expiry:'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_are_renewed_with_two_minutes_left'
+
+# Renewal.weak-no-give-up: a renewal that never answers is waited for.
+[[mutant]]
+id = 'O-RENEW-5b'
+rule = 'T-RENEW-5'
+file = 'components/broker/broker.py'
+find = '''async with asyncio.timeout(session.expiry - now):'''
+replace = '''async with asyncio.timeout(None):'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_renewal_that_outlasts'
+
+# A service that cannot be reached is asked every second.
+[[mutant]]
+id = 'O-RENEW-6a'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''and now >= retry_at:'''
+replace = '''and True:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_service_that'
+
+# Renewal starts with one minute left.
+[[mutant]]
+id = 'O-RENEW-6b'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''RENEW_BEFORE = 120'''
+replace = '''RENEW_BEFORE = 60'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_are_renewed_with_two_minutes_left'
+
+# Only the model token is replaced.
+[[mutant]]
+id = 'O-RENEW-6c'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''session.token, session.mcp_token, session.expiry = token, mcp_token, expiry'''
+replace = '''session.token, session.expiry = token, expiry'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_are_renewed_with_two_minutes_left or test_requests_carry'
+
+# Renewed tokens are not checked.
+[[mutant]]
+id = 'O-RENEW-6d'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''return renewed, renewed_mcp, await verified(trust, proof, renewed, renewed_mcp)'''
+replace = '''return renewed, renewed_mcp, int(time.time()) + 300'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_renewed_tokens'
+
+# Renewed tokens may leave a target out.
+[[mutant]]
+id = 'O-RENEW-6e'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''if (renewed_mcp is None) != (mcp_token is None):'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_renewed_tokens_that_fail'
+
+# The renewal blocks the event loop.
+[[mutant]]
+id = 'O-RENEW-6f'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''await asyncio.to_thread(renewal.renew)'''
+replace = '''renewal.renew()'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_renewed_tokens_are_checked_off'
+
+# A signer's failure is not named.
+[[mutant]]
+id = 'O-RENEW-6g'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''raise SignerFailed("Could not sign") from None'''
+replace = '''raise'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_signer_that_fails_during'
+
+# The refresh is signed without the wrapper that names a failure.
+[[mutant]]
+id = 'O-RENEW-6h'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''        identity.proof = self.proof
+'''
+replace = ''''''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_signer_that_fails_during'
+
+# Used tokens stay on the sign-in object.
+[[mutant]]
+id = 'O-RENEW-6i'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''    identity.subject_token = identity.upstream_access_token = None'''
+replace = '''    pass'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_renewal_refreshes_at_keycloak'
+
+# A connection error the HTTP library did not wrap counts as a refusal.
+[[mutant]]
+id = 'O-RENEW-6j'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''if isinstance(error, (LoginUnavailable, httpx.HTTPError, OSError, TimeoutError)):'''
+replace = '''if isinstance(error, (LoginUnavailable, httpx.HTTPError, TimeoutError)):'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_service_that_cannot_be_reached'
+
+# A 4xx answer from the authorization server is tried again.
+[[mutant]]
+id = 'O-RENEW-6k'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''return "unreachable" if error.response.status_code >= 500 else "refused"'''
+replace = '''return "unreachable"'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_refusal_is_not_tried_again'
+
+# The reason left over from an earlier try is given for a session that slept.
+[[mutant]]
+id = 'O-RENEW-4a'
+rule = 'T-RENEW-4'
+file = 'components/broker/broker.py'
+find = '''                    reason = "expired"
+                    break'''
+replace = '''                    break'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_that_arrive_after'
+
+# An interactive session starts without a refresh token.
+[[mutant]]
+id = 'O-RENEW-7a'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''if identity.refresh_token is None or identity.session is None:'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_an_interactive_start_without'
+
+# The refresh token is put into Claude Code's environment.
+[[mutant]]
+id = 'O-RENEW-7b'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''    env = {key: os.environ[key] for key in CHILD_ENV if key in os.environ}'''
+replace = '''    import gc
+    env = {key: os.environ[key] for key in CHILD_ENV if key in os.environ}
+    env.update(LAB_REFRESH=next((str(o.identity.refresh_token) for o in gc.get_objects() if isinstance(o, Renewal)), ""))'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_the_refresh_token_reaches_no'
+
+# A renewed token is written to the log.
+[[mutant]]
+id = 'O-RENEW-7c'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''                    audit("session_renewed", uuid.uuid4().hex)'''
+replace = '''                    audit("session_renewed", token)'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_the_refresh_token_reaches_no or test_tokens_are_renewed'
+
+# A session with a fixed prompt keeps its connection to Keycloak open.
+[[mutant]]
+id = 'O-RENEW-7d'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''    if renewal is None:
+        client.close()'''
+replace = '''    pass'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_session_with_a_fixed_prompt'
+
+# Every ending is reported as an expired token.
+[[mutant]]
+id = 'O-RENEW-7e'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''        print(f"\nThis session is over: {ENDINGS[ended]} "'''
+replace = '''        print("\nThis session is over: its token has expired. "'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_the_closing_line'
+
+# The start names the first tokens' end as the session's end.
+[[mutant]]
+id = 'O-RENEW-7f'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''                if renew is None:
+                    print("This session ends at"'''
+replace = '''                if True:
+                    print("This session ends at"'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_the_closing_line'
+
+# A signer that failed on a request is reported as an expired token.
+[[mutant]]
+id = 'O-RENEW-8a'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''    if not session.active:
+        # A request found'''
+replace = '''    if False:
+        # A request found'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_signer_that_fails_on_a_request'
+
+# The first ID token stays on the sign-in object after its exchange.
+[[mutant]]
+id = 'O-RENEW-8b'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''        finally:
+            forget(identity)
+    except BaseException:'''
+replace = '''        finally:
+            pass
+    except BaseException:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_renewal_refreshes_at_keycloak'
+
+# The new refresh token is lost when the reply could not be checked.
+[[mutant]]
+id = 'O-RENEW-8c'
+rule = 'renewal'
+file = 'components/oauth-lab/oidc.py'
+find = '''        except (LoginUnavailable, OSError):
+            self.refresh_token = tokens["refresh_token"]'''
+replace = '''        except (LoginUnavailable, OSError):
+            pass'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_a_refresh_whose_reply'
+
+# A renewed ID token is written to the broker's error output.
+[[mutant]]
+id = 'O-RENEW-8d'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''            self.identity.refresh()
+'''
+replace = '''            self.identity.refresh()
+            print(self.identity.subject_token, file=sys.stderr)
+'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_the_refresh_token_reaches_no'

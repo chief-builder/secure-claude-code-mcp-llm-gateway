@@ -61,6 +61,14 @@ A short-lived signed credential that authorizes calls to one
 service. Here it is a JWT naming the gateway as its audience, valid for at most five
 minutes. [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068.html)
 
+### Refresh token
+
+A credential a client keeps to get new tokens without the person signing in
+again. Here Keycloak issues one at sign-in, tied to the session's DPoP key and
+replaced at each use. The broker keeps it in memory during an interactive
+session and uses it to get the next ID token.
+[RFC 6749, section 1.5](https://www.rfc-editor.org/rfc/rfc6749.html#section-1.5)
+
 ### JWT (JSON Web Token)
 
 A compact signed JSON document made of a header, a set of

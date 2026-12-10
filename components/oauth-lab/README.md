@@ -35,9 +35,11 @@ this also resets the realm. Run it before bringing Keycloak up again after a cha
 to `realm.json`.
 
 A Keycloak container created before the realm required DPoP keeps the old realm.
-Nothing fails: the sign-in sends its proof and Keycloak accepts it, but that
+A fixed prompt does not fail: the sign-in sends its proof and Keycloak accepts it, but that
 Keycloak also accepts a sign-in that sends none, and nothing in the lab reports the
-difference. After updating a clone, stop Keycloak as above and bring it up again.
+difference. It also issues no refresh token, so the broker refuses to start an
+interactive session and says why. After updating a clone, stop Keycloak as above
+and bring it up again.
 
 ## Test it
 
@@ -62,7 +64,8 @@ the tests during an interactive sign-in, because both use callback port 8766.
 - [`login.py`](login.py) — the one-time loopback callback listener and the checks on
   what the browser returns.
 - [`realm.json`](realm.json) — the realm, the public client, which must send a DPoP
-  proof, and the two synthetic users.
+  proof, and the two synthetic users. A sign-in lasts one hour at most, and the
+  client gets a refresh token that works once and only with the sign-in's key.
 - [`compose.yaml`](compose.yaml) and [`make-lab-tls.sh`](make-lab-tls.sh) — Keycloak
   over HTTPS with a throwaway certificate authority.
 - [Design spec](../../docs/component-02/design-spec.md) and the

@@ -2,8 +2,8 @@
 
 A script for a recording of about five minutes: you start Claude Code through
 the broker and type to a real model on Amazon Bedrock, with the lab's tools.
-It shows two sessions, one for each synthetic user. Each session ends by itself
-five minutes after its sign-in, so keep each one short.
+It shows two sessions, one for each synthetic user. A session is renewed
+by the broker and can last an hour, so there is no need to hurry.
 
 [Sixteen slides](media/secure-claude-code-deck.pdf) show one run of this script, on
 2026-12-08, with screenshots of each scene.

@@ -2022,3 +2022,49 @@ find = '''or value.get("type", "tool_use") != "tool_use"'''
 replace = '''or not str(value.get("type", "tool_use")).endswith("tool_use") or value.get("type") == "server_tool_use"'''
 tests = 'components/gateway/tests/test_bedrock_tools_properties.py'
 select = 'test_p_toolreply_1'
+
+[[mutant]]
+id = 'M-REPLAY-4a'
+rule = 'P-REPLAY-4'
+file = 'components/oauth-as/exchange.py'
+find = 'if now >= row[0] + SESSION_LIFETIME:'
+replace = 'if now > row[0] + SESSION_LIFETIME:'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_replay_4'
+
+[[mutant]]
+id = 'M-REPLAY-4b'
+rule = 'P-REPLAY-4'
+file = 'components/oauth-as/exchange.py'
+find = 'row = (now,)'
+replace = 'row = (now - 1,)'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_replay_4'
+
+[[mutant]]
+id = 'M-REPLAY-4c'
+rule = 'P-REPLAY-4'
+file = 'components/oauth-as/exchange.py'
+find = '(now - SESSION_KEPT,)'
+replace = '(now - SESSION_KEPT + 1,)'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_replay_4'
+
+[[mutant]]
+id = 'M-REPLAY-4d'
+rule = 'P-REPLAY-4'
+file = 'components/oauth-as/exchange.py'
+find = 'return action(now, row[0])'
+replace = 'return action(now, now)'
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_replay_4'
+
+[[mutant]]
+id = 'M-REPLAY-4e'
+rule = 'P-REPLAY-4'
+file = 'components/oauth-as/exchange.py'
+find = '''                db.execute("INSERT INTO sessions VALUES (?, ?)", (session, now))'''
+replace = '''                db.execute("INSERT INTO sessions VALUES (?, ?)", (session, now))
+                db.commit()'''
+tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
+select = 'test_p_replay_4'

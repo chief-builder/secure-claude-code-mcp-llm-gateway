@@ -82,13 +82,34 @@ uv run python broker.py "$as_work/exchanger" \
   --interactive 2> "$as_work/broker.log"
 ```
 
-After the sign-in the broker prints when the session will end, and Claude Code's
-prompt appears. The session ends when you leave Claude Code (Ctrl-C twice) or
-when the token expires, whichever is first. A token lasts five minutes at most,
-counted from just after the sign-in; the time the broker prints is exact. At
-the token's end the broker stops Claude Code, puts the terminal back, says so in
-one line and exits with code 0. No token is refreshed: start the broker again
-for a new session. If the broker returns to the shell at once instead, the
+After the sign-in the broker prints the latest time the session can end, one hour
+after the sign-in, and Claude Code's prompt appears. A token lasts five minutes
+at most, so the broker gets the next ones when two minutes are left: it asks
+Keycloak for a fresh ID token with a refresh token it keeps in memory, and
+exchanges that as it did the first
+([diagram](../../docs/concepts/interactive-session.md#how-a-session-is-kept-alive)).
+You do not sign in again and nothing shows on the screen.
+
+The session ends when you leave Claude Code (Ctrl-C twice), or with one of these
+lines, after which the broker stops Claude Code, puts the terminal back and exits
+with code 0:
+
+| The line says | What happened |
+|---|---|
+| its sign-in has lasted one hour | The limit. Start the broker again for a new session |
+| it could not be renewed, because the request was refused | Keycloak or the authorization server said no, for example because the person was disabled or the sign-in ended at Keycloak. The session ran on until the tokens it had expired, five minutes at most |
+| it could not be renewed, because a service could not be reached | Keycloak or the authorization server gave no answer. The broker tried every 15 seconds until the tokens expired |
+| the signing helper failed | The Secure Enclave helper stopped or answered wrongly. The session ends at once |
+| its token has expired | The computer slept past the tokens' end |
+
+The log has an event for each renewal (`session_renewed`), for each try that
+failed (`session_renewal_unavailable`, `session_renewal_refused`,
+`session_renewal_signer_failed`) and for the end (`session_ended`).
+
+A Keycloak started from an older copy of the lab issues no refresh token. The
+broker then stops before starting Claude Code and says so: run
+`docker compose down` in `components/oauth-lab`, start Keycloak again, and start
+the broker again. If the broker returns to the shell at once instead, the
 sign-in or a check failed, and the reason is in the log file.
 
 What is different from a fixed prompt, and why:
@@ -140,7 +161,7 @@ the hardware key, and the helper signs the proofs for both gateways.
 | `--claude PATH` | The Claude Code executable. Default `claude` on `PATH` |
 | `--secure-signer PATH` | Use the Secure Enclave helper for the DPoP key |
 | `--text-only` | The restricted profile required by the Bedrock backend: at most 10,000 output tokens, no thinking, no retries, no prompt caching. Despite its name it can be combined with MCP mode, for a Bedrock route that carries tool calls |
-| `--interactive` | Start Claude Code on this terminal with no prompt, for a person to type, until the token expires. Needs a terminal. Combines with every option above and below |
+| `--interactive` | Start Claude Code on this terminal with no prompt, for a person to type, for up to an hour. Needs a terminal. Combines with every option above and below |
 | `--mcp-gateway-ca PATH` | MCP mode: also relay Claude Code's MCP requests to the MCP gateway, trusting this certificate authority. The broker's prompt then asks for something a tool can do, naming no tool |
 
 ## Test it
@@ -179,8 +200,12 @@ So is a body with such a message and a number too large for a float, such as
 ## Limits
 
 - A smoke harness, not a daily tool: a fixed prompt, one for each mode, or with
-  `--interactive` a person typing; built-in tools disabled either way, and no
-  token refresh. The session ends when the first five-minute token expires.
+  `--interactive` a person typing; built-in tools disabled either way. A fixed
+  prompt ends when the first five-minute token expires; an interactive session
+  is renewed for one hour at most.
+- An interactive broker holds a Keycloak refresh token in memory, tied to the
+  session's key. A person disabled at Keycloak keeps a running session until
+  the tokens it has expire, five minutes at most.
 - In an interactive session Claude Code shows two warnings at its start, that
   prompt caching is off and that it does not recognise the model's name, and at
   its end a line beginning "Resume this session with". The session that line

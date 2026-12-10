@@ -21,8 +21,8 @@ from oidc import Keycloak, LoginError, tls_client
 
 
 class ExchangeLogin(Keycloak):
-    def validate_id_token(self, token, access_token, nonce):
-        identity = super().validate_id_token(token, access_token, nonce)
+    def validate_id_token(self, token, access_token, nonce, **renewal):
+        identity = super().validate_id_token(token, access_token, nonce, **renewal)
         self.subject_token = token
         self.upstream_access_token = access_token
         return identity
