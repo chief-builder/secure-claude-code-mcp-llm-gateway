@@ -25,7 +25,7 @@ Planned on 2026-12-09 · Theme: a person can work in Claude Code through the lab
 |------|------------|--------|-----------|
 | signer-keycloak-endpoint | Sender-constrained access | shipped | [workflow/releases/0.11.0/signer-keycloak-endpoint/](releases/0.11.0/signer-keycloak-endpoint/) |
 | broker-token-refresh | Local credential broker | shipped | [workflow/releases/0.11.0/broker-token-refresh/](releases/0.11.0/broker-token-refresh/) |
-| bedrock-rejected-reason | Gateway and inference | backlog | — |
+| bedrock-rejected-reason | Gateway and inference | in-progress | [workflow/releases/0.11.0/bedrock-rejected-reason/](releases/0.11.0/bedrock-rejected-reason/) |
 | signer-invalid-json-close | Sender-constrained access | backlog | — |
 | hardware-proof-nonblocking | Local credential broker | backlog | — |
 
