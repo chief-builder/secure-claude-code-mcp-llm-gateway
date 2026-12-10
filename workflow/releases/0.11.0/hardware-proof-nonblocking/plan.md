@@ -39,9 +39,9 @@ Considered and not chosen:
 | 1 | The stand-in helper can answer after a delay; tests for the clock task, the second request, replaced tokens, an ended session, a bad answer, a caller who left | The clock-task and second-request tests fail on today's code | **done** |
 | 2 | `sign` on a worker thread, the token read once, the second `check_active` | Unit 1's tests pass; the whole `broker` suite passes | **done** |
 | 3 | Deliberate mistakes: the second check removed; the token read after the wait; the failure recorded by the caller instead of the thread | A test fails for each; file restored | **done** |
-| 4 | Broker README; roadmap row; task record | Docs check passes | todo |
-| 5 | Whole checks: all suites, linter, the `broker` suite on Linux with Python 3.12, hardware tests against the real helper, the three checks with the installed Claude Code | Results in the task record | todo |
-| 6 | Independent verifier pass; findings answered | Record updated | todo |
+| 4 | Broker README; roadmap row; task record | Docs check passes | **done** |
+| 5 | Whole checks: all suites, linter, the `broker` suite on Linux with Python 3.12, hardware tests against the real helper, the three checks with the installed Claude Code | Results in the task record | **done** |
+| 6 | Independent verifier pass; findings answered | Record updated | **done** |
 
 **A live lab run.** The project asks for one after a change to an accepted
 protocol behavior. Nothing on the wire changes here: the same proofs, tokens and

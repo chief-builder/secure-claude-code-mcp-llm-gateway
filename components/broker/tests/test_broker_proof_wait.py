@@ -1,12 +1,15 @@
 """The broker goes on working while it waits for a proof, and what it does if things change meanwhile."""
 
 import asyncio
+import json
+import socket
 import threading
 import time
 
 import httpx
 import jwt
 import pytest
+import uvicorn
 
 import broker
 from dpop import token_hash
@@ -27,8 +30,11 @@ class Held(broker.ProofClient):
     def __init__(self, fail=False):
         super().__init__()
         self.asked, self.release, self.fail = threading.Event(), threading.Event(), fail
+        # What it was asked to sign for, in order.
+        self.asks = []
 
     def sign(self, endpoint, token=None):
+        self.asks.append((endpoint, token))
         self.asked.set()
         self.release.wait(HOLD)
         if self.fail:
@@ -193,18 +199,122 @@ def test_a_signer_that_fails_after_the_caller_was_cancelled_still_ends_the_sessi
 
 
 @pytest.mark.parametrize("kind", REQUESTS)
-def test_a_caller_who_leaves_during_the_wait_sends_nothing(kind):
-    send = REQUESTS[kind][0]
+def test_the_proof_is_for_the_token_the_request_read_even_if_the_thread_starts_late(kind, monkeypatch):
+    """The tokens are replaced after the request read its token and before the worker thread runs."""
+    send, target, old, _ = REQUESTS[kind]
+    to_thread = asyncio.to_thread
 
     async def check(client, session):
-        first = asyncio.create_task(send(client, session))
-        in_time = await asked(session)
-        first.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await first
+        async def late(function, *arguments):
+            session.token, session.mcp_token, session.expiry = NEW, NEW_MCP, session.expiry + 300
+            return await to_thread(function, *arguments)
+        monkeypatch.setattr(broker.asyncio, "to_thread", late)
         session.proof.release.set()
-        await asyncio.sleep(0.1)
-        return in_time, (await send(client, session)).status_code
-    (in_time, later), seen = held_app(check)
-    # The request that left reached no gateway; the session goes on, and the next one does.
-    assert in_time and later == 200 and len(seen) == 1
+        return (await send(client, session)).status_code, session.proof.asks
+    (status, asks), seen = held_app(check)
+    assert status == 200 and asks == [(target, old)]
+    assert seen == [(f"DPoP {old}", token_hash(old), target)]
+
+
+@pytest.mark.parametrize("first", REQUESTS)
+@pytest.mark.parametrize("second", REQUESTS)
+def test_a_second_request_asks_for_no_proof_while_the_first_waits_for_its_own(first, second):
+    """One request to a gateway at a time: the session's lock is held across the wait."""
+    async def check(client, session):
+        one = asyncio.create_task(REQUESTS[first][0](client, session))
+        in_time = await asked(session)
+        two = asyncio.create_task(REQUESTS[second][0](client, session))
+        await asyncio.sleep(0.2)
+        during = list(session.proof.asks)
+        session.proof.release.set()
+        return in_time, during, (await one).status_code, (await two).status_code, session.proof.asks
+    (in_time, during, one, two, asks), seen = held_app(check)
+    assert in_time and (one, two) == (200, 200)
+    assert during == [(REQUESTS[first][1], REQUESTS[first][2])]
+    assert [endpoint for endpoint, _ in asks] == [REQUESTS[first][1], REQUESTS[second][1]] and len(seen) == 2
+
+
+def test_a_model_request_whose_caller_leaves_during_the_wait_is_not_sent():
+    """With the real web server and a real connection: it does not cancel a request whose caller left,
+    so the broker has to notice by itself. It does for a model request; for an MCP request see the README."""
+    seen = []
+
+    def upstream(request):
+        seen.append(request.headers["authorization"])
+        return json_reply({})
+
+    async def check():
+        session = broker.Session(OLD, Held(), int(time.time()) + 120)
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        host = f"127.0.0.1:{listener.getsockname()[1]}"
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as llm:
+            server = broker.BrokerServer(uvicorn.Config(
+                broker.create_app(session, llm, host), proxy_headers=False, access_log=False,
+                log_config=None, timeout_graceful_shutdown=2))
+            serving = asyncio.create_task(server.serve(sockets=[listener]))
+            try:
+                while not server.started:
+                    await asyncio.sleep(0.01)
+                body = json.dumps(PAYLOAD).encode()
+                _, writer = await asyncio.open_connection(*host.split(":"))
+                writer.write((f"POST /v1/messages HTTP/1.1\r\nHost: {host}\r\n"
+                              f"Authorization: Bearer {session.secret}\r\nContent-Type: application/json\r\n"
+                              f"Content-Length: {len(body)}\r\n\r\n").encode() + body)
+                await writer.drain()
+                in_time = await asked(session)
+                writer.close()
+                await writer.wait_closed()
+                # Time for the broker to notice, then the proof arrives.
+                await asyncio.sleep(0.3)
+                session.proof.release.set()
+                await asyncio.sleep(0.3)
+                return in_time, session.active
+            finally:
+                session.proof.release.set()
+                server.should_exit = True
+                await serving
+    in_time, active = asyncio.run(check())
+    assert in_time and active and seen == []
+
+
+def test_the_broker_does_not_wait_at_its_end_for_a_proof_nobody_wants(monkeypatch):
+    """A caller left, its proof is still being made, and the broker is done: the helper is closed first."""
+    from test_broker_mcp import arguments, signed, trust
+
+    class Helper(broker.ProofClient):
+        """As the helper client: a process to watch, a wait of up to five seconds, and a close that ends it."""
+        def __init__(self):
+            super().__init__()
+            self.process, self.closed, self.asked = self, threading.Event(), threading.Event()
+
+        def poll(self):
+            return None
+
+        def sign(self, endpoint, token=None):
+            self.asked.set()
+            if not self.closed.wait(5):
+                return super().sign(endpoint, token)
+            raise ValueError("Hardware signer unavailable")
+
+        def close(self):
+            self.closed.set()
+
+    def service(request):
+        return httpx.Response(200, json={"status": "ok"}) if request.url.path == "/health" else trust(request)
+
+    async def launch(claude, model, session, llm, **options):
+        waiting = asyncio.create_task(broker.sign(session, broker.GATEWAY, session.token))
+        while not session.proof.asked.is_set():
+            await asyncio.sleep(0.005)
+        waiting.cancel()
+        return 0
+
+    monkeypatch.setattr(broker, "https_client", lambda ca: httpx.AsyncClient(transport=httpx.MockTransport(service)))
+    monkeypatch.setattr(broker, "launch", launch)
+    proof = Helper()
+    import gateway
+    token = signed(proof, gateway.TARGET, gateway.SCOPE)
+    start = time.monotonic()
+    assert asyncio.run(broker.run(arguments(), "claude", token, proof)) == 0
+    assert proof.closed.is_set() and time.monotonic() - start < 3

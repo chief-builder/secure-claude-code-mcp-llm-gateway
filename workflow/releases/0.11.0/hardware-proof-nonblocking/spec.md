@@ -53,29 +53,56 @@ in the repository.
 
 **Acceptance criteria.**
 
-- [ ] With a stand-in helper that takes one second to answer a proof request, a
+- [x] With a stand-in helper that takes one second to answer a proof request, a
       clock task on the event loop keeps ticking during that second (it stops for
       the whole second on today's code).
-- [ ] During that second a second request to the broker's local listener, one the
+- [x] During that second a second request to the broker's local listener, one the
       broker refuses by itself (a wrong session secret), is answered.
-- [ ] Tokens replaced during the wait: the request reaches the stand-in gateway
+- [x] Tokens replaced during the wait: the request reaches the stand-in gateway
       with the older token in its `Authorization` header and a proof whose `ath`
       is for that same token. For a model request and for an MCP request.
-- [ ] Session ended during the wait: nothing reaches the stand-in gateway and the
+- [x] Session ended during the wait: nothing reaches the stand-in gateway and the
       caller gets 401.
-- [ ] The helper answers badly after a wait: the caller gets 503 and the session
+- [x] The helper answers badly after a wait: the caller gets 503 and the session
       is ended; the same when the caller's task was cancelled during the wait.
-- [ ] The caller leaves during the wait: nothing reaches the stand-in gateway.
-- [ ] The checks are really tested: with the "session ended" check taken out, and
+- [x] The caller leaves during the wait: nothing reaches the stand-in gateway.
+- [x] The checks are really tested: with the "session ended" check taken out, and
       with the token read after the wait instead of before, a test fails. Recorded
       in the task's record.
-- [ ] The existing hardware tests pass against the real helper on this Mac.
-- [ ] The three checks with the installed Claude Code pass
+- [x] The existing hardware tests pass against the real helper on this Mac.
+- [x] The three checks with the installed Claude Code pass
       (`manual_claude_check.py` with no option, `--mcp`, `--bedrock-mcp`), because
       every request the broker sends takes the changed path.
-- [ ] All suites, the linter and the docs check pass; the `broker` suite also on
+- [x] All suites, the linter and the docs check pass; the `broker` suite also on
       Linux with Python 3.12.
-- [ ] An independent verifier pass, with its findings answered in the task's record.
+- [x] An independent verifier pass, with its findings answered in the task's record.
 
 **Open questions.** None left. The owner approved the plan on 2026-12-10 with no
 live lab run of its own for this task; the release's closing run covers it.
+
+**Changed during the build.** The verifier showed four statements above to be
+wrong or incomplete. What is true:
+
+- **A caller who leaves: model requests only.** The web server does not cancel a
+  request whose caller left; the broker has to watch for it, and it does so only
+  on model requests. An MCP request whose caller leaves is still sent to the MCP
+  gateway, as it was before this task. The criterion is met for model requests,
+  with a test that uses the real web server and a real connection, and is
+  withdrawn for MCP requests. Filed on the backlog.
+- **"Valid for two more minutes" is the normal case, not a rule.** A renewal that
+  succeeds in the old tokens' last seconds leaves a waiting request with a token
+  that has expired by the time its proof arrives. The gateway refuses it and the
+  caller gets a 502. A slow proof could outlast a token before this task too.
+- **The broker's end.** The spec said the helper is closed during clean-up, which
+  ends a wait early. It was closed too late for that: after the event loop had
+  waited for its threads. The broker now closes the helper before the loop ends,
+  in `run`.
+- **Proofs for callers who left can queue up.** A proof being made for a caller
+  who has left is not stopped, and the helper makes one at a time. With a helper
+  that answers slowly but correctly and several callers leaving in a row, the next
+  proof waited 7.7 seconds in the verifier's trial (helper at 2 seconds, three
+  callers gone). A helper that does not answer costs one five-second wait, after
+  which it is closed and everything behind it fails at once. Accepted for now and
+  filed on the backlog: it needs a slow helper and repeated leaving, and the cure
+  (holding a request until its proof is done, or a helper that can be told to
+  stop one proof) is a design of its own.

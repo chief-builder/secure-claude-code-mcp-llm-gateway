@@ -893,6 +893,10 @@ async def run(args, claude, token, proof, mcp_token=None, renewal=None):
         if monitor is not None:
             monitor.cancel()
             await asyncio.gather(monitor, return_exceptions=True)
+            # A proof may still be waited for on a worker thread, for a caller who has
+            # left, and the event loop does not end before its threads have. Closing the
+            # helper ends such a wait at once.
+            proof.close()
         loop.remove_signal_handler(signal.SIGTERM)
 
 
