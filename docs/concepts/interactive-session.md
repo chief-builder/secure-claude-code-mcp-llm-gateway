@@ -74,13 +74,19 @@ sequenceDiagram
     K-->>B: A fresh ID token and the next refresh token.<br/>The used one no longer works
     B->>A: ID token, client assertion, proof (model gateway)
     A->>A: This ID token: not used before for this target.<br/>This sign-in with this key: under an hour old
-    A-->>B: Model token, ending within the hour
+    A-->>B: A new model token: a five-minute pass<br/>for the LLM gateway, ending within the hour
     B->>A: The same ID token, for the MCP gateway (MCP mode)
-    A-->>B: MCP token
-    B->>B: Check both tokens as at the start,<br/>then put both in place in one step
+    A-->>B: A new MCP token: the same kind of pass,<br/>for the MCP gateway
+    B->>B: Check both new tokens as at the start,<br/>then swap them for the old pair in one step
     C->>B: The next request, with the session secret as before
-    B->>G: The new token, with a fresh proof from the same key
+    B->>G: The request, now with the new token for that gateway<br/>and a fresh proof from the same key
 ```
+
+In plain words: a token is a pass that is good for five minutes at one gateway.
+Before the passes run out, the broker shows Keycloak that the sign-in is still
+good, gets a new pass for each gateway, and throws the old pair away. Claude Code
+never sees a pass, old or new. It goes on using the same session secret, and the
+broker attaches whichever pass is current.
 
 What holds this together:
 
@@ -124,10 +130,17 @@ stateDiagram-v2
     Typing --> Expired: the signer fails<br/>during a renewal
     Typing --> Stopped: the broker is stopped,<br/>or its signer fails on a request
     Left --> CleanUp: Claude Code's exit code
-    Expired --> CleanUp: Claude Code is stopped,<br/>one line says why (exit 0)
-    Stopped --> CleanUp: Claude Code is stopped
+    Expired --> CleanUp: the broker stops Claude Code<br/>(asks it to quit, ends it after 2 seconds),<br/>one line says why (exit 0)
+    Stopped --> CleanUp: the broker stops Claude Code<br/>the same way
     CleanUp --> [*]: terminal put back,<br/>held log lines written,<br/>folder deleted
 ```
+
+Claude Code is a program the broker started, so the broker stops it: it sends
+the signal that asks a program to quit (`SIGTERM`), waits up to two seconds, and
+if Claude Code is still there ends it outright (`SIGKILL`). Claude Code is not
+asked whether it agrees. What was on the screen stays, and Claude Code may add
+its "Resume this session" line, which leads nowhere. Then the broker puts the
+terminal back and prints its own line.
 
 The one line names the reason: the hour, a refusal, a service that could not be
 reached, the signing helper, or an expired token

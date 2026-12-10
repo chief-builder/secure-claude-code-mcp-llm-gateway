@@ -71,8 +71,9 @@ per sign-in and key (the spec's last section).
 
 ## Not verified
 
-- That the two new Mermaid diagrams render on GitHub. Rendering them locally was
-  refused by the permission rules.
+- The Mermaid diagrams: the owner saw all three of the page rendered on
+  2026-12-10 and asked for clearer labels (the new tokens; how Claude Code is
+  stopped). The labels changed after that have not been seen rendered again.
 - The one-hour end, the "could not be reached" and "signer failed" endings and a
   sleep, live. Offline tests and the model cover them.
 - The 20 hardware signer tests were not run by this task.
