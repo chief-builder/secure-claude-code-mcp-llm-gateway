@@ -10,6 +10,9 @@ from broker import GATEWAY
 from dpop import Verifier, decode
 from foundation import MCP_RESOURCE
 from hardware_signer import HardwareProofClient
+from oidc import ENDPOINTS
+
+KEYCLOAK = ENDPOINTS["token_endpoint"]
 
 BINARY = os.environ.get("SECURE_SIGNER_TEST_BINARY")
 pytestmark = pytest.mark.skipif(not BINARY, reason="Set SECURE_SIGNER_TEST_BINARY for hardware tests")
@@ -20,7 +23,8 @@ def test_hardware_proofs_and_key_replacement():
     second = HardwareProofClient(Path(BINARY))
     try:
         assert first.jkt != second.jkt
-        for endpoint, token in (("https://127.0.0.1:8081/token", None),
+        for endpoint, token in ((KEYCLOAK, None),
+                                ("https://127.0.0.1:8081/token", None),
                                 (GATEWAY, "synthetic-token"),
                                 (MCP_RESOURCE, "synthetic-mcp-token")):
             verifier = Verifier(endpoint, secrets.token_bytes(32))
@@ -39,6 +43,10 @@ def test_hardware_proofs_and_key_replacement():
     ("export", {}), ("proof", {"endpoint": "https://unapproved.invalid/token"}),
     ("proof", {"endpoint": "https://127.0.0.1:8081/token", "token": "unexpected"}),
     ("proof", {"endpoint": MCP_RESOURCE}),
+    ("proof", {"endpoint": KEYCLOAK, "token": "unexpected"}),
+    *(("proof", {"endpoint": address}) for address in (
+        KEYCLOAK + "/", KEYCLOAK.replace("https://", "http://"),
+        KEYCLOAK.replace("claude-security-lab", "master"), KEYCLOAK.removesuffix("/token") + "/auth")),
     *(("proof", {"endpoint": address, "token": "synthetic-mcp-token"}) for address in (
         MCP_RESOURCE + "/more", MCP_RESOURCE + "/", MCP_RESOURCE + "?a=1", MCP_RESOURCE.upper(),
         "https://unapproved.invalid/" + MCP_RESOURCE, MCP_RESOURCE.removesuffix("/mcp") + "/v1/messages")),

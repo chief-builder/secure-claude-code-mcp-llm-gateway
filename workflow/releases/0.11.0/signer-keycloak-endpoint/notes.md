@@ -20,6 +20,10 @@ first unit in `plan.md` that is not done.
   code-binding tests now send a valid proof; without one they would have passed
   for the wrong reason, refused for the missing proof.
 
+- 2026-12-09, unit 4: the helper was built into `~/scc-signer-build` and all 20
+  hardware tests passed (15 before, 5 new), on this Mac only. The whole broker
+  suite with the helper: 195 passed, none skipped.
+
 **Found while reading, for the plan.**
 
 - Four places sign in: `login.py`, `lab_exchange.py run`, `lab_invoke.py` and the
@@ -49,3 +53,5 @@ first unit in `plan.md` that is not done.
 | 3 | The broker's `acquire` signs in with a second, different key | `test_one_sign_in_is_exchanged_for_both_tokens` |
 | 3 | `lab_invoke.py` passes no key to the sign-in | `test_the_sign_in_is_signed_by_the_session_key_and_bearer_mode_has_none` (with `--dpop`) |
 | 3 | `lab_invoke.py` signs in with a second key in both modes | the same test, both cases |
+| 4 | Keycloak's address removed from the helper's list, helper rebuilt | `test_hardware_proofs_and_key_replacement`, hardware |
+| 4 | The helper's entry for Keycloak's address changed to take a token, helper rebuilt | `test_hardware_proofs_and_key_replacement` and `test_rejected_helper_requests_end_session` (the Keycloak address with a token), hardware |

@@ -19,11 +19,12 @@ pipes. Its private-key reference stays in the Swift process. Startup checks
 that public verification succeeds and the supported raw private-key export
 API fails. The Python broker receives the public JWK and completed proofs.
 
-The helper signs for three addresses, written into the program, and ends the
+The helper signs for four addresses, written into the program, and ends the
 session on a request for any other:
 
 | Address | A token in the request |
 |---|---|
+| `https://127.0.0.1:8080/realms/claude-security-lab/protocol/openid-connect/token` (Keycloak, at sign-in) | must be absent |
 | `https://127.0.0.1:8081/token` (authorization server) | must be absent |
 | `https://127.0.0.1:8082/v1/messages` (LLM gateway) | must be present; its hash goes into the proof |
 | `https://127.0.0.1:8083/mcp` (MCP gateway) | must be present; its hash goes into the proof |
