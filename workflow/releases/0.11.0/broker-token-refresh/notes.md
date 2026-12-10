@@ -2,7 +2,7 @@
 
 Working notes while the task is open. Distilled into `outcome.md` at the end.
 
-**Next action:** unit 7 of [plan.md](plan.md), the whole checks.
+**Next action:** the verifier pass (unit 9's first half, brought forward because it needs no one), then unit 8, the live run, which needs the owner at the keyboard.
 
 ## Decided or found while building
 
@@ -101,3 +101,18 @@ Unit 6: the docs check passes. Not verified: that the two new Mermaid diagrams i
 `docs/concepts/interactive-session.md` render. Rendering them with the Mermaid
 command-line tool in Docker was refused by the permission rules; look at the page
 on GitHub once the branch is pushed.
+
+Unit 7, whole checks, 2026-12-10, all offline, at commit "docs: explain how an
+interactive session is renewed and how it ends":
+
+- Suites: mock-llm 27 passed; mock-mcp 28 passed; oauth-lab 83 passed, 23 skipped
+  (the live Keycloak tests, without `LAB_TLS_DIR`; they passed live in unit 3);
+  oauth-as 257 passed; gateway 582 passed; broker 228 passed, 20 skipped (the
+  hardware signer tests, without `SECURE_SIGNER_TEST_BINARY`); tools 185 passed.
+- `uv run ruff check` and `uv run python tools/check_docs.py`: pass.
+- `bash deploy/aws/rehearse.sh`: REHEARSAL PASSED. `shellcheck deploy/aws/*.sh`: clean.
+- Model checker, every model: 74 checks, 74 as expected.
+- Deliberate mistakes, both lists whole: properties 215 of 215 caught; orders 42
+  of 42 caught.
+- `manual_claude_check.py` with no option, `--mcp` and `--bedrock-mcp`, with
+  Claude Code 2.1.337: all three passed.
