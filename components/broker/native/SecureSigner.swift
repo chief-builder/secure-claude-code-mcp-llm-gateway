@@ -5,7 +5,8 @@ import CoreGraphics
 
 enum SignerError: Error { case rejected }
 // Every address the signer signs for, and whether its proof carries a token's hash.
-let endpoints = ["https://127.0.0.1:8081/token": false,
+let endpoints = ["https://127.0.0.1:8080/realms/claude-security-lab/protocol/openid-connect/token": false,
+                 "https://127.0.0.1:8081/token": false,
                  "https://127.0.0.1:8082/v1/messages": true,
                  "https://127.0.0.1:8083/mcp": true]
 

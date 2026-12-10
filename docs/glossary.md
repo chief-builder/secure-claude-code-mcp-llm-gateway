@@ -129,8 +129,9 @@ key's thumbprint, and every request carries a freshly signed proof.
 ### DPoP proof
 
 A small JWT, signed by the client's DPoP key and sent in the `DPoP`
-header, that names the HTTP method and URL of this one request, when it was made, a
-unique identifier, the server's nonce and a hash of the access token.
+header, that names the HTTP method and URL of this one request, when it was made and
+a unique identifier. Where the server asks for one it also carries the server's
+nonce, and when it accompanies an access token, a hash of that token.
 
 ### Key thumbprint (`jkt`)
 

@@ -140,8 +140,8 @@ joined by dashes and share one name; decision records are
   installed packages are found before these directories; `tools/tests` fails if a
   dependency ever shadows one. A host without the editable install needs
   `PYTHONPATH` set to the directories a component imports from.
-- Without `LAB_TLS_DIR`, 13 live Keycloak tests skip; without
-  `SECURE_SIGNER_TEST_BINARY`, 15 hardware signer tests skip. A green run does not
+- Without `LAB_TLS_DIR`, 17 live Keycloak tests skip; without
+  `SECURE_SIGNER_TEST_BINARY`, 20 hardware signer tests skip. A green run does not
   cover them.
 - The permission rules deny the Read tool on `~/secure-claude-lab` and on key and
   certificate files, so existing lab directories cannot be inspected; build a fresh
@@ -241,6 +241,15 @@ joined by dashes and share one name; decision records are
   a file (`@`) whatever tools are turned off for the model, and documents no switch
   for either. "Built-in tools off" describes the model, not the person. Found by
   the verifier of `broker-interactive-session`.
+- Keycloak ties its tokens to a DPoP key whenever a sign-in sends a proof, and
+  answers `DPoP`. Only the client setting `dpop.bound.access.tokens` makes it refuse
+  a sign-in without one, and no reply shows which is in force. A statement about
+  what an older lab does is checked against an older lab; the spec of
+  `signer-keycloak-endpoint` said one would fail, and it did not.
+- A test that replaces a class with a stand-in shows what the caller handed over,
+  not what was sent. For "the request carries X from key K", run the real class
+  against a stand-in server and read the request. The verifier found this gap in
+  `signer-keycloak-endpoint`.
 - The three offline checks with the installed Claude Code (`manual_claude_check.py`
   with no option, with `--mcp` and with `--bedrock-mcp`) are not in CI, which has no
   Claude Code. A change to what the broker asks of Claude Code, or to what a route

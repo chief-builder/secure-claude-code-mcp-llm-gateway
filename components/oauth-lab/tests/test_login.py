@@ -9,7 +9,8 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from login import CallbackServer, HOST, callback_code, login
-from oidc import CLIENT_ID, ENDPOINTS, ISSUER, REDIRECT_URI, Keycloak, LoginError, Transaction, b64url
+from oidc import (CLIENT_ID, ENDPOINTS, ISSUER, REDIRECT_URI, Keycloak, LoginError, SignInKey,
+                  Transaction, b64url)
 
 
 @pytest.fixture(scope="module")
@@ -85,12 +86,40 @@ def test_discovery_pins(overrides):
             Keycloak(client).discover()
 
 
-def test_token_response(signing_key):
-    tx = Transaction()
+def token_reply(signing_key, tx, **overrides):
     access = "opaque-access"
     payload = claims(tx.nonce)
     payload["at_hash"] = b64url(hashlib.sha256(access.encode()).digest()[:16])
     token = jwt.encode(payload, signing_key, algorithm="RS256", headers={"kid": "test"})
+    return {"id_token": token, "access_token": access, "token_type": "DPoP", "expires_in": 300,
+            **overrides}
+
+
+def ready(client, signing_key, proof=None):
+    keycloak = Keycloak(client, proof)
+    keycloak.keys = {"test": signing_key.public_key()}
+    keycloak.keys_loaded_at = time.monotonic()
+    return keycloak
+
+
+def check_proof(request, jwk):
+    """The request carries one proof for the token endpoint, signed by the key `jwk` names."""
+    proof, = request.headers.get_list("dpop")
+    header = jwt.get_unverified_header(proof)
+    assert header == {"typ": "dpop+jwt", "alg": "ES256", "jwk": jwk}
+    proved = jwt.decode(proof, jwt.PyJWK.from_dict(jwk).key, algorithms=["ES256"],
+                        options={"require": ["htm", "htu", "iat", "jti"]})
+    assert set(proved) == {"htm", "htu", "iat", "jti"}
+    assert (proved["htm"], proved["htu"]) == ("POST", ENDPOINTS["token_endpoint"])
+    assert abs(proved["iat"] - time.time()) < 5 and len(proved["jti"]) >= 22
+    return proved["jti"]
+
+
+@pytest.mark.parametrize("given", [True, False])
+def test_token_response(signing_key, given):
+    tx = Transaction()
+    session_key = SignInKey() if given else None
+    seen = []
 
     def respond(request):
         assert str(request.url) == ENDPOINTS["token_endpoint"]
@@ -99,15 +128,45 @@ def test_token_response(signing_key):
             "redirect_uri": [REDIRECT_URI], "code": ["synthetic-code"],
             "code_verifier": [tx.verifier],
         }
-        return httpx.Response(200, json={
-            "id_token": token, "access_token": access, "token_type": "Bearer", "expires_in": 300,
-        })
+        seen.append(check_proof(request, keycloak.proof.jwk))
+        return httpx.Response(200, json=token_reply(signing_key, tx))
 
     with httpx.Client(transport=httpx.MockTransport(respond)) as client:
-        keycloak = Keycloak(client)
-        keycloak.keys = {"test": signing_key.public_key()}
-        keycloak.keys_loaded_at = time.monotonic()
+        keycloak = ready(client, signing_key, session_key)
+        # The key handed in is the one that signs; with none, the sign-in makes its own.
+        assert (keycloak.proof is session_key) == given and isinstance(keycloak.proof, SignInKey)
         assert keycloak.redeem("synthetic-code", tx) == (ISSUER, "synthetic")
+        assert keycloak.redeem("synthetic-code", tx) == (ISSUER, "synthetic")
+    assert len(set(seen)) == 2
+
+
+def test_each_sign_in_without_a_key_makes_its_own():
+    assert Keycloak(None).proof.jwk != Keycloak(None).proof.jwk
+
+
+@pytest.mark.parametrize("token_type", ["Bearer", "bearer", "", None, "DPoP DPoP", ["DPoP"]])
+def test_a_reply_that_is_not_bound_is_refused(signing_key, token_type):
+    tx = Transaction()
+
+    def respond(request):
+        return httpx.Response(200, json=token_reply(signing_key, tx, token_type=token_type))
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        with pytest.raises(LoginError, match="Invalid access token response"):
+            ready(client, signing_key).redeem("synthetic-code", tx)
+
+
+def test_a_signer_that_fails_ends_the_sign_in_before_any_request(signing_key):
+    class Broken:
+        def sign(self, endpoint):
+            raise ValueError("Hardware signer unavailable")
+
+    def respond(request):
+        pytest.fail("Sent a token request without a proof")
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        with pytest.raises(LoginError, match="Could not sign"):
+            ready(client, signing_key, Broken()).redeem("synthetic-code", Transaction())
 
 
 @pytest.mark.parametrize("changes, header", [
@@ -231,3 +290,15 @@ def test_correlated_error_consumes_without_redemption():
             login(keycloak, open_browser)
         assert result.result().status_code == 400
     assert not keycloak.redemptions
+
+
+def test_the_realm_makes_keycloak_require_a_proof_and_issue_no_refresh_token():
+    """Read from the realm file, because the live tests that show it do not run in CI."""
+    import json
+    from pathlib import Path
+
+    realm = json.loads((Path(__file__).resolve().parents[1] / "realm.json").read_text())
+    client, = realm["clients"]
+    assert client["clientId"] == CLIENT_ID and client["publicClient"] is True
+    assert client["attributes"]["dpop.bound.access.tokens"] == "true"
+    assert client["attributes"]["use.refresh.tokens"] == "false"

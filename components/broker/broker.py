@@ -91,13 +91,14 @@ def read_exchange_key(directory):
 
 def acquire(args, proof=None):
     signing = read_exchange_key(args.client_dir)
+    # The session's key signs the sign-in at Keycloak too, so it exists before the sign-in.
+    proof = proof if proof is not None else ProofClient()
     with tls_client(args.keycloak_ca) as client:
-        identity = ExchangeLogin(client)
+        identity = ExchangeLogin(client, proof)
         login(identity)
     audit("login_succeeded", uuid.uuid4().hex)
     subject = identity.subject_token
     del identity
-    proof = proof if proof is not None else ProofClient()
     token = exchange_token(args, subject, proof, signing_key=signing)
     mcp_token = None
     if getattr(args, "mcp_gateway_ca", None) is not None:

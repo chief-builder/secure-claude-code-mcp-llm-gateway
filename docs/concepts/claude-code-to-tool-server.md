@@ -188,7 +188,7 @@ Two things do not pass back through the broker:
 ## With the hardware key
 
 With `--secure-signer` the broker holds no DPoP private key. A helper process asks the
-Secure Enclave to sign each proof, and it signs only for three addresses written
+Secure Enclave to sign each proof, and it signs only for four addresses written
 into the program. A request for any other address ends the helper, and the
 session with it.
 

@@ -4,7 +4,9 @@
 
 The lab's identity provider and a small native client for it. Keycloak runs in
 Docker with two synthetic users. The client opens the system browser, signs the user
-in with OpenID Connect and PKCE, and validates the ID token that comes back. It
+in with OpenID Connect and PKCE, and validates the ID token that comes back. The
+request that redeems the sign-in code carries a DPoP proof, and Keycloak refuses a
+sign-in without one ([diagram](../../docs/concepts/tokens-and-modes.md#the-sign-in-at-keycloak-is-tied-to-the-key-too)). It
 reports only whether sign-in succeeded. This is Component 2A of the build.
 
 ## Run it
@@ -32,28 +34,35 @@ Stop Keycloak with `docker compose down`. Its database lives in the container, s
 this also resets the realm. Run it before bringing Keycloak up again after a change
 to `realm.json`.
 
+A Keycloak container created before the realm required DPoP keeps the old realm.
+Nothing fails: the sign-in sends its proof and Keycloak accepts it, but that
+Keycloak also accepts a sign-in that sends none, and nothing in the lab reports the
+difference. After updating a clone, stop Keycloak as above and bring it up again.
+
 ## Test it
 
 ```sh
 uv run python -m pytest -q
 ```
 
-The 13 live protocol tests run whenever `LAB_TLS_DIR` is set, so the result depends
+The 17 live protocol tests run whenever `LAB_TLS_DIR` is set, so the result depends
 on your terminal:
 
-- lab paths loaded and Keycloak up: 47 passed;
-- `LAB_TLS_DIR` unset: 34 passed and 13 skipped;
-- lab paths loaded but Keycloak stopped: the 13 fail. Run `unset LAB_TLS_DIR` first.
+- lab paths loaded and Keycloak up: 61 passed;
+- `LAB_TLS_DIR` unset: 44 passed and 17 skipped;
+- lab paths loaded but Keycloak stopped: the 17 fail. Run `unset LAB_TLS_DIR` first.
  Do not run
 the tests during an interactive sign-in, because both use callback port 8766.
 
 ## How it works
 
-- [`oidc.py`](oidc.py) — pinned discovery, key loading, code redemption and ID token
-  validation.
+- [`oidc.py`](oidc.py) — pinned discovery, key loading, code redemption with a DPoP
+  proof, and ID token validation. `Keycloak` is given the session's proof maker; when
+  it is given none, it makes a key of its own for the one sign-in (`SignInKey`).
 - [`login.py`](login.py) — the one-time loopback callback listener and the checks on
   what the browser returns.
-- [`realm.json`](realm.json) — the realm, the public client and the two synthetic users.
+- [`realm.json`](realm.json) — the realm, the public client, which must send a DPoP
+  proof, and the two synthetic users.
 - [`compose.yaml`](compose.yaml) and [`make-lab-tls.sh`](make-lab-tls.sh) — Keycloak
   over HTTPS with a throwaway certificate authority.
 - [Design spec](../../docs/component-02/design-spec.md) and the
@@ -66,3 +75,8 @@ the tests during an interactive sign-in, because both use callback port 8766.
   password is in the repository. Never add real accounts.
 - Keycloak runs in development mode with a disposable database.
 - Certificates last seven days.
+- The sign-in code is not tied to the DPoP key, only to the PKCE verifier. Run from
+  this directory, the sign-in uses a software key that lives for one sign-in, so here
+  the proof shows the protocol and protects nothing lasting.
+- If Keycloak ever asks for a server nonce in the proof, the sign-in fails; the lab's
+  Keycloak does not ask.

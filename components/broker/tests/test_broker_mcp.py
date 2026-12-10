@@ -481,11 +481,13 @@ def test_a_bad_mcp_token_or_a_gateway_that_is_down_stops_the_session(monkeypatch
 def test_one_sign_in_is_exchanged_for_both_tokens(monkeypatch, tmp_path):
     exchanges = []
 
+    signers = []
+
     class Login:
         subject_token = "id-token-canary"
 
-        def __init__(self, client):
-            pass
+        def __init__(self, client, proof):
+            signers.append(proof)
 
     def exchange(args, subject, proof, *, signing_key=None, mcp=False):
         exchanges.append((subject, mcp, proof))
@@ -500,6 +502,11 @@ def test_one_sign_in_is_exchanged_for_both_tokens(monkeypatch, tmp_path):
     assert (token, mcp_token) == ("model", "mcp")
     # The model token first, then the MCP token, from the same sign-in and for the same key.
     assert exchanges == [("id-token-canary", False, proof), ("id-token-canary", True, proof)]
+    # The sign-in at Keycloak is signed by that key as well: one key for the whole session.
+    assert signers == [proof] and isinstance(proof, broker.ProofClient)
+    hardware = object()
+    assert broker.acquire(args, hardware)[2] is hardware and signers[1] is hardware
+    assert [used for _, _, used in exchanges[2:]] == [hardware, hardware]
     exchanges.clear()
     args.mcp_gateway_ca = None
     assert broker.acquire(args)[:2] == ("model", None) and len(exchanges) == 1
@@ -1101,3 +1108,53 @@ def test_a_broken_connection_to_a_gateway_is_a_named_refusal(caplog, error, path
 
     run_app(check, broken, broken)
     assert [line.split()[1] for line in caplog.messages if line.startswith("broker event=")] == [f"event={event}"]
+
+
+class StandInHardware(broker.ProofClient):
+    """Stands in for the helper's client: a proof maker the broker did not make itself."""
+
+
+@pytest.mark.parametrize("hardware", [False, True])
+def test_the_request_to_keycloak_is_signed_by_the_key_the_tokens_are_bound_to(monkeypatch, tmp_path, hardware):
+    """The real sign-in class, with Keycloak replaced by a stand-in that keeps the request."""
+    from oidc import CLIENT_ID, ENDPOINTS, Transaction
+    from oidc import ISSUER as KEYCLOAK_ISSUER
+
+    issuer_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    transaction = Transaction()
+    requests, exchanged = [], []
+
+    def keycloak(request):
+        requests.append(request)
+        now = int(time.time())
+        token = jwt.encode({"iss": KEYCLOAK_ISSUER, "sub": "synthetic", "aud": [CLIENT_ID], "azp": CLIENT_ID,
+                            "nonce": transaction.nonce, "iat": now, "exp": now + 299},
+                           issuer_key, algorithm="RS256", headers={"kid": "test"})
+        return httpx.Response(200, stream=httpx.ByteStream(json.dumps({
+            "id_token": token, "access_token": "opaque", "token_type": "DPoP", "expires_in": 300}).encode()))
+
+    def browser(identity):
+        identity.keys = {"test": issuer_key.public_key()}
+        identity.keys_loaded_at = time.monotonic()
+        identity.redeem("synthetic-code", transaction)
+
+    def exchange(args, subject, proof, *, signing_key=None, mcp=False):
+        exchanged.append(proof)
+        return "model"
+
+    monkeypatch.setattr(broker, "read_exchange_key", lambda directory: "key")
+    monkeypatch.setattr(broker, "tls_client", lambda ca: httpx.Client(transport=httpx.MockTransport(keycloak)))
+    monkeypatch.setattr(broker, "login", browser)
+    monkeypatch.setattr(broker, "exchange_token", exchange)
+    given = StandInHardware() if hardware else None
+    args = argparse.Namespace(client_dir=tmp_path, keycloak_ca="ca", mcp_gateway_ca=None)
+    _, _, session_key = broker.acquire(args, given)
+
+    assert (session_key is given) == hardware and exchanged == [session_key]
+    request, = requests
+    assert str(request.url) == ENDPOINTS["token_endpoint"]
+    proof, = request.headers.get_list("dpop")
+    # The proof Keycloak received was made by the key the gateway tokens are then bound to.
+    assert jwt.get_unverified_header(proof)["jwk"] == session_key.jwk
+    claims = jwt.decode(proof, session_key.key.public_key(), algorithms=["ES256"])
+    assert (claims["htm"], claims["htu"]) == ("POST", ENDPOINTS["token_endpoint"]) and "ath" not in claims

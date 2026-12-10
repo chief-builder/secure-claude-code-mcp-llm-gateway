@@ -23,12 +23,12 @@ file says why it matters. Grown by the shape playbook; statuses kept true by hyg
 - RFC 8693 token exchange with one-time use — done
 - Client assertions that follow RFC 10070: issuer-only audience and explicit type — done
 - Two synthetic users, each with their own identity in every token and their own tools — done
-- The Keycloak sign-in itself bound to the DPoP key, so a refresh token from it does not work without the key — planned
+- The Keycloak sign-in itself bound to the DPoP key: every sign-in carries a proof and Keycloak refuses one without. A refresh token from it will not work without the key; none is issued yet — done
 - An exchange service that keeps the exchange client's key off laptops — idea
 
 ### Sender-constrained access
 
-- DPoP-bound access tokens with server nonces and replay protection; a hardware-held DPoP key in Apple Secure Enclave that signs for the authorization server and both gateways; and Bearer mode kept as the "without the protection" comparison, started only when asked for by name — done
+- DPoP-bound access tokens with server nonces and replay protection; a hardware-held DPoP key in Apple Secure Enclave that signs for the Keycloak sign-in, the authorization server and both gateways; and Bearer mode kept as the "without the protection" comparison, started only when asked for by name — done
 
 ### Gateway and inference
 

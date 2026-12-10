@@ -1,13 +1,18 @@
 """Protocol checks against the disposable Keycloak realm when LAB_TLS_DIR is set."""
 
+import base64
+import hashlib
+import json
 import os
 from html.parser import HTMLParser
 from urllib.parse import parse_qsl, urlsplit
 
 import httpx
+import jwt
 import pytest
 
-from oidc import CLIENT_ID, ENDPOINTS, ISSUER, REDIRECT_URI, Keycloak, LoginError, Transaction, tls_client
+from oidc import (CLIENT_ID, ENDPOINTS, ISSUER, REDIRECT_URI, Keycloak, LoginError, SignInKey,
+                  Transaction, tls_client)
 
 LAB_TLS_DIR = os.environ.get("LAB_TLS_DIR")
 pytestmark = pytest.mark.skipif(not LAB_TLS_DIR, reason="set LAB_TLS_DIR for live Keycloak checks")
@@ -90,10 +95,50 @@ def test_live_code_binding(client, change):
     data = {"grant_type": "authorization_code", "client_id": CLIENT_ID, "code": code,
             "redirect_uri": REDIRECT_URI, "code_verifier": transaction.verifier}
     data.update(change)
-    response = client.post(ENDPOINTS["token_endpoint"],
+    # With a valid proof, so that the refusal is for the change and not for a missing proof.
+    response = client.post(ENDPOINTS["token_endpoint"], headers=proof_header(SignInKey()),
                            data={key: value for key, value in data.items() if value is not None})
     assert response.status_code in (400, 401)
     assert "access_token" not in response.json() and "id_token" not in response.json()
+    assert "DPoP" not in response.json().get("error_description", "")
+
+
+def proof_header(key, endpoint=ENDPOINTS["token_endpoint"]):
+    return {"DPoP": key.sign(endpoint)}
+
+
+def redeem_raw(client, headers):
+    transaction = Transaction()
+    return client.post(ENDPOINTS["token_endpoint"], headers=headers, data={
+        "grant_type": "authorization_code", "client_id": CLIENT_ID, "redirect_uri": REDIRECT_URI,
+        "code": obtain_code(client, transaction), "code_verifier": transaction.verifier})
+
+
+@pytest.mark.parametrize("headers", [
+    {},
+    proof_header(SignInKey(), ENDPOINTS["authorization_endpoint"]),
+    {"DPoP": "not-a-proof"},
+])
+def test_live_sign_in_without_a_valid_proof_is_refused(client, headers):
+    response = redeem_raw(client, headers)
+    assert response.status_code == 400
+    assert not {"access_token", "id_token", "refresh_token"} & response.json().keys()
+    assert "DPoP" in response.json()["error_description"]
+
+
+def test_live_tokens_name_the_key_that_signed_in(client):
+    key = SignInKey()
+    reply = redeem_raw(client, proof_header(key))
+    assert reply.status_code == 200
+    tokens = reply.json()
+    canonical = json.dumps({name: key.jwk[name] for name in ("crv", "kty", "x", "y")},
+                           separators=(",", ":"), sort_keys=True).encode()
+    thumbprint = base64.urlsafe_b64encode(hashlib.sha256(canonical).digest()).rstrip(b"=").decode()
+    # The only place the lab reads Keycloak's access token: evidence of the binding.
+    access = jwt.decode(tokens["access_token"], options={"verify_signature": False})
+    assert tokens["token_type"] == "DPoP" and access["cnf"]["jkt"] == thumbprint
+    # Refresh tokens stay off until the broker renews sessions.
+    assert "refresh_token" not in tokens
 
 
 def test_live_token_and_code_replay(client):

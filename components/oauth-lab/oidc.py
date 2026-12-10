@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 
 import httpx
 import jwt
+from cryptography.hazmat.primitives.asymmetric import ec
 
 ISSUER = "https://127.0.0.1:8080/realms/claude-security-lab"
 CLIENT_ID = "macos-oauth-client"
@@ -82,9 +83,27 @@ def tls_client(ca_file):
     return httpx.Client(verify=context, trust_env=False, follow_redirects=False, timeout=5)
 
 
+class SignInKey:
+    """A DPoP key made for one sign-in, for a caller that has no session key."""
+
+    def __init__(self):
+        self.key = ec.generate_private_key(ec.SECP256R1())
+        public = self.key.public_key().public_numbers()
+        self.jwk = {"kty": "EC", "crv": "P-256", "x": b64url(public.x.to_bytes(32, "big")),
+                    "y": b64url(public.y.to_bytes(32, "big"))}
+
+    def sign(self, endpoint):
+        claims = {"htm": "POST", "htu": endpoint, "iat": int(time.time()),
+                  "jti": secrets.token_urlsafe(24)}
+        return jwt.encode(claims, self.key, algorithm="ES256",
+                          headers={"typ": "dpop+jwt", "jwk": self.jwk})
+
+
 class Keycloak:
-    def __init__(self, client):
+    def __init__(self, client, proof=None):
+        """`proof` signs for the token endpoint: the session's key, or one made here."""
         self.client = client
+        self.proof = proof if proof is not None else SignInKey()
         self.keys = {}
         self.keys_loaded_at = float("-inf")
 
@@ -142,7 +161,11 @@ class Keycloak:
         self.keys = keys
 
     def redeem(self, code, transaction):
-        tokens = self.request("POST", ENDPOINTS["token_endpoint"], data={
+        try:
+            proof = self.proof.sign(ENDPOINTS["token_endpoint"])
+        except ValueError:
+            raise LoginError("Could not sign the token request") from None
+        tokens = self.request("POST", ENDPOINTS["token_endpoint"], headers={"DPoP": proof}, data={
             "grant_type": "authorization_code",
             "client_id": CLIENT_ID,
             "redirect_uri": REDIRECT_URI,
@@ -154,7 +177,7 @@ class Keycloak:
         lifetime = tokens.get("expires_in")
         if (
             not isinstance(access_token, str) or not access_token or not access_token.isascii()
-            or not isinstance(token_type, str) or token_type.lower() != "bearer"
+            or not isinstance(token_type, str) or token_type.lower() != "dpop"
             or type(lifetime) is not int or not 0 < lifetime <= TOKEN_LIFETIME
         ):
             raise LoginError("Invalid access token response")
