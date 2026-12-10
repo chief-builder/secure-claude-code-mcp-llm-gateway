@@ -46,15 +46,20 @@ Model: `models/Sessions.tla`. Code: the session check in `ReplayStore.reserve` i
 Several processes share one database. ID tokens of one sign-in keep arriving for
 as long as the sign-in service goes on issuing them, which may be longer than
 the authorization server allows a sign-in to last. Each arrives with a proof
-from some key. Old rows are removed from the database.
+from some key, and one sign-in may rightly be used with several keys: the
+sign-in service gives every sign-in from one browser the same name, and each
+broker makes its own key. Old rows are removed from the database.
 
-- **T-SESSION-1** — No exchange of a sign-in is accepted an hour or more after
-  the first accepted exchange of that sign-in, as long as the sign-in service
-  stops issuing its ID tokens before the row is removed.
-- **T-SESSION-2** — Every accepted exchange of one sign-in carries a proof from
-  the same key as the first.
-- **T-SESSION-3** — An exchange that is refused leaves the sign-in's row as it
-  was: a refused first exchange does not fix the sign-in's key or its start.
+- **T-SESSION-1** — No exchange of a sign-in with one key is accepted an hour or
+  more after the first accepted exchange of that sign-in with that key, as long
+  as the sign-in service stops issuing its ID tokens before the row is removed.
+- **T-SESSION-2** — Each key's hour is its own: an exchange is never refused for
+  the hour because of what was exchanged with another key. (Changed on
+  2026-12-10. The rule was "every accepted exchange of one sign-in carries a
+  proof from the same key as the first", which refused a second broker started
+  from the same browser.)
+- **T-SESSION-3** — An exchange that is refused leaves the rows as they were: a
+  refused first exchange does not fix the start of the hour.
 
 ## The Bedrock worker thread and its lock
 
