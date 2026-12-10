@@ -262,3 +262,14 @@ joined by dashes and share one name; decision records are
   file. After adding constants, rerun the whole list of deliberate mistakes, and
   pin an example (`@example`) for any that is no longer caught. Found in
   `broker-token-refresh`, where two went uncaught.
+- Keycloak gives every sign-in from one browser the same session name (`sid`),
+  also when asked to make the person sign in again; only signing out, or the
+  session's end, gives a new one. A probe that signs in by script without keeping
+  cookies sees a new `sid` each time and proves the wrong thing. A rule about
+  "one sign-in" is tried with two sign-ins that share a browser's cookies. The
+  verifier found this in `broker-token-refresh`, where the second broker run was
+  refused.
+- A test that starts a process and then waits for a time measured in whole
+  seconds needs room for the process to start: a "one-second" token can have a
+  few milliseconds left. Found in `broker-token-refresh`, 2 failures in 18 runs.
+
