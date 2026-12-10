@@ -2,7 +2,7 @@
 
 Consumes: [intent.md](intent.md) · Evidence: [probe/README.md](probe/README.md) and
 the [probe of `signer-keycloak-endpoint`](../signer-keycloak-endpoint/probe/README.md)
-Status: **draft**, waiting for the owner's approval
+Status: **approved** (owner, 2026-12-10)
 
 **Behavior.**
 
