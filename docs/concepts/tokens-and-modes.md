@@ -93,7 +93,51 @@ for whoever holds them, each limited in another way:
 | Sign-in token from Keycloak | Broker to authorization server | Accepted for one minute, once per kind of token, and only alongside the exchange client's signed assertion |
 | Session secret | Claude Code to the broker | Random, valid for one broker session, and only on the Mac's own loopback address |
 | The gateway's credential for the mock | Gateway to the mock model | Known only to those two services, on loopback |
-| Keycloak's own access token | Returned at sign-in | Not used by the lab, and discarded |
+| Keycloak's own access token | Returned at sign-in | Tied to the key that signed in (see below), not used by the lab, and discarded |
+
+## The sign-in at Keycloak is tied to the key too
+
+The key does not first appear at the authorization server. When the lab hands the
+sign-in code to Keycloak, that request already carries a proof signed with the
+session's key, and Keycloak ties what it issues to that key. Keycloak is set to
+refuse a sign-in that carries no proof.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant C as Broker holding key K
+    participant KC as Keycloak
+    participant AS as Authorization server
+    participant T as Someone with a copied sign-in code
+    C->>B: Opens the sign-in page
+    B->>KC: The user signs in
+    KC-->>B: Sign-in code, sent back to the broker
+    B-->>C: Sign-in code
+    C->>KC: Sign-in code, PKCE verifier, and a proof signed with K
+    KC-->>C: Sign-in token, plus Keycloak tokens of type DPoP naming K
+    T->>KC: A sign-in code, but no proof
+    KC-->>T: Refused, a proof is missing
+    C->>AS: Sign-in token, client assertion, and a proof signed with K
+    AS-->>C: Access token, type DPoP, naming K
+```
+
+With the hardware key, the Secure Enclave helper signs this proof as it signs the
+others; Keycloak's token address is on the helper's list.
+
+Today this changes little that can be seen: the lab discards Keycloak's access
+token, and Keycloak issues no refresh token. It is the ground for sessions longer
+than five minutes, where the broker will keep a Keycloak refresh token, and that
+token must not work without the key
+([decision 0005](../../workflow/decisions/0005-sessions-renewed-with-a-key-bound-keycloak-refresh-token.md)).
+
+Three commands have no session key: the stand-alone sign-in (`login.py`), the token
+exchange check (`lab_exchange.py run`) and `lab_invoke.py` in Bearer mode. Each
+makes a key in memory for its one sign-in and throws it away. Bearer mode's gateway
+token is still a bearer token.
+
+Two limits. The sign-in code itself is not tied to the key; PKCE ties it to the
+program that started the sign-in. And the sign-in token (the ID token) is not tied
+to a key either: it is limited as the table above says.
 
 ## Two kinds of token from one sign-in
 

@@ -149,7 +149,7 @@ the hardware key, and the helper signs the proofs for both gateways.
 uv run python -m pytest -q
 ```
 
-Expect 175 passed and 15 skipped. The 15 are hardware tests that run only when
+Expect 175 passed and 20 skipped. The 20 are hardware tests that run only when
 `SECURE_SIGNER_TEST_BINARY` points at the built helper on a Mac with a Secure
 Enclave; the [signer README](native/README.md) gives the command.
 

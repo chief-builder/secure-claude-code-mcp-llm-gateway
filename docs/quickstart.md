@@ -250,6 +250,7 @@ The certificates last seven days. After that, clean up and start again from step
 | Step 3 never prints `Keycloak is ready` | Keycloak did not start. Run `docker compose logs --tail 20` in `components/oauth-lab` to see why |
 | Keycloak's log says the realm file "Is a directory" | Docker cannot share the folder the repository is in. Move the clone under your home folder, or add its location to Docker's shared folders |
 | The authorization server exits with "pinned upstream trust unavailable" | Keycloak is not ready or not running. Repeat step 3 |
+| Sign-in fails straight after the browser step, in a lab started before an update | Keycloak still has the realm from before the update, which did not ask for a DPoP proof. In `components/oauth-lab` run `docker compose down`, then repeat step 3 |
 | The broker ends with `session_failed` | Sign-in timed out or was cancelled, a service is down, or `claude` is not on your `PATH`. Check step 5, then run the broker again |
 | Everything worked last week and now fails on trust | The seven-day certificates expired. Clean up and start from step 2 |
 

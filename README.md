@@ -42,7 +42,7 @@ sign-in, two people with different tools, a stolen token refused, and the limits
 | [Token exchange](docs/glossary.md#token-exchange) ([RFC 8693](https://www.rfc-editor.org/rfc/rfc8693.html)) | Keycloak ID token → short-lived gateway access token |
 | [`private_key_jwt` client authentication](docs/glossary.md#client-assertion-private_key_jwt) ([RFC 7523](https://www.rfc-editor.org/rfc/rfc7523.html), as updated by [RFC 10070](https://www.rfc-editor.org/rfc/rfc10070.html)) | Exchange client → authorization server |
 | [JWT](docs/glossary.md#jwt-json-web-token) [access tokens](docs/glossary.md#access-token) ([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068.html)) | Authorization server → gateway |
-| [DPoP](docs/glossary.md#dpop-demonstrating-proof-of-possession) with server [nonces](docs/glossary.md#nonce) ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449.html)) | Token binding at the authorization server and proof per request at the gateway |
+| [DPoP](docs/glossary.md#dpop-demonstrating-proof-of-possession) with server [nonces](docs/glossary.md#nonce) ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449.html)) | A proof at the Keycloak sign-in, token binding at the authorization server and a proof per request at the gateway |
 | Apple [Secure Enclave](docs/glossary.md#secure-enclave) | Hardware-held DPoP signing key |
 | Amazon [Bedrock Converse](docs/glossary.md#bedrock-converse) API | Inference behind the gateway, using an [instance role](docs/glossary.md#instance-role) |
 
@@ -184,8 +184,8 @@ container, `shellcheck` on its scripts, and a secret scan.
 | Suite | Runs offline | Needs a live dependency |
 |---|---|---|
 | `mock-llm`, `mock-mcp`, `oauth-as`, `gateway`, `tools` | All tests | — |
-| `oauth-lab` | Fixture tests | 13 tests need the running Keycloak realm; they run when `LAB_TLS_DIR` is set, so unset it when Keycloak is down |
-| `broker` | Broker tests | 15 tests need the built signer and Secure Enclave hardware (`SECURE_SIGNER_TEST_BINARY` set) |
+| `oauth-lab` | Fixture tests | 17 tests need the running Keycloak realm; they run when `LAB_TLS_DIR` is set, so unset it when Keycloak is down |
+| `broker` | Broker tests | 20 tests need the built signer and Secure Enclave hardware (`SECURE_SIGNER_TEST_BINARY` set) |
 
 ## Threat model
 
@@ -245,6 +245,14 @@ container, `shellcheck` on its scripts, and a secret scan.
   ([evidence](docs/component-06/debugger-extraction-verification.md)).
 - **The Secure Enclave helper is an unsigned local build** and detects screen
   lock by polling every 250 ms.
+- **The sign-in at Keycloak is tied to the DPoP key, the sign-in code and the ID
+  token are not.** Keycloak refuses a sign-in without a proof and names the key in
+  the tokens it issues, but the code is tied only to its PKCE verifier, and the ID
+  token works for whoever holds it for one minute, once per kind of token, with
+  the exchange client's assertion. Commands that have no session key (the
+  stand-alone sign-in, the token exchange check and Bearer mode) sign in with a
+  software key made for that one sign-in
+  ([diagram](docs/concepts/tokens-and-modes.md#the-sign-in-at-keycloak-is-tied-to-the-key-too)).
 - **A streamed Bedrock reply with several stop sequences does not say which
   matched.** For an ordinary reply, live Bedrock names the matched sequence and the
   gateway passes it on. For a streamed reply, Bedrock reports only that a stop
