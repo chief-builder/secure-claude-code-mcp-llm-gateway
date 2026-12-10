@@ -1,7 +1,7 @@
 # Notes: signer-keycloak-endpoint
 
-**Next action.** The spec is approved (owner, 2026-12-09). `plan.md` is a draft
-waiting for the owner's approval; no code is written before that. Then start unit 1.
+**Next action.** Spec and plan are approved (owner, 2026-12-09). Continue at the
+first unit in `plan.md` that is not done.
 
 **Done so far.**
 
@@ -27,3 +27,13 @@ waiting for the owner's approval; no code is written before that. Then start uni
 - The realm file is also what the AWS host imports, so the host rehearsal
   (`deploy/aws/rehearse.sh`) is worth one run although nothing under `deploy/aws`
   changes.
+
+**Broken on purpose.** Each change was made, the suite run, and the file restored.
+
+| Unit | What was broken | Tests that failed |
+|---|---|---|
+| 1 | `redeem` sends no `DPoP` header | `test_token_response` (both cases) |
+| 1 | The token type check accepts `Bearer` again | `test_token_response` (both), `test_a_reply_that_is_not_bound_is_refused` (2 cases) |
+| 1 | The token type check removed | `test_a_reply_that_is_not_bound_is_refused` (all 6 cases) |
+| 1 | A signer's `ValueError` no longer becomes `LoginError` | `test_a_signer_that_fails_ends_the_sign_in_before_any_request` |
+| 1 | The proof made for the authorization address instead of the token address | `test_token_response` (both cases) |
