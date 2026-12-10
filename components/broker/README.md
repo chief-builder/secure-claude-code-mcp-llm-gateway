@@ -170,7 +170,7 @@ the hardware key, and the helper signs the proofs for both gateways.
 uv run python -m pytest -q
 ```
 
-Expect 243 passed and 20 skipped. The 20 are hardware tests that run only when
+Expect 257 passed and 20 skipped. The 20 are hardware tests that run only when
 `SECURE_SIGNER_TEST_BINARY` points at the built helper on a Mac with a Secure
 Enclave; the [signer README](native/README.md) gives the command. How the broker
 treats a helper that answers badly is tested everywhere, with a stand-in helper
@@ -233,7 +233,14 @@ So is a body with such a message and a number too large for a float, such as
   `Mcp-Method` and `Mcp-Name`, so a tool that needs an `Mcp-Param` header is not
   supported.
 - While a model reply is streaming, an MCP request waits for it, up to 35 seconds:
-  the broker makes one proof at a time.
+  the broker sends one request to a gateway at a time.
+- The Secure Enclave helper may take up to five seconds to make a proof. The broker
+  waits on a separate thread and goes on with its other work: other requests are
+  read, the session's tokens are renewed, a caller who leaves is noticed. A
+  request whose proof arrives after the session has ended is not sent. One whose
+  proof arrives after the tokens were renewed is sent with the older token it
+  started with, which is still valid. A broker told to stop while a proof is
+  being made can take until that wait is over to exit.
 - In MCP mode with a fixed prompt, the broker reads Claude Code's machine-readable session report to
   print the tool list. That format is not a contract and may change with a Claude
   Code update; `manual_claude_check.py --mcp` in the gateway folder checks it in

@@ -1,7 +1,7 @@
 # Spec: hardware-proof-nonblocking
 
 Consumes: [intent.md](intent.md)
-Status: draft
+Status: **approved** (by the owner on 2026-12-10)
 
 **Behavior.** The broker waits for a proof without stopping its other work.
 
@@ -77,5 +77,5 @@ in the repository.
       Linux with Python 3.12.
 - [ ] An independent verifier pass, with its findings answered in the task's record.
 
-**Open questions.** One for the owner: whether this task needs a live lab run of
-its own. See the plan.
+**Open questions.** None left. The owner approved the plan on 2026-12-10 with no
+live lab run of its own for this task; the release's closing run covers it.

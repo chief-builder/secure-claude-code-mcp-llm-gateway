@@ -27,7 +27,7 @@ Planned on 2026-12-09 · Theme: a person can work in Claude Code through the lab
 | broker-token-refresh | Local credential broker | shipped | [workflow/releases/0.11.0/broker-token-refresh/](releases/0.11.0/broker-token-refresh/) |
 | bedrock-rejected-reason | Gateway and inference | shipped | [workflow/releases/0.11.0/bedrock-rejected-reason/](releases/0.11.0/bedrock-rejected-reason/) |
 | signer-invalid-json-close | Sender-constrained access | shipped | [workflow/releases/0.11.0/signer-invalid-json-close/](releases/0.11.0/signer-invalid-json-close/) |
-| hardware-proof-nonblocking | Local credential broker | in-progress | [workflow/releases/0.11.0/hardware-proof-nonblocking/](releases/0.11.0/hardware-proof-nonblocking/) |
+| hardware-proof-nonblocking | Local credential broker | shipped | [workflow/releases/0.11.0/hardware-proof-nonblocking/](releases/0.11.0/hardware-proof-nonblocking/) |
 
 What each task is, in build order. The release closes with a live run on AWS in
 which an interactive session lasts longer than five minutes; the owner runs every
