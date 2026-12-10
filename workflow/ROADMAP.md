@@ -17,29 +17,13 @@ whose laptops are mostly Macs with a few Windows machines, and for one where it 
 the other way round. It will not become a production
 gateway, and it will not handle real identities or data.
 
-## Current release: 0.10.0
+## Current release: 0.11.0
 
-Planned on 2026-12-09, and cut down the same day by the owner · Theme: a person can type in Claude Code through the lab, and the work so far has a demo
-
-| Task | Capability | Status | Artifacts |
-|------|------------|--------|-----------|
-| broker-interactive-session | Local credential broker | shipped | [workflow/releases/0.10.0/broker-interactive-session/](releases/0.10.0/broker-interactive-session/) |
-
-The release is what is already on `main`: the interactive session, the slide deck
-with the documentation corrections that came with it, and the explainer video
-brought up to date. A session still ends when its five-minute token expires. The
-four tasks first planned here moved to 0.11.0 with token refresh, which grew into
-a release of its own when it was shaped.
-
-- **broker-interactive-session** — shipped on 2026-12-08, ahead of this release's planning, for a recorded demo. The broker's `--interactive` option starts Claude Code on the terminal for a person to type, until the token expires; a Bedrock route may allow 10,000 output tokens. Rehearsed live on AWS with a real model and both users
-
-## Next release: 0.11.0 (tentative)
-
-Theme: a person can work in Claude Code through the lab for longer than five minutes
+Planned on 2026-12-09 · Theme: a person can work in Claude Code through the lab for longer than five minutes
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| signer-keycloak-endpoint | Sender-constrained access | backlog | — |
+| signer-keycloak-endpoint | Sender-constrained access | in-progress | [workflow/releases/0.11.0/signer-keycloak-endpoint/](releases/0.11.0/signer-keycloak-endpoint/) |
 | broker-token-refresh | Local credential broker | backlog | — |
 | bedrock-rejected-reason | Gateway and inference | backlog | — |
 | signer-invalid-json-close | Sender-constrained access | backlog | — |
