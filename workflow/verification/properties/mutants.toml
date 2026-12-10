@@ -929,7 +929,7 @@ rule = 'P-STREAM-1'
 file = 'components/gateway/bedrock.py'
 find = '''
         if not isinstance(value, dict):
-            raise AdapterError(502)
+            raise AdapterError(502, "event_shape")
 '''
 replace = ''
 tests = 'components/gateway/tests/test_gateway_properties.py'
@@ -1953,7 +1953,7 @@ id = 'M-TOOLREPLY-2q'
 rule = 'P-TOOLREPLY-2'
 file = 'components/gateway/bedrock.py'
 find = '''                if set(start) != {"toolUse"}:
-                    raise AdapterError(502)
+                    raise AdapterError(502, "content")
                 block = tool_call(start["toolUse"], names, {"toolUseId", "name"})
                 pieces = []
                 kept = 0

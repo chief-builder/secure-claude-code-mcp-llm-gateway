@@ -25,7 +25,7 @@ Planned on 2026-12-09 · Theme: a person can work in Claude Code through the lab
 |------|------------|--------|-----------|
 | signer-keycloak-endpoint | Sender-constrained access | shipped | [workflow/releases/0.11.0/signer-keycloak-endpoint/](releases/0.11.0/signer-keycloak-endpoint/) |
 | broker-token-refresh | Local credential broker | shipped | [workflow/releases/0.11.0/broker-token-refresh/](releases/0.11.0/broker-token-refresh/) |
-| bedrock-rejected-reason | Gateway and inference | backlog | — |
+| bedrock-rejected-reason | Gateway and inference | shipped | [workflow/releases/0.11.0/bedrock-rejected-reason/](releases/0.11.0/bedrock-rejected-reason/) |
 | signer-invalid-json-close | Sender-constrained access | backlog | — |
 | hardware-proof-nonblocking | Local credential broker | backlog | — |
 
@@ -56,6 +56,7 @@ pruned without guilt.
 - Windows support for the laptop side: the broker and Claude Code on Windows, a signing helper that holds the DPoP key in the machine's Trusted Platform Module (TPM) as the Secure Enclave helper does on a Mac, PowerShell instructions beside the zsh ones, a Windows runner in CI and a live run on a real Windows machine. The server side stays as it is. Needs shaping first; open questions: whether the owner has a Windows machine with a TPM, and whether native Windows is the target or Windows Subsystem for Linux is enough, which would likely mean a software key. The helper is key-handling code, so its plan needs approval. Raised by the owner on 2026-12-07 (Windows laptops, filed: 0.9.0)
 - Reword the `component_03_succeeded` message that `lab_exchange.py init-client` prints during setup, where it reads like a test result (Sign-in and token issuance, filed: 0.1.0)
 - Bring the slide deck (`docs/media/secure-claude-code-deck.pdf`) up to date when the next demo is recorded: it says the helper signs for three addresses, and since `signer-keycloak-endpoint` it is four; it says a session ends after five minutes, and since `broker-token-refresh` an interactive one is renewed for up to an hour. It is a record of the run on 2026-12-08 and true of that day (Sender-constrained access, filed: 0.11.0)
+- A throttle that Bedrock sends in the middle of a stream is answered with 502 where a throttle at the start is answered with 429. The AWS library raises it as `EventStreamError` with the code `throttlingException` in lower case, and `sdk_error` in `components/gateway/bedrock.py` knows only `ThrottlingException`. Shown by the verifier of `bedrock-rejected-reason` with hand-built frames, not yet seen live; since that task the log names it `throttled` (Gateway and inference, filed: 0.11.0)
 - Add a type checker; the linter added in 0.2.0 covers names and imports only (Gateway and inference, filed: 0.2.0)
 - Split identity (Keycloak and the authorization server) and the gateway onto separate hosts, so the signing key and the Bedrock role no longer share a machine (Hosted identity services, filed: 0.2.0)
 - Turn the components into real packages so a service can be deployed without the whole repository; the units are the identity host and the gateway host (Hosted identity services, filed: 0.2.0)

@@ -165,6 +165,8 @@ credentials or call Bedrock.
   forwarding with cancellation and deadlines.
 - [`bedrock.py`](bedrock.py) — route validation, translation between Messages and
   Converse for JSON and streaming, error mapping, and the instance-role client.
+  When it refuses a reply from Bedrock it logs which check refused; the words are
+  listed in [When a request fails](../../docs/concepts/when-a-request-fails.md#why-the-bedrock-adapter-refused).
 - [`lab_invoke.py`](lab_invoke.py) — the probe, and the DPoP client the broker reuses.
 - [Gateway walkthrough](../../docs/concepts/gateway-walkthrough.md) follows one DPoP
   request through the code.
