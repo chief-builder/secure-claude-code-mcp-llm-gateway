@@ -1,3 +1,4 @@
+import asyncio
 import os
 import secrets
 import time
@@ -67,7 +68,7 @@ def test_the_broker_reports_a_real_signer_that_stops(failure):
     signer = HardwareProofClient(Path(BINARY))
     session = broker.Session("synthetic-token", signer, int(time.time()) + 120)
     try:
-        assert broker.sign(session, GATEWAY, "synthetic-token").count(".") == 2
+        assert asyncio.run(broker.sign(session, GATEWAY, "synthetic-token")).count(".") == 2
         endpoint = GATEWAY
         if failure == "killed":
             signer.process.kill()
@@ -76,7 +77,7 @@ def test_the_broker_reports_a_real_signer_that_stops(failure):
             # The helper refuses an address that is not on its list, and exits.
             endpoint = GATEWAY + "/other"
         with pytest.raises(broker.Failure) as caught:
-            broker.sign(session, endpoint, "synthetic-token")
+            asyncio.run(broker.sign(session, endpoint, "synthetic-token"))
         assert (caught.value.status, caught.value.event) == (503, "signer_unavailable")
         assert not session.active
     finally:
