@@ -35,8 +35,10 @@ from gateway import (
     BODY_LIMIT, Failure, Invocation, Trust, access_credential, enforce_policy, error_response,
     read_messages, strict_json, validate_access_token,
 )
+from exchange import SESSION_LIFETIME
 from foundation import MCP_RESOURCE, MCP_SCOPE
 from lab_invoke import GATEWAY, ExchangeLogin, LoginError, ProofClient, exchange_token, login, tls_client
+from oidc import LoginUnavailable, SignerFailed
 
 REPO = Path(__file__).resolve().parents[2]
 LOG = logging.getLogger("uvicorn.error")
@@ -51,6 +53,18 @@ MCP_SERVER = "lab"
 MCP_DEADLINE = 35
 MCP_BODY_TIMEOUT = 15
 REPORT_LIMIT = 4 * 1024 * 1024
+# An interactive session asks for its next tokens when this many seconds are left,
+# and after a try that got no answer waits this long before the next.
+RENEW_BEFORE = 120
+RETRY_AFTER = 15
+# How a session that was not ended by the person ends, as the closing line says it.
+ENDINGS = {
+    "expired": "its token has expired.",
+    "hour": "its sign-in has lasted one hour.",
+    "refused": "it could not be renewed, because the request was refused.",
+    "unreachable": "it could not be renewed, because a service could not be reached.",
+    "signer": "the signing helper failed.",
+}
 
 
 def audit(event, request_id, gateway_id=None):
@@ -89,22 +103,99 @@ def read_exchange_key(directory):
     return key
 
 
+class Signing:
+    """The session's proof maker as a renewal uses it: a failure to sign is named as one."""
+
+    def __init__(self, proof):
+        self.proof = proof
+        self.jkt = proof.jkt
+
+    def sign(self, endpoint, token=None):
+        try:
+            return self.proof.sign(endpoint, token)
+        except Exception:
+            raise SignerFailed("Could not sign") from None
+
+    def remember_nonce(self, endpoint, response):
+        self.proof.remember_nonce(endpoint, response)
+
+
+class Renewal:
+    """What an interactive session keeps to get its next tokens.
+
+    The sign-in object holds the refresh token, in memory only, and the connection to
+    Keycloak. Nothing here is given to Claude Code.
+    """
+
+    def __init__(self, args, client, identity, signing, proof):
+        self.args = args
+        self.client = client
+        self.identity = identity
+        self.signing = signing
+        self.proof = Signing(proof)
+        identity.proof = self.proof
+        # One sign-in is used for an hour at most, counted from here.
+        self.ends = int(time.time()) + SESSION_LIFETIME
+
+    def renew(self):
+        """Ask Keycloak for a fresh ID token and exchange it as the first one was. Blocks."""
+        try:
+            self.identity.refresh()
+            return tokens_for(self.args, self.identity, self.proof, self.signing)
+        finally:
+            forget(self.identity)
+
+    def close(self):
+        self.client.close()
+
+
+def forget(identity):
+    """Drop the tokens a sign-in or a refresh left on the sign-in object, once used."""
+    identity.subject_token = identity.upstream_access_token = None
+
+
+def tokens_for(args, identity, proof, signing):
+    token = exchange_token(args, identity.subject_token, proof, signing_key=signing)
+    mcp_token = None
+    if getattr(args, "mcp_gateway_ca", None) is not None:
+        # One ID token yields one token per target, and only while it is fresh.
+        mcp_token = exchange_token(args, identity.subject_token, proof, signing_key=signing, mcp=True)
+    return token, mcp_token
+
+
 def acquire(args, proof=None):
+    """Sign in and get the session's first tokens.
+
+    Returns them with the proof maker and, for an interactive session, what it needs
+    to renew them. Any other session gets None there and its refresh token is dropped.
+    """
     signing = read_exchange_key(args.client_dir)
     # The session's key signs the sign-in at Keycloak too, so it exists before the sign-in.
     proof = proof if proof is not None else ProofClient()
-    with tls_client(args.keycloak_ca) as client:
+    client = tls_client(args.keycloak_ca)
+    renewal = None
+    try:
         identity = ExchangeLogin(client, proof)
         login(identity)
-    audit("login_succeeded", uuid.uuid4().hex)
-    subject = identity.subject_token
-    del identity
-    token = exchange_token(args, subject, proof, signing_key=signing)
-    mcp_token = None
-    if getattr(args, "mcp_gateway_ca", None) is not None:
-        # One sign-in yields one token per target, and only while the sign-in is fresh.
-        mcp_token = exchange_token(args, subject, proof, signing_key=signing, mcp=True)
-    return token, mcp_token, proof
+        audit("login_succeeded", uuid.uuid4().hex)
+        if getattr(args, "interactive", False):
+            if identity.refresh_token is None or identity.session is None:
+                print("Keycloak issued no refresh token, so this session could not be renewed. The "
+                      "Keycloak that is running was made from an older realm file: in "
+                      "components/oauth-lab run `docker compose down`, start Keycloak again, "
+                      "then start the broker again.", file=sys.stderr)
+                raise LoginError("No refresh token for this sign-in")
+            renewal = Renewal(args, client, identity, signing, proof)
+        try:
+            token, mcp_token = tokens_for(args, identity, proof, signing)
+        finally:
+            forget(identity)
+    except BaseException:
+        client.close()
+        raise
+    if renewal is None:
+        client.close()
+    return token, mcp_token, proof, renewal
 
 
 def https_client(ca):
@@ -501,22 +592,85 @@ def held_log(hold):
             root.handle(record)
 
 
-async def launch(claude, model, session, gateway, *, text_only=False, mcp_gateway=None, terminal=None):
+def renewal_failure(error):
+    """Which of three kinds a failed renewal is: the signer, no answer, or a refusal."""
+    if isinstance(error, SignerFailed):
+        return "signer"
+    if isinstance(error, httpx.HTTPStatusError):
+        return "unreachable" if error.response.status_code >= 500 else "refused"
+    if isinstance(error, (LoginUnavailable, httpx.HTTPError, OSError, TimeoutError)):
+        return "unreachable"
+    if isinstance(error, Failure) and error.status >= 500:
+        return "unreachable"
+    # A refusal, a reply or token that fails a check, and anything not foreseen.
+    return "refused"
+
+
+async def keep_alive(session, renew=None, ends=None):
+    """Keep an interactive session's tokens fresh, and return why it ended once they have expired.
+
+    `renew` gets the next tokens and when they expire; `ends` is one hour after the
+    sign-in. Without them the session lasts as long as its first tokens. The clock is
+    read about once a second, so a computer that slept is noticed when it wakes.
+    """
+    reason, renewing, retry_at = "expired", renew is not None, 0
+    while (now := time.time()) < session.expiry and session.active:
+        if renewing and session.expiry >= ends - 5:
+            reason, renewing = "hour", False
+        if renewing and now >= session.expiry - RENEW_BEFORE and now >= retry_at:
+            try:
+                # A try that outlasts the tokens is given up: the session is over by then.
+                async with asyncio.timeout(session.expiry - now):
+                    token, mcp_token, expiry = await renew()
+            except Exception as error:
+                reason = renewal_failure(error)
+                if reason == "signer":
+                    # As on a request: a signer that failed once is not asked again.
+                    session.active = False
+                    audit("session_renewal_signer_failed", uuid.uuid4().hex)
+                    return reason
+                audit(f"session_renewal_{'unavailable' if reason == 'unreachable' else 'refused'}",
+                      uuid.uuid4().hex)
+                renewing, retry_at = reason == "unreachable", time.time() + RETRY_AFTER
+            else:
+                expiry = min(expiry, ends)
+                if time.time() >= session.expiry:
+                    # The tokens ran out while the answer was on its way, as when the
+                    # computer slept. A session that has ended stays ended.
+                    reason = "expired"
+                    break
+                if expiry <= session.expiry:
+                    # Nothing later is to be had: the sign-in has reached its end.
+                    reason, renewing = "hour", False
+                else:
+                    # One step on the event loop: no request sees the new token for one
+                    # target with the old token for the other.
+                    session.token, session.mcp_token, session.expiry = token, mcp_token, expiry
+                    reason = "expired"
+                    audit("session_renewed", uuid.uuid4().hex)
+        await asyncio.sleep(1)
+    return reason
+
+
+async def launch(claude, model, session, gateway, *, text_only=False, mcp_gateway=None, terminal=None,
+                 renew=None, ends=None):
     """Run Claude Code against this broker until it exits or the session's token expires.
 
     With `terminal`, the open terminal the broker was started in, a person types:
-    Claude Code is given no prompt and shares that terminal.
+    Claude Code is given no prompt and shares that terminal. With `renew` as well,
+    the session's tokens are renewed until `ends`.
     """
     # The log goes to standard error. Sent to a file, it is written as it happens.
     with held_log(terminal is not None and os.isatty(2)):
-        return await serve_claude(claude, model, session, gateway, text_only, mcp_gateway, terminal)
+        return await serve_claude(claude, model, session, gateway, text_only, mcp_gateway, terminal,
+                                  renew, ends)
 
 
-async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, terminal):
+async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, terminal, renew=None, ends=None):
     interactive = terminal is not None
     # A Claude Code that is stopped from outside can leave the terminal unusable.
     saved = termios.tcgetattr(terminal) if interactive else None
-    ended = False
+    ended = alive_task = None
     with tempfile.TemporaryDirectory(prefix="llm-broker-") as directory, socket.socket() as listener:
         work = Path(directory)
         config = work / "config"
@@ -544,8 +698,12 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                 if mcp_gateway is not None:
                     mcp_options = ["--mcp-config", str(write_mcp_config(work, host, session.secret)),
                                    "--allowedTools", f"mcp__{MCP_SERVER}"]
-                print("This session ends at", time.strftime("%H:%M:%S", time.localtime(session.expiry)),
-                      "when its token expires.", flush=True)
+                if renew is None:
+                    print("This session ends at", time.strftime("%H:%M:%S", time.localtime(session.expiry)),
+                          "when its token expires.", flush=True)
+                else:
+                    print("This session ends at", time.strftime("%H:%M:%S", time.localtime(ends)),
+                          "at the latest, one hour after the sign-in.", flush=True)
             else:
                 mode = ["--print", "--no-session-persistence"]
             if mcp_gateway is not None and not interactive:
@@ -587,18 +745,20 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                 report_task = asyncio.create_task(read_report(reader, report))
             child_task = asyncio.create_task(process.wait())
             try:
-                try:
+                if interactive:
+                    # A person's session is over when its tokens are, renewed or not.
+                    alive_task = asyncio.create_task(keep_alive(session, renew, ends))
+                    done, _ = await asyncio.wait({child_task, server_task, alive_task},
+                                                 return_when=asyncio.FIRST_COMPLETED)
+                    if alive_task in done and child_task not in done and server_task not in done:
+                        ended = alive_task.result()
+                        audit("session_ended", uuid.uuid4().hex)
+                        return 0
+                else:
                     # A fixed prompt gets a minute past the token's end to report a refusal.
-                    # A person does not: the session is over when the token is.
-                    async with asyncio.timeout(max(1, session.expiry - time.time()) + 60 * (not interactive)):
+                    async with asyncio.timeout(max(1, session.expiry - time.time()) + 60):
                         done, _ = await asyncio.wait({child_task, server_task},
                                                      return_when=asyncio.FIRST_COMPLETED)
-                except TimeoutError:
-                    if not interactive:
-                        raise
-                    audit("session_ended", uuid.uuid4().hex)
-                    ended = True
-                    return 0
                 if child_task not in done:
                     raise OSError("Local listener stopped unexpectedly")
                 if report_task is None:
@@ -615,9 +775,10 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                 print(report["reply"])
                 return child_task.result() or int(report["failed"] or session.tool_failed)
             finally:
-                if report_task is not None:
-                    report_task.cancel()
-                    await asyncio.gather(report_task, return_exceptions=True)
+                for task in (report_task, alive_task):
+                    if task is not None:
+                        task.cancel()
+                        await asyncio.gather(task, return_exceptions=True)
         finally:
             session.active = False
             server.should_exit = True
@@ -651,7 +812,7 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                         stop(signal.SIGKILL)
                     termios.tcsetattr(terminal, termios.TCSAFLUSH, saved)
             if ended:
-                print("\nThis session is over: its token has expired. "
+                print(f"\nThis session is over: {ENDINGS[ended]} "
                       "Start the broker again for a new session.", flush=True)
             await asyncio.wait_for(server_task, timeout=5)
 
@@ -662,7 +823,24 @@ async def supervise_signer(proof, owner):
     owner.cancel()
 
 
-async def run(args, claude, token, proof, mcp_token=None):
+async def verified(trust, proof, token, mcp_token):
+    """Check tokens the authorization server gave, the first or renewed; return when they expire."""
+    claims = await validate_access_token(token, trust, "DPoP")
+    enforce_policy(claims, "DPoP")
+    if not hmac.compare_digest(claims["cnf"]["jkt"], proof.jkt):
+        raise ValueError("Gateway token has wrong key binding")
+    expiry = claims["exp"]
+    if mcp_token is not None:
+        # The same checks as the model token, for the MCP gateway's audience and scope.
+        mcp_claims = await validate_access_token(mcp_token, trust, "DPoP", MCP_RESOURCE)
+        enforce_policy(mcp_claims, "DPoP", MCP_SCOPE)
+        if not hmac.compare_digest(mcp_claims["cnf"]["jkt"], proof.jkt):
+            raise ValueError("MCP token has wrong key binding")
+        expiry = min(expiry, mcp_claims["exp"])
+    return expiry
+
+
+async def run(args, claude, token, proof, mcp_token=None, renewal=None):
     loop = asyncio.get_running_loop()
     task = asyncio.current_task()
     loop.add_signal_handler(signal.SIGTERM, task.cancel)
@@ -673,24 +851,24 @@ async def run(args, claude, token, proof, mcp_token=None):
         async with (https_client(args.as_ca) as authority, https_client(args.gateway_ca) as gateway,
                     (https_client(args.mcp_gateway_ca) if mcp_token is not None else nullcontext()) as mcp_gateway):
             trust = Trust(authority, dpop=True)
-            claims = await validate_access_token(token, trust, "DPoP")
-            enforce_policy(claims, "DPoP")
-            if not hmac.compare_digest(claims["cnf"]["jkt"], proof.jkt):
-                raise ValueError("Gateway token has wrong key binding")
+            expiry = await verified(trust, proof, token, mcp_token)
             (await gateway.get(GATEWAY.removesuffix("/v1/messages") + "/health")).raise_for_status()
-            expiry = claims["exp"]
             if mcp_token is not None:
-                # The same checks as the model token, for the MCP gateway's audience and scope.
-                mcp_claims = await validate_access_token(mcp_token, trust, "DPoP", MCP_RESOURCE)
-                enforce_policy(mcp_claims, "DPoP", MCP_SCOPE)
-                if not hmac.compare_digest(mcp_claims["cnf"]["jkt"], proof.jkt):
-                    raise ValueError("MCP token has wrong key binding")
                 (await mcp_gateway.get(MCP_RESOURCE.removesuffix("/mcp") + "/health")).raise_for_status()
-                expiry = min(expiry, mcp_claims["exp"])
             audit("exchange_verified", uuid.uuid4().hex)
+
+            async def renew():
+                # The sign-in and exchange code blocks, so it runs beside the event loop.
+                renewed, renewed_mcp = await asyncio.to_thread(renewal.renew)
+                if (renewed_mcp is None) != (mcp_token is None):
+                    raise ValueError("Renewed tokens are not for the same targets")
+                return renewed, renewed_mcp, await verified(trust, proof, renewed, renewed_mcp)
+
             return await launch(claude, args.model, Session(token, proof, expiry, mcp_token=mcp_token),
                                 gateway, text_only=getattr(args, "text_only", False), mcp_gateway=mcp_gateway,
-                                terminal=sys.stdin.fileno() if getattr(args, "interactive", False) else None)
+                                terminal=sys.stdin.fileno() if getattr(args, "interactive", False) else None,
+                                renew=renew if renewal is not None else None,
+                                ends=renewal.ends if renewal is not None else None)
     finally:
         if monitor is not None:
             monitor.cancel()
@@ -711,14 +889,14 @@ def main():
     parser.add_argument("--mcp-gateway-ca",
                         help="Also give Claude Code the MCP gateway's tools, through this broker")
     parser.add_argument("--interactive", action="store_true",
-                        help="Start Claude Code on this terminal for a person to type, until the token expires")
+                        help="Start Claude Code on this terminal for a person to type, for up to an hour")
     args = parser.parse_args()
     if args.interactive and not (sys.stdin.isatty() and sys.stdout.isatty()):
         parser.error("--interactive needs a terminal")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     for logger in ("httpx", "httpcore"):
         logging.getLogger(logger).setLevel(logging.WARNING)
-    proof = None
+    proof = renewal = None
     try:
         if args.secure_signer is not None:
             from hardware_signer import HardwareProofClient
@@ -727,8 +905,8 @@ def main():
         claude = shutil.which(args.claude)
         if claude is None:
             raise OSError("Claude Code executable unavailable")
-        token, mcp_token, proof = acquire(args, proof)
-        return asyncio.run(run(args, str(Path(claude).absolute()), token, proof, mcp_token))
+        token, mcp_token, proof, renewal = acquire(args, proof)
+        return asyncio.run(run(args, str(Path(claude).absolute()), token, proof, mcp_token, renewal))
     except (KeyboardInterrupt, asyncio.CancelledError):
         audit("session_cancelled", uuid.uuid4().hex)
         return 130
@@ -737,6 +915,8 @@ def main():
         audit("session_failed", uuid.uuid4().hex)
         return 1
     finally:
+        if renewal is not None:
+            renewal.close()
         if args.secure_signer is not None and proof is not None:
             proof.close()
 

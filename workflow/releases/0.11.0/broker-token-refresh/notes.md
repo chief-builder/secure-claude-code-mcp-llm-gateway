@@ -2,7 +2,7 @@
 
 Working notes while the task is open. Distilled into `outcome.md` at the end.
 
-**Next action:** unit 4 of [plan.md](plan.md), the broker's renewal.
+**Next action:** unit 5 of [plan.md](plan.md), the broker's edges.
 
 ## Decided or found while building
 
@@ -39,6 +39,28 @@ Working notes while the task is open. Distilled into `outcome.md` at the end.
   malformed proof, none of which used the refresh token up; and a used refresh
   token refused, after which the newer one is refused too. This settles the
   plan's first risk: the real address works.
+- *Unit 4.* `acquire` returns four things, the fourth being the `Renewal` or
+  `None`, not a `Renewal` alone as the plan's sentence reads: its three existing
+  results are still needed.
+- *Unit 4.* Four things the plan did not spell out, each from writing the rules
+  first. Tokens that arrive after the old ones have expired are dropped, so a
+  session that ended is not revived (the computer slept while the answer was on
+  its way). A try that outlasts the tokens is given up at their end. Renewed
+  tokens that expire no later than the old ones are the last try, and the reason
+  is "the hour is up": this is what happens when Keycloak's hour ends a few
+  seconds before the broker's. And the broker cuts any expiry to its own hour.
+- *Unit 4.* The closing line for a refusal does not name Keycloak, because the
+  refusal can also come from the authorization server: "it could not be renewed,
+  because the request was refused."
+- *Unit 4.* Renewed tokens must be for the same targets as the first ones: a
+  renewal that leaves the MCP token out in MCP mode is a refusal.
+- *Unit 4.* The sign-in object keeps Keycloak's access token and the ID token
+  only until they are used; both are dropped after the sign-in and after each
+  renewal. Only the refresh token stays.
+- *Unit 4.* The plan's risk about the software proof maker's table of server
+  nonces: read. The renewal thread writes the entry for the authorization
+  server's address and the event loop the entries for the two gateways; each is
+  one dictionary assignment. Left as it is.
 
 ## Checks broken on purpose
 
@@ -58,8 +80,15 @@ Working notes while the task is open. Distilled into `outcome.md` at the end.
 | 2 | A reply without a new refresh token accepted | `test_a_refresh_reply_that_fails_a_check_is_refused_and_nothing_is_kept` |
 | 2 | The sign-in no longer needs a nonce; the nonce not compared | `test_a_refreshed_id_token_is_not_accepted_as_a_sign_in`; `test_invalid_identity` |
 | 3 | Each of four realm settings, offline: refresh tokens off; not replaced at each use; one reuse allowed; a ten-hour session | `test_the_realm_makes_keycloak_require_a_proof_and_issue_one_use_refresh_tokens_for_an_hour`, each |
+| 4 | Nineteen changes to the renewal code (O-RENEW-1a to 6k in `workflow/verification/tlaplus/mutants.toml`): revived after expiry; no cut to the hour; a refusal tried again; no stop at the hour; a failed signer asked again; no end when nothing later is to be had; a wait never given up; a stale reason; tried every second; one minute left; only the model token replaced; renewed tokens not checked; a target left out; the event loop blocked; a signer failure not named (two ways); used tokens kept; an unwrapped connection error; a 4xx tried again | a test in `test_broker_renewal.py` for each; the list names it |
 
 Model checker, 2026-12-10: `Sessions`, 9 configurations, all as expected (the
 main one holds at 2 processes, 2 keys, 12 clock steps; 5 weakened ones break; 3
 situations are reached). A pass says no order of events breaks the rules in the
 model at those sizes, not that the model matches the code.
+
+`Renewal`, 14 configurations, all as expected: the main one and two others hold
+(services that cut the tokens at the hour, a little before it, or not at all), 6
+weakened ones break, 5 situations are reached. Sizes: tokens of 3 clock steps, an
+hour of 8, a clock of 10. The model does not show that a wait ends; the test
+`test_a_renewal_that_outlasts_the_tokens_is_given_up` does, on the real code.

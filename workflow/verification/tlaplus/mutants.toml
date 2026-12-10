@@ -1,7 +1,8 @@
 # Deliberate changes to the real code that the tests in
 # components/gateway/tests/test_gateway_orders.py,
 # components/broker/tests/test_broker_orders.py and
-# components/oauth-as/tests/test_oauth_as_orders.py must notice. Run with
+# components/oauth-as/tests/test_oauth_as_orders.py, and for session renewal
+# components/broker/tests/test_broker_renewal.py, must notice. Run with
 #   uv run python .claude/skills/verify-properties/scripts/mutants.py workflow/verification/tlaplus/mutants.toml
 
 # The one-use record names the sign-in, as it did before refresh tokens: a second ID token is refused.
@@ -187,3 +188,197 @@ replace = '''            try:
             except OSError:'''
 tests = 'components/gateway/tests/test_gateway_orders.py'
 select = 'test_a_whole_response'
+
+# Renewal.weak-revived: tokens that arrive after the old ones expired are put in place.
+[[mutant]]
+id = 'O-RENEW-1a'
+rule = 'T-RENEW-1'
+file = 'components/broker/broker.py'
+find = '''                if time.time() >= session.expiry:
+                    # The tokens ran out'''
+replace = '''                if False:
+                    # The tokens ran out'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_that_arrive_after'
+
+# Renewal.weak-no-cap: the broker takes whatever expiry the services give.
+[[mutant]]
+id = 'O-RENEW-2a'
+rule = 'T-RENEW-2'
+file = 'components/broker/broker.py'
+find = '''expiry = min(expiry, ends)'''
+replace = '''expiry = expiry'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_that_would_outlast'
+
+# Renewal.weak-retry-after-refusal: a refusal is tried again.
+[[mutant]]
+id = 'O-RENEW-3a'
+rule = 'T-RENEW-3'
+file = 'components/broker/broker.py'
+find = '''renewing, retry_at = reason == "unreachable", time.time() + RETRY_AFTER'''
+replace = '''renewing, retry_at = True, time.time() + RETRY_AFTER'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_refusal_is_not_tried_again'
+
+# Renewal.weak-no-hour-stop: a renewal is tried when the tokens already reach the hour.
+[[mutant]]
+id = 'O-RENEW-3b'
+rule = 'T-RENEW-3'
+file = 'components/broker/broker.py'
+find = '''if renewing and session.expiry >= ends - 5:'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_are_renewed_with_two_minutes_left'
+
+# Renewal.weak-signer-asked-again: a signer that failed is asked again.
+[[mutant]]
+id = 'O-RENEW-3c'
+rule = 'T-RENEW-3'
+file = 'components/broker/broker.py'
+find = '''if reason == "signer":'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_signer_that_fails_ends_the_session'
+
+# Renewal.weak-no-progress-check: a renewal that brings nothing later is repeated.
+[[mutant]]
+id = 'O-RENEW-5a'
+rule = 'T-RENEW-5'
+file = 'components/broker/broker.py'
+find = '''if expiry <= session.expiry:'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_are_renewed_with_two_minutes_left'
+
+# Renewal.weak-no-give-up: a renewal that never answers is waited for.
+[[mutant]]
+id = 'O-RENEW-5b'
+rule = 'T-RENEW-5'
+file = 'components/broker/broker.py'
+find = '''async with asyncio.timeout(session.expiry - now):'''
+replace = '''async with asyncio.timeout(None):'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_renewal_that_outlasts'
+
+# A service that cannot be reached is asked every second.
+[[mutant]]
+id = 'O-RENEW-6a'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''and now >= retry_at:'''
+replace = '''and True:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_service_that'
+
+# Renewal starts with one minute left.
+[[mutant]]
+id = 'O-RENEW-6b'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''RENEW_BEFORE = 120'''
+replace = '''RENEW_BEFORE = 60'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_are_renewed_with_two_minutes_left'
+
+# Only the model token is replaced.
+[[mutant]]
+id = 'O-RENEW-6c'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''session.token, session.mcp_token, session.expiry = token, mcp_token, expiry'''
+replace = '''session.token, session.expiry = token, expiry'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_are_renewed_with_two_minutes_left or test_requests_carry'
+
+# Renewed tokens are not checked.
+[[mutant]]
+id = 'O-RENEW-6d'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''return renewed, renewed_mcp, await verified(trust, proof, renewed, renewed_mcp)'''
+replace = '''return renewed, renewed_mcp, int(time.time()) + 300'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_renewed_tokens'
+
+# Renewed tokens may leave a target out.
+[[mutant]]
+id = 'O-RENEW-6e'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''if (renewed_mcp is None) != (mcp_token is None):'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_renewed_tokens_that_fail'
+
+# The renewal blocks the event loop.
+[[mutant]]
+id = 'O-RENEW-6f'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''await asyncio.to_thread(renewal.renew)'''
+replace = '''renewal.renew()'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_renewed_tokens_are_checked_off'
+
+# A signer's failure is not named.
+[[mutant]]
+id = 'O-RENEW-6g'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''raise SignerFailed("Could not sign") from None'''
+replace = '''raise'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_signer_that_fails_during'
+
+# The refresh is signed without the wrapper that names a failure.
+[[mutant]]
+id = 'O-RENEW-6h'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''        identity.proof = self.proof
+'''
+replace = ''''''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_signer_that_fails_during'
+
+# Used tokens stay on the sign-in object.
+[[mutant]]
+id = 'O-RENEW-6i'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''    identity.subject_token = identity.upstream_access_token = None'''
+replace = '''    pass'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_renewal_refreshes_at_keycloak'
+
+# A connection error the HTTP library did not wrap counts as a refusal.
+[[mutant]]
+id = 'O-RENEW-6j'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''if isinstance(error, (LoginUnavailable, httpx.HTTPError, OSError, TimeoutError)):'''
+replace = '''if isinstance(error, (LoginUnavailable, httpx.HTTPError, TimeoutError)):'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_service_that_cannot_be_reached'
+
+# A 4xx answer from the authorization server is tried again.
+[[mutant]]
+id = 'O-RENEW-6k'
+rule = 'renewal'
+file = 'components/broker/broker.py'
+find = '''return "unreachable" if error.response.status_code >= 500 else "refused"'''
+replace = '''return "unreachable"'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_refusal_is_not_tried_again'
+
+# The reason left over from an earlier try is given for a session that slept.
+[[mutant]]
+id = 'O-RENEW-4a'
+rule = 'T-RENEW-4'
+file = 'components/broker/broker.py'
+find = '''                    reason = "expired"
+                    break'''
+replace = '''                    break'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_that_arrive_after'
