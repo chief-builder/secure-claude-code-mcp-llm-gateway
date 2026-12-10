@@ -11,7 +11,7 @@ sequenceDiagram
     participant AS as Authorization server
     participant GW as Gateway
     participant M as Mock or Bedrock
-    B->>KC: 1. Browser sign-in (PKCE)
+    B->>KC: 1. Browser sign-in (PKCE), redeemed with a DPoP proof
     KC-->>B: ID token
     B->>AS: 2. Token exchange + client assertion + DPoP proof
     AS-->>B: Nonce challenge
@@ -30,20 +30,21 @@ sequenceDiagram
 
 ## 1. Sign in
 
-The broker opens the system browser at Keycloak and waits on a one-time loopback
+The broker first creates a P-256 key for this session, in memory or in the Secure
+Enclave. It opens the system browser at Keycloak and waits on a one-time loopback
 callback. It sends a PKCE challenge, a random `state` and a random `nonce`, and
-checks all three when the browser returns. It then redeems the authorization code
-and validates the ID token: signature, issuer, audience, lifetime and nonce.
+checks all three when the browser returns. It then redeems the authorization code,
+with a DPoP proof signed with the session key, which Keycloak requires, and
+validates the ID token: signature, issuer, audience, lifetime and nonce.
 
 Code: [`oauth-lab/login.py`](../../components/oauth-lab/login.py),
 [`oauth-lab/oidc.py`](../../components/oauth-lab/oidc.py)
 
 ## 2. Exchange the ID token for a gateway token
 
-The broker creates a P-256 key for this session, in memory or in the Secure Enclave.
-It then posts to the authorization server's token endpoint with three things: the ID
-token, a client assertion signed with the exchange client's RSA key, and a DPoP proof
-signed with the new session key.
+The broker posts to the authorization server's token endpoint with three things: the
+ID token, a client assertion signed with the exchange client's RSA key, and a DPoP
+proof signed with the same session key.
 
 The authorization server authenticates the client, checks the proof, and answers the
 first attempt with a nonce challenge. On the retry it verifies the ID token against

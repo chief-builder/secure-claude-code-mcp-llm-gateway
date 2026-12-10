@@ -16,7 +16,7 @@ hardware one (`HardwareProofClient` in `components/broker`).
 *When nothing is handed in, the sign-in makes its own key.* `oidc.py` gains a small
 class, `SignInKey`: a P-256 key made in memory with the same `sign(endpoint)`
 method. `Keycloak` uses one when `proof` is not given. That covers `login.py`,
-`lab_exchange.py run` and Bearer mode with no change to those callers.
+`lab_exchange.py probe` and Bearer mode with no change to those callers.
 
 *The callers that have a session key pass it.* The broker's `acquire` and
 `lab_invoke.py` with `--dpop` make their proof maker before the sign-in, where
@@ -57,7 +57,7 @@ No decision record: this follows decision 0005 and adds no structure of its own.
 | 5 | Documents. A diagram in `docs/concepts/tokens-and-modes.md` showing the sign-in carrying a proof from the session key, and its token table corrected; the root `README.md`, `components/oauth-lab/README.md` and `docs/quickstart.md` where they describe the sign-in, including recreating Keycloak for a lab already running; the capability map line set to done. | `uv run python tools/check_docs.py` passes; the diagram is valid Mermaid. | **done** |
 | 6 | Whole checks. | All seven suites, `uv run ruff check`, the docs check, `bash deploy/aws/rehearse.sh` (the AWS host imports the same realm file), and the three offline checks with the installed Claude Code. Skipped tests reported as skipped. | **done** |
 | 7 | Live lab run on this Mac, from a fresh clone under the home folder, following `docs/quickstart.md`. The owner signs in three times. | The broker with the software key, the broker with the Secure Enclave key, and `lab_invoke.py` in Bearer mode each sign in and complete a request. Recorded in `live-run.md`. | **done** |
-| 8 | Verifier pass and close. An independent verifier tries to refute the result; findings answered in `outcome.md` with the list of checks broken on purpose; lessons captured; roadmap row set to shipped; pull request opened. | The pull request's checks, every line read. The merge waits for the owner's word. | todo |
+| 8 | Verifier pass and close. An independent verifier tries to refute the result; findings answered in `outcome.md` with the list of checks broken on purpose; lessons captured; roadmap row set to shipped; pull request opened. | The pull request's checks, every line read. The merge waits for the owner's word. | **done**, except the merge |
 
 **Risks.**
 

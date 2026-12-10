@@ -34,9 +34,10 @@ Stop Keycloak with `docker compose down`. Its database lives in the container, s
 this also resets the realm. Run it before bringing Keycloak up again after a change
 to `realm.json`.
 
-A Keycloak container created before the realm required DPoP still answers with a
-`Bearer` token type, and the sign-in then fails with "Invalid access token
-response". Stop it as above and bring it up again.
+A Keycloak container created before the realm required DPoP keeps the old realm.
+Nothing fails: the sign-in sends its proof and Keycloak accepts it, but that
+Keycloak also accepts a sign-in that sends none, and nothing in the lab reports the
+difference. After updating a clone, stop Keycloak as above and bring it up again.
 
 ## Test it
 
@@ -47,8 +48,8 @@ uv run python -m pytest -q
 The 17 live protocol tests run whenever `LAB_TLS_DIR` is set, so the result depends
 on your terminal:
 
-- lab paths loaded and Keycloak up: 60 passed;
-- `LAB_TLS_DIR` unset: 43 passed and 17 skipped;
+- lab paths loaded and Keycloak up: 61 passed;
+- `LAB_TLS_DIR` unset: 44 passed and 17 skipped;
 - lab paths loaded but Keycloak stopped: the 17 fail. Run `unset LAB_TLS_DIR` first.
  Do not run
 the tests during an interactive sign-in, because both use callback port 8766.

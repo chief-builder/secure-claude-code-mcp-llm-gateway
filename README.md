@@ -247,7 +247,8 @@ container, `shellcheck` on its scripts, and a secret scan.
   lock by polling every 250 ms.
 - **The sign-in at Keycloak is tied to the DPoP key, the sign-in code and the ID
   token are not.** Keycloak refuses a sign-in without a proof and names the key in
-  the tokens it issues, but the code is tied only to its PKCE verifier, and the ID
+  the tokens it issues; a Keycloak container left running from before 0.11.0
+  does not refuse, and nothing reports it, so recreate it after updating. The the code is tied only to its PKCE verifier, and the ID
   token works for whoever holds it for one minute, once per kind of token, with
   the exchange client's assertion. Commands that have no session key (the
   stand-alone sign-in, the token exchange check and Bearer mode) sign in with a

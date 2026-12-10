@@ -114,7 +114,7 @@ sequenceDiagram
     KC-->>B: Sign-in code, sent back to the broker
     B-->>C: Sign-in code
     C->>KC: Sign-in code, PKCE verifier, and a proof signed with K
-    KC-->>C: Sign-in token, plus Keycloak tokens of type DPoP naming K
+    KC-->>C: Sign-in token, plus a Keycloak access token of type DPoP naming K
     T->>KC: A sign-in code, but no proof
     KC-->>T: Refused, a proof is missing
     C->>AS: Sign-in token, client assertion, and a proof signed with K
@@ -131,7 +131,7 @@ token must not work without the key
 ([decision 0005](../../workflow/decisions/0005-sessions-renewed-with-a-key-bound-keycloak-refresh-token.md)).
 
 Three commands have no session key: the stand-alone sign-in (`login.py`), the token
-exchange check (`lab_exchange.py run`) and `lab_invoke.py` in Bearer mode. Each
+exchange check (`lab_exchange.py probe`) and `lab_invoke.py` in Bearer mode. Each
 makes a key in memory for its one sign-in and throws it away. Bearer mode's gateway
 token is still a bearer token.
 

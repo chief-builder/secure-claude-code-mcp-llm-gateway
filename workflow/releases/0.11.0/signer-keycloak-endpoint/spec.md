@@ -29,7 +29,7 @@ address is refused as today.
 
 *The sign-in paths that have no session key make one.* Three commands sign in
 without a DPoP key today: the stand-alone sign-in (`login.py`), the token exchange
-check (`lab_exchange.py run`), and `lab_invoke.py` without `--dpop`, which is
+check (`lab_exchange.py probe`), and `lab_invoke.py` without `--dpop`, which is
 Bearer mode. Each makes a software key in memory for its one sign-in and discards
 it. Bearer mode stays what it is for: its gateway token is still a bearer token,
 and the comparison it exists to show is unchanged.
@@ -39,9 +39,11 @@ after five minutes. Keycloak's own access token is still discarded. Nothing new 
 given to Claude Code, written to a file or logged.
 
 *An existing lab.* Keycloak reads the realm file only when its container is first
-created. A lab already running keeps the old setting, and then the new sign-in
-code refuses its `Bearer` reply. The lab's containers are disposable; the documents
-say to remove and recreate Keycloak after updating.
+created. A lab already running keeps the old setting. Corrected on 2026-12-10
+after the verifier showed the first wording was wrong: the new sign-in code does
+not notice, because that Keycloak still binds and answers `DPoP` when a proof is
+sent; it just does not refuse a sign-in without one. The documents say so, and say
+to remove and recreate Keycloak after updating.
 
 **Scope.** `components/oauth-lab` (the realm file, the sign-in code, its tests and
 live tests), the callers of the sign-in in `components/oauth-as`,
@@ -76,35 +78,35 @@ and a diagram under `docs/concepts/`.
 
 **Acceptance criteria.**
 
-- [ ] Offline tests show that the request redeeming the sign-in code carries one
+- [x] Offline tests show that the request redeeming the sign-in code carries one
       `DPoP` header whose proof verifies under the session key and names `POST` and
       Keycloak's token address, for the broker and for `lab_invoke.py` with
       `--dpop`.
-- [ ] Offline tests show that in the broker the key that signs the Keycloak proof
+- [x] Offline tests show that in the broker the key that signs the Keycloak proof
       is the key the gateway tokens are bound to, with the software key and with a
       stand-in for the hardware helper.
-- [ ] Offline tests show that `login.py`, `lab_exchange.py run` and `lab_invoke.py`
+- [x] Offline tests show that `login.py`, `lab_exchange.py probe` and `lab_invoke.py`
       without `--dpop` also send a valid proof, and that Bearer mode's gateway
       token and gateway request are as before.
-- [ ] Offline tests show that a Keycloak reply with token type `Bearer` is refused.
-- [ ] The live Keycloak tests (run with `LAB_TLS_DIR` set) show that Keycloak
+- [x] Offline tests show that a Keycloak reply with token type `Bearer` is refused.
+- [x] The live Keycloak tests (run with `LAB_TLS_DIR` set) show that Keycloak
       refuses a code redeemed without a proof, accepts one redeemed with a proof,
       and issues an access token whose `cnf.jkt` is that key's thumbprint.
-- [ ] The hardware tests (run with `SECURE_SIGNER_TEST_BINARY` set) show that the
+- [x] The hardware tests (run with `SECURE_SIGNER_TEST_BINARY` set) show that the
       helper signs a valid proof for Keycloak's token address, refuses a request
       for it that carries a token, and still refuses an address not on its list.
-- [ ] Broken on purpose, each with at least one failing test, then restored: the
+- [x] Broken on purpose, each with at least one failing test, then restored: the
       proof left off the sign-in request; the `DPoP` token type check; the
       helper's new address removed; the helper's refusal of a token for that
       address; the realm setting.
-- [ ] A live lab run on this Mac, from a fresh clone, recorded in the task folder:
+- [x] A live lab run on this Mac, from a fresh clone, recorded in the task folder:
       the broker with the software key, the broker with the Secure Enclave key,
       and `lab_invoke.py` in Bearer mode each sign in and complete a request.
-- [ ] `docs/concepts/` has a diagram that shows the sign-in carrying a proof from
+- [x] `docs/concepts/` has a diagram that shows the sign-in carrying a proof from
       the session key; the root `README.md`, the helper's `README.md` and the
       sign-in component's `README.md` describe the new behavior, including what to
       do with a lab that is already running.
-- [ ] All seven test suites, the linter and the docs check pass; the capability
+- [x] All seven test suites, the linter and the docs check pass; the capability
       map line reads done.
 
 **Open questions.** Two choices for the owner, both with a recommendation taken
