@@ -255,3 +255,10 @@ joined by dashes and share one name; decision records are
   Claude Code. A change to what the broker asks of Claude Code, or to what a route
   allows, reruns all three before its pull request. Two of them failed from
   2026-12-08, when the output limit was raised, until the 0.10.0 release checks.
+- The property-test library (Hypothesis) picks some of its examples from constants
+  it finds in the project's own code, so adding a constant anywhere changes which
+  examples every test tries, in CI as well. A deliberate mistake that was caught
+  only by a generated example can stop being caught by a change to an unrelated
+  file. After adding constants, rerun the whole list of deliberate mistakes, and
+  pin an example (`@example`) for any that is no longer caught. Found in
+  `broker-token-refresh`, where two went uncaught.

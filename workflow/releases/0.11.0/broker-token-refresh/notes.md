@@ -1,0 +1,44 @@
+# Notes: broker-token-refresh
+
+Working notes while the task is open. Distilled into `outcome.md` at the end.
+
+**Next action:** unit 2 of [plan.md](plan.md), the sign-in code.
+
+## Decided or found while building
+
+- *Unit 1.* A sign-in's row is kept for a day (`SESSION_KEPT`), not for the hour.
+  The model showed why (`Sessions.weak-row-removed-early.cfg`): if the row is
+  removed when the hour ends and Keycloak still issues ID tokens for the sign-in,
+  the next exchange starts a new hour. The server's one-hour limit therefore holds
+  only while Keycloak's sessions last less than a day. The spec says "it holds
+  even when Keycloak's realm says otherwise"; that is true up to a day. To say in
+  the documents and the outcome.
+- *Unit 1.* The last token of a sign-in is cut to end with the hour
+  (`first + SESSION_LIFETIME`), so no token outlasts it. Not in the plan's text;
+  it follows from the spec's "one sign-in lasts at most one hour".
+- *Unit 1.* The hour is counted from the first exchange at the authorization
+  server, a few seconds after the sign-in at Keycloak, because no ID token says
+  when the person signed in.
+- *Unit 1.* Two deliberate mistakes in code this task does not touch
+  (`M-TPARTS-1c`, `M-TOOLS-2s`) stopped being caught when constants were added to
+  `exchange.py`. The property-test library draws examples from constants in the
+  project's code. An example is now pinned in each test, and the lesson is in
+  `workflow/PROJECT.md`.
+
+## Checks broken on purpose
+
+| Unit | What was broken | What failed |
+|---|---|---|
+| 1 | The one-use record keyed on `sid` instead of `jti` (O-REPLAY-1a) | `test_an_id_token_is_accepted_once_and_the_next_one_of_the_sign_in_is_accepted` |
+| 1 | The one-use record gone while the token can be offered (O-REPLAY-1b) | the same |
+| 1 | No one-use record for the MCP target (O-REPLAY-1c) | the same, MCP case |
+| 1 | The hour check removed (O-SESSION-1a); a row kept only an hour (O-SESSION-1b); the last token not cut to the hour (O-SESSION-1c) | `test_a_sign_in_is_honoured_for_one_hour_from_its_first_exchange` |
+| 1 | The key check removed (O-SESSION-2a) | `test_every_exchange_of_a_sign_in_needs_the_key_of_the_first` |
+| 1 | The row written before the token is made (O-SESSION-3a) | `test_a_first_exchange_that_fails_to_mint_leaves_no_row` |
+| 1 | Five changes to the session check (M-REPLAY-4a to 4e) | `test_p_replay_4_sign_in_rows_agree_with_the_plain_model` |
+| 1 | The `sid` requirement removed; the `jti` requirement removed | `test_subject_claims_and_dependencies`, each |
+
+Model checker, 2026-12-10: `Sessions`, 9 configurations, all as expected (the
+main one holds at 2 processes, 2 keys, 12 clock steps; 5 weakened ones break; 3
+situations are reached). A pass says no order of events breaks the rules in the
+model at those sizes, not that the model matches the code.

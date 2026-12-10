@@ -283,6 +283,9 @@ def with_blocks(call=None, result=None, **tool):
     {"type": "tool_use", "id": "i", "name": "a", "input": {}}]}]})
 @example({**one_tool(), "messages": [{"role": "assistant", "content": [
     {"type": "tool_result", "tool_use_id": "i", "content": "r"}]}]})
+# Pinned: which generated requests are tried shifts when any constant in the project changes.
+@example({"model": "lab-claude-text", "max_tokens": 16, "tools": [], "messages": [{"role": "user", "content": [
+    {"type": "text", "text": "0"}, {"type": "tool_result", "tool_use_id": "toolu_1", "content": "0"}]}]})
 def test_p_tools_2_an_accepted_request_carries_the_callers_tools_and_blocks(body):
     args = prepare(body, tool_use=True)
     if args is not None:

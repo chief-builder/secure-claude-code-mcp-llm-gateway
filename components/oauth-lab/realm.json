@@ -6,7 +6,7 @@
   "resetPasswordAllowed": false,
   "accessTokenLifespan": 300,
   "accessCodeLifespan": 60,
-  "ssoSessionMaxLifespan": 36000,
+  "ssoSessionMaxLifespan": 3600,
   "defaultSignatureAlgorithm": "RS256",
   "clients": [
     {

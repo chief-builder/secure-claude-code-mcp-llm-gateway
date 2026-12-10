@@ -4,36 +4,86 @@
 # components/oauth-as/tests/test_oauth_as_orders.py must notice. Run with
 #   uv run python .claude/skills/verify-properties/scripts/mutants.py workflow/verification/tlaplus/mutants.toml
 
-# The code as it was before finding L-1 was fixed: a sign-in is remembered for as
-# long as one token lasts.
+# The one-use record names the sign-in, as it did before refresh tokens: a second ID token is refused.
 [[mutant]]
 id = 'O-REPLAY-1a'
 rule = 'T-REPLAY-1'
 file = 'components/oauth-as/exchange.py'
-find = '''            claims["iat"] + SESSION_LIFETIME + 60,'''
-replace = '''            min(claims["exp"], claims["iat"] + 60),'''
+find = '''spent = digest("subject", UPSTREAM, SOURCE, jti,'''
+replace = '''spent = digest("subject", UPSTREAM, SOURCE, sid,'''
 tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
-select = 'test_a_second_token_from_one_sign_in'
+select = 'test_an_id_token_is_accepted_once'
 
-# The record ends one second before the last token of the session can no longer be offered.
+# The record is gone while the token can still be offered.
 [[mutant]]
 id = 'O-REPLAY-1b'
 rule = 'T-REPLAY-1'
 file = 'components/oauth-as/exchange.py'
-find = '''            claims["iat"] + SESSION_LIFETIME + 60,'''
-replace = '''            claims["iat"] + SESSION_LIFETIME + 59,'''
+find = '''self.store.reserve, spent, claims["exp"] + 60,'''
+replace = '''self.store.reserve, spent, claims["iat"] + 30,'''
 tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
-select = 'test_a_second_token_from_one_sign_in'
+select = 'test_an_id_token_is_accepted_once'
 
-# Only the model target's record is kept for the session.
+# Only the model target keeps a one-use record.
 [[mutant]]
 id = 'O-REPLAY-1c'
 rule = 'T-REPLAY-1'
 file = 'components/oauth-as/exchange.py'
-find = '''            claims["iat"] + SESSION_LIFETIME + 60,'''
-replace = '''            claims["iat"] + (0 if mcp else SESSION_LIFETIME) + 60,'''
+find = '''jti, *([MCP_RESOURCE] if mcp else []))'''
+replace = '''jti if not mcp else uuid.uuid4().hex, *([MCP_RESOURCE] if mcp else []))'''
 tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
-select = 'test_a_second_token_from_one_sign_in'
+select = 'test_an_id_token_is_accepted_once'
+
+# Sessions.weak-no-hour-check: nothing is refused for being late.
+[[mutant]]
+id = 'O-SESSION-1a'
+rule = 'T-SESSION-1'
+file = 'components/oauth-as/exchange.py'
+find = '''if now >= row[1] + SESSION_LIFETIME:'''
+replace = '''if False:'''
+tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
+select = 'test_a_sign_in_is_honoured_for_one_hour'
+
+# Sessions.weak-row-removed-early: a row is kept only for the hour.
+[[mutant]]
+id = 'O-SESSION-1b'
+rule = 'T-SESSION-1'
+file = 'components/oauth-as/exchange.py'
+find = '''(now - SESSION_KEPT,)'''
+replace = '''(now - SESSION_LIFETIME,)'''
+tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
+select = 'test_a_sign_in_is_honoured_for_one_hour'
+
+# The last token of a sign-in outlasts the hour.
+[[mutant]]
+id = 'O-SESSION-1c'
+rule = 'T-SESSION-1'
+file = 'components/oauth-as/exchange.py'
+find = '''expires = min(now + 300, claims["exp"], first + SESSION_LIFETIME)'''
+replace = '''expires = min(now + 300, claims["exp"])'''
+tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
+select = 'test_a_sign_in_is_honoured_for_one_hour'
+
+# Sessions.weak-no-key-check: any key may continue a sign-in.
+[[mutant]]
+id = 'O-SESSION-2a'
+rule = 'T-SESSION-2'
+file = 'components/oauth-as/exchange.py'
+find = '''if not hmac.compare_digest(row[0], jkt):'''
+replace = '''if False:'''
+tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
+select = 'test_every_exchange_of_a_sign_in_needs_the_key'
+
+# Sessions.weak-no-rollback: the row is written before the token is made.
+[[mutant]]
+id = 'O-SESSION-3a'
+rule = 'T-SESSION-3'
+file = 'components/oauth-as/exchange.py'
+find = '''                db.execute("INSERT INTO sessions VALUES (?, ?, ?)", (sign_in, jkt, now))'''
+replace = '''                db.execute("INSERT INTO sessions VALUES (?, ?, ?)", (sign_in, jkt, now))
+                db.commit()'''
+tests = 'components/oauth-as/tests/test_oauth_as_orders.py'
+select = 'test_a_first_exchange_that_fails_to_mint'
 
 # The mistake the model's weak-await-after-last-write configuration describes.
 [[mutant]]
