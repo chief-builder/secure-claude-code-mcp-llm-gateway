@@ -2,7 +2,7 @@
 
 Working notes while the task is open. Distilled into `outcome.md` at the end.
 
-**Next action:** unit 2 of [plan.md](plan.md), the sign-in code.
+**Next action:** unit 3 of [plan.md](plan.md), the realm and the live Keycloak tests.
 
 ## Decided or found while building
 
@@ -24,6 +24,11 @@ Working notes while the task is open. Distilled into `outcome.md` at the end.
   `exchange.py`. The property-test library draws examples from constants in the
   project's code. An example is now pinned in each test, and the lesson is in
   `workflow/PROJECT.md`.
+- *Unit 2.* The sign-in code tells three failures apart with two new kinds of its
+  own error: `LoginUnavailable` (no connection, a timeout, a 5xx answer) and
+  `SignerFailed`; everything else is the plain `LoginError`, which the broker will
+  treat as a refusal. A refreshed ID token that carries a `nonce` is not refused
+  for it; the spec says none is expected, not that one is forbidden.
 
 ## Checks broken on purpose
 
@@ -37,6 +42,11 @@ Working notes while the task is open. Distilled into `outcome.md` at the end.
 | 1 | The row written before the token is made (O-SESSION-3a) | `test_a_first_exchange_that_fails_to_mint_leaves_no_row` |
 | 1 | Five changes to the session check (M-REPLAY-4a to 4e) | `test_p_replay_4_sign_in_rows_agree_with_the_plain_model` |
 | 1 | The `sid` requirement removed; the `jti` requirement removed | `test_subject_claims_and_dependencies`, each |
+| 2 | The `sid` comparison; the `sub` comparison; both together | `test_a_refresh_reply_that_fails_a_check_is_refused_and_nothing_is_kept` |
+| 2 | The proof left off the token requests | `test_a_refresh_sends_the_latest_refresh_token_with_a_proof_from_the_session_key`, `test_token_response` |
+| 2 | Always the first refresh token sent | `test_a_refresh_sends_the_latest_refresh_token_with_a_proof_from_the_session_key` |
+| 2 | A reply without a new refresh token accepted | `test_a_refresh_reply_that_fails_a_check_is_refused_and_nothing_is_kept` |
+| 2 | The sign-in no longer needs a nonce; the nonce not compared | `test_a_refreshed_id_token_is_not_accepted_as_a_sign_in`; `test_invalid_identity` |
 
 Model checker, 2026-12-10: `Sessions`, 9 configurations, all as expected (the
 main one holds at 2 processes, 2 keys, 12 clock steps; 5 weakened ones break; 3
