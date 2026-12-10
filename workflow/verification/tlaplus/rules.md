@@ -24,19 +24,37 @@ key's expiry.
 
 - **T-REPLAY-1** — A key is accepted at most once, as long as it is always
   offered with the same expiry. The store does not enforce that condition. It
-  holds for a client assertion and for a DPoP proof. For a sign-in the key is
-  the nonce and the expiry comes from whichever ID token carries it, so the
-  condition does not hold; without it the rule breaks in the model. The
-  authorization server therefore keeps a sign-in's record for as long as the
-  session at Keycloak can last, 10 hours, plus the 60 seconds a token may be
-  offered. As long as sessions last no longer than that, no token with the
-  nonce can be offered after the record is gone.
-  A test on the real code shows it.
+  holds for a client assertion, for a DPoP proof and, since `broker-token-refresh`,
+  for an ID token: the key is the token's own `jti` and the expiry its own `exp`,
+  both from one signed object. Until then a sign-in's key was its nonce, which
+  every ID token of the sign-in carried with its own expiry; the condition did
+  not hold, and without it the rule breaks in the model
+  (`Replay.weak-expiry-varies.cfg`, kept to show why the condition matters).
+  A test on the real code shows that one ID token is accepted once per target
+  and that a second ID token of the same sign-in is accepted.
 - **T-REPLAY-2** — A call that is refused leaves the database as it was: no key
   it named is spent, none is purged, and the stored clock is unchanged.
 - **T-REPLAY-3** — A call that reads a clock more than 5 seconds behind the
   highest clock the database has stored is refused.
 - **T-REPLAY-4** — A call that names several keys spends all of them or none.
+
+## The record of a sign-in at the authorization server
+
+Model: `models/Sessions.tla`. Code: the session check in `ReplayStore.reserve` in
+`components/oauth-as/exchange.py`.
+
+Several processes share one database. ID tokens of one sign-in keep arriving for
+as long as the sign-in service goes on issuing them, which may be longer than
+the authorization server allows a sign-in to last. Each arrives with a proof
+from some key. Old rows are removed from the database.
+
+- **T-SESSION-1** — No exchange of a sign-in is accepted an hour or more after
+  the first accepted exchange of that sign-in, as long as the sign-in service
+  stops issuing its ID tokens before the row is removed.
+- **T-SESSION-2** — Every accepted exchange of one sign-in carries a proof from
+  the same key as the first.
+- **T-SESSION-3** — An exchange that is refused leaves the sign-in's row as it
+  was: a refused first exchange does not fix the sign-in's key or its start.
 
 ## The Bedrock worker thread and its lock
 
