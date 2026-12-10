@@ -57,5 +57,5 @@ passed against the same image), and, for the refusal, by the probe.
   it says nothing about the new realm setting on AWS.
 - Not done: a run of the suite on Linux with Python 3.12. No code that starts
   processes changed.
-- Not done: the new diagram was not rendered; it was written after the page's
-  existing diagrams and is to be looked at on GitHub once the branch is pushed.
+- The new diagram was looked at on GitHub on 2026-12-10, on the pushed branch: it
+  renders, with all five participants and ten messages.
