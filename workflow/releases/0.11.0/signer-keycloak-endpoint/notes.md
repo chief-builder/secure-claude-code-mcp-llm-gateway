@@ -1,8 +1,7 @@
 # Notes: signer-keycloak-endpoint
 
-**Next action.** The spec is a draft waiting for the owner's approval. After that:
-write `plan.md` and stop again, because the plan needs approval too (key-handling
-and token-handling code).
+**Next action.** The spec is approved (owner, 2026-12-09). `plan.md` is a draft
+waiting for the owner's approval; no code is written before that. Then start unit 1.
 
 **Done so far.**
 

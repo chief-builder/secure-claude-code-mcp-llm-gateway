@@ -1,7 +1,7 @@
 # Spec: signer-keycloak-endpoint
 
 Consumes: [intent.md](intent.md) · Evidence: [probe/README.md](probe/README.md)
-Status: draft
+Status: **approved** (owner, 2026-12-09)
 
 **Behavior.**
 
