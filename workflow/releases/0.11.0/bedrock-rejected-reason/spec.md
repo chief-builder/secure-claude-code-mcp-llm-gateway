@@ -1,7 +1,7 @@
 # Spec: bedrock-rejected-reason
 
 Consumes: [intent.md](intent.md)
-Status: draft
+Status: **approved** (by the owner on 2026-12-10)
 
 **Behavior.** When the Bedrock adapter refuses a reply from Bedrock, it writes one
 log line of its own before the gateway's line for the request:
@@ -66,25 +66,36 @@ Bedrock's reply, the request or the tool names reaches the line.
 
 **Acceptance criteria.**
 
-- [ ] For each word in the table, a test feeds the adapter a stand-in reply that
+- [x] For each word in the table, a test feeds the adapter a stand-in reply that
       breaks that check and finds the line with that word and the gateway's
       request ID. The list of words in the test is compared with the list in the
       code, so a word without a test fails.
-- [ ] A test with a refusal before the first byte and one with a refusal in the
+- [x] A test with a refusal before the first byte and one with a refusal in the
       middle of a stream both find the line, next to `bedrock_rejected` and
       `bedrock_failed`.
-- [ ] A test puts a marker string in the refused reply's text, tool name, tool
+- [x] A test puts a marker string in the refused reply's text, tool name, tool
       input and call ID, and finds it nowhere in the log.
-- [ ] A second request while one is being served logs `bedrock event=busy`.
-- [ ] An AWS library error logs `sdk_error` and no `reply_refused` line.
-- [ ] The caller's status and body for each case are what they were before; the
+- [x] A second request while one is being served logs `bedrock event=busy`.
+- [x] An AWS library error logs `sdk_error` and no `reply_refused` line.
+- [x] The caller's status and body for each case are what they were before; the
       existing tests pass unchanged.
-- [ ] `docs/concepts/when-a-request-fails.md` names the new lines and no longer
+- [x] `docs/concepts/when-a-request-fails.md` names the new lines and no longer
       says a refused reply has no reason in the log.
-- [ ] All suites, the linter and the docs check pass; the `gateway` suite also on
+- [x] All suites, the linter and the docs check pass; the `gateway` suite also on
       Linux with Python 3.12, because the adapter runs a thread.
-- [ ] An independent verifier pass, with its findings answered in the task's record.
+- [x] An independent verifier pass, with its findings answered in the task's record.
 
 **Open questions.** None for the owner beyond the two choices this spec makes: the
 reason goes in the adapter's own line, not the gateway's; request refusals are left
 out.
+
+**Changed during the build.** Two things the verifier's pass added, both inside the
+approved behavior:
+
+- The AWS library raises an error event in a stream instead of handing it over, so
+  `stream_error` and `throttled` would never have been logged against real
+  Bedrock. The adapter now gives the raised error the same two words. The status
+  stays what it was, 502.
+- An ordinary reply whose tool input holds a number that cannot be written, or is
+  nested too deep, was logged as `sdk_error`. It is now `reply_refused
+  reason=tool_input`. The status stays 502.

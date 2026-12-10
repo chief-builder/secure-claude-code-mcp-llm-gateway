@@ -157,7 +157,7 @@ gateway event=bedrock_rejected request_id=5f0c…
 |---|---|
 | `reply_refused reason=…` | Bedrock answered and the adapter refused the answer. The word names the check, below |
 | `busy` | The adapter serves one request at a time and was serving another (429) |
-| `sdk_error category=… code=…` | The AWS library raised an error: no credentials, access denied, throttling, a timeout |
+| `sdk_error category=… code=…` | The AWS library raised an error: no credentials, access denied, throttling, a timeout. Also an ordinary reply that lacks a member, with the category `UnexpectedError` |
 | `worker_not_started` | The gateway process could not start a thread (503) |
 
 The reason is one of twelve words fixed in the code, each for a group of checks in
@@ -167,22 +167,26 @@ from the request is ever in the line.
 | Word | The check that refused | Function |
 |---|---|---|
 | `event_shape` | A stream event is not an object with exactly one member that holds an object | `stream_events` |
-| `stream_error` | Bedrock sent an error event in the stream, other than throttling | `stream_events` |
-| `throttled` | Bedrock sent a throttling event in the stream (429) | `stream_events` |
-| `event_order` | An event of an unknown kind, one that may not come at that point, or one with the wrong block number | `stream_events` |
+| `stream_error` | Bedrock sent an error event in the stream, other than throttling | `stream_events`, `stream_failure` |
+| `throttled` | Bedrock sent a throttling event in the stream | `stream_events`, `stream_failure` |
+| `event_order` | An event of an unknown kind, one that may not come at that point, a block that starts or stops with the wrong number or starts with nothing said about it, or text with the wrong block number | `stream_events` |
 | `role` | The reply is not from the assistant | `stream_events`, `BedrockTransport` |
 | `content` | A block or a piece of text does not have the expected members | `output_blocks`, `stream_events` |
-| `tool_call` | A tool call has an unexpected member or type, an ID of the wrong form, or names a tool that was not offered | `tool_call` |
-| `tool_input` | A tool call's input is not one JSON object, or a piece of it has the wrong shape | `stream_events` |
+| `tool_call` | A tool call has an unexpected member or type, an ID of the wrong form, an input that is not an object, or names a tool that was not offered | `tool_call` |
+| `tool_input` | A streamed tool call's input is not one JSON object, or a piece of it has the wrong shape or block number; or an input holds a number that cannot be written, or is nested too deep | `stream_events`, `packed` |
 | `stop_reason` | The stop reason is unknown, or disagrees with whether a tool was called | `message`, `stream_events` |
-| `usage` | The token counts are missing, or are not whole numbers from zero up | `usage` |
+| `usage` | The token counts are not whole numbers from zero up, or are missing from a stream's last event | `usage` |
 | `too_large` | The reply, one event of it, or a tool call's kept input is over the size limit | `packed`, `stream_events`, `BedrockTransport` |
 | `incomplete` | The stream ended before its stop reason and its token counts arrived | `stream_events` |
 
 A reply refused after the caller has left gets no line; the gateway logs
 `client_disconnected`. An ordinary reply that lacks a member the adapter reads
-without a check of its own, such as `output`, is logged as `sdk_error` with the
-category `UnexpectedError`.
+without a check of its own (`output`, `usage`, `stopReason` or `role`) is logged
+as `sdk_error` with the category `UnexpectedError`, not with a word.
+
+The AWS library does not hand over an error event in a stream; it raises the error
+while the adapter reads. Such a throttle is logged as `throttled` and answered with
+502, not 429.
 
 ## Limits
 

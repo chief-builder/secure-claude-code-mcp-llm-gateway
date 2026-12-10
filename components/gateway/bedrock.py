@@ -264,7 +264,11 @@ def output_blocks(value, names=()):
 
 
 def packed(value):
-    data = json.dumps(value, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode()
+    try:
+        data = json.dumps(value, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode()
+    except (ValueError, RecursionError):
+        # Only a tool call's input can hold a number that cannot be written, or be nested too deep.
+        raise AdapterError(502, "tool_input") from None
     if len(data) > LIMIT:
         raise AdapterError(502, "too_large")
     return data
@@ -387,6 +391,16 @@ def stream_events(events, alias, identity, requested=(), names=()):
     if not (started and stopped and metadata):
         raise AdapterError(502, "incomplete")
     yield sse("message_stop")
+
+
+def stream_failure(error):
+    """An error event in a stream. The AWS library raises it; a list of events has it as a member."""
+    if type(error).__name__ != "EventStreamError":
+        return None
+    response = getattr(error, "response", {})
+    code = response.get("Error", {}).get("Code", "") if isinstance(response, dict) else ""
+    # 502 as before this had a word. The member form above answers a throttle with 429.
+    return AdapterError(502, "throttled" if code == "throttlingException" else "stream_error")
 
 
 def sdk_error(error):
@@ -536,8 +550,8 @@ class BedrockTransport(httpx.AsyncBaseTransport):
                         break
             except Exception as error:
                 if not isinstance(error, AdapterError):
-                    error = sdk_error(error)
-                elif error.reason in REASONS and not stopped.is_set():
+                    error = stream_failure(error) or sdk_error(error)
+                if error.reason in REASONS and not stopped.is_set():
                     # Not for a caller who has left: cutting the events short looks like "incomplete".
                     note(f"reply_refused reason={error.reason}", gateway_id)
                 emit(error)

@@ -927,6 +927,54 @@ REFUSALS = {
 }
 
 
+def text(value, index=0):
+    return {"contentBlockDelta": {"contentBlockIndex": index, "delta": {"text": value}}}
+
+
+class Raising(Stream):
+    """As the AWS library does it: an error event in a stream is raised while reading."""
+    def __init__(self, code):
+        super().__init__(None)
+        self.code = code
+
+    def __iter__(self):
+        from botocore.exceptions import EventStreamError
+        yield from events()[:2]
+        raise EventStreamError({"Error": {"Code": self.code, "Message": MARK}}, "ConverseStream")
+
+
+def raising(code):
+    sdk = Client()
+    sdk.events = Raising(code)
+    return sdk
+
+
+# More replies, so that each place a reply is refused is tried and not only each word.
+MORE_REFUSALS = [
+    ("content", Client(content=[]), {}),
+    ("content", Client([events()[0], {"contentBlockStart": {"contentBlockIndex": 0, "start": {"image": {}}}}]),
+     {"stream": True}),
+    ("content", Client([events()[0], {"contentBlockDelta": {"contentBlockIndex": 0, "delta": {"reasoning": MARK}}}]),
+     {"stream": True}),
+    ("event_shape", Client([events()[0], {"contentBlockStop": MARK}]), {"stream": True}),
+    ("event_order", Client([events()[0], {"contentBlockStart": {"contentBlockIndex": 3, "start": {}}}]),
+     {"stream": True}),
+    ("event_order", Client([events()[0], text(MARK, 1)]), {"stream": True}),
+    ("event_order", Client(events()[:3] + [{"contentBlockStop": {"contentBlockIndex": 1}}]), {"stream": True}),
+    ("event_order", Client(events()[:3] + [{MARK: {}}]), {"stream": True}),
+    ("tool_input", Client(changed(4, delta={"text": MARK})), {"tools": [ECHO], "stream": True}),
+    ("tool_input", Client(content=[{"toolUse": {**BEDROCK_CALL["toolUse"], "input": {"n": float("nan")}}}],
+                          stop="tool_use"), {"tools": [ECHO]}),
+    ("too_large", Client(tool_events(pieces=(" " * (bedrock.LIMIT + 1),))), {"tools": [ECHO], "stream": True}),
+    ("too_large", Client([events()[0], *[text("x" * (bedrock.LIMIT // 2))] * 3, *events()[3:]]), {"stream": True}),
+    ("stop_reason", Client(events()[:-2] + [{"messageStop": {"stopReason": MARK}}, events()[-1]]), {"stream": True}),
+    ("role", Client(content=[{"text": MARK}]), {"role": "user"}),
+    ("throttled", raising("throttlingException"), {"stream": True}),
+    ("stream_error", raising("internalServerException"), {"stream": True}),
+    ("stream_error", raising(MARK), {"stream": True}),
+]
+
+
 def refused_reply(sdk, request_id=REQUEST_ID, **overrides):
     async def call():
         transport = bedrock.BedrockTransport(routes(tool_use=True), lambda _: sdk)
@@ -946,13 +994,37 @@ def test_every_word_for_a_refused_reply_has_a_stand_in():
     assert set(REFUSALS) == set(bedrock.REASONS) and len(bedrock.REASONS) == len(set(bedrock.REASONS))
 
 
-@pytest.mark.parametrize("word", bedrock.REASONS)
-def test_a_refused_reply_is_logged_with_its_reason_and_nothing_from_the_reply(word, caplog):
+def fresh(sdk, role="assistant"):
+    """The stand-in again, unused: a parameter is shared by every run of its test."""
+    again = Client(sdk.events.values, content=sdk.content, stop=sdk.stop)
+    if isinstance(sdk.events, Raising):
+        again.events = Raising(sdk.events.code)
+    if role != "assistant":
+        standard = again.converse
+
+        def converse(**args):
+            result = standard(**args)
+            result["output"]["message"]["role"] = role
+            return result
+        again.converse = converse
+    return again
+
+
+def test_no_reply_is_refused_without_a_word():
+    source = open(bedrock.__file__).read().split("def usage")[1]
+    raised = __import__("re").findall(r'raise \(?AdapterError\((?:502|429)(?:, "(\w+)")?\)', source)
+    assert len(raised) > 20 and all(word in bedrock.REASONS for word in raised)
+
+
+@pytest.mark.parametrize(("word", "sdk", "overrides"),
+                         [(word, *REFUSALS[word]) for word in bedrock.REASONS] + MORE_REFUSALS)
+def test_a_refused_reply_is_logged_with_its_reason_and_nothing_from_the_reply(word, sdk, overrides, caplog):
     caplog.set_level(logging.INFO, logger="uvicorn.error")
-    sdk, overrides = REFUSALS[word]
-    sdk = Client(sdk.events.values, content=sdk.content, stop=sdk.stop)
+    overrides = dict(overrides)
+    sdk = fresh(sdk, overrides.pop("role", "assistant"))
     response = refused_reply(sdk, **overrides)
-    assert response is None or response.status_code == (429 if word == "throttled" else 502)
+    throttled_event = word == "throttled" and not isinstance(sdk.events, Raising)
+    assert response is None or response.status_code == (429 if throttled_event else 502)
     lines = [record.getMessage() for record in caplog.records if "reply_refused" in record.getMessage()]
     assert lines == [f"bedrock event=reply_refused reason={word} gateway_request_id={REQUEST_ID}"]
     assert MARK not in caplog.text
@@ -960,7 +1032,7 @@ def test_a_refused_reply_is_logged_with_its_reason_and_nothing_from_the_reply(wo
 
 
 @pytest.mark.parametrize("request_id", ["", "not-the-gateways-form", "0123456789ABCDEF0123456789ABCDEF",
-                                        REQUEST_ID + "\n" + MARK])
+                                        REQUEST_ID + "\n", REQUEST_ID + "\n" + MARK])
 def test_a_request_id_of_another_form_is_left_out_of_the_line(request_id, caplog):
     caplog.set_level(logging.WARNING, logger="uvicorn.error")
     sdk, overrides = REFUSALS["content"]
