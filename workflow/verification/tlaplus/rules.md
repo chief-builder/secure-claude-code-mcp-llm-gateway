@@ -114,3 +114,26 @@ that on 2026-12-06.
   answered before Claude Code ended had succeeded.
 - **T-RELAY-2** — A tool call that did not succeed is marked as failed before
   its answer leaves the broker.
+
+## An interactive session kept alive by renewal
+
+Model: `models/Renewal.tla`. Code: `keep_alive` in `components/broker/broker.py`.
+
+One task looks at the clock and, when the session's tokens are close to their
+end, asks for new ones. Asking takes time: any amount, and the clock may also
+jump forward, as when a laptop sleeps. An answer is new tokens, a refusal, a
+service that cannot be reached, or a signer that failed. The services may cut
+the last tokens to the end of the hour, or may not.
+
+- **T-RENEW-1** — Once the session's tokens have expired, no newer tokens are
+  ever put in their place: a session that has ended stays ended.
+- **T-RENEW-2** — The session's tokens never last beyond one hour after the
+  sign-in, whatever the services answer.
+- **T-RENEW-3** — No renewal is started after a refusal, after the signer has
+  failed, or once the tokens reach the end of the hour.
+- **T-RENEW-4** — The reason given when the session ends is the true one: "the
+  hour is up" only when the tokens reached the end of the hour, "refused" only
+  when the last answer was a refusal, "could not be reached" only when the last
+  try did not get an answer, and "the signer failed" only when it did.
+- **T-RENEW-5** — The task does not go on asking for ever: it ends once the
+  tokens have expired, and a renewal that brings no later expiry is the last.
