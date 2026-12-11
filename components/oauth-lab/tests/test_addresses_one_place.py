@@ -5,7 +5,7 @@ from pathlib import Path
 
 import lab_addresses
 
-COMPONENTS = Path(__file__).resolve().parents[2] / "components"
+COMPONENTS = Path(__file__).resolve().parents[2]
 SOURCES = [path for path in sorted(COMPONENTS.rglob("*.py"))
            if not {"tests", ".venv", ".env.native"} & set(path.parts)]
 # The one module, and the second set that the tests use.
@@ -40,6 +40,9 @@ def test_every_listener_is_on_loopback():
     servers = re.findall(r"uvicorn\.run\(\s*\w+,\s*host=([\w.]+)", text)
     assert len(servers) == len(re.findall(r"uvicorn\.run\(", text)) == 4
     assert set(servers) <= {"lab_addresses.LOOPBACK", "HOST"}
+    ports = re.findall(r"uvicorn\.run\([^)]*?port=([\w.()]+)", text)
+    assert sorted(ports) == ["PORT", "lab_addresses.port(ENDPOINT)", "lab_addresses.port(ISSUER)",
+                             "lab_addresses.port(MCP_RESOURCE)"]
     assert "HOST, PORT = lab_addresses.LOOPBACK," in text
     binds = re.findall(r"\.bind\(\(([\w.]+),", text) + re.findall(r"__init__\(\(([\w.]+),", text)
     assert binds and set(binds) <= {"lab_addresses.LOOPBACK", "LOOPBACK"}

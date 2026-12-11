@@ -2083,3 +2083,200 @@ replace = '''                db.execute("INSERT INTO sessions VALUES (?, ?)", (s
                 db.commit()'''
 tests = 'components/oauth-as/tests/test_oauth_as_properties.py'
 select = 'test_p_replay_4'
+
+# The lab's addresses (0.12.0). The second group puts a constant back to a fixed value:
+# only a run with other addresses can notice, so its tests start a child with a file.
+
+[[mutant]]
+id = 'M-ADDR-1a'
+rule = 'P-ADDR-1'
+file = 'components/oauth-lab/lab_addresses.py'
+find = '''    if mock and host != LOOPBACK:'''
+replace = '''    if mock and ip(host) is None:'''
+tests = 'components/oauth-lab/tests/test_lab_addresses.py'
+select = 'test_a_bad_file_is_refused'
+
+[[mutant]]
+id = 'M-ADDR-1b'
+rule = 'P-ADDR-1'
+file = 'components/oauth-lab/lab_addresses.py'
+find = '''    if parts.scheme != ("http" if mock else "https"):'''
+replace = '''    if parts.scheme not in ("http", "https"):'''
+tests = 'components/oauth-lab/tests/test_lab_addresses.py'
+select = 'test_a_bad_file_is_refused'
+
+[[mutant]]
+id = 'M-ADDR-1c'
+rule = 'P-ADDR-1'
+file = 'components/oauth-lab/lab_addresses.py'
+find = '''    if value != f"{parts.scheme}://{host}:{port}{path}":'''
+replace = '''    if not value.startswith(f"{parts.scheme}://"):'''
+tests = 'components/oauth-lab/tests/test_lab_addresses.py'
+select = 'test_a_bad_file_is_refused'
+
+[[mutant]]
+id = 'M-ADDR-1d'
+rule = 'P-ADDR-1'
+file = 'components/oauth-lab/lab_addresses.py'
+find = '''        if place in seen:'''
+replace = '''        if False:'''
+tests = 'components/oauth-lab/tests/test_lab_addresses.py'
+select = 'test_a_bad_file_is_refused'
+
+[[mutant]]
+id = 'M-ADDR-1e'
+rule = 'P-ADDR-1'
+file = 'components/oauth-lab/lab_addresses.py'
+find = '''        if entry not in DEFAULTS:
+            raise AddressError(f"{entry}: not an entry this lab knows")'''
+replace = '''        pass'''
+tests = 'components/oauth-lab/tests/test_lab_addresses.py'
+select = 'test_a_bad_file_is_refused'
+
+[[mutant]]
+id = 'M-ADDR-1f'
+rule = 'P-ADDR-1'
+file = 'components/oauth-lab/lab_addresses.py'
+find = '''        if entry not in values:
+            raise AddressError(f"{entry}: missing")'''
+replace = '''        if entry not in values:
+            values[entry] = DEFAULTS[entry]'''
+tests = 'components/oauth-lab/tests/test_lab_addresses.py'
+select = 'test_a_bad_file_is_refused'
+
+[[mutant]]
+id = 'M-ADDR-1g'
+rule = 'P-ADDR-1'
+file = 'components/oauth-lab/lab_addresses.py'
+find = '''    if len(found) > 1:
+        raise AddressError(f"{OPTION} is given more than once")
+'''
+replace = ''''''
+tests = 'components/oauth-lab/tests/test_lab_addresses.py'
+select = 'test_the_option_is_read'
+
+[[mutant]]
+id = 'M-ADDR-1h'
+rule = 'P-ADDR-1'
+file = 'components/oauth-lab/lab_addresses.py'
+find = '''        elif argument.startswith(OPTION + "="):'''
+replace = '''        elif argument.startswith(OPTION + "=") and False:'''
+tests = 'components/oauth-lab/tests/test_lab_addresses.py'
+select = 'test_the_option_is_read or test_a_good_file'
+
+[[mutant]]
+id = 'M-ADDR-1i'
+rule = 'P-ADDR-1'
+file = 'components/oauth-lab/lab_addresses.py'
+find = '''        raise AddressError("an entry is given twice")'''
+replace = '''        pass'''
+tests = 'components/oauth-lab/tests/test_lab_addresses.py'
+select = 'test_a_bad_file_is_refused'
+
+[[mutant]]
+id = 'M-ADDR-1j'
+rule = 'P-ADDR-1'
+file = 'components/oauth-lab/lab_addresses.py'
+find = '''    if ip(host) is None and (not NAME.fullmatch(host)'''
+replace = '''    if ip(host) is None and (False'''
+tests = 'components/oauth-lab/tests/test_lab_addresses.py'
+select = 'test_a_bad_file_is_refused'
+
+[[mutant]]
+id = 'M-ADDR-2a'
+rule = 'P-ADDR-2'
+file = 'components/oauth-as/foundation.py'
+find = '''ISSUER = lab_addresses.AUTHORIZATION_SERVER'''
+replace = '''ISSUER = "https://127.0.0.1:8081"'''
+tests = 'components/oauth-as/tests/test_other_addresses.py'
+select = 'test_the_constants_follow_the_other_addresses_too'
+
+[[mutant]]
+id = 'M-ADDR-2b'
+rule = 'P-ADDR-2'
+file = 'components/oauth-as/foundation.py'
+find = '''UPSTREAM = lab_addresses.KEYCLOAK'''
+replace = '''UPSTREAM = "https://127.0.0.1:8080/realms/claude-security-lab"'''
+tests = 'components/oauth-as/tests/test_other_addresses.py'
+select = 'test_the_constants_follow_the_other_addresses_too'
+
+[[mutant]]
+id = 'M-ADDR-2c'
+rule = 'P-ADDR-2'
+file = 'components/oauth-as/foundation.py'
+find = '''MCP_RESOURCE = lab_addresses.MCP_GATEWAY + "/mcp"'''
+replace = '''MCP_RESOURCE = "https://127.0.0.1:8083/mcp"'''
+tests = 'components/oauth-as/tests/test_other_addresses.py'
+select = 'test_the_constants_follow_the_other_addresses_too'
+
+[[mutant]]
+id = 'M-ADDR-2d'
+rule = 'P-ADDR-2'
+file = 'components/oauth-lab/oidc.py'
+find = '''ISSUER = lab_addresses.KEYCLOAK'''
+replace = '''ISSUER = "https://127.0.0.1:8080/realms/claude-security-lab"'''
+tests = 'components/oauth-lab/tests/test_other_addresses.py'
+select = 'test_the_constants_follow_the_other_addresses_too'
+
+[[mutant]]
+id = 'M-ADDR-2e'
+rule = 'P-ADDR-2'
+file = 'components/gateway/gateway.py'
+find = '''ENDPOINT = lab_addresses.GATEWAY + "/v1/messages"'''
+replace = '''ENDPOINT = "https://127.0.0.1:8082/v1/messages"'''
+tests = 'components/gateway/tests/test_other_addresses.py'
+select = 'test_the_constants_follow_the_other_addresses_too'
+
+[[mutant]]
+id = 'M-ADDR-2f'
+rule = 'P-ADDR-2'
+file = 'components/gateway/gateway.py'
+find = '''MOCK = lab_addresses.MOCK_MODEL + "/v1/messages"'''
+replace = '''MOCK = "http://127.0.0.1:8765/v1/messages"'''
+tests = 'components/gateway/tests/test_other_addresses.py'
+select = 'test_the_constants_follow_the_other_addresses_too'
+
+[[mutant]]
+id = 'M-ADDR-2g'
+rule = 'P-ADDR-2'
+file = 'components/gateway/mcp_gateway.py'
+find = '''UPSTREAM = lab_addresses.MOCK_TOOLS + "/mcp"'''
+replace = '''UPSTREAM = "http://127.0.0.1:8767/mcp"'''
+tests = 'components/gateway/tests/test_other_addresses.py'
+select = 'test_the_constants_follow_the_other_addresses_too'
+
+[[mutant]]
+id = 'M-ADDR-2h'
+rule = 'P-ADDR-2'
+file = 'components/gateway/gateway.py'
+find = '''Verifier(ENDPOINT,'''
+replace = '''Verifier("https://127.0.0.1:8082/v1/messages",'''
+tests = 'components/gateway/tests/test_other_addresses.py'
+select = 'test_the_constants_follow_the_other_addresses_too'
+
+[[mutant]]
+id = 'M-ADDR-2i'
+rule = 'P-ADDR-2'
+file = 'components/mock-mcp/mock_mcp.py'
+find = '''lab_addresses.port(lab_addresses.MOCK_TOOLS)'''
+replace = '''8767'''
+tests = 'components/mock-mcp/tests/test_other_addresses.py'
+select = 'test_a_started_server_listens'
+
+[[mutant]]
+id = 'M-ADDR-2j'
+rule = 'P-ADDR-2'
+file = 'components/oauth-as/app.py'
+find = '''port=lab_addresses.port(ISSUER),'''
+replace = '''port=8081,'''
+tests = 'components/oauth-lab/tests/test_addresses_one_place.py'
+select = 'test_every_listener'
+
+[[mutant]]
+id = 'M-ADDR-2k'
+rule = 'P-ADDR-2'
+file = 'components/gateway/mcp_gateway.py'
+find = '''host=lab_addresses.LOOPBACK, port=lab_addresses.port(MCP_RESOURCE)'''
+replace = '''host="0.0.0.0", port=lab_addresses.port(MCP_RESOURCE)'''
+tests = 'components/oauth-lab/tests/test_addresses_one_place.py'
+select = 'test_every_listener'

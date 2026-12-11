@@ -37,3 +37,9 @@ def test_the_model_gateway_checks_proofs_made_for_its_own_address(lab, tmp_path)
 def test_this_suite_passes_with_the_other_addresses(tmp_path):
     code, output = rerun_with_other_addresses(Path(__file__).parents[1], tmp_path)
     assert code == 0, output
+
+
+@pytest.mark.skipif(in_child(), reason="this is the run with the other addresses")
+def test_the_constants_follow_the_other_addresses_too(tmp_path):
+    code, output = rerun_with_other_addresses(Path(__file__).parents[1], tmp_path, "tests/" + Path(__file__).name)
+    assert code == 0 and " passed" in output, output

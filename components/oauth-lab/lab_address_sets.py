@@ -23,18 +23,19 @@ MINE = lab_addresses.ADDRESSES
 # The set this process was not started with: what it must refuse.
 FOREIGN = lab_addresses.DEFAULTS if MINE == OTHER else OTHER
 CHILD = "LAB_OTHER_ADDRESSES_CHILD"
-RUN = "import sys, pytest; sys.exit(pytest.main(['-q', '-p', 'no:cacheprovider', '--no-header', '--tb=short']))"
+RUN = ("import sys, pytest; sys.exit(pytest.main("
+       "['-q', '-p', 'no:cacheprovider', '--no-header', '--tb=short', *sys.argv[3:]]))")
 
 
 def in_child():
     return CHILD in os.environ
 
 
-def rerun_with_other_addresses(directory, tmp_path):
-    """Run the suite in `directory` in a child that uses OTHER; return what it printed."""
+def rerun_with_other_addresses(directory, tmp_path, *tests):
+    """Run the suite in `directory`, or only `tests`, in a child that uses OTHER."""
     path = tmp_path / "addresses.json"
     path.write_text(json.dumps(OTHER))
-    result = subprocess.run([sys.executable, "-c", RUN, lab_addresses.OPTION, str(path)], cwd=directory,
+    result = subprocess.run([sys.executable, "-c", RUN, lab_addresses.OPTION, str(path), *tests], cwd=directory,
                             env={**os.environ, CHILD: "1"}, capture_output=True, text=True)
     return result.returncode, result.stdout[-3000:] + result.stderr[-1000:]
 
