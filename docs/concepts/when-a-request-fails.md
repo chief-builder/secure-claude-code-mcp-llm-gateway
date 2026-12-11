@@ -210,6 +210,9 @@ while the adapter reads. Such a throttle is logged as `throttled` and answered w
 - A reply that fails after part of a stream has been sent ends with an `error`
   event in the stream, without a request ID. A caller that disconnects gets
   nothing.
+- The broker does not send a request, model or tool, whose caller has left, and
+  gives up the wait for one it already sent; it logs `client_disconnected`. A
+  tool call ended this way counts as failed for a fixed-prompt run's exit code.
 - `invocation_succeeded` means the whole response was handed to a caller the
   web server still saw as connected. A caller that leaves after the operating
   system has accepted the last piece, or whose departure the web server has

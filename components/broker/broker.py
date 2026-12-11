@@ -34,7 +34,7 @@ from starlette.responses import Response
 import lab_addresses
 from gateway import (
     BODY_LIMIT, Failure, Invocation, Trust, access_credential, enforce_policy, error_response,
-    read_messages, strict_json, validate_access_token,
+    read_messages, strict_json, until_finished_or_disconnected, validate_access_token,
 )
 from exchange import SESSION_LIFETIME
 from foundation import MCP_RESOURCE, MCP_SCOPE
@@ -484,7 +484,10 @@ def create_app(session, gateway, host, mcp_gateway=None):
                 raise Failure(400, "local_body_timeout") from None
             try:
                 async with asyncio.timeout(MCP_DEADLINE):
-                    status, reply = await forward_mcp(mcp_gateway, session, body, passed, request_id)
+                    # The web server does not stop a request whose caller has left. A request
+                    # not yet sent is then never sent; the wait for one already sent is given up.
+                    status, reply = await until_finished_or_disconnected(
+                        request, forward_mcp(mcp_gateway, session, body, passed, request_id))
             except (TimeoutError, httpx.TimeoutException):
                 raise Failure(504, "mcp_gateway_timeout") from None
             except (httpx.HTTPError, OSError):

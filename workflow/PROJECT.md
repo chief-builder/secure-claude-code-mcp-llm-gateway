@@ -291,3 +291,7 @@ joined by dashes and share one name; decision records are
 - A command of the form `(test run | tail) && git commit` commits on a failing
   run, because the exit status is the last command's. A failing test was
   committed this way once in `addresses-as-configuration`; read the result first.
+- The web server stops reading a connection that sends anything after a request's
+  body, and a connection it is not reading reports no close. Code that watches
+  for a caller who leaves does not see such a caller go. Found by the verifier of
+  `mcp-departed-caller`; it is a listed limitation of the broker.

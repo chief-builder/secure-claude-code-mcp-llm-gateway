@@ -240,6 +240,24 @@ async def bounded_bytes(upstream):
         yield chunk
 
 
+async def until_finished_or_disconnected(request, work):
+    """Await the upstream call, abandoning and closing it if the caller goes away."""
+    async def disconnected():
+        while (await request.receive())["type"] != "http.disconnect":
+            pass
+
+    work, gone = asyncio.ensure_future(work), asyncio.create_task(disconnected())
+    try:
+        await asyncio.wait({work, gone}, return_when=asyncio.FIRST_COMPLETED)
+        if not work.done():
+            raise ClientDisconnect
+        return work.result()
+    finally:
+        for task in (work, gone):
+            task.cancel()
+        await asyncio.gather(work, gone, return_exceptions=True)
+
+
 class Invocation(Response):
     """Own the upstream connection until the response or disconnect completes."""
 
