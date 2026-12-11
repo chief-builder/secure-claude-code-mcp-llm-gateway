@@ -1,6 +1,6 @@
 # Spec: addresses-as-configuration
 
-Status: **draft** (waiting for the owner's approval)
+Status: **approved** (by the owner on 2026-12-10)
 
 **Behavior.** The lab's addresses come from one file.
 
