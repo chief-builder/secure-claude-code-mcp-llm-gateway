@@ -2,7 +2,7 @@
 
 Consumes: [spec.md](spec.md)
 
-Status: **draft** (waiting for the owner's approval)
+Status: **approved** (by the owner on 2026-12-10)
 
 **Design summary.** One new module, `lab_addresses.py` in `components/oauth-lab`
 (the component every other one already imports from), holds today's six
@@ -61,7 +61,7 @@ Considered and not chosen:
 
 | # | Unit | Check | Status |
 |---|---|---|---|
-| 1 | `lab_addresses.py`: today's six values, the strict reader, the look at the command line. Nothing uses it yet. | New tests: each kind of bad file from the spec is refused with a line naming the entry; a good file gives its six values; no option gives today's. | todo |
+| 1 | `lab_addresses.py`: today's six values, the strict reader, the look at the command line. Nothing uses it yet. | New tests: each kind of bad file from the spec is refused with a line naming the entry; a good file gives its six values; no option gives today's. | done |
 | 2 | Build the constants from it, in `foundation.py`, `oidc.py`, `lab_invoke.py`, both gateways and the mock tool server; remove the second copies; listeners take their port from their own address; every program declares `--addresses` and turns off shortened options. | Every existing suite passes with no change to what a test asserts. New: a test that reads the source and fails if a lab address is written outside the one module; a test for each service that it listens on `127.0.0.1` only. | todo |
 | 3 | Tests with two sets of addresses. A helper starts a child Python with `--addresses FILE`, so the real modules load with that set. One child makes a token or a proof; another, with the other set, is asked to accept it. | Refused across sets, accepted within one: gateway token (issuer), MCP token (audience), proof (address), ID token (Keycloak's address), exchange (resource), exchange policy (issuer). | todo |
 | 4 | Deliberate mistakes for unit 2's lines: each constant put back to a fixed value, one at a time. | Each is caught by a test of unit 3; added to the list; the whole list rerun. | todo |
