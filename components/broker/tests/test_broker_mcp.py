@@ -624,7 +624,7 @@ def test_claude_code_is_given_a_private_configuration_file_and_no_token(tmp_path
     assert capsys.readouterr().out == "MCP tools: mcp__lab__lab_echo, mcp__lab__second\nMOCK_OK\n"
     assert seen["listed"]["result"] == {"tools": []}
     # The Bedrock profile changes Claude Code's settings and nothing about what it may reach.
-    assert (seen["environment"].get("CLAUDE_CODE_MAX_OUTPUT_TOKENS") == "10000") is text_only
+    assert (seen["environment"].get("CLAUDE_CODE_MAX_OUTPUT_TOKENS") == str(broker.PROFILE_OUTPUT_TOKENS)) is text_only
     assert ("DISABLE_PROMPT_CACHING" in seen["environment"]) is text_only
     # One server, this broker, with the session secret and nothing else.
     base = seen["environment"]["ANTHROPIC_BASE_URL"]

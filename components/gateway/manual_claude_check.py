@@ -33,8 +33,6 @@ from foundation import MCP_RESOURCE, MCP_SCOPE, public_jwk
 from lab_fixtures import Client, Stream, events, reply, routes, tool_events
 
 LOG = logging.getLogger("uvicorn.error")
-# What the broker's text-only profile asks for; the check's route must allow it.
-PROFILE_OUTPUT_TOKENS = 10_000
 
 
 async def check(claude):
@@ -73,7 +71,7 @@ async def check(claude):
         app = gateway.create_app(
             certifi.where(), "", trust_transport=httpx.MockTransport(trust),
             dpop_nonce_key=nonce, dpop_replay_dir=directory,
-            bedrock_routes=routes(max_output_tokens=PROFILE_OUTPUT_TOKENS), bedrock_client_factory=sdk,
+            bedrock_routes=routes(max_output_tokens=broker.PROFILE_OUTPUT_TOKENS), bedrock_client_factory=sdk,
         )
         async with app.router.lifespan_context(app):
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
@@ -144,7 +142,7 @@ async def check_mcp(claude, with_bedrock=False):
             return calls[-1]
 
         if with_bedrock:
-            model_app = gateway.create_app(certifi.where(), "", bedrock_routes=routes(tool_use=True, max_output_tokens=PROFILE_OUTPUT_TOKENS),
+            model_app = gateway.create_app(certifi.where(), "", bedrock_routes=routes(tool_use=True, max_output_tokens=broker.PROFILE_OUTPUT_TOKENS),
                                            bedrock_client_factory=sdk, **options)
         else:
             model_app = gateway.create_app(certifi.where(), secret,
