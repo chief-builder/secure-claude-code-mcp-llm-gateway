@@ -1,7 +1,7 @@
 # Spec: mcp-departed-caller
 
 Consumes: [intent.md](intent.md)
-Status: draft
+Status: **approved** (by the owner on 2026-12-11)
 
 **Reproduced** on 2026-12-11 with the real web server and a real connection: a
 `tools/call` request whose caller closed the connection while the proof was being

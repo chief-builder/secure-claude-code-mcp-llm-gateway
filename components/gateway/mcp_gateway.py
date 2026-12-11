@@ -28,7 +28,7 @@ from dpop import InvalidProof, NonceRequired, Verifier, nonce_key
 from exchange import ReplayStore
 from foundation import ISSUER, MCP_RESOURCE, MCP_SCOPE, FoundationError
 from gateway import (Failure, Trust, access_credential, enforce_policy, record_proof, strict_json,
-                     validate_access_token)
+                     until_finished_or_disconnected, validate_access_token)
 
 VERSION = "2026-07-28"
 UPSTREAM = lab_addresses.MOCK_TOOLS + "/mcp"
@@ -281,24 +281,6 @@ async def forward(client, credential, method, params, allowed):
     except RuntimeError:
         # What a transport raises when it is closed under a request.
         raise Failure(502, "upstream_failed") from None
-
-
-async def until_finished_or_disconnected(request, work):
-    """Await the upstream call, abandoning and closing it if the caller goes away."""
-    async def disconnected():
-        while (await request.receive())["type"] != "http.disconnect":
-            pass
-
-    work, gone = asyncio.ensure_future(work), asyncio.create_task(disconnected())
-    try:
-        await asyncio.wait({work, gone}, return_when=asyncio.FIRST_COMPLETED)
-        if not work.done():
-            raise ClientDisconnect
-        return work.result()
-    finally:
-        for task in (work, gone):
-            task.cancel()
-        await asyncio.gather(work, gone, return_exceptions=True)
 
 
 def refusal(failure, request_id):

@@ -2374,3 +2374,55 @@ find = '''super().__init__((LOOPBACK, CALLBACK_PORT)'''
 replace = '''super().__init__(("", CALLBACK_PORT)'''
 tests = 'components/oauth-lab/tests/test_addresses_one_place.py'
 select = 'test_every_listener'
+
+# A caller of the broker's MCP relay who leaves (0.12.0).
+
+[[mutant]]
+id = 'V-LEFT-a'
+rule = 'P-RELAY-1'
+file = 'components/broker/broker.py'
+find = '''                    status, reply = await until_finished_or_disconnected(
+                        request, forward_mcp(mcp_gateway, session, body, passed, request_id))'''
+replace = '''                    status, reply = await forward_mcp(mcp_gateway, session, body, passed, request_id)'''
+tests = 'components/broker/tests/test_broker_proof_wait.py'
+select = 'test_a_request_whose_caller_leaves_during_the_wait_for_a_proof_is_not_sent'
+
+[[mutant]]
+id = 'V-LEFT-b'
+rule = 'P-RELAY-1'
+file = 'components/broker/broker.py'
+find = '''                    status, reply = await until_finished_or_disconnected(
+                        request, forward_mcp(mcp_gateway, session, body, passed, request_id))'''
+replace = '''                    status, reply = await forward_mcp(mcp_gateway, session, body, passed, request_id)'''
+tests = 'components/broker/tests/test_broker_proof_wait.py'
+select = 'test_a_tool_call_whose_caller_leaves_while_it_waits_its_turn'
+
+[[mutant]]
+id = 'V-LEFT-c'
+rule = 'P-RELAY-1'
+file = 'components/broker/broker.py'
+find = '''                    status, reply = await until_finished_or_disconnected(
+                        request, forward_mcp(mcp_gateway, session, body, passed, request_id))'''
+replace = '''                    status, reply = await forward_mcp(mcp_gateway, session, body, passed, request_id)'''
+tests = 'components/broker/tests/test_broker_proof_wait.py'
+select = 'test_a_tool_call_whose_caller_leaves_after_it_was_sent'
+
+[[mutant]]
+id = 'V-LEFT-d'
+rule = 'P-RELAY-1'
+file = 'components/gateway/gateway.py'
+find = '''        if not work.done():
+            raise ClientDisconnect
+        return work.result()
+    finally:
+        for task in (work, gone):
+            task.cancel()'''
+replace = '''        if not work.done():
+            raise ClientDisconnect
+        return work.result()
+    finally:
+        for task in (gone,):
+            task.cancel()'''
+tests = 'components/broker/tests/test_broker_proof_wait.py'
+select = 'test_a_request_whose_caller_leaves_during_the_wait or test_a_tool_call_whose_caller_leaves'
+

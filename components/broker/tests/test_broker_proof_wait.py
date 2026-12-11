@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import socket
 import threading
 import time
@@ -15,7 +16,7 @@ import broker
 from dpop import token_hash
 from foundation import MCP_RESOURCE
 from test_broker import HOST, PAYLOAD
-from test_broker_mcp import LIST, MCP, json_reply
+from test_broker_mcp import CALL, CALL_HEADERS as MCP_CALL, LIST, MCP, json_reply
 from test_hardware_signer_stand_in import stand_in
 
 OLD, NEW, OLD_MCP, NEW_MCP = "model-token-old", "model-token-new", "mcp-token-old", "mcp-token-new"
@@ -234,48 +235,138 @@ def test_a_second_request_asks_for_no_proof_while_the_first_waits_for_its_own(fi
     assert [endpoint for endpoint, _ in asks] == [REQUESTS[first][1], REQUESTS[second][1]] and len(seen) == 2
 
 
-def test_a_model_request_whose_caller_leaves_during_the_wait_is_not_sent():
-    """With the real web server and a real connection: it does not cancel a request whose caller left,
-    so the broker has to notice by itself. It does for a model request; for an MCP request see the README."""
+async def with_real_server(check, upstream, proof=None):
+    """Run `check(session, host)` against the broker on the real web server, which does not
+    cancel a request whose caller left: the broker has to notice by itself."""
+    session = broker.Session(OLD, proof or Held(), int(time.time()) + 120, mcp_token=OLD_MCP)
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    host = f"127.0.0.1:{listener.getsockname()[1]}"
+    async with (httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as llm,
+                httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as tools):
+        server = broker.BrokerServer(uvicorn.Config(
+            broker.create_app(session, llm, host, tools), proxy_headers=False, access_log=False,
+            log_config=None, timeout_graceful_shutdown=2))
+        serving = asyncio.create_task(server.serve(sockets=[listener]))
+        try:
+            while not server.started:
+                await asyncio.sleep(0.01)
+            return await check(session, host)
+        finally:
+            session.proof.release.set()
+            server.should_exit = True
+            await serving
+
+
+async def send_raw(session, host, kind, payload=None, reader=False):
+    """Open a real connection and send one whole request of `kind`; return the writer,
+    or with `reader` the pair (reader, writer)."""
+    path, default, more = (("/v1/messages", PAYLOAD, "") if kind == "model" else
+                           ("/mcp", CALL, "".join(f"{name}: {value}\r\n" for name, value in MCP_CALL.items())))
+    body = json.dumps(payload or default).encode()
+    incoming, writer = await asyncio.open_connection(*host.split(":"))
+    writer.write((f"POST {path} HTTP/1.1\r\nHost: {host}\r\n{more}"
+                  f"Authorization: Bearer {session.secret}\r\nContent-Type: application/json\r\n"
+                  f"Content-Length: {len(body)}\r\n\r\n").encode() + body)
+    await writer.drain()
+    return (incoming, writer) if reader else writer
+
+
+@pytest.mark.parametrize("kind", REQUESTS)
+def test_a_request_whose_caller_leaves_during_the_wait_for_a_proof_is_not_sent(kind, caplog):
     seen = []
 
     def upstream(request):
         seen.append(request.headers["authorization"])
-        return json_reply({})
+        return json_reply({"jsonrpc": "2.0", "id": 1, "result": {}})
 
-    async def check():
-        session = broker.Session(OLD, Held(), int(time.time()) + 120)
-        listener = socket.socket()
-        listener.bind(("127.0.0.1", 0))
-        host = f"127.0.0.1:{listener.getsockname()[1]}"
-        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as llm:
-            server = broker.BrokerServer(uvicorn.Config(
-                broker.create_app(session, llm, host), proxy_headers=False, access_log=False,
-                log_config=None, timeout_graceful_shutdown=2))
-            serving = asyncio.create_task(server.serve(sockets=[listener]))
-            try:
-                while not server.started:
-                    await asyncio.sleep(0.01)
-                body = json.dumps(PAYLOAD).encode()
-                _, writer = await asyncio.open_connection(*host.split(":"))
-                writer.write((f"POST /v1/messages HTTP/1.1\r\nHost: {host}\r\n"
-                              f"Authorization: Bearer {session.secret}\r\nContent-Type: application/json\r\n"
-                              f"Content-Length: {len(body)}\r\n\r\n").encode() + body)
-                await writer.drain()
-                in_time = await asked(session)
-                writer.close()
-                await writer.wait_closed()
-                # Time for the broker to notice, then the proof arrives.
-                await asyncio.sleep(0.3)
-                session.proof.release.set()
-                await asyncio.sleep(0.3)
-                return in_time, session.active
-            finally:
-                session.proof.release.set()
-                server.should_exit = True
-                await serving
-    in_time, active = asyncio.run(check())
+    async def check(session, host):
+        writer = await send_raw(session, host, kind)
+        in_time = await asked(session)
+        writer.close()
+        await writer.wait_closed()
+        # Time for the broker to notice, then the proof arrives.
+        await asyncio.sleep(0.3)
+        session.proof.release.set()
+        await asyncio.sleep(0.3)
+        return in_time, session.active, session.tool_failed
+
+    with caplog.at_level("INFO"):
+        in_time, active, tool_failed = asyncio.run(with_real_server(check, upstream))
     assert in_time and active and seen == []
+    assert "event=client_disconnected" in caplog.text
+    # A tool call that nobody got an answer to is not a success.
+    assert tool_failed is (kind == "mcp")
+
+
+async def read_reply(reader):
+    """The status and JSON body of one reply on a raw connection."""
+    head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 5)
+    length = int(re.search(rb"content-length: (\d+)", head.lower()).group(1))
+    return int(head.split()[1]), json.loads(await asyncio.wait_for(reader.readexactly(length), 5))
+
+
+def test_a_tool_call_whose_caller_leaves_while_it_waits_its_turn_is_not_sent_and_the_session_goes_on(caplog):
+    """Two tool calls: the first holds the session while its proof is made, the second waits
+    behind it and its caller leaves. The first is answered, the second never sent, a third served."""
+    seen = []
+
+    def upstream(request):
+        seen.append(json.loads(request.content)["id"])
+        return json_reply({"jsonrpc": "2.0", "id": 1, "result": {}})
+
+    async def check(session, host):
+        first = await send_raw(session, host, "mcp", {**CALL, "id": 1}, reader=True)
+        await asked(session)
+        second = await send_raw(session, host, "mcp", {**CALL, "id": 2})
+        await asyncio.sleep(0.2)
+        second.close()
+        await second.wait_closed()
+        await asyncio.sleep(0.2)
+        session.proof.release.set()
+        answered = await read_reply(first[0])
+        asks = len(session.proof.asks)
+        session.tool_failed = False
+        third = await send_raw(session, host, "mcp", {**CALL, "id": 3}, reader=True)
+        return answered[0], asks, (await read_reply(third[0]))[0], session.tool_failed
+
+    with caplog.at_level("INFO"):
+        first, asks, third, failed_after = asyncio.run(with_real_server(check, upstream))
+    # The second call asked for no proof and reached nobody; a caller who stays is answered and not marked.
+    assert (first, asks, third, failed_after) == (200, 1, 200, False) and seen == [1, 3]
+    assert caplog.text.count("event=client_disconnected") == 1
+
+
+def test_a_tool_call_whose_caller_leaves_after_it_was_sent_is_given_up_at_once(caplog):
+    """The gateway is slow to answer. The broker does not wait for it: it closes its connection."""
+    state = {"started": asyncio.Event(), "closed": asyncio.Event()}
+
+    class Slow(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            state["started"].set()
+            await asyncio.sleep(30)
+            yield b"{}"
+
+        async def aclose(self):
+            state["closed"].set()
+
+    def upstream(request):
+        return httpx.Response(200, headers={"content-type": "application/json"}, stream=Slow())
+
+    async def check(session, host):
+        session.proof.release.set()
+        writer = await send_raw(session, host, "mcp")
+        await asyncio.wait_for(state["started"].wait(), 5)
+        writer.close()
+        await writer.wait_closed()
+        await asyncio.wait_for(state["closed"].wait(), 2)
+        await asyncio.sleep(0.1)
+        # The session's turn is free again: nothing holds the lock.
+        return session.tool_failed, session.lock.locked(), session.active
+
+    with caplog.at_level("INFO"):
+        assert asyncio.run(with_real_server(check, upstream)) == (True, False, True)
+    assert "event=client_disconnected" in caplog.text and "mcp_request_relayed" not in caplog.text
 
 
 def test_the_broker_does_not_wait_at_its_end_for_a_proof_nobody_wants(monkeypatch):

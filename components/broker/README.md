@@ -246,9 +246,9 @@ So is a body with such a message and a number too large for a float, such as
   one proof at a time, so the next request's proof waits behind it. With a
   helper that answers slowly and several callers leaving in a row, that wait can
   add up to more than five seconds.
-- An MCP request whose caller leaves is still sent to the MCP gateway, during a
-  wait for a proof as at any other time: the broker watches for a caller who
-  leaves only on model requests.
+- A request whose caller leaves is not sent to its gateway, model or MCP, and
+  the wait for an answer already asked for is given up. A tool call that had
+  reached the tool server by then may still have run: the broker cannot know.
 - In MCP mode with a fixed prompt, the broker reads Claude Code's machine-readable session report to
   print the tool list. That format is not a contract and may change with a Claude
   Code update; `manual_claude_check.py --mcp` in the gateway folder checks it in

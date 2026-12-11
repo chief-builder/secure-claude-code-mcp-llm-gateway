@@ -1,7 +1,7 @@
 # Plan: mcp-departed-caller
 
 Consumes: [spec.md](spec.md)
-Status: draft — approval required (the broker's local boundary)
+Status: **approved** (by the owner on 2026-12-11)
 
 **Approach.** Reuse the watcher the MCP gateway already has, instead of writing
 a second one. `until_finished_or_disconnected(request, work)` runs the work as a
@@ -29,8 +29,8 @@ request.
 
 | # | Unit | Check | Status |
 |---|------|-------|--------|
-| 1 | Move the watcher to `gateway.py`; the MCP gateway imports it. No behavior change. | Gateway suite passes unchanged. | todo |
-| 2 | The `/mcp` handler uses it. Tests with the real web server: leaves during the proof (written, fails today), leaves while waiting its turn, leaves after sending, stays. | The four tests; broker suite. | todo |
-| 3 | Deliberate mistakes for the new check; both whole lists; the timing models. | All caught; models hold. | todo |
-| 4 | Broker README; the page on failures if needed; roadmap row. | Docs check. | todo |
+| 1 | Move the watcher to `gateway.py`; the MCP gateway imports it. No behavior change. | Gateway suite passes unchanged. | done |
+| 2 | The `/mcp` handler uses it. Tests with the real web server: leaves during the proof (written, fails today), leaves while waiting its turn, leaves after sending, stays. | The four tests; broker suite. | done |
+| 3 | Deliberate mistakes for the new check; both whole lists; the timing models. | All caught; models hold. | done |
+| 4 | Broker README; the page on failures if needed; roadmap row. | Docs check. | done |
 | 5 | The whole: suites, lint, three Claude Code checks, Linux 3.12; live run of MCP mode with the owner signing in; verifier. | `MOCK_TOOL_OK`; findings answered in the outcome. | todo |
