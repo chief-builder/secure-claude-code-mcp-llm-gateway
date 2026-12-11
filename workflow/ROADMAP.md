@@ -23,7 +23,7 @@ Planned on 2026-12-10 · Theme: the lab's addresses are configuration, so its se
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| addresses-as-configuration | Hosted identity services | backlog | |
+| addresses-as-configuration | Hosted identity services | in-progress | [workflow/releases/0.12.0/addresses-as-configuration/](releases/0.12.0/addresses-as-configuration/) |
 | mcp-departed-caller | Local credential broker | backlog | |
 | bedrock-midstream-throttle | Gateway and inference | backlog | |
 | output-limit-one-place | Local credential broker | backlog | |
