@@ -53,7 +53,9 @@ All on 2026-12-11, on the final code unless a line says otherwise.
 - **No two entries share a port, and none uses 8766.** The spec said host and
   port. Every listener is on this machine, so the same port under two host names
   would collide. Found by the verifier.
-- **IPv4 only.** The spec said "an IP address"; an IPv6 host is refused.
+- **IPv4 only.** The spec said "an IP address"; an IPv6 host is refused. The owner
+  agreed on 2026-12-11 to add IPv6 with the later separate-hosts work; it is in
+  the backlog.
 - **`mock_mcp.py` gained an option parser**, to take `--addresses`.
 - **The address scan test lives in `components/oauth-lab/tests`**, not under
   `tools/`: the runner of deliberate mistakes copies only `components/`.
