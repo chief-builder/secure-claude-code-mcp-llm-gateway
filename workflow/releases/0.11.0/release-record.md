@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: verifying
+Status: waiting for ship approval
 
 **Scope.** The five tasks the release was planned with on 2026-12-09, all shipped,
 none slipped: `signer-keycloak-endpoint`, `broker-token-refresh`,
@@ -15,7 +15,8 @@ the verification below.
 **Verification.** On 2026-12-10, on `main` at `a177274`, the merge of pull request
 89. Continuous integration passed on that commit. The release branch adds this
 record, the changelog, the version number, one test and an updated entry in the
-list of deliberate mistakes (below). Still to do: the closing run on AWS.
+list of deliberate mistakes (below). The closing run on AWS used the release
+branch at `4e78db0`.
 
 - Offline, locally (Python 3.14.7): mock model 27 passed; mock tool server 28
   passed; sign-in 86 passed and 23 skipped (need Keycloak); authorization server
@@ -53,6 +54,40 @@ list of deliberate mistakes (below). Still to do: the closing run on AWS.
   2026-12-10 at `acdedd1` ([record](broker-token-refresh/live-run.md)): locally,
   with the Secure Enclave helper, two sessions and four renewals. The closing run
   on AWS repeats it on the release's code with a real model.
+
+- **The closing run on AWS, 2026-12-10.** The owner ran every `aws` command, as
+  the lab's AWS user, from scripts built from the guide's blocks by their text.
+  The host was created from the release branch at `4e78db0`; the host itself
+  reported that commit. The SSH fingerprint from the host's console matched the
+  one it answered with. The gateway was switched to Bedrock with tool use
+  (Claude Haiku 4.5). On the Mac the broker ran with `--interactive`,
+  `--text-only`, `--model lab-claude-text`, MCP mode, and the Secure Enclave
+  helper built from the same commit.
+  - The owner signed in as `synthetic-employee` at about 21:35 and typed four
+    prompts. The model called `lab_echo` and answered at 21:35, 21:40 and
+    21:43: eight minutes, past the five a token lasts.
+  - The broker logged `login_succeeded`, three `session_renewed`, nine
+    `invocation_succeeded` and five `mcp_request_relayed`. On the host: eight
+    successful exchanges (two at sign-in, two for each renewal), nine
+    `invocation_succeeded` with nine Bedrock `response` lines, and three
+    `tool_called` naming `synthetic-gateway-subject-01` and `lab_echo`.
+  - The owner left with Ctrl-C twice; the broker ended with exit code 0 and no
+    broker or helper process remained. No token and no traceback in the
+    broker's log or the three services' logs.
+  - One attempt before it ended with `session_failed` and no sign-in: the owner
+    did not see the page within five minutes, as has happened before.
+  - The owner deleted the stack, and the left-over check printed nothing.
+  - Not seen in this run: a refusal of a Bedrock reply, so the new reason words
+    were not seen against real Bedrock; the second user; a session ended by a
+    failed renewal or by the one-hour limit (the task's local run covers the
+    refused renewal, tests cover the hour).
+- No verifier pass was made for the release branch: it changes no code a lab
+  runs, only one test and one list entry, and both were shown able to fail by
+  the deliberate mistakes above.
+- Not verified for this release: the three offline checks with Claude Code and
+  the hardware suite on the release commit itself (run on earlier commits, as
+  said above); any model other than Claude Haiku 4.5; the two checks deferred
+  from 0.2.0.
 
 **Upgrade path.** From 0.10.0, exercised on 2026-12-10 in a throwaway clone under
 the home folder, with its own lab folder (`LAB_HOME`).
@@ -104,12 +139,24 @@ What changes on purpose, all in the changelog:
   sign-in once per target, and counts one hour per sign-in and key.
 - A broker whose helper answers badly now ends at once.
 
-**Rollback plan.** Not yet written.
+**Rollback plan.** Nothing is deployed, so a rollback is removing the tag and
+the GitHub release. A user who hits a problem can return to `v0.10.0` with
+`git checkout v0.10.0` and `uv sync --locked`, then recreate Keycloak from that
+version's realm file (`docker compose down`, start it again) and rebuild the
+Secure Enclave helper from that version's source. This direction was not
+exercised. Whether 0.10.0's authorization server reads the stored record of
+sign-ins that 0.11.0 wrote was not tried: if it does not start, make a new lab
+folder with the quickstart, which takes a minute and loses nothing that
+matters in a lab. The signal would be a documented command that fails after
+the update for a reason the changelog does not give, a session that is not
+renewed or that outlives its hour, a broker that leaves a process or an
+unusable terminal behind, or a secret found in the tagged history. For a
+defect, the normal course is a fix and a new release.
 
 **Ship.** Not approved yet.
 
 ## Next action
 
-The closing run on AWS with the owner: an interactive session that lasts longer
-than five minutes, the host created from the release branch. Then the changelog,
-the version number, the rollback plan and the owner's approval of the ship.
+Waiting for the owner: merge of the release pull request, then approval to tag
+the merge commit `v0.11.0` and publish the GitHub release. Then the hygiene
+pass.

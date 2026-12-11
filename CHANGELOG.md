@@ -2,6 +2,57 @@
 
 What changed in each release, for someone using the lab. Newest first.
 
+## 0.11.0 — A session that lasts longer than five minutes
+
+Until now an interactive session ended when its five-minute token ran out. In
+this release the broker renews the session's tokens while you work, so one
+sign-in lasts up to an hour. It was run on AWS with a real model on 2026-12-10:
+three tool calls over eight minutes, with three renewals in between
+([record](workflow/releases/0.11.0/release-record.md)).
+
+### For someone running the lab
+
+- **Rebuild the Secure Enclave helper.** It now signs for a fourth address,
+  Keycloak's. With a helper built before this release the broker ends at once
+  with `session_failed`
+  ([how to build](components/broker/native/README.md)).
+- **Recreate Keycloak.** Its realm file changed. In `components/oauth-lab` run
+  `docker compose down`, then start Keycloak again as the quickstart shows.
+  Against a Keycloak left running from before, a fixed-prompt run still works
+  and an interactive session is refused with a line that says to do this.
+- **A sign-in lasts one hour, where Keycloak kept it for ten.** After an hour
+  the session ends and you sign in again.
+- **Everything else in a lab folder keeps working:** keys, certificates,
+  policies and the services' stored records. No dependency changed, and the
+  quickstart's commands are the same.
+- **A broker whose Secure Enclave helper answers badly now ends at once,**
+  where it stayed up and refused every request.
+
+### What is new
+
+- **Sessions are renewed.** At sign-in Keycloak issues a refresh token bound to
+  the session's key. Two minutes before a token runs out the broker asks
+  Keycloak for a fresh ID token and exchanges it as it did the first, for the
+  model token and the MCP token. A renewal that fails is tried again while the
+  token is valid; otherwise the session ends with a line that says why. Each
+  refresh token is used once, and signing out at Keycloak ends the session at
+  its next renewal
+  ([an interactive session](docs/concepts/interactive-session.md),
+  [decision 0005](workflow/decisions/0005-sessions-renewed-with-a-key-bound-keycloak-refresh-token.md)).
+- **The sign-in at Keycloak carries a DPoP proof,** so what Keycloak issues is
+  bound to the session's key, and Keycloak refuses a sign-in or a refresh
+  without one.
+- **The authorization server accepts each ID token once** and counts one hour
+  for each sign-in and key, where it accepted a sign-in once for each target.
+- **The gateway says why it refused a reply from Bedrock.** Its log line
+  carries one of twelve fixed words, never content
+  ([the words](docs/concepts/when-a-request-fails.md#why-the-bedrock-adapter-refused)).
+- **A slow Secure Enclave proof no longer stalls the broker.** The helper can
+  take up to five seconds for a proof; other requests are served meanwhile.
+- **A helper that answers with something that is not valid JSON is closed.** A
+  sign-in then shows "Login failed", where the browser saw a dropped
+  connection.
+
 ## 0.10.0 — A session a person types in
 
 Until now the broker sent Claude Code one fixed prompt and stopped. In this
