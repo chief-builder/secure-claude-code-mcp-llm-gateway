@@ -127,6 +127,15 @@ joined by dashes and share one name; decision records are
   verifier pass before its pull request, and its findings are answered in the
   task's record. Wording-only changes are exempt. Agreed on 2026-12-03: in 0.5.0
   the verifier found real problems in all five tasks.
+- Never put deliberate load on the owner's Mac without asking first: no busy loops,
+  no load generators, no stress on every core. To learn whether a timing test
+  fails on a busy machine, repeat it, or run it in a container with a CPU limit,
+  which ends with the container. Anything started in the background is bounded
+  (`timeout`), stopped by a `trap` on exit, and its `kill` errors are never
+  hidden; the shell here is zsh, which does not split `$pids` into separate
+  arguments. Every brief to a subagent says this, and when a subagent finishes
+  its leftover processes are looked for. Agreed on 2026-12-11: a verifier's 28
+  busy loops were never stopped and the owner's computer crashed.
 - The `sketch` skill and the `swe-workflow-guide` mod are not installed — the project
   has no user interface. Ignore the references to them in `CLAUDE.md` and the skill.
 

@@ -1,6 +1,6 @@
 # Outcome: mcp-departed-caller
 
-Status: fixed and verified; waiting for the owner's word to merge the pull request.
+Status: merged on 2026-12-11 (pull request 94).
 
 ## Root cause
 
@@ -84,6 +84,15 @@ runs with the installed Claude Code.
 A half-close (the caller shuts its sending side and waits) is now logged as a
 departure and not relayed. The verifier showed the web server closes such a
 connection either way, so no answer is lost that used to arrive.
+
+## What the verifier pass cost
+
+To see whether the new tests fail on a busy machine, the verifier ran 28 endless
+shell loops, two for each processor core, and ran the four tests 20 times. Its
+clean-up did not stop the loops, and the owner's computer crashed some time
+later. No spec criterion asked for load; the brief asked about timing margins
+and did not forbid it. The rule is now in `workflow/PROJECT.md` under Workflow
+amendments.
 
 ## Lesson
 
