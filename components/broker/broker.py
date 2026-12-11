@@ -47,6 +47,8 @@ PROMPT = "Reply with the synthetic lab response."
 # In MCP mode, something a tool can answer. It names no tool: the model chooses.
 MCP_PROMPT = "Echo the text LAB_TOOL_CALL with a tool you have been given, then reply with what the tool returned."
 CHILD_ENV = ("HOME", "PATH", "USER", "LOGNAME", "SHELL", "TERM", "LANG", "LC_ALL", "TMPDIR")
+# The output tokens the text-only profile asks for. A Bedrock route must allow as many.
+PROFILE_OUTPUT_TOKENS = 10_000
 # The three headers MCP copies from the request body. The broker passes them on with
 # the body and reads neither: comparing them is the MCP gateway's job.
 MCP_HEADERS = ("mcp-protocol-version", "mcp-method", "mcp-name")
@@ -525,7 +527,7 @@ def child_env(url, secret, config_dir, *, text_only=False):
                # Without this, an interactive Claude Code downloads its plugin list from the internet.
                CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL="1")
     if text_only:
-        env.update(CLAUDE_CODE_MAX_OUTPUT_TOKENS="10000", MAX_THINKING_TOKENS="0",
+        env.update(CLAUDE_CODE_MAX_OUTPUT_TOKENS=str(PROFILE_OUTPUT_TOKENS), MAX_THINKING_TOKENS="0",
                    CLAUDE_CODE_DISABLE_THINKING="1", CLAUDE_CODE_MAX_RETRIES="0",
                    CLAUDE_CODE_EFFORT_LEVEL="unset", CLAUDE_CODE_DISABLE_STRUCTURED_OUTPUTS="1",
                    DISABLE_PROMPT_CACHING="1")

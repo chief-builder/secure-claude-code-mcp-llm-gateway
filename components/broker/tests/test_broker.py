@@ -318,11 +318,28 @@ def test_adapts_single_inline_system_message_for_text_mock():
     assert failure.value.status == 413
 
 
+def test_every_route_the_lab_writes_allows_what_the_text_only_profile_asks_for():
+    import json
+    import re
+    from pathlib import Path
+    import bedrock
+    from lab_fixtures import routes
+    repo = Path(broker.__file__).resolve().parents[2]
+    example = json.loads((repo / "components/gateway/bedrock-routes.example.json").read_text())
+    written = [route["max_output_tokens"] for route in example.values()]
+    written += map(int, re.findall(r'"max_output_tokens": (\d+)', (repo / "deploy/aws/use-bedrock.sh").read_text()))
+    assert len(written) == 2 and all(limit >= broker.PROFILE_OUTPUT_TOKENS for limit in written)
+    # A route may allow that many at all, and the checks with the installed Claude Code ask for the same.
+    bedrock.validate_routes(routes(max_output_tokens=broker.PROFILE_OUTPUT_TOKENS))
+    check = (repo / "components/gateway/manual_claude_check.py").read_text()
+    assert check.count("max_output_tokens=broker.PROFILE_OUTPUT_TOKENS") == check.count("max_output_tokens=") == 2
+
+
 def test_text_only_profile_is_explicit_and_bounded(tmp_path):
     normal = broker.child_env("http://127.0.0.1:12345", "local", tmp_path)
     assert "CLAUDE_CODE_MAX_OUTPUT_TOKENS" not in normal
     restricted = broker.child_env("http://127.0.0.1:12345", "local", tmp_path, text_only=True)
-    assert restricted["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] == "10000"
+    assert restricted["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] == str(broker.PROFILE_OUTPUT_TOKENS)
     assert restricted["CLAUDE_CODE_DISABLE_THINKING"] == "1"
     assert restricted["MAX_THINKING_TOKENS"] == "0"
     assert restricted["CLAUDE_CODE_EFFORT_LEVEL"] == "unset"
