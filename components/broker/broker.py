@@ -925,8 +925,15 @@ def main():
     proof = renewal = None
     try:
         if args.secure_signer is not None:
-            from hardware_signer import HardwareProofClient
-            proof = HardwareProofClient(args.secure_signer.resolve(strict=True))
+            from hardware_signer import HardwareProofClient, OtherAddresses
+            try:
+                proof = HardwareProofClient(args.secure_signer.resolve(strict=True))
+            except OtherAddresses:
+                print("The Secure Enclave helper was not built for the addresses this broker was started "
+                      "with. Build it again: in components/broker run `uv run python native/build_signer.py "
+                      "-o .env.native/secure-signer`, with the same `--addresses FILE` as the broker if it "
+                      "has one, then start the broker again.", file=sys.stderr)
+                raise
         audit("hardware_signer_selected" if proof is not None else "software_signer_selected", uuid.uuid4().hex)
         claude = shutil.which(args.claude)
         if claude is None:

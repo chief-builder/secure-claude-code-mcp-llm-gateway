@@ -6,12 +6,16 @@ import pytest
 
 from lab_address_sets import MINE, in_child, leftovers, rerun_with_other_addresses
 import broker
+import hardware_signer
 
 
 def test_the_constants_follow_the_addresses():
     assert broker.GATEWAY == MINE["gateway"] + "/v1/messages"
     assert broker.MCP_RESOURCE == MINE["mcp_gateway"] + "/mcp"
-    assert leftovers(broker) == []
+    assert set(hardware_signer.SIGNS) == {
+        MINE["keycloak"] + "/protocol/openid-connect/token", MINE["authorization_server"] + "/token",
+        MINE["gateway"] + "/v1/messages", MINE["mcp_gateway"] + "/mcp"}
+    assert leftovers(broker, hardware_signer) == []
 
 
 @pytest.mark.skipif(in_child(), reason="this is the run with the other addresses")

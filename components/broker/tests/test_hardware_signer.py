@@ -1,6 +1,9 @@
 import asyncio
+import json
 import os
 import secrets
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -10,7 +13,9 @@ import broker
 from broker import GATEWAY
 from dpop import Verifier, decode
 from foundation import MCP_RESOURCE
-from hardware_signer import HardwareProofClient
+import hardware_signer
+from hardware_signer import SIGNS, HardwareProofClient, OtherAddresses
+from lab_address_sets import FOREIGN
 from oidc import ENDPOINTS
 
 KEYCLOAK = ENDPOINTS["token_endpoint"]
@@ -100,5 +105,42 @@ def test_duplicate_ipc_members_end_helper():
     try:
         signer.process.stdin.write(b'{"id":"duplicate","op":"public","op":"export"}\n')
         assert signer.process.wait(timeout=3) != 0
+    finally:
+        signer.close()
+
+
+def test_the_helper_says_which_addresses_it_signs_for():
+    signer = HardwareProofClient(Path(BINARY))
+    try:
+        assert signer.request("addresses")["addresses"] == SIGNS
+        with pytest.raises(ValueError):
+            signer.request("addresses", endpoint=GATEWAY)
+        assert signer.process.poll() is not None
+    finally:
+        signer.close()
+
+
+def test_a_helper_built_for_other_addresses_signs_for_those_and_is_refused_here(tmp_path, monkeypatch):
+    addresses, built = tmp_path / "addresses.json", tmp_path / "secure-signer"
+    addresses.write_text(json.dumps(FOREIGN))
+    script = Path(hardware_signer.__file__).parent / "native" / "build_signer.py"
+    subprocess.run([sys.executable, str(script), "--addresses", str(addresses), "-o", str(built)],
+                   check=True, timeout=300)
+    with pytest.raises(OtherAddresses):
+        HardwareProofClient(built)
+    theirs = {FOREIGN["keycloak"] + "/protocol/openid-connect/token": False,
+              FOREIGN["authorization_server"] + "/token": False,
+              FOREIGN["gateway"] + "/v1/messages": True, FOREIGN["mcp_gateway"] + "/mcp": True}
+    monkeypatch.setattr(hardware_signer, "SIGNS", theirs)
+    signer = HardwareProofClient(built)
+    try:
+        for endpoint, token in theirs.items():
+            token = "synthetic-token" if token else None
+            verifier = Verifier(endpoint, secrets.token_bytes(32))
+            signer.nonces[endpoint] = verifier.new_nonce(signer.jkt, int(time.time()))
+            verifier.validate([signer.sign(endpoint, token)], token=token, binding=signer.jkt if token else None)
+        with pytest.raises(ValueError):
+            signer.sign(GATEWAY, "synthetic-token")
+        assert signer.process.poll() is not None
     finally:
         signer.close()

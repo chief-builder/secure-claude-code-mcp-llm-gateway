@@ -2280,3 +2280,52 @@ find = '''host=lab_addresses.LOOPBACK, port=lab_addresses.port(MCP_RESOURCE)'''
 replace = '''host="0.0.0.0", port=lab_addresses.port(MCP_RESOURCE)'''
 tests = 'components/oauth-lab/tests/test_addresses_one_place.py'
 select = 'test_every_listener'
+
+# The helper's addresses compared with the broker's at start.
+
+[[mutant]]
+id = 'M-ADDR-3a'
+rule = 'P-ADDR-3'
+file = 'components/broker/hardware_signer.py'
+find = '''            if built_for != SIGNS:'''
+replace = '''            if built_for is not None and built_for != SIGNS:'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_helper_built_for_other_addresses'
+
+[[mutant]]
+id = 'M-ADDR-3b'
+rule = 'P-ADDR-3'
+file = 'components/broker/hardware_signer.py'
+find = '''            if built_for != SIGNS:'''
+replace = '''            if built_for is None or set(built_for) != set(SIGNS):'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_helper_built_for_other_addresses'
+
+[[mutant]]
+id = 'M-ADDR-3c'
+rule = 'P-ADDR-3'
+file = 'components/broker/hardware_signer.py'
+find = '''            if built_for != SIGNS:'''
+replace = '''            if built_for is None or not set(SIGNS) <= set(built_for):'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_helper_built_for_other_addresses'
+
+[[mutant]]
+id = 'M-ADDR-3d'
+rule = 'P-ADDR-3'
+file = 'components/broker/hardware_signer.py'
+find = '''ISSUER + "/token": False, GATEWAY: True'''
+replace = '''"https://127.0.0.1:8081/token": False, GATEWAY: True'''
+tests = 'components/broker/tests/test_other_addresses.py'
+select = 'test_the_constants_follow_the_other_addresses_too'
+
+[[mutant]]
+id = 'M-ADDR-3e'
+rule = 'P-ADDR-3'
+file = 'components/broker/broker.py'
+find = '''            except OtherAddresses:
+                print('''
+replace = '''            except OtherAddresses:
+                (lambda *_, **__: None)('''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_the_broker_ends_with_a_line'
