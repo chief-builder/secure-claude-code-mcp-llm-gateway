@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: waiting for ship approval
+Status: shipped 2026-12-11
 
 **Scope.** The five tasks the release was planned with on 2026-12-10, all shipped,
 none slipped: `addresses-as-configuration`, `mcp-departed-caller`,
@@ -112,10 +112,27 @@ address other than `127.0.0.1`, or a secret or a local detail found in the
 tagged history or in the deck. For a defect, the normal course is a fix and a
 new release.
 
+**Ship.** The owner approved the ship on 2026-12-11. The release pull request
+(99) was merged after its twelve checks passed; its head was `7ee9403`. The
+merge commit `f0b7c78` on `main` was tagged `v0.12.0` after continuous
+integration passed on it (all six jobs), and the GitHub release was published
+with the 0.12.0 changelog section, its links pointed at the tag. Nothing is
+deployed.
+
+**Hygiene pass, after the ship.** The roadmap's five rows for this release read
+shipped. The five accepted decisions were listed; the two whose area this
+release touched, 0001 on one AWS host and 0003 on MCP through the broker, still
+describe the code. The capability map carries this release's line as done; one
+line under "Not this" said "fixed loopback addresses" and now says "every
+listener on loopback". The pitfalls in `workflow/PROJECT.md` were read; this
+release added several, and a rule against putting load on the owner's Mac;
+none was dropped. Nothing was dropped from the backlog or the debt register;
+this release filed seven lines there. No task folder of
+this release holds a `notes.md`. No task branch remains.
+
+Not done by this pass: the roadmap still shows 0.12.0 as the current release.
+Choosing the next release's tasks is release planning.
+
 ## Next action
 
-The owner's word on the ship. Then: merge the release pull request after its
-twelve checks, wait for continuous integration on the merge commit, tag it
-`v0.12.0`, publish the GitHub release with the changelog section (links pointed
-at the tag), and run the hygiene pass. A fresh session asks for the ship again;
-it does not act on an approval it cannot see.
+None. The release is shipped. Next is planning the release after it.

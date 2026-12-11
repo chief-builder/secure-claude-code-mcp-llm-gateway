@@ -106,7 +106,7 @@ Documentation — done: a one-page quickstart, task-based component READMEs, a g
 
 - Not a production gateway. It is accepted for a synthetic lab only.
 - Not for real identities, production credentials or sensitive data.
-- Not a general-purpose proxy: one route, text and tool calls only (no images or thinking), fixed loopback addresses.
+- Not a general-purpose proxy: one route, text and tool calls only (no images or thinking), every listener on loopback.
 - Not a supported product: no guaranteed fixes or response times.
 - Not a gateway for ordinary MCP clients that sign in on their own: those get bearer
   tokens, which is the weakness this project exists to remove.
