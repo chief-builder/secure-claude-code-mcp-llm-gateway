@@ -1,6 +1,6 @@
 # Outcome: deck-refresh
 
-Status: done; waiting for the owner's word to merge the pull request.
+Status: merged on 2026-12-11 (pull request 98).
 
 ## What was asked
 

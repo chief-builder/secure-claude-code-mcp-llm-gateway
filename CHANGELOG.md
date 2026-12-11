@@ -2,6 +2,68 @@
 
 What changed in each release, for someone using the lab. Newest first.
 
+## 0.12.0 — The lab's addresses are configuration
+
+Until now the six service addresses were written into the code: `127.0.0.1` and
+a fixed port each. In this release they come from one file, given to every
+program as `--addresses FILE`. A lab can so run next to another one, or under
+other names and ports, and the services can later sit on separate hosts.
+Without the option every program has the addresses it always had
+([record](workflow/releases/0.12.0/release-record.md)).
+
+### For someone running the lab
+
+- **Rebuild the Secure Enclave helper.** The broker now asks the helper which
+  addresses it signs for before the sign-in. With a helper built before this
+  release the broker ends at once and prints the command to run: in
+  `components/broker`, `uv run python native/build_signer.py -o
+  .env.native/secure-signer`
+  ([how to build](components/broker/native/README.md)).
+- **Everything else in a lab folder keeps working,** and nothing else has to be
+  done: keys, certificates, policies, the services' stored records and a
+  Keycloak left running from 0.11.0. No dependency changed, and every command in
+  the quickstart and in the MCP guide is the same.
+
+### What is new
+
+- **One addresses file.** Keycloak, the authorization server, the two gateways
+  and the two mocks take their addresses from it; the issuer in a token, the
+  address a proof is checked against and each listener's port are built from
+  it. A file with a mistake stops the program with a line naming the entry.
+  Every listener still binds to `127.0.0.1`
+  ([the lab's addresses](docs/concepts/addresses.md),
+  [run the lab on other addresses](docs/other-addresses.md)).
+- **The Secure Enclave helper is built for a file.** `native/build_signer.py`
+  builds it for the addresses a lab uses, and it signs for those four only.
+- **Keycloak's host and port can be set** with `LAB_KEYCLOAK_HOST` and
+  `LAB_KEYCLOAK_PORT`, and `make-lab-tls.sh` takes a host name for the
+  certificate. Both default to what they were.
+
+### Fixed
+
+- **A tool call whose caller has left is no longer sent.** The broker now
+  watches an MCP request's caller as it does a model request's. A request not
+  yet sent is never sent; the wait for one already sent is given up. The log
+  says `client_disconnected`.
+- **A throttle from Bedrock at the start of a streamed reply is answered 429,**
+  "slow down", where the gateway answered 502. A caller that waits and retries
+  on 429 now does
+  ([when a request fails](docs/concepts/when-a-request-fails.md)).
+- **The text-only profile's output limit is written once** in the broker, and
+  a test ties it to every route the lab writes. Nothing changes for a running
+  lab.
+- **The slide deck's wording is up to date:** four addresses the helper signs
+  for, and a session of one hour at most. Its screenshots are those of
+  2026-12-08 ([deck](docs/media/secure-claude-code-deck.pdf)).
+
+### Not in this release
+
+- The services still run on one machine or one AWS host. Separate hosts are
+  what this release prepares, not what it does.
+- A caller who sends anything after a request's body and then leaves is not
+  seen to leave, and its request is sent. Claude Code does not do that; it is
+  listed among the limits in the [broker's README](components/broker/README.md).
+
 ## 0.11.0 — A session that lasts longer than five minutes
 
 Until now an interactive session ended when its five-minute token ran out. In
