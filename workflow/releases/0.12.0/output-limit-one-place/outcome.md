@@ -1,6 +1,6 @@
 # Outcome: output-limit-one-place
 
-Status: done and verified; waiting for the owner's word to merge the pull request.
+Status: merged on 2026-12-11 (pull request 97).
 
 A restructure that changes no behaviour, small enough that this page is its
 whole record.

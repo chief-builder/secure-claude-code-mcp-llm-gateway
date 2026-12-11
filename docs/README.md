@@ -19,7 +19,7 @@ Explanations of the system as it is now.
 | [The lab's addresses](concepts/addresses.md) | The six addresses in one file: who reads it, what is compared with an address, and what does not change, with a diagram |
 | [Run the lab on other addresses](other-addresses.md) | A second lab on `localhost` and six other ports, from a fresh folder to a tool call |
 | [A demo to record](demo.md) | A script for a five-minute recording with a real model on AWS and both synthetic users |
-| [The recorded run, as slides](media/secure-claude-code-deck.pdf) | Sixteen slides (PDF) of one run of that demo on 2026-12-08: the sign-in, the two sessions, a stolen token refused five ways, the Secure Enclave key, and the limits |
+| [The recorded run, as slides](media/secure-claude-code-deck.pdf) | Sixteen slides (PDF) of one run of that demo on 2026-12-08: the sign-in, the two sessions, a stolen token refused five ways, the Secure Enclave key, and the limits. The screenshots are from that day; the wording was brought up to date on 2026-12-11 |
 | [Watch it run](media/secure-claude-code-watch-it-run.mp4) | A video (2 minutes 51 seconds) of that recorded run, narrated over its screenshots |
 | [Two people, one gate](media/secure-claude-code-two-people-one-gate.mp4) | A video (1 minute 42 seconds) of how each of two users gets only their own tools, in plain language |
 | [How do you know it works?](media/secure-claude-code-how-do-you-know.mp4) | A video (2 minutes 34 seconds) of how the lab tests its own checks with property tests and model checking, what they found, and what a pass does not prove |
