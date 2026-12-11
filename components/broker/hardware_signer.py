@@ -12,7 +12,16 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from dpop import decode, thumbprint
 from foundation import FoundationError, read_object
-from lab_invoke import ProofClient
+from lab_invoke import GATEWAY, ISSUER, MCP_RESOURCE, ProofClient
+from oidc import ENDPOINTS
+
+# Every address the broker asks the helper to sign for, and whether the proof carries a
+# token's hash. The helper has its own copy compiled in; the two are compared at start.
+SIGNS = {ENDPOINTS["token_endpoint"]: False, ISSUER + "/token": False, GATEWAY: True, MCP_RESOURCE: True}
+
+
+class OtherAddresses(ValueError):
+    """The helper was built for other addresses, or before it could say which."""
 
 
 class HardwareProofClient(ProofClient):
@@ -34,6 +43,13 @@ class HardwareProofClient(ProofClient):
             ec.EllipticCurvePublicNumbers(int.from_bytes(x, "big"), int.from_bytes(y, "big"),
                                          ec.SECP256R1()).public_key()
             self.jkt = thumbprint(self.jwk)
+            try:
+                built_for = self.request("addresses")["addresses"]
+            except ValueError:
+                # A helper built before 0.12.0 refuses the question and stops.
+                built_for = None
+            if built_for != SIGNS:
+                raise OtherAddresses("Hardware signer built for other addresses")
         except BaseException:
             self.close()
             raise
@@ -60,8 +76,8 @@ class HardwareProofClient(ProofClient):
                 line, _, remainder = self.buffer.partition(b"\n")
                 self.buffer = bytearray(remainder)
                 result = read_object(line)
-                expected = {"id", "jwk"} if operation == "public" else {"id", "proof"}
-                if set(result) != expected or result["id"] != identity:
+                answer = {"public": "jwk", "addresses": "addresses"}.get(operation, "proof")
+                if set(result) != {"id", answer} or result["id"] != identity:
                     raise ValueError("Invalid signer response")
                 return result
             except (OSError, ValueError, FoundationError):

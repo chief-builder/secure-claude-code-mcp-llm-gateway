@@ -12,20 +12,27 @@ import pytest
 import broker
 import oidc
 from broker import GATEWAY
-from hardware_signer import HardwareProofClient
+from hardware_signer import SIGNS, HardwareProofClient, OtherAddresses
+from lab_address_sets import FOREIGN, MINE
 from oidc import SignInKey
 
-# Answers the public-key request properly and every later request with one fixed line.
+# Answers the first two requests (its public key, the addresses it signs for) properly
+# and every later request with one fixed line.
 # Each request it receives is recorded, so a test can show that nothing more was sent.
 HELPER = '''
 import json, sys, time
 jwk, answer, record, delay = json.loads(sys.argv[1]), sys.argv[2], sys.argv[3], float(sys.argv[4])
+addresses = json.loads(sys.argv[5])
 for line in sys.stdin:
     with open(record, "a") as file:
         file.write(line)
     request = json.loads(line)
     if request["op"] == "public":
         reply = json.dumps({"id": request["id"], "jwk": jwk})
+    elif request["op"] == "addresses" and addresses != "refuses":
+        reply = json.dumps({"id": request["id"], "addresses": addresses})
+    elif request["op"] == "addresses":
+        sys.exit(1)
     else:
         time.sleep(delay)
         reply = answer.replace("ID", request["id"])
@@ -39,14 +46,17 @@ for line in sys.stdin:
 BAD_ANSWERS = ["not json", '["ID"]', '{"id":"ID","proof":"a","proof":"b"}', "[" * 5000 + "]" * 5000]
 
 
-def stand_in(folder, answer, delay=0):
+def stand_in(folder, answer, delay=0, addresses=SIGNS):
     """A client whose helper is the stand-in. Returns the client and the file of requests it received.
 
-    `delay` is how many seconds the stand-in takes to answer a request for a proof."""
+    `delay` is how many seconds the stand-in takes to answer a request for a proof.
+    `addresses` is what it says it signs for; "refuses" makes it stop when asked, as a
+    helper built before 0.12.0 does."""
     program, record = folder / "helper.py", folder / "requests"
     program.write_text(HELPER)
     # The public half of a key made here, in memory. The stand-in never signs.
-    arguments = [sys.executable, str(program), json.dumps(SignInKey().jwk), answer, str(record), str(delay)]
+    arguments = [sys.executable, str(program), json.dumps(SignInKey().jwk), answer, str(record), str(delay),
+                 json.dumps(addresses)]
     script = folder / "helper"
     script.write_text("#!/bin/sh\nexec " + " ".join(shlex.quote(part) for part in arguments) + "\n")
     script.chmod(0o700)
@@ -65,7 +75,7 @@ def test_the_stand_in_can_answer_well(tmp_path):
     signer, record = stand_in(tmp_path, '{"id":"ID","proof":"a.b.c"}')
     try:
         assert signer.sign(GATEWAY, "synthetic-token") == "a.b.c"
-        assert requests(record) == ["public", "proof"] and not closed(signer)
+        assert requests(record) == ["public", "addresses", "proof"] and not closed(signer)
     finally:
         signer.close()
 
@@ -80,7 +90,7 @@ def test_an_answer_that_is_not_one_json_object_closes_the_helper(tmp_path, answe
         assert closed(signer)
         with pytest.raises(ValueError, match="Hardware signer unavailable"):
             signer.sign(GATEWAY, "synthetic-token")
-        assert requests(record) == ["public", "proof"]
+        assert requests(record) == ["public", "addresses", "proof"]
     finally:
         signer.close()
 
@@ -132,3 +142,36 @@ def test_such_an_answer_ends_the_brokers_run_as_any_helper_that_stops_does(tmp_p
         assert asyncio.run(check())
     finally:
         signer.close()
+
+
+FOREIGN_SIGNS = {FOREIGN["keycloak"] + "/protocol/openid-connect/token": False,
+                 FOREIGN["authorization_server"] + "/token": False,
+                 FOREIGN["gateway"] + "/v1/messages": True, FOREIGN["mcp_gateway"] + "/mcp": True}
+
+
+def test_the_broker_asks_the_helper_to_sign_for_four_addresses_made_from_its_own():
+    assert SIGNS == {MINE["keycloak"] + "/protocol/openid-connect/token": False,
+                     MINE["authorization_server"] + "/token": False,
+                     MINE["gateway"] + "/v1/messages": True, MINE["mcp_gateway"] + "/mcp": True}
+
+
+@pytest.mark.parametrize("addresses", [
+    FOREIGN_SIGNS, "refuses", {}, list(SIGNS), {**SIGNS, MINE["gateway"] + "/v1/messages": False},
+    {**SIGNS, "https://unapproved.invalid/token": False},
+    {address: token for address, token in SIGNS.items() if not address.endswith("/mcp")},
+])
+def test_a_helper_built_for_other_addresses_is_refused_before_it_signs(tmp_path, addresses):
+    with pytest.raises(OtherAddresses):
+        stand_in(tmp_path, "unused", addresses=addresses)
+    assert requests(tmp_path / "requests") == ["public", "addresses"]
+
+
+def test_the_broker_ends_with_a_line_that_says_to_build_the_helper_again(tmp_path, capsys, monkeypatch):
+    with pytest.raises(OtherAddresses):
+        stand_in(tmp_path, "unused", addresses=FOREIGN_SIGNS)
+    monkeypatch.setattr(sys, "argv", ["broker.py", str(tmp_path), "--keycloak-ca", "ca.pem", "--as-ca", "ca.pem",
+                                      "--gateway-ca", "ca.pem", "--secure-signer", str(tmp_path / "helper")])
+    monkeypatch.setattr(broker, "acquire", lambda *_: pytest.fail("the broker went on to sign in"))
+    assert broker.main() == 1
+    printed = capsys.readouterr().err
+    assert "native/build_signer.py" in printed and "--addresses FILE" in printed

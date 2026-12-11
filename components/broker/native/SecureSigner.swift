@@ -5,6 +5,7 @@ import CoreGraphics
 
 enum SignerError: Error { case rejected }
 // Every address the signer signs for, and whether its proof carries a token's hash.
+// For other addresses the list is replaced at build time: see build_signer.py.
 let endpoints = ["https://127.0.0.1:8080/realms/claude-security-lab/protocol/openid-connect/token": false,
                  "https://127.0.0.1:8081/token": false,
                  "https://127.0.0.1:8082/v1/messages": true,
@@ -80,6 +81,11 @@ final class Signer {
         if operation == "public" {
             guard Set(request.keys) == ["id", "op"] else { throw SignerError.rejected }
             return ["id": id, "jwk": jwk]
+        }
+        if operation == "addresses" {
+            // What this build signs for, so the broker can tell a build made for other addresses.
+            guard Set(request.keys) == ["id", "op"] else { throw SignerError.rejected }
+            return ["id": id, "addresses": endpoints]
         }
         guard operation == "proof", let endpoint = request["endpoint"] as? String,
               let takesToken = endpoints[endpoint],

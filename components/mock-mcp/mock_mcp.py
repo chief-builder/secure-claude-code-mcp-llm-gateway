@@ -1,5 +1,6 @@
 """Mock MCP tool server for the synthetic lab, built with the official MCP SDK."""
 
+import argparse
 import hmac
 import os
 import re
@@ -7,7 +8,9 @@ import re
 import uvicorn
 from mcp.server import CacheHint, MCPServer
 
-HOST, PORT = "127.0.0.1", 8767
+import lab_addresses
+
+HOST, PORT = lab_addresses.LOOPBACK, lab_addresses.port(lab_addresses.MOCK_TOOLS)
 
 
 def build_server():
@@ -59,6 +62,9 @@ def create_app(credential):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    lab_addresses.option(parser)
+    parser.parse_args()
     try:
         app = create_app(os.environ.get("MOCK_MCP_TOKEN", ""))
     except ValueError as error:

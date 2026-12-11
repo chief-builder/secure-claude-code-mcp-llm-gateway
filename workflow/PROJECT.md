@@ -53,6 +53,9 @@ component directories that are importable.
 - `deploy/aws` — a CloudFormation template and a host set-up script that run the
   whole server side on one short-lived AWS host, reached from the Mac by SSH
   tunnels. No component code differs. The owner runs every `aws` command.
+- `components/oauth-lab/lab_addresses.py` — the one place the six service addresses
+  are written. It reads `--addresses FILE` as a program starts; every address in a
+  token, a check or a listener's port is built from it.
 - Boundaries that must hold: Claude Code never receives a gateway token (model or
   MCP), a key or any AWS credential; only the gateway host holds AWS credentials; every listener binds to
   IPv4 loopback.
@@ -140,8 +143,8 @@ joined by dashes and share one name; decision records are
   installed packages are found before these directories; `tools/tests` fails if a
   dependency ever shadows one. A host without the editable install needs
   `PYTHONPATH` set to the directories a component imports from.
-- Without `LAB_TLS_DIR`, 17 live Keycloak tests skip; without
-  `SECURE_SIGNER_TEST_BINARY`, 20 hardware signer tests skip. A green run does not
+- Without `LAB_TLS_DIR`, 23 live Keycloak tests skip; without
+  `SECURE_SIGNER_TEST_BINARY`, 22 hardware signer tests skip. A green run does not
   cover them.
 - The permission rules deny the Read tool on `~/secure-claude-lab` and on key and
   certificate files, so existing lab directories cannot be inspected; build a fresh
@@ -277,4 +280,14 @@ joined by dashes and share one name; decision records are
 - A test that starts a process and then waits for a time measured in whole
   seconds needs room for the process to start: a "one-second" token can have a
   few milliseconds left. Found in `broker-token-refresh`, 2 failures in 18 runs.
-
+- Four suites run a second time in a child process with a second addresses file
+  (`tests/test_other_addresses.py`). A test that writes one of today's addresses
+  or ports as a literal passes alone and fails there: take the value from
+  `lab_address_sets.MINE`. A constant put back to a literal is noticed only by
+  that second run.
+- The Secure Enclave helper refuses to work while the Mac's screen is locked, and
+  every hardware test then fails with "Hardware signer unavailable". A long run
+  outlasts the screen lock: do the hardware tests while the owner is at the Mac.
+- A command of the form `(test run | tail) && git commit` commits on a failing
+  run, because the exit status is the last command's. A failing test was
+  committed this way once in `addresses-as-configuration`; read the result first.

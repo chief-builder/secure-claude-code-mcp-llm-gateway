@@ -14,10 +14,12 @@ import httpx
 import jwt
 from cryptography.hazmat.primitives.asymmetric import ec
 
-ISSUER = "https://127.0.0.1:8080/realms/claude-security-lab"
+import lab_addresses
+
+ISSUER = lab_addresses.KEYCLOAK
 CLIENT_ID = "macos-oauth-client"
-CALLBACK_PORT = 8766
-REDIRECT_URI = f"http://127.0.0.1:{CALLBACK_PORT}/callback"
+CALLBACK_PORT = lab_addresses.CALLBACK_PORT
+REDIRECT_URI = f"http://{lab_addresses.LOOPBACK}:{CALLBACK_PORT}/callback"
 ENDPOINTS = {
     "authorization_endpoint": ISSUER + "/protocol/openid-connect/auth",
     "token_endpoint": ISSUER + "/protocol/openid-connect/token",

@@ -25,6 +25,8 @@ import mock_mcp
 from dpop import token_hash
 from foundation import MCP_RESOURCE, MCP_SCOPE, public_jwk
 from lab_fixtures import Bytes, reply
+import lab_addresses
+from lab_address_sets import MINE
 
 HOST = "127.0.0.1:54321"
 MODEL_TOKEN, MCP_TOKEN = "model-token-canary", "mcp-token-canary"
@@ -427,7 +429,7 @@ def start(monkeypatch, tokens, *, health=200, renewal=None, launch=None, **optio
 
     def service(request):
         if request.url.path == "/health":
-            return httpx.Response(health if request.url.port == 8083 else 200, json={"status": "ok"})
+            return httpx.Response(health if request.url.port == lab_addresses.port(MINE["mcp_gateway"]) else 200, json={"status": "ok"})
         return trust(request)
 
     async def fake_launch(claude, model, session, llm, *, text_only=False, mcp_gateway=None, terminal=None,
@@ -644,7 +646,8 @@ def test_claude_code_is_given_a_private_configuration_file_and_no_token(tmp_path
     # Something a tool can answer, and no tool's name: the model chooses.
     assert "LAB_TOOL_CALL" in broker.MCP_PROMPT and "lab_echo" not in broker.MCP_PROMPT
     everything = json.dumps([arguments, seen["environment"], seen["config"]])
-    for canary in (MODEL_TOKEN, MCP_TOKEN, "DPoP", "8083", "8082"):
+    for canary in (MODEL_TOKEN, MCP_TOKEN, "DPoP", *(str(lab_addresses.port(MINE[name]))
+                                                    for name in ("mcp_gateway", "gateway"))):
         assert canary not in everything
     # The secret is in the environment and the file, as before, but not on the command line.
     assert session.secret not in json.dumps(arguments)

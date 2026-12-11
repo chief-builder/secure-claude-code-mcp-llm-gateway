@@ -13,6 +13,7 @@ import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
+import lab_addresses
 from exchange import ACCESS, ASSERTION, ASSERTION_TYPE, CLIENT, GRANT, SCOPE, TARGET
 from foundation import CANDIDATE, EXCHANGE_CLIENT_JWKS, ISSUER, public_jwk
 
@@ -95,12 +96,13 @@ def probe(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     commands = parser.add_subparsers(dest="command", required=True)
-    init = commands.add_parser("init-client")
+    init = commands.add_parser("init-client", allow_abbrev=False)
     init.add_argument("client_dir", type=Path)
     init.add_argument("as_keys", type=Path)
-    run = commands.add_parser("probe")
+    run = commands.add_parser("probe", allow_abbrev=False)
+    lab_addresses.option(run)
     run.add_argument("client_dir", type=Path)
     run.add_argument("--keycloak-ca", required=True)
     run.add_argument("--as-ca", required=True)

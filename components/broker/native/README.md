@@ -20,7 +20,10 @@ that public verification succeeds and the supported raw private-key export
 API fails. The Python broker receives the public JWK and completed proofs.
 
 The helper signs for four addresses, written into the program, and ends the
-session on a request for any other:
+session on a request for any other. The broker asks it which they are before the
+sign-in and stops if they are not its own. For a lab
+[on other addresses](../../../docs/other-addresses.md#with-the-secure-enclave-signer),
+build the helper with `native/build_signer.py --addresses FILE`. The default ones:
 
 | Address | A token in the request |
 |---|---|

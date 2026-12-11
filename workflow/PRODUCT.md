@@ -74,7 +74,7 @@ holds only Claude Code, the broker and the signing helper. Decisions:
 - A second Mac on the host, with its own tunnel key, client key and allowed address — done
 - The image's two unused ways in from AWS, EC2 Instance Connect and the Systems Manager agent, removed from the host — done
 - Two synthetic users on two Macs using one deployment at the same time — done
-- Addresses as configuration instead of pinned to `127.0.0.1`, in Python and in the Swift signer — planned
+- Addresses as configuration: the six service addresses come from one file, in Python and in the Swift signer; listeners stay on loopback — done
 - Identity services and the gateway on separate hosts — planned
 - An always-on deployment with real host names, for people without tunnel access — idea
 

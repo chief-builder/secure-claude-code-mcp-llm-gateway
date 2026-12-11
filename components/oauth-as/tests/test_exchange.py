@@ -20,6 +20,7 @@ from exchange import ACCESS, ASSERTION, ASSERTION_TYPE, CLIENT, GRANT, SCOPE, TA
 from foundation import EXCHANGE_CANDIDATE as CANDIDATE
 from foundation import ISSUER, MCP_RESOURCE, MCP_SCOPE, UPSTREAM, FoundationError, public_jwk
 from test_foundation import issuer_transport, reply, running
+from lab_address_sets import FOREIGN
 
 SUBJECT = "synthetic-employee-id"
 MAPPED = "opaque-synthetic-gateway-id"
@@ -148,6 +149,7 @@ def test_bad_requests_and_client_consumption(profile, upstream_key):
             rejected(await client.post("/token", data={**bad_scope, "scope": SCOPE}), "invalid_client")
             for request in (form(client_key=upstream_key), form(client_claims={"aud": ISSUER + "/token"}),
                             form(client_claims={"aud": [ISSUER]}),
+                            form(client_claims={"aud": FOREIGN["authorization_server"]}),
                             form(client_claims={"aud": [ISSUER, ISSUER + "/token"]}),
                             form(client_claims={"exp": int(time.time()) - 1})):
                 rejected(await client.post("/token", data=request), "invalid_client")
@@ -213,7 +215,7 @@ def test_subject_claims_and_dependencies(profile, monkeypatch):
             # Pin both times for the lifetime case: the form's own clock may tick past this one.
             start = int(time.time())
             for claims in [
-                {"iss": ISSUER}, {"aud": "else"}, {"azp": "else"}, {"sub": "unknown"},
+                {"iss": ISSUER}, {"iss": FOREIGN["keycloak"]}, {"aud": "else"}, {"azp": "else"}, {"sub": "unknown"},
                 {"typ": "Bearer"}, {"iat": start, "exp": start + 301},
                 {"jti": ""}, {"jti": None}, {"jti": 7}, {"jti": "a b"}, {"jti": "j" * 129},
                 {"sid": ""}, {"sid": None}, {"sid": 7}, {"sid": "a/b"}, {"sid": "s" * 129},
@@ -555,7 +557,7 @@ def test_dpop_exchange_invalid_proofs(profile, local, binding):
     if binding == "wrong_method":
         claims["htm"] = "GET"
     elif binding == "wrong_endpoint":
-        claims["htu"] = "https://127.0.0.1:8082/v1/messages"
+        claims["htu"] = FOREIGN["authorization_server"] + "/token"
     elif binding == "stale":
         claims["iat"] = now - 31
     elif binding == "future":
@@ -820,7 +822,8 @@ def test_one_sign_in_yields_one_token_per_target(profile, local):
 
 @pytest.mark.parametrize(("changes", "code"), [
     ({"audience": TARGET}, "invalid_target"),
-    ({"resource": "https://127.0.0.1:8083/other"}, "invalid_target"),
+    ({"resource": MCP_RESOURCE.removesuffix("/mcp") + "/other"}, "invalid_target"),
+    ({"resource": FOREIGN["mcp_gateway"] + "/mcp"}, "invalid_target"),
     ({"resource": MCP_RESOURCE + "/"}, "invalid_target"),
     ({"resource": TARGET}, "invalid_target"),
     ({"resource": ""}, "invalid_target"),

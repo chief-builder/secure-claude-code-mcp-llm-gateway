@@ -16,6 +16,8 @@ Explanations of the system as it is now.
 | [From Claude Code to a tool server](concepts/claude-code-to-tool-server.md) | The whole MCP path: one sign-in, what each part holds, how a tool call works, and what Claude Code is told, in diagrams |
 | [An interactive session](concepts/interactive-session.md) | A person typing to Claude Code through the broker: what differs from a fixed prompt and the three ways a session ends, in diagrams |
 | [Two users, one set of services](concepts/two-users.md) | What tells the lab's two synthetic users apart, from sign-in to a tool call, and how to be the second user on one Mac |
+| [The lab's addresses](concepts/addresses.md) | The six addresses in one file: who reads it, what is compared with an address, and what does not change, with a diagram |
+| [Run the lab on other addresses](other-addresses.md) | A second lab on `localhost` and six other ports, from a fresh folder to a tool call |
 | [A demo to record](demo.md) | A script for a five-minute recording with a real model on AWS and both synthetic users |
 | [The recorded run, as slides](media/secure-claude-code-deck.pdf) | Sixteen slides (PDF) of one run of that demo on 2026-12-08: the sign-in, the two sessions, a stolen token refused five ways, the Secure Enclave key, and the limits |
 | [Watch it run](media/secure-claude-code-watch-it-run.mp4) | A video (2 minutes 51 seconds) of that recorded run, narrated over its screenshots |

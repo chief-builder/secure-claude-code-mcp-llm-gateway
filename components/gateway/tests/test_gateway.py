@@ -14,6 +14,7 @@ import gateway
 from lab_invoke import GATEWAY, ProofClient
 from foundation import MCP_RESOURCE, MCP_SCOPE
 from lab_fixtures import MOCK_SECRET, Bytes, reply
+from lab_address_sets import FOREIGN
 
 REQUEST = {"model": "lab", "messages": [{"role": "user", "content": "prompt-canary"}],
            "max_tokens": 16}
@@ -52,7 +53,8 @@ def test_json_sse_and_diagnostics(lab, caplog):
 
 
 @pytest.mark.parametrize(("claims", "header", "status"), [
-    ({"iss": "wrong"}, {}, 401), ({"aud": ["urn:lab:llm-gateway"]}, {}, 401),
+    ({"iss": "wrong"}, {}, 401), ({"iss": FOREIGN["authorization_server"]}, {}, 401),
+    ({"aud": ["urn:lab:llm-gateway"]}, {}, 401),
     ({"exp": 0}, {}, 401), ({"iat": int(time.time()) + 120}, {}, 401),
     ({"jti": ""}, {}, 401), ({}, {"typ": "JWT"}, 401),
     ({}, {"kid": "unknown"}, 401), ({}, {"jku": "https://invalid.example/keys"}, 401),

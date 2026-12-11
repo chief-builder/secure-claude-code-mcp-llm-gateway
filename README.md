@@ -181,6 +181,8 @@ Keys, certificates and replay databases are created under
   lab's two synthetic users apart, from sign-in to a tool call.
 - [When a request fails](docs/concepts/when-a-request-fails.md) — how every service
   reports a refusal or a breakdown, and how to trace one.
+- [The lab's addresses](docs/concepts/addresses.md) — what an address is compared
+  with, and [how to run the lab on other ones](docs/other-addresses.md).
 - [What moves to AWS and what stays](docs/concepts/servers-on-aws.md) — the server
   side on one AWS host, and what that does and does not protect.
 - [Glossary](docs/glossary.md) — every term, in plain language.
@@ -326,9 +328,15 @@ container, `shellcheck` on its scripts, and a secret scan.
   ([record](workflow/releases/0.7.0/two-mac-live-run/outcome.md)).
 - **No mutual TLS.** The live Bedrock run reached the gateway through SSH
   forwarding with server-verified HTTPS inside it.
-- **Addresses and ports are fixed** to loopback: 8080 (Keycloak), 8081
-  (authorization server), 8082 (gateway), 8083 (MCP gateway), 8765 (mock),
-  8766 (sign-in callback) and 8767 (mock tool server).
+- **Every service listens on loopback only.** The six service addresses can be
+  changed with one file ([how](docs/other-addresses.md)), which changes names and
+  ports: by default 8080 (Keycloak), 8081 (authorization server), 8082 (gateway),
+  8083 (MCP gateway), 8765 (mock) and 8767 (mock tool server). A service still
+  binds to `127.0.0.1`, the two mocks cannot be on another host, and the sign-in
+  callback is fixed at `127.0.0.1:8766`. Services on separate hosts are not
+  supported yet.
+- **A Secure Enclave signer works for one set of addresses**, compiled into it. The
+  broker refuses one built for another set; nothing stops a person from building one.
 
 Checks that were planned but not completed:
 

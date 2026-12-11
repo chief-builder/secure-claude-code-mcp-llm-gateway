@@ -1,3 +1,6 @@
+# Keycloak's own address is https://127.0.0.1:8080. For another, set LAB_KEYCLOAK_HOST
+# and LAB_KEYCLOAK_PORT to the host and port of the `keycloak` entry in the addresses
+# file. The port is published on this machine's loopback address either way.
 name: secure-claude-component-02a
 services:
   keycloak:
@@ -5,13 +8,13 @@ services:
     command:
       - start-dev
       - --import-realm
-      - --hostname=https://127.0.0.1:8080
+      - --hostname=https://${LAB_KEYCLOAK_HOST:-127.0.0.1}:${LAB_KEYCLOAK_PORT:-8080}
       - --http-enabled=false
       - --https-certificate-file=/lab-tls/server.pem
       - --https-certificate-key-file=/lab-tls/server.key
       - --http-access-log-enabled=false
     ports:
-      - "127.0.0.1:8080:8443"
+      - "127.0.0.1:${LAB_KEYCLOAK_PORT:-8080}:8443"
     volumes:
       - ./realm.json:/opt/keycloak/data/import/claude-security-lab-realm.json:ro
       - "${LAB_TLS_DIR:?Set LAB_TLS_DIR to the disposable TLS directory}:/lab-tls:ro"
