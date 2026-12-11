@@ -24,8 +24,11 @@ real library got the other answer.
 
 ## The fix
 
-One line in `stream_failure`: a raised throttle is answered with 429, any other
-raised error with 502, the same as the member form.
+In `stream_failure`: a raised throttle is answered with 429, any other raised
+error with 502, the same as the member form. A throttle is known by the stream's
+own name for it, `throttlingException`, or by the name the service uses
+everywhere else, `ThrottlingException`; the second was added after the verifier
+pass.
 
 What does not change: once a piece of the reply has been sent, its status is
 already 200, and an error after that cuts the reply off. The task's name says
@@ -36,8 +39,8 @@ anything was sent.
 
 All on 2026-12-11, offline.
 
-- Reproduced with the AWS library itself: a throttle message built by hand, byte
-  for byte as Bedrock frames it, read by the library's own stream reader, raised
+- Reproduced with the AWS library itself: a throttle message built by hand from
+  the library's description of the stream, read by the library's own stream reader, raised
   `EventStreamError` with the code `throttlingException`, and the adapter
   answered 502.
 - A new test does the same through the whole adapter for four error names and
@@ -54,7 +57,7 @@ All on 2026-12-11, offline.
   stream opens, are raised as `ClientError` with `ThrottlingException` and were
   already answered with 429 by `sdk_error`.
 - Other errors raised in a stream (`serviceUnavailableException`,
-  `modelTimeoutException` and so on) are answered with 502 in both forms. Before
+  `internalServerException` and so on) are answered with 502 in both forms. Before
   a stream opens the same conditions get 503 and 504. Left as it is: both forms
   agree, which is what this task is about, and none has been seen live.
 

@@ -954,7 +954,8 @@ def frame(kind, name, payload):
     import struct
     import zlib
     headers = b"".join(bytes([len(key)]) + key.encode() + b"\x07" + struct.pack(">H", len(value)) + value.encode()
-                       for key, value in {":message-type": kind, f":{kind}-type": name,
+                       for key, value in {":message-type": kind,
+                                          ":error-code" if kind == "error" else f":{kind}-type": name,
                                           ":content-type": "application/json"}.items())
     body = json.dumps(payload).encode()
     prelude = struct.pack(">II", 16 + len(headers) + len(body), len(headers))
@@ -1000,6 +1001,16 @@ def test_an_error_the_library_raises_before_anything_was_sent_is_answered_as_the
     lines = [record.getMessage() for record in caplog.records if "reply_refused" in record.getMessage()]
     assert lines == [f"bedrock event=reply_refused reason={word} gateway_request_id={REQUEST_ID}"] * 2
     assert MARK not in caplog.text and MARK not in response.text
+
+
+@pytest.mark.parametrize(("kind", "name", "status"), [
+    ("error", "ThrottlingException", 429), ("error", "throttlingException", 429),
+    ("error", "InternalServerException", 502),
+    # Not a name the stream knows, so the library reports no code at all.
+    ("exception", "ThrottlingException", 502)])
+def test_an_error_that_is_not_one_of_the_streams_own_is_a_throttle_only_by_the_services_name(kind, name, status):
+    response = refused_reply(read_by_the_library(frame(kind, name, {"message": MARK})), stream=True)
+    assert response.status_code == status and MARK not in response.text
 
 
 def test_a_throttle_after_the_reply_has_begun_cuts_it_off():
@@ -1119,7 +1130,8 @@ def test_a_request_turned_away_because_the_adapter_is_busy_is_logged(caplog):
 def test_the_gateway_logs_the_reason_next_to_its_own_line(lab, tmp_path, caplog):
     caplog.set_level(logging.INFO, logger="uvicorn.error")
     setup_gateway_dpop(lab, tmp_path)
-    replies = [Client([{"messageStart": {"role": "user"}}]), Client(events()[:-1])]
+    replies = [Client([{"messageStart": {"role": "user"}}]), Client(events()[:-1]),
+               read_by_the_library(frame("exception", "throttlingException", {"message": MARK}))]
     app = gateway.create_app(
         __import__("certifi").where(), "", dpop_nonce_key=tmp_path / "nonce.key",
         dpop_replay_dir=tmp_path, trust_transport=httpx.MockTransport(lab.trust),
@@ -1142,6 +1154,10 @@ def test_the_gateway_logs_the_reason_next_to_its_own_line(lab, tmp_path, caplog)
                                             headers=dpop_headers(token, signer.sign(GATEWAY, token)))
                 assert during.status_code == 200 and "event: error" in during.text
                 assert "message_stop" not in during.text
+                throttled = await client.post("/v1/messages", json=payload(stream=True),
+                                               headers=dpop_headers(token, signer.sign(GATEWAY, token)))
+                assert throttled.status_code == 429 and MARK not in throttled.text
+                assert throttled.json()["error"]["type"] == "rate_limit_error"
                 return before.headers["request-id"], during.headers["request-id"]
     before, during = asyncio.run(check())
     lines = [record.getMessage() for record in caplog.records]
