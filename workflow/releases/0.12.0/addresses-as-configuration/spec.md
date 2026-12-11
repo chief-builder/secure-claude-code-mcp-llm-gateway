@@ -1,6 +1,7 @@
 # Spec: addresses-as-configuration
 
-Status: **approved** (by the owner on 2026-12-10)
+Status: **approved** (by the owner on 2026-12-10); built 2026-12-11. Four details changed
+during the build and are listed in [outcome.md](outcome.md#changed-during-the-build).
 
 **Behavior.** The lab's addresses come from one file.
 
