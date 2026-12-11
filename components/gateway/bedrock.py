@@ -399,8 +399,11 @@ def stream_failure(error):
         return None
     response = getattr(error, "response", {})
     code = response.get("Error", {}).get("Code", "") if isinstance(response, dict) else ""
-    # 502 as before this had a word. The member form above answers a throttle with 429.
-    return AdapterError(502, "throttled" if code == "throttlingException" else "stream_error")
+    # The same answers as for the member form in stream_events. The stream's own name for a
+    # throttle starts in lower case; an error that is not one of the stream's members can carry
+    # the name the service uses everywhere else.
+    return (AdapterError(429, "throttled") if code in ("throttlingException", "ThrottlingException")
+            else AdapterError(502, "stream_error"))
 
 
 def sdk_error(error):

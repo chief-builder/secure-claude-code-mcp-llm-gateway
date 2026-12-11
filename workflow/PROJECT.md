@@ -131,7 +131,7 @@ joined by dashes and share one name; decision records are
   no load generators, no stress on every core. To learn whether a timing test
   fails on a busy machine, repeat it, or run it in a container with a CPU limit,
   which ends with the container. Anything started in the background is bounded
-  (`timeout`), stopped by a `trap` on exit, and its `kill` errors are never
+  (a time limit), stopped by a `trap` on exit, and its `kill` errors are never
   hidden; the shell here is zsh, which does not split `$pids` into separate
   arguments. Every brief to a subagent says this, and when a subagent finishes
   its leftover processes are looked for. Agreed on 2026-12-11: a verifier's 28
@@ -304,3 +304,8 @@ joined by dashes and share one name; decision records are
   body, and a connection it is not reading reports no close. Code that watches
   for a caller who leaves does not see such a caller go. Found by the verifier of
   `mcp-departed-caller`; it is a listed limitation of the broker.
+- This Mac has no `timeout` command (and no `gtimeout`). A command wrapped in
+  one does not run, and a line that prints only the last line of its output
+  hides that. Bound a command with the tool's own time limit, or with
+  `perl -e 'alarm 120; exec @ARGV' command`. A whole run of the suites did
+  nothing this way in `bedrock-midstream-throttle`.

@@ -185,8 +185,9 @@ without a check of its own (`output`, `usage`, `stopReason` or `role`) is logged
 as `sdk_error` with the category `UnexpectedError`, not with a word.
 
 The AWS library does not hand over an error event in a stream; it raises the error
-while the adapter reads. Such a throttle is logged as `throttled` and answered with
-502, not 429.
+while the adapter reads. The answer is the same either way: 429 for a throttle,
+502 for any other error. That holds while nothing of the reply has been sent. Once
+the reply has begun its status is already 200, and an error then cuts it off.
 
 ## Limits
 
