@@ -1,6 +1,6 @@
 # Outcome: bedrock-midstream-throttle
 
-Status: fixed and verified; waiting for the owner's word to merge the pull request.
+Status: merged on 2026-12-11 (pull request 96).
 
 A bug fix small enough that this page is its whole record: the problem, the
 cause, the fix and the proof.

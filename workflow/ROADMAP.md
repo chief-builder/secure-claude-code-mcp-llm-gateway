@@ -26,7 +26,7 @@ Planned on 2026-12-10 · Theme: the lab's addresses are configuration, so its se
 | addresses-as-configuration | Hosted identity services | shipped | [workflow/releases/0.12.0/addresses-as-configuration/](releases/0.12.0/addresses-as-configuration/) |
 | mcp-departed-caller | Local credential broker | shipped | [workflow/releases/0.12.0/mcp-departed-caller/](releases/0.12.0/mcp-departed-caller/) |
 | bedrock-midstream-throttle | Gateway and inference | shipped | [workflow/releases/0.12.0/bedrock-midstream-throttle/](releases/0.12.0/bedrock-midstream-throttle/) |
-| output-limit-one-place | Local credential broker | backlog | |
+| output-limit-one-place | Local credential broker | shipped | [workflow/releases/0.12.0/output-limit-one-place/](releases/0.12.0/output-limit-one-place/) |
 | deck-refresh | Sender-constrained access | backlog | |
 
 What each task is, in build order. The owner chose the theme and the four smaller

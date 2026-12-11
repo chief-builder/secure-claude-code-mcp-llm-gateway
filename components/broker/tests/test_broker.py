@@ -329,10 +329,13 @@ def test_every_route_the_lab_writes_allows_what_the_text_only_profile_asks_for()
     written = [route["max_output_tokens"] for route in example.values()]
     written += map(int, re.findall(r'"max_output_tokens": (\d+)', (repo / "deploy/aws/use-bedrock.sh").read_text()))
     assert len(written) == 2 and all(limit >= broker.PROFILE_OUTPUT_TOKENS for limit in written)
-    # A route may allow that many at all, and the checks with the installed Claude Code ask for the same.
-    bedrock.validate_routes(routes(max_output_tokens=broker.PROFILE_OUTPUT_TOKENS))
-    check = (repo / "components/gateway/manual_claude_check.py").read_text()
-    assert check.count("max_output_tokens=broker.PROFILE_OUTPUT_TOKENS") == check.count("max_output_tokens=") == 2
+    # Each is a limit a route may have, and so is what the profile asks for.
+    for limit in (*written, broker.PROFILE_OUTPUT_TOKENS):
+        bedrock.validate_routes(routes(max_output_tokens=limit))
+    # The checks with the installed Claude Code: every route they build allows exactly that.
+    built = re.findall(r"\broutes\(([^()]*)\)", (repo / "components/gateway/manual_claude_check.py").read_text())
+    assert len(built) == 2
+    assert all(re.search(r"max_output_tokens=broker\.PROFILE_OUTPUT_TOKENS$", call) for call in built)
 
 
 def test_text_only_profile_is_explicit_and_bounded(tmp_path):
