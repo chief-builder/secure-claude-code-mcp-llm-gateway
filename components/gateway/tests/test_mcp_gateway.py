@@ -21,6 +21,7 @@ from foundation import MCP_RESOURCE, MCP_SCOPE, public_jwk
 from lab_fixtures import Bytes, reply
 from lab_invoke import GATEWAY, ProofClient, mcp_probe
 from starlette.testclient import TestClient
+from lab_address_sets import FOREIGN, MINE
 
 UPSTREAM_SECRET = "synthetic_tool_server_secret_canary"
 SUBJECT = "synthetic-gateway-subject-01"
@@ -234,6 +235,8 @@ def test_a_user_the_policy_does_not_name_has_no_tools(tmp_path):
     ({"aud": [MCP_RESOURCE]}, 401, 'DPoP error="invalid_token"'),
     ({"iat": int(time.time()) - 400, "exp": int(time.time()) - 200}, 401, 'DPoP error="invalid_token"'),
     ({"iss": "https://elsewhere.example"}, 401, 'DPoP error="invalid_token"'),
+    ({"iss": FOREIGN["authorization_server"]}, 401, 'DPoP error="invalid_token"'),
+    ({"aud": FOREIGN["mcp_gateway"] + "/mcp"}, 401, 'DPoP error="invalid_token"'),
     ({"cnf": None}, 401, 'DPoP error="invalid_token"'),
     ({"scope": gateway.SCOPE}, 403, 'DPoP error="insufficient_scope", scope="mcp:invoke"'),
     ({"client_id": "another-client"}, 403, None),
@@ -702,10 +705,10 @@ def test_metadata_is_public_and_says_dpop_is_required(lab):
         response = await client.get("/.well-known/oauth-protected-resource/mcp")
         assert response.status_code == 200
         assert response.json() == {
-            "resource": "https://127.0.0.1:8083/mcp", "authorization_servers": ["https://127.0.0.1:8081"],
+            "resource": MINE["mcp_gateway"] + "/mcp", "authorization_servers": [MINE["authorization_server"]],
             "scopes_supported": ["mcp:invoke"], "bearer_methods_supported": [],
             "dpop_bound_access_tokens_required": True, "dpop_signing_alg_values_supported": ["ES256"]}
-        assert mcp_gateway.METADATA == "https://127.0.0.1:8083/.well-known/oauth-protected-resource/mcp"
+        assert mcp_gateway.METADATA == MINE["mcp_gateway"] + "/.well-known/oauth-protected-resource/mcp"
 
     lab.run(check)
 

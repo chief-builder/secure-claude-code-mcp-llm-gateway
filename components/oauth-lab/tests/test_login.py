@@ -9,6 +9,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from login import CallbackServer, HOST, callback_code, login
+from lab_address_sets import FOREIGN
 from oidc import (CLIENT_ID, ENDPOINTS, ISSUER, REDIRECT_URI, Keycloak, LoginError, LoginUnavailable,
                   SignerFailed, SignInKey, Transaction, b64url)
 
@@ -42,7 +43,7 @@ def test_authorization_request():
 
 
 @pytest.mark.parametrize("override", [
-    {"state": "wrong"}, {"iss": "https://untrusted.example"}, {"iss": ""},
+    {"state": "wrong"}, {"iss": "https://untrusted.example"}, {"iss": FOREIGN["keycloak"]}, {"iss": ""},
     {"error": "access_denied"}, {"id_token": "front-channel"}, {"code": ""},
     {"state": ""}, {"access_token": "front-channel"},
 ])
@@ -68,6 +69,7 @@ def test_callback_path_host_duplicates_and_deadline():
 
 @pytest.mark.parametrize("overrides", [
     {"issuer": "https://untrusted.example"},
+    {"issuer": FOREIGN["keycloak"]},
     {"jwks_uri": "https://untrusted.example/keys"},
     {"token_endpoint": "https://untrusted.example/token"},
     {"authorization_response_iss_parameter_supported": False},
@@ -173,6 +175,7 @@ def test_a_signer_that_fails_ends_the_sign_in_before_any_request(signing_key):
     ({"nonce": "other"}, {}),
     ({"nonce": None}, {}),
     ({"iss": "https://untrusted.example"}, {}),
+    ({"iss": FOREIGN["keycloak"]}, {}),
     ({"aud": ["other"]}, {}),
     ({"aud": [CLIENT_ID, "other"]}, {}),
     ({"azp": "other"}, {}),
@@ -266,7 +269,8 @@ def test_a_refresh_sends_the_latest_refresh_token_with_a_proof_from_the_session_
 @pytest.mark.parametrize("changes", [
     {"sub": "another-person"}, {"sub": None}, {"sub": ""},
     {"sid": "another-sign-in"}, {"sid": None}, {"sid": ""}, {"sid": 7}, {"sid": ["sign-in-1"]},
-    {"iss": "https://untrusted.example"}, {"aud": ["other"]}, {"aud": [CLIENT_ID, "other"]},
+    {"iss": "https://untrusted.example"}, {"iss": FOREIGN["keycloak"]},
+    {"aud": ["other"]}, {"aud": [CLIENT_ID, "other"]},
     {"azp": "other"}, {"exp": 0}, {"at_hash": "bad"},
     {"key": rsa.generate_private_key(public_exponent=65537, key_size=2048)},
     {"headers": {"kid": "unknown"}}, {"id_token": None}, {"id_token": "not.a.token"},

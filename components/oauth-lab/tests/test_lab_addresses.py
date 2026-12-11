@@ -22,10 +22,10 @@ def changed(**entries):
 
 
 def test_no_option_gives_todays_addresses():
-    assert load([]) == DEFAULTS == lab_addresses.ADDRESSES
+    assert load([]) == DEFAULTS and lab_addresses.ADDRESSES == load(sys.argv[1:])
     assert load(["client", "--as-ca", "ca.pem"]) == DEFAULTS
-    assert lab_addresses.GATEWAY == "https://127.0.0.1:8082"
-    assert lab_addresses.port(lab_addresses.MOCK_TOOLS) == 8767
+    assert DEFAULTS["gateway"] == "https://127.0.0.1:8082"
+    assert lab_addresses.port(DEFAULTS["mock_tools"]) == 8767
 
 
 def test_todays_addresses_are_an_acceptable_file():

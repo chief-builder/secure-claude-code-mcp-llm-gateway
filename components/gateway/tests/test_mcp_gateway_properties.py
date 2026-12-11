@@ -23,6 +23,7 @@ from foundation import FoundationError
 from gateway import Failure
 from lab_fixtures import reply
 from test_mcp_gateway import SUBJECT, Lab, call, fake
+from lab_address_sets import MINE
 
 ALLOWED = string.ascii_letters + string.digits + "_.-"
 URLSAFE = string.ascii_letters + string.digits + "_-"
@@ -522,7 +523,7 @@ def test_p_upstream_1_only_named_fields_reach_the_tool_server(request):
     elif cursor is not None:
         expected_params["cursor"] = cursor
 
-    assert sent.method == "POST" and str(sent.url) == "http://127.0.0.1:8767/mcp"
+    assert sent.method == "POST" and str(sent.url) == MINE["mock_tools"] + "/mcp"
     assert json.loads(sent.content) == {"jsonrpc": "2.0", "id": 1, "method": method, "params": expected_params}
     headers = {name: value for name, value in sent.headers.items() if name not in ("host", "content-length")}
     assert headers == expected_headers

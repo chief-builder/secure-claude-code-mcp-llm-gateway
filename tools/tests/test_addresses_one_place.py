@@ -8,13 +8,15 @@ import lab_addresses
 COMPONENTS = Path(__file__).resolve().parents[2] / "components"
 SOURCES = [path for path in sorted(COMPONENTS.rglob("*.py"))
            if not {"tests", ".venv", ".env.native"} & set(path.parts)]
+# The one module, and the second set that the tests use.
+WRITTEN_HERE = ("lab_addresses.py", "lab_address_sets.py")
 ADDRESS = re.compile(r"127\.0\.0\.1|localhost|https?://[\w.\[]|\b(808[0-3]|876[57])\b")
 
 
 def test_no_lab_address_is_written_outside_the_one_module():
     assert len(SOURCES) > 20
     found = [f"{path.relative_to(COMPONENTS)}:{number}: {line.strip()}"
-             for path in SOURCES if path.name != "lab_addresses.py"
+             for path in SOURCES if path.name not in WRITTEN_HERE
              for number, line in enumerate(path.read_text().splitlines(), 1)
              if ADDRESS.search(line)]
     assert found == []
@@ -39,6 +41,6 @@ def test_every_listener_is_on_loopback():
     assert len(servers) == len(re.findall(r"uvicorn\.run\(", text)) == 4
     assert set(servers) <= {"lab_addresses.LOOPBACK", "HOST"}
     assert "HOST, PORT = lab_addresses.LOOPBACK," in text
-    binds = re.findall(r"\.bind\(\(([\w.]+),", text) + re.findall(r"HTTPServer\(\(([\w.]+),", text)
+    binds = re.findall(r"\.bind\(\(([\w.]+),", text) + re.findall(r"__init__\(\(([\w.]+),", text)
     assert binds and set(binds) <= {"lab_addresses.LOOPBACK", "LOOPBACK"}
     assert "LOOPBACK = lab_addresses.LOOPBACK" in text

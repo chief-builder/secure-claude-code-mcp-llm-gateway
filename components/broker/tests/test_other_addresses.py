@@ -1,0 +1,20 @@
+"""What this component builds from the addresses, checked with whichever set the run was given."""
+
+from pathlib import Path
+
+import pytest
+
+from lab_address_sets import MINE, in_child, leftovers, rerun_with_other_addresses
+import broker
+
+
+def test_the_constants_follow_the_addresses():
+    assert broker.GATEWAY == MINE["gateway"] + "/v1/messages"
+    assert broker.MCP_RESOURCE == MINE["mcp_gateway"] + "/mcp"
+    assert leftovers(broker) == []
+
+
+@pytest.mark.skipif(in_child(), reason="this is the run with the other addresses")
+def test_this_suite_passes_with_the_other_addresses(tmp_path):
+    code, output = rerun_with_other_addresses(Path(__file__).parents[1], tmp_path)
+    assert code == 0, output

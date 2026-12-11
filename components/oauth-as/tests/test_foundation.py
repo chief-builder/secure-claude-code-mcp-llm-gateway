@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 
 from app import create_app
+from lab_address_sets import FOREIGN
 from foundation import (
     DISCOVERY, ISSUER, POLICY, UPSTREAM, UPSTREAM_JWKS, FoundationError, load_local,
     public_jwk,
@@ -107,7 +108,7 @@ def test_invalid_signing_material_fails_startup(local, upstream_key, problem):
 @pytest.mark.parametrize("field,value", [
     ("client_id", "*"), ("client_id", "macos-oauth-client"),
     ("source_audience", "another-client"), ("target", "*"), ("scope", "llm:*"),
-    ("issuer", "https://other.invalid"), ("authentication", "none"),
+    ("issuer", "https://other.invalid"), ("issuer", FOREIGN["keycloak"]), ("authentication", "none"),
     ("subject_token_type", "urn:ietf:params:oauth:token-type:access_token"),
     ("exchange_enabled", True), ("issuance_enabled", True), ("exchange_enabled", 0),
 ])
