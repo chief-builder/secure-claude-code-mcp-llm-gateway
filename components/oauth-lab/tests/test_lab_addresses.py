@@ -70,7 +70,11 @@ BAD = {
     "a mock on another loopback address": (changed(mock_tools="http://127.0.0.2:9767"),
                                            "mock_tools: a mock must be"),
     "two entries in one place": (changed(mcp_gateway="https://localhost:9082"),
-                                 "mcp_gateway: same host and port as gateway"),
+                                 "mcp_gateway: same port as gateway"),
+    "one port under two host names": (changed(mcp_gateway="https://127.0.0.1:9082"),
+                                      "mcp_gateway: same port as gateway"),
+    "the sign-in callback's port": (changed(gateway="https://localhost:8766"),
+                                    "gateway: same port as the sign-in callback"),
 }
 
 

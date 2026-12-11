@@ -61,7 +61,8 @@ run with a line that says how to build it again.
 All six entries are required, and each is written one way only: scheme, host and
 port, no path and no trailing slash. Keycloak's entry is the exception: it ends with
 the realm path shown. The host is a DNS name or an IPv4 address. No two entries
-share a host and port.
+share a port, and none uses 8766, the sign-in callback's: every listener is on
+this machine.
 
 The four services use `https`. The two mocks use `http` and must be on
 `127.0.0.1`: the gateways send them a fixed credential in plain HTTP, which is

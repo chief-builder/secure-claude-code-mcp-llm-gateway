@@ -44,6 +44,17 @@ def test_every_listener_is_on_loopback():
     assert sorted(ports) == ["PORT", "lab_addresses.port(ENDPOINT)", "lab_addresses.port(ISSUER)",
                              "lab_addresses.port(MCP_RESOURCE)"]
     assert "HOST, PORT = lab_addresses.LOOPBACK," in text
-    binds = re.findall(r"\.bind\(\(([\w.]+),", text) + re.findall(r"__init__\(\(([\w.]+),", text)
-    assert binds and set(binds) <= {"lab_addresses.LOOPBACK", "LOOPBACK"}
+    # The broker's listener for Claude Code and the sign-in callback: whatever is written there.
+    binds = re.findall(r"\.bind\(\(([^,]*),", text) + re.findall(r"__init__\(\(([^,]*),", text)
+    assert sorted(binds) == ["LOOPBACK", "lab_addresses.LOOPBACK"]
+    assert len(re.findall(r"\.bind\(|HTTPServer\)", text)) == 2
     assert "LOOPBACK = lab_addresses.LOOPBACK" in text
+
+
+def test_every_program_that_takes_the_option_refuses_a_shortened_one():
+    """With shortened names allowed, `--addr FILE` would start a program on today's addresses."""
+    programs = [path for path in SOURCES if "lab_addresses.option(" in path.read_text()]
+    assert len(programs) == 9
+    for path in programs:
+        parsers = re.findall(r"(?:ArgumentParser|add_parser)\(([^\n]*(?:\n\s+[^\n]*)*?)\)\n", path.read_text())
+        assert parsers and all("allow_abbrev=False" in arguments for arguments in parsers), path.name

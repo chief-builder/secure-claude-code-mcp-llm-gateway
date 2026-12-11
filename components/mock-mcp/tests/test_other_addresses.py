@@ -8,6 +8,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 import mock_mcp
 from lab_address_sets import MINE, OTHER
 
@@ -50,8 +52,9 @@ def test_a_started_server_listens_on_the_port_in_its_file_and_on_loopback_only(t
         server.wait(10)
 
 
-def test_a_misspelled_option_stops_the_server():
-    result = subprocess.run([sys.executable, str(Path(mock_mcp.__file__)), "--adresses", "x.json"],
+@pytest.mark.parametrize("option", ["--adresses", "--addr", "--address"])
+def test_a_misspelled_or_shortened_option_stops_the_server(option):
+    result = subprocess.run([sys.executable, str(Path(mock_mcp.__file__)), option, "x.json"],
                             env={**os.environ, "MOCK_MCP_TOKEN": "synthetic-mock-credential-0001"},
                             capture_output=True, text=True, timeout=30)
     assert result.returncode == 2 and "unrecognized arguments" in result.stderr

@@ -236,9 +236,10 @@ entry, for example:
 addresses: mock_tools: a mock must be on 127.0.0.1; only its port can change
 ```
 
-A program started without the option, or with another file, starts normally and
-then refuses the others' tokens: the authorization server's log shows the refused
-exchange, and a gateway answers 401. Give every program the same file.
+A program started without the option starts normally, on the quickstart's
+addresses. Here nothing else is there, so a broker without the option ends with
+`session_failed`, and a service without it is never reached. Next to a running
+quickstart lab it would talk to that lab instead. Give every program the same file.
 
 ## Stop
 

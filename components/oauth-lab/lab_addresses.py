@@ -24,6 +24,8 @@ DEFAULTS = {
 MOCKS = ("mock_model", "mock_tools")
 # Every service listens here, whatever name its address gives it.
 LOOPBACK = "127.0.0.1"
+# Registered in Keycloak's realm file, so it is not one of the addresses that can change.
+CALLBACK_PORT = 8766
 MAX_BYTES = 4096
 NAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*")
 
@@ -53,7 +55,7 @@ def option(parser):
 
 
 def checked(entry, value):
-    """Return (host, port) of one entry's value, or refuse it."""
+    """Return the port of one entry's value, or refuse it."""
     if not isinstance(value, str):
         raise AddressError(f"{entry}: not a string")
     try:
@@ -74,7 +76,7 @@ def checked(entry, value):
     # One spelling only: no user name, query, fragment, other path, capitals or padded port.
     if value != f"{parts.scheme}://{host}:{port}{path}":
         raise AddressError(f"{entry}: must be exactly scheme://host:port{path}")
-    return host, port
+    return port
 
 
 def parse(text):
@@ -88,14 +90,15 @@ def parse(text):
     for entry in values:
         if entry not in DEFAULTS:
             raise AddressError(f"{entry}: not an entry this lab knows")
-    seen = {}
+    # Every listener is on this machine's loopback address, so a port is used once.
+    seen = {CALLBACK_PORT: "the sign-in callback"}
     for entry in DEFAULTS:
         if entry not in values:
             raise AddressError(f"{entry}: missing")
-        place = checked(entry, values[entry])
-        if place in seen:
-            raise AddressError(f"{entry}: same host and port as {seen[place]}")
-        seen[place] = entry
+        port = checked(entry, values[entry])
+        if port in seen:
+            raise AddressError(f"{entry}: same port as {seen[port]}")
+        seen[port] = entry
     return {entry: values[entry] for entry in DEFAULTS}
 
 

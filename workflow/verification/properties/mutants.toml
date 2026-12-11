@@ -2118,7 +2118,7 @@ select = 'test_a_bad_file_is_refused'
 id = 'M-ADDR-1d'
 rule = 'P-ADDR-1'
 file = 'components/oauth-lab/lab_addresses.py'
-find = '''        if place in seen:'''
+find = '''        if port in seen:'''
 replace = '''        if False:'''
 tests = 'components/oauth-lab/tests/test_lab_addresses.py'
 select = 'test_a_bad_file_is_refused'
@@ -2329,3 +2329,48 @@ replace = '''            except OtherAddresses:
                 (lambda *_, **__: None)('''
 tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
 select = 'test_the_broker_ends_with_a_line'
+
+[[mutant]]
+id = 'M-ADDR-1k'
+rule = 'P-ADDR-1'
+file = 'components/oauth-lab/lab_addresses.py'
+find = '''    seen = {CALLBACK_PORT: "the sign-in callback"}'''
+replace = '''    seen = {}'''
+tests = 'components/oauth-lab/tests/test_lab_addresses.py'
+select = 'test_a_bad_file_is_refused'
+
+[[mutant]]
+id = 'M-ADDR-2l'
+rule = 'P-ADDR-2'
+file = 'components/mock-mcp/mock_mcp.py'
+find = '''allow_abbrev=False'''
+replace = '''allow_abbrev=True'''
+tests = 'components/mock-mcp/tests/test_other_addresses.py'
+select = 'test_a_misspelled_or_shortened'
+
+[[mutant]]
+id = 'M-ADDR-2m'
+rule = 'P-ADDR-2'
+file = 'components/broker/broker.py'
+find = '''allow_abbrev=False'''
+replace = '''allow_abbrev=True'''
+tests = 'components/oauth-lab/tests/test_addresses_one_place.py'
+select = 'test_every_program_that_takes'
+
+[[mutant]]
+id = 'M-ADDR-2n'
+rule = 'P-ADDR-2'
+file = 'components/broker/broker.py'
+find = '''.bind((lab_addresses.LOOPBACK,'''
+replace = '''.bind(("0.0.0.0",'''
+tests = 'components/oauth-lab/tests/test_addresses_one_place.py'
+select = 'test_every_listener'
+
+[[mutant]]
+id = 'M-ADDR-2o'
+rule = 'P-ADDR-2'
+file = 'components/oauth-lab/login.py'
+find = '''super().__init__((LOOPBACK, CALLBACK_PORT)'''
+replace = '''super().__init__(("", CALLBACK_PORT)'''
+tests = 'components/oauth-lab/tests/test_addresses_one_place.py'
+select = 'test_every_listener'

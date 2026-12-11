@@ -35,8 +35,10 @@ def rerun_with_other_addresses(directory, tmp_path, *tests):
     """Run the suite in `directory`, or only `tests`, in a child that uses OTHER."""
     path = tmp_path / "addresses.json"
     path.write_text(json.dumps(OTHER))
+    # The live Keycloak tests need a Keycloak at the addresses of the run; there is one set of those.
+    environment = {name: value for name, value in os.environ.items() if name != "LAB_TLS_DIR"} | {CHILD: "1"}
     result = subprocess.run([sys.executable, "-c", RUN, lab_addresses.OPTION, str(path), *tests], cwd=directory,
-                            env={**os.environ, CHILD: "1"}, capture_output=True, text=True)
+                            env=environment, capture_output=True, text=True)
     return result.returncode, result.stdout[-3000:] + result.stderr[-1000:]
 
 
