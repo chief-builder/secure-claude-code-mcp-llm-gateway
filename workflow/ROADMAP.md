@@ -27,7 +27,7 @@ Planned on 2026-12-10 · Theme: the lab's addresses are configuration, so its se
 | mcp-departed-caller | Local credential broker | shipped | [workflow/releases/0.12.0/mcp-departed-caller/](releases/0.12.0/mcp-departed-caller/) |
 | bedrock-midstream-throttle | Gateway and inference | shipped | [workflow/releases/0.12.0/bedrock-midstream-throttle/](releases/0.12.0/bedrock-midstream-throttle/) |
 | output-limit-one-place | Local credential broker | shipped | [workflow/releases/0.12.0/output-limit-one-place/](releases/0.12.0/output-limit-one-place/) |
-| deck-refresh | Sender-constrained access | backlog | |
+| deck-refresh | Sender-constrained access | shipped | [workflow/releases/0.12.0/deck-refresh/](releases/0.12.0/deck-refresh/) |
 
 What each task is, in build order. The owner chose the theme and the four smaller
 tasks on 2026-12-10.
@@ -75,6 +75,7 @@ pruned without guilt.
 - **manual-check-with-addresses** — `manual_claude_check.py --mcp --addresses FILE` runs the plain check and reports success, because it picks its mode by comparing its whole argument list; either take the option properly or refuse extra arguments (filed: 0.12.0)
 - **default-policy-other-addresses** — The authorization server started with `--addresses` and without `--exchange-policy` stops with the general "policy configuration invalid" message, because the committed `policy.json` names today's Keycloak; say so in the message or build the default policy from the addresses (filed: 0.12.0)
 
+- **videos-after-renewal** — The three narrated videos under `docs/media` tell the run of 2026-12-08, as the slide deck does, and were not checked for the two statements corrected in the deck: that the helper signs for three addresses (now four) and that a session ends after five minutes (now renewed for up to an hour). Watch them, and re-cut or add a note beside their links if they say so (Sender-constrained access, filed: 0.12.0)
 - **host-route-limit-read-as-text** — Accepted risk. The test that ties the text-only profile's output limit to the lab's routes reads `deploy/aws/use-bedrock.sh` as text, so a limit there that depends on a condition or is assigned again later would pass it while the AWS host refuses every text-only request. Found by the verifier of `output-limit-one-place` (Local credential broker, filed: 0.12.0)
 - **bedrock-model-not-ready** — Bedrock's `ModelNotReadyException`, which the service sends with status 429 before a stream opens, is answered with 502: `sdk_error` in `components/gateway/bedrock.py` does not list it. A caller that retries on 429 gives up. Found by the verifier of `bedrock-midstream-throttle`, not seen live (Gateway and inference, filed: 0.12.0)
 - **departure-hidden-by-extra-bytes** — A caller of the broker who sends anything after a request's body (a stray line end, the start of a second request) and then closes is not noticed: the web server stops reading that connection and reports no close, so the request is still sent with the session's token. True of model and MCP requests alike; needs the session secret; Claude Code does not do it. Shown by the verifier of `mcp-departed-caller` (Local credential broker, filed: 0.12.0)
