@@ -12,6 +12,7 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
+import lab_addresses
 from dpop import Verifier, nonce_key
 from exchange import Exchange, GRANT, signing_keys, token_endpoint
 from foundation import (
@@ -149,11 +150,12 @@ def create_app(key_dir, upstream_ca, policy_path=POLICY_PATH, *, exchange_policy
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     commands = parser.add_subparsers(dest="command", required=True)
-    init = commands.add_parser("init-keys")
+    init = commands.add_parser("init-keys", allow_abbrev=False)
     init.add_argument("key_dir", type=Path)
     serve = commands.add_parser("serve", allow_abbrev=False)
+    lab_addresses.option(serve)
     serve.add_argument("--key-dir", type=Path, required=True)
     serve.add_argument("--exchange-policy", type=Path)
     serve.add_argument("--dpop-nonce-key", type=Path, help="Enable required DPoP for token exchange")
@@ -177,7 +179,7 @@ def main():
                      "to issue tokens that are not tied to a key")
     app = create_app(args.key_dir, args.upstream_ca, exchange_policy=args.exchange_policy,
                      dpop_nonce_key=args.dpop_nonce_key, allow_bearer=args.allow_bearer)
-    uvicorn.run(app, host="127.0.0.1", port=8081,
+    uvicorn.run(app, host=lab_addresses.LOOPBACK, port=lab_addresses.port(ISSUER),
                 ssl_certfile=str(args.tls_cert), ssl_keyfile=str(args.tls_key),
                 access_log=False, proxy_headers=False)
 

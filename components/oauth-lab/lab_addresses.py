@@ -22,6 +22,8 @@ DEFAULTS = {
     "mock_tools": "http://127.0.0.1:8767",
 }
 MOCKS = ("mock_model", "mock_tools")
+# Every service listens here, whatever name its address gives it.
+LOOPBACK = "127.0.0.1"
 MAX_BYTES = 4096
 NAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*")
 
@@ -44,6 +46,12 @@ def ip(host):
         return None
 
 
+def option(parser):
+    """Declare the option on a program's parser; the file itself is read at import."""
+    parser.add_argument(OPTION, metavar="FILE",
+                        help="JSON file naming the lab's six addresses (default: 127.0.0.1)")
+
+
 def checked(entry, value):
     """Return (host, port) of one entry's value, or refuse it."""
     if not isinstance(value, str):
@@ -59,10 +67,9 @@ def checked(entry, value):
         raise AddressError(f"{entry}: must start with {'http' if mock else 'https'}://")
     if host is None or port is None or not 0 < port < 65536:
         raise AddressError(f"{entry}: needs a host and a port")
-    address = ip(host)
-    if mock and (address is None or not address.is_loopback):
-        raise AddressError(f"{entry}: a mock must be on a loopback IP address such as 127.0.0.1")
-    if address is None and (not NAME.fullmatch(host) or len(host) > 253 or host.replace(".", "").isdigit()):
+    if mock and host != LOOPBACK:
+        raise AddressError(f"{entry}: a mock must be on {LOOPBACK}; only its port can change")
+    if ip(host) is None and (not NAME.fullmatch(host) or len(host) > 253 or host.replace(".", "").isdigit()):
         raise AddressError(f"{entry}: the host is not a DNS name or an IPv4 address")
     # One spelling only: no user name, query, fragment, other path, capitals or padded port.
     if value != f"{parts.scheme}://{host}:{port}{path}":

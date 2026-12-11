@@ -31,6 +31,7 @@ from fastapi import FastAPI, Request
 from starlette.requests import ClientDisconnect
 from starlette.responses import Response
 
+import lab_addresses
 from gateway import (
     BODY_LIMIT, Failure, Invocation, Trust, access_credential, enforce_policy, error_response,
     read_messages, strict_json, validate_access_token,
@@ -695,8 +696,8 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
         work = Path(directory)
         config = work / "config"
         config.mkdir(mode=0o700)
-        listener.bind(("127.0.0.1", 0))
-        host = f"127.0.0.1:{listener.getsockname()[1]}"
+        listener.bind((lab_addresses.LOOPBACK, 0))
+        host = f"{lab_addresses.LOOPBACK}:{listener.getsockname()[1]}"
         server = BrokerServer(uvicorn.Config(create_app(session, gateway, host, mcp_gateway),
                                              proxy_headers=False, access_log=False, log_config=None,
                                              timeout_graceful_shutdown=2))
@@ -901,7 +902,8 @@ async def run(args, claude, token, proof, mcp_token=None, renewal=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    lab_addresses.option(parser)
     parser.add_argument("client_dir", type=Path)
     parser.add_argument("--keycloak-ca", required=True)
     parser.add_argument("--as-ca", required=True)

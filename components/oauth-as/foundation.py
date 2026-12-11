@@ -11,8 +11,10 @@ import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-ISSUER = "https://127.0.0.1:8081"
-UPSTREAM = "https://127.0.0.1:8080/realms/claude-security-lab"
+import lab_addresses
+
+ISSUER = lab_addresses.AUTHORIZATION_SERVER
+UPSTREAM = lab_addresses.KEYCLOAK
 DISCOVERY = UPSTREAM + "/.well-known/openid-configuration"
 UPSTREAM_JWKS = UPSTREAM + "/protocol/openid-connect/certs"
 MAX_BYTES = 64 * 1024
@@ -30,7 +32,7 @@ CANDIDATE = {
 }
 # The MCP gateway is a second target for issued tokens. The MCP specification names a
 # server by its address, so its audience is the gateway's MCP endpoint.
-MCP_RESOURCE = "https://127.0.0.1:8083/mcp"
+MCP_RESOURCE = lab_addresses.MCP_GATEWAY + "/mcp"
 MCP_SCOPE = "mcp:invoke"
 EXCHANGE_CLIENT_JWKS = "exchange-client-jwks.json"
 EXCHANGE_CANDIDATE = {**CANDIDATE, "client_jwks": EXCHANGE_CLIENT_JWKS}

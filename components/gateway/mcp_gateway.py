@@ -23,6 +23,7 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 
 # The token, proof and replay checks are the LLM gateway's own, not copies of them.
+import lab_addresses
 from dpop import InvalidProof, NonceRequired, Verifier, nonce_key
 from exchange import ReplayStore
 from foundation import ISSUER, MCP_RESOURCE, MCP_SCOPE, FoundationError
@@ -30,7 +31,7 @@ from gateway import (Failure, Trust, access_credential, enforce_policy, record_p
                      validate_access_token)
 
 VERSION = "2026-07-28"
-UPSTREAM = "http://127.0.0.1:8767/mcp"
+UPSTREAM = lab_addresses.MOCK_TOOLS + "/mcp"
 METADATA_PATH = "/.well-known/oauth-protected-resource/mcp"
 METADATA = MCP_RESOURCE.removesuffix("/mcp") + METADATA_PATH
 BODY_LIMIT = REPLY_LIMIT = 1024 * 1024
@@ -433,7 +434,8 @@ def create_app(as_ca, upstream_credential, policy, *, dpop_nonce_key, dpop_repla
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    lab_addresses.option(parser)
     parser.add_argument("--as-ca", required=True)
     parser.add_argument("--tls-cert", required=True)
     parser.add_argument("--tls-key", required=True)
@@ -447,7 +449,7 @@ def main():
                          dpop_replay_dir=args.dpop_replay_dir)
     except (OSError, ValueError, FoundationError):
         parser.exit(1, "MCP gateway CA, tool policy or tool server credential configuration invalid\n")
-    uvicorn.run(app, host="127.0.0.1", port=8083, ssl_certfile=args.tls_cert,
+    uvicorn.run(app, host=lab_addresses.LOOPBACK, port=lab_addresses.port(MCP_RESOURCE), ssl_certfile=args.tls_cert,
                 ssl_keyfile=args.tls_key, proxy_headers=False, access_log=False)
 
 

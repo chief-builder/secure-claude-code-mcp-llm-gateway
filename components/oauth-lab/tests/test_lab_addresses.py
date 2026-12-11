@@ -13,7 +13,7 @@ OTHER = {
     "gateway": "https://localhost:9082",
     "mcp_gateway": "https://lab.example.test:9083",
     "mock_model": "http://127.0.0.1:9765",
-    "mock_tools": "http://127.0.0.2:9767",
+    "mock_tools": "http://127.0.0.1:9767",
 }
 
 
@@ -67,6 +67,8 @@ BAD = {
     "Keycloak without its realm": (changed(keycloak="https://localhost:9080"), "keycloak: must be exactly"),
     "a mock named localhost": (changed(mock_model="http://localhost:9765"), "mock_model: a mock must be"),
     "a mock on another host": (changed(mock_tools="http://10.0.0.5:9767"), "mock_tools: a mock must be"),
+    "a mock on another loopback address": (changed(mock_tools="http://127.0.0.2:9767"),
+                                           "mock_tools: a mock must be"),
     "two entries in one place": (changed(mcp_gateway="https://localhost:9082"),
                                  "mcp_gateway: same host and port as gateway"),
 }

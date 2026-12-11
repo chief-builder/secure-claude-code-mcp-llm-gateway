@@ -22,13 +22,15 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response, StreamingResponse
 
 # The issuer and the verifier share the lab's strict JWT and JWKS parsing.
+import lab_addresses
 from dpop import InvalidProof, NonceRequired, Verifier, nonce_key, valid_thumbprint
 from exchange import CLIENT, SCOPE, TARGET, ReplayStore, digest, signing_keys, token_parts, verify
 from foundation import ISSUER, MAX_BYTES, FoundationError, checked_rsa_keys, read_object, unique_fields
 
 DISCOVERY = ISSUER + "/.well-known/oauth-authorization-server"
 JWKS = ISSUER + "/jwks"
-MOCK = "http://127.0.0.1:8765/v1/messages"
+MOCK = lab_addresses.MOCK_MODEL + "/v1/messages"
+ENDPOINT = lab_addresses.GATEWAY + "/v1/messages"
 BODY_LIMIT = RESPONSE_LIMIT = 1024 * 1024
 AUTH_LIMIT = 16 * 1024
 DEADLINE = 60
@@ -416,7 +418,7 @@ def create_app(as_ca, mock_credential, *, trust_transport=None, mock_transport=N
                               timeout=httpx.Timeout(15, connect=2), transport=adapter or mock_transport) as mock,
         ):
             if dpop:
-                app.state.verifier = Verifier("https://127.0.0.1:8082/v1/messages",
+                app.state.verifier = Verifier(ENDPOINT,
                                               nonce_key(dpop_nonce_key))
                 app.state.replay = ReplayStore(dpop_replay_dir, GATEWAY_REPLAY_DATABASE)
             app.state.trust = Trust(authority, dpop=dpop)
@@ -485,6 +487,7 @@ def create_app(as_ca, mock_credential, *, trust_transport=None, mock_transport=N
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    lab_addresses.option(parser)
     parser.add_argument("--as-ca", required=True)
     parser.add_argument("--tls-cert", required=True)
     parser.add_argument("--tls-key", required=True)
@@ -510,7 +513,7 @@ def main():
                          allow_bearer=args.allow_bearer, bedrock_routes=routes)
     except (OSError, ValueError, FoundationError):
         parser.exit(1, "Gateway CA or disposable mock credential configuration invalid\n")
-    uvicorn.run(app, host="127.0.0.1", port=8082, ssl_certfile=args.tls_cert,
+    uvicorn.run(app, host=lab_addresses.LOOPBACK, port=lab_addresses.port(ENDPOINT), ssl_certfile=args.tls_cert,
                 ssl_keyfile=args.tls_key, proxy_headers=False, access_log=False)
 
 

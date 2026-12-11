@@ -13,13 +13,13 @@ import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from gateway import CLIENT, ISSUER, SCOPE, TARGET
+import lab_addresses
+from gateway import CLIENT, ENDPOINT as GATEWAY, ISSUER, SCOPE, TARGET
 from dpop import encode, token_hash, thumbprint
 from exchange import ASSERTION, ASSERTION_TYPE, GRANT
 from foundation import CANDIDATE, MCP_RESOURCE, MCP_SCOPE, public_jwk
 from lab_exchange import ExchangeLogin, LoginError, login, tls_client
 
-GATEWAY = "https://127.0.0.1:8082/v1/messages"
 MCP_VERSION = "2026-07-28"
 REQUEST = {"model": "synthetic-lab", "max_tokens": 32,
            "messages": [{"role": "user", "content": "Return the synthetic lab response."}]}
@@ -320,7 +320,8 @@ def probe(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    lab_addresses.option(parser)
     parser.add_argument("client_dir", type=Path)
     parser.add_argument("--keycloak-ca", required=True)
     parser.add_argument("--as-ca", required=True)

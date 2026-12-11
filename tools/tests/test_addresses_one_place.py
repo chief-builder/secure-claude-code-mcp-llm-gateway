@@ -1,0 +1,44 @@
+"""The lab's addresses are written once, and every listener is on loopback."""
+
+import re
+from pathlib import Path
+
+import lab_addresses
+
+COMPONENTS = Path(__file__).resolve().parents[2] / "components"
+SOURCES = [path for path in sorted(COMPONENTS.rglob("*.py"))
+           if not {"tests", ".venv", ".env.native"} & set(path.parts)]
+ADDRESS = re.compile(r"127\.0\.0\.1|localhost|https?://[\w.\[]|\b(808[0-3]|876[57])\b")
+
+
+def test_no_lab_address_is_written_outside_the_one_module():
+    assert len(SOURCES) > 20
+    found = [f"{path.relative_to(COMPONENTS)}:{number}: {line.strip()}"
+             for path in SOURCES if path.name != "lab_addresses.py"
+             for number, line in enumerate(path.read_text().splitlines(), 1)
+             if ADDRESS.search(line)]
+    assert found == []
+
+
+def test_the_helper_is_written_for_todays_four_signing_addresses():
+    source = (COMPONENTS / "broker" / "native" / "SecureSigner.swift").read_text()
+    written = dict(re.findall(r'"(https://[^"]+)": (true|false)', source))
+    assert written == {
+        lab_addresses.DEFAULTS["keycloak"] + "/protocol/openid-connect/token": "false",
+        lab_addresses.DEFAULTS["authorization_server"] + "/token": "false",
+        lab_addresses.DEFAULTS["gateway"] + "/v1/messages": "true",
+        lab_addresses.DEFAULTS["mcp_gateway"] + "/mcp": "true",
+    }
+    assert len(re.findall(r"https?://", source)) == 4
+
+
+def test_every_listener_is_on_loopback():
+    assert lab_addresses.LOOPBACK == "127.0.0.1"
+    text = "\n".join(path.read_text() for path in SOURCES)
+    servers = re.findall(r"uvicorn\.run\(\s*\w+,\s*host=([\w.]+)", text)
+    assert len(servers) == len(re.findall(r"uvicorn\.run\(", text)) == 4
+    assert set(servers) <= {"lab_addresses.LOOPBACK", "HOST"}
+    assert "HOST, PORT = lab_addresses.LOOPBACK," in text
+    binds = re.findall(r"\.bind\(\(([\w.]+),", text) + re.findall(r"HTTPServer\(\(([\w.]+),", text)
+    assert binds and set(binds) <= {"lab_addresses.LOOPBACK", "LOOPBACK"}
+    assert "LOOPBACK = lab_addresses.LOOPBACK" in text

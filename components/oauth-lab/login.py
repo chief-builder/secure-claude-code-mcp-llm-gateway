@@ -9,9 +9,10 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qsl, urlsplit
 
+import lab_addresses
 from oidc import CALLBACK_PORT, ISSUER, Keycloak, LoginError, Transaction, tls_client
 
-LOOPBACK = "127.0.0.1"
+LOOPBACK = lab_addresses.LOOPBACK
 HOST = f"{LOOPBACK}:{CALLBACK_PORT}"
 MAX_CALLBACK_LENGTH = 8192
 INVALID_ESCAPE = re.compile(r"%(?![0-9a-fA-F]{2})")
@@ -129,7 +130,8 @@ def login(keycloak, open_browser=webbrowser.open):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    lab_addresses.option(parser)
     parser.add_argument("--ca-file", required=True, help="PEM of the disposable lab CA")
     args = parser.parse_args()
     try:
