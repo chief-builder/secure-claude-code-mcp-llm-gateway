@@ -949,6 +949,64 @@ def raising(code):
     return sdk
 
 
+def frame(kind, name, payload):
+    """One message of a Bedrock stream as it arrives, before the AWS library reads it."""
+    import struct
+    import zlib
+    headers = b"".join(bytes([len(key)]) + key.encode() + b"\x07" + struct.pack(">H", len(value)) + value.encode()
+                       for key, value in {":message-type": kind, f":{kind}-type": name,
+                                          ":content-type": "application/json"}.items())
+    body = json.dumps(payload).encode()
+    prelude = struct.pack(">II", 16 + len(headers) + len(body), len(headers))
+    message = prelude + struct.pack(">I", zlib.crc32(prelude)) + headers + body
+    return message + struct.pack(">I", zlib.crc32(message))
+
+
+class Wire:
+    def __init__(self, data):
+        self.data = data
+
+    def stream(self):
+        yield self.data
+
+    def close(self):
+        pass
+
+
+def read_by_the_library(*frames):
+    """A client whose stream the AWS library itself reads, so its error is the library's own."""
+    import botocore.session
+    from botocore.eventstream import EventStream
+    from botocore.parsers import EventStreamJSONParser
+    shape = botocore.session.get_session().get_service_model("bedrock-runtime").operation_model(
+        "ConverseStream").output_shape.members["stream"]
+    sdk = Client()
+    sdk.events = EventStream(Wire(b"".join(frames)), shape, EventStreamJSONParser(), "ConverseStream")
+    return sdk
+
+
+START = frame("event", "messageStart", {"role": "assistant"})
+
+
+@pytest.mark.parametrize(("name", "status", "word"), [
+    ("throttlingException", 429, "throttled"), ("internalServerException", 502, "stream_error"),
+    ("modelStreamErrorException", 502, "stream_error"), ("unknownException", 502, "stream_error")])
+def test_an_error_the_library_raises_before_anything_was_sent_is_answered_as_the_same_event_is(
+        name, status, word, caplog):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    response = refused_reply(read_by_the_library(frame("exception", name, {"message": MARK})), stream=True)
+    as_an_event = refused_reply(Client([{name: {"message": MARK}}]), stream=True)
+    assert response.status_code == as_an_event.status_code == status
+    lines = [record.getMessage() for record in caplog.records if "reply_refused" in record.getMessage()]
+    assert lines == [f"bedrock event=reply_refused reason={word} gateway_request_id={REQUEST_ID}"] * 2
+    assert MARK not in caplog.text and MARK not in response.text
+
+
+def test_a_throttle_after_the_reply_has_begun_cuts_it_off():
+    sdk = read_by_the_library(START, frame("exception", "throttlingException", {"message": MARK}))
+    assert refused_reply(sdk, stream=True) is None
+
+
 # More replies, so that each place a reply is refused is tried and not only each word.
 MORE_REFUSALS = [
     ("content", Client(content=[]), {}),
@@ -1023,8 +1081,7 @@ def test_a_refused_reply_is_logged_with_its_reason_and_nothing_from_the_reply(wo
     overrides = dict(overrides)
     sdk = fresh(sdk, overrides.pop("role", "assistant"))
     response = refused_reply(sdk, **overrides)
-    throttled_event = word == "throttled" and not isinstance(sdk.events, Raising)
-    assert response is None or response.status_code == (429 if throttled_event else 502)
+    assert response is None or response.status_code == (429 if word == "throttled" else 502)
     lines = [record.getMessage() for record in caplog.records if "reply_refused" in record.getMessage()]
     assert lines == [f"bedrock event=reply_refused reason={word} gateway_request_id={REQUEST_ID}"]
     assert MARK not in caplog.text
