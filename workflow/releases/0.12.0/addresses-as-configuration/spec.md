@@ -29,8 +29,11 @@ Status: **draft** (waiting for the owner's approval)
   value is an address with a scheme, a host that is a DNS name or an IP address,
   and a port; no user name, query or fragment; no path, except Keycloak's, which
   must be `/realms/claude-security-lab`. The first four must be `https`. The two
-  mocks may be `http` only when the host is a loopback IP address; on any other
-  host `http` is refused, because the gateway sends them a bearer token. No two
+  mocks must be `http` on a loopback IP address such as `127.0.0.1`; a name,
+  `localhost` included, or any other host is refused. A gateway sends its mock
+  one fixed bearer token and the request's content over a connection that is
+  not encrypted, and has no way to trust a mock's certificate, so a mock stays
+  on its gateway's own machine. Only a mock's port can change. No two
   entries may name the same host and port.
 - **Every check compares the configured value.** Wherever a program today
   compares an address constant, it compares the address from its file: the
@@ -74,6 +77,9 @@ today that addresses are fixed.
   design and stays fixed.
 - The realm's name, the paths under an address, and the token audience
   `urn:lab:llm-gateway`, which is a name and not an address.
+- A mock server on another host than its gateway. It needs an encrypted
+  connection and a certificate the gateway trusts, which belongs with the
+  separate-hosts task.
 - Reading the file again while a program runs.
 - The mock model's own start command, which is `uvicorn` with a port typed by
   the person; the file says where the gateway looks for it.
@@ -87,8 +93,8 @@ written by a program. Log lines stay as they are: event names and request IDs.
 
 1. With no `--addresses` anywhere, every existing test passes without a change
    to what it asserts, and the quickstart's blocks are unchanged.
-2. With one addresses file that names a host name resolving to loopback and six
-   other ports, the lab runs end to end on this Mac, live: Keycloak, the five
+2. With one addresses file that names a host name resolving to loopback for the
+   first four addresses, and six other ports, the lab runs end to end on this Mac, live: Keycloak, the five
    services, and the broker in MCP mode with the Secure Enclave helper built
    for that file end with `MOCK_TOOL_OK`. The tokens' issuer and audience, read
    from the run's own output by a test command, are the file's values.
@@ -100,8 +106,8 @@ written by a program. Log lines stay as they are: event names and request IDs.
    list gains entries for them).
 4. Each kind of bad file stops each program at start with a line naming the
    entry: not JSON, unknown entry, missing entry, wrong scheme, a path, a user
-   name, `http` to a mock on a host that is not loopback, two entries with the
-   same host and port.
+   name, a mock that is not `http` on a loopback IP address, two entries with
+   the same host and port.
 5. A helper built with no file refuses to sign for an address from the other
    set, and a helper built with the file signs for its four and refuses
    today's. Run against the real Secure Enclave.
