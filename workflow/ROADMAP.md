@@ -75,6 +75,8 @@ pruned without guilt.
 - **manual-check-with-addresses** — `manual_claude_check.py --mcp --addresses FILE` runs the plain check and reports success, because it picks its mode by comparing its whole argument list; either take the option properly or refuse extra arguments (filed: 0.12.0)
 - **default-policy-other-addresses** — The authorization server started with `--addresses` and without `--exchange-policy` stops with the general "policy configuration invalid" message, because the committed `policy.json` names today's Keycloak; say so in the message or build the default policy from the addresses (filed: 0.12.0)
 
+- **departure-hidden-by-extra-bytes** — A caller of the broker who sends anything after a request's body (a stray line end, the start of a second request) and then closes is not noticed: the web server stops reading that connection and reports no close, so the request is still sent with the session's token. True of model and MCP requests alike; needs the session secret; Claude Code does not do it. Shown by the verifier of `mcp-departed-caller` (Local credential broker, filed: 0.12.0)
+
 ## Debt register
 
 Known structural debt, each with the pain it causes. Feeds the release-planning

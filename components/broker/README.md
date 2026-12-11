@@ -249,6 +249,11 @@ So is a body with such a message and a number too large for a float, such as
 - A request whose caller leaves is not sent to its gateway, model or MCP, and
   the wait for an answer already asked for is given up. A tool call that had
   reached the tool server by then may still have run: the broker cannot know.
+  Two cases escape this. The web server stops watching a connection that sends
+  anything after a request's body, so a caller who does that and then leaves is
+  not noticed and its request is sent; Claude Code does not. And a caller who
+  leaves in the instant its proof arrives is noticed just after the request
+  went out, not before.
 - In MCP mode with a fixed prompt, the broker reads Claude Code's machine-readable session report to
   print the tool list. That format is not a contract and may change with a Claude
   Code update; `manual_claude_check.py --mcp` in the gateway folder checks it in

@@ -369,6 +369,33 @@ def test_a_tool_call_whose_caller_leaves_after_it_was_sent_is_given_up_at_once(c
     assert "event=client_disconnected" in caplog.text and "mcp_request_relayed" not in caplog.text
 
 
+def test_a_tool_call_whose_caller_leaves_before_the_gateway_answers_at_all_is_given_up_at_once(caplog):
+    """The gateway has the request and sends nothing back, not even a status line."""
+    state = {"started": asyncio.Event(), "abandoned": asyncio.Event()}
+
+    async def upstream(request):
+        state["started"].set()
+        try:
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:
+            state["abandoned"].set()
+            raise
+
+    async def check(session, host):
+        session.proof.release.set()
+        writer = await send_raw(session, host, "mcp")
+        await asyncio.wait_for(state["started"].wait(), 5)
+        writer.close()
+        await writer.wait_closed()
+        await asyncio.wait_for(state["abandoned"].wait(), 2)
+        await asyncio.sleep(0.1)
+        return session.tool_failed, session.lock.locked(), session.active
+
+    with caplog.at_level("INFO"):
+        assert asyncio.run(with_real_server(check, upstream)) == (True, False, True)
+    assert "event=client_disconnected" in caplog.text and "mcp_request_relayed" not in caplog.text
+
+
 def test_the_broker_does_not_wait_at_its_end_for_a_proof_nobody_wants(monkeypatch):
     """A caller left, its proof is still being made, and the broker is done: the helper is closed first."""
     from test_broker_mcp import arguments, signed, trust

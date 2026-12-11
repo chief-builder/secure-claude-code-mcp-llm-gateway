@@ -2426,3 +2426,14 @@ replace = '''        if not work.done():
 tests = 'components/broker/tests/test_broker_proof_wait.py'
 select = 'test_a_request_whose_caller_leaves_during_the_wait or test_a_tool_call_whose_caller_leaves'
 
+[[mutant]]
+id = 'V-LEFT-e'
+rule = 'P-RELAY-1'
+file = 'components/broker/broker.py'
+find = '''            response = await client.send(httpx.Request("POST", MCP_RESOURCE, headers=headers,
+                                                       content=body), stream=True)'''
+replace = '''            response = await asyncio.shield(client.send(httpx.Request("POST", MCP_RESOURCE, headers=headers,
+                                                       content=body), stream=True))'''
+tests = 'components/broker/tests/test_broker_proof_wait.py'
+select = 'test_a_tool_call_whose_caller_leaves_before_the_gateway_answers'
+
