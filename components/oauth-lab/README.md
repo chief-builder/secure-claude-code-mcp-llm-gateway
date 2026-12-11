@@ -73,7 +73,9 @@ the tests during an interactive sign-in, because both use callback port 8766.
 
 ## Limits
 
-- Fixed addresses: Keycloak on `127.0.0.1:8080`, the callback on `127.0.0.1:8766`.
+- Keycloak is on `127.0.0.1:8080` unless the lab is
+  [run on other addresses](../../docs/other-addresses.md). The callback is always
+  `127.0.0.1:8766`, and every listener is on loopback.
 - Two synthetic users, `synthetic-employee` and `synthetic-analyst`, whose one
   password is in the repository. Never add real accounts.
 - Keycloak runs in development mode with a disposable database.
