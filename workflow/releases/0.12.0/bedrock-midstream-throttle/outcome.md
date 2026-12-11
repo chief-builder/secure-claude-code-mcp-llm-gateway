@@ -1,6 +1,6 @@
 # Outcome: bedrock-midstream-throttle
 
-Status: fixed and verified; waiting for the verifier pass and the owner's word to merge.
+Status: fixed and verified; waiting for the owner's word to merge the pull request.
 
 A bug fix small enough that this page is its whole record: the problem, the
 cause, the fix and the proof.
@@ -51,6 +51,18 @@ All on 2026-12-11, offline.
   that sent two events first, so its reply was always cut off and its status
   never looked at.
 
+- Suites on this Mac: mock-llm 27, mock-mcp 33, oauth-lab 143 (23 live skipped),
+  oauth-as 262, gateway 637, broker 284 (22 hardware skipped), tools 185; lint and
+  docs check pass. All but the gateway's ran one commit before the last, which
+  changed one condition in `bedrock.py` and its tests.
+- Both whole lists of deliberate mistakes were rerun on the last commit, because
+  the lists name `bedrock.py`: 252 of 252 and 47 of 47 caught. No entry was added.
+  The status of a throttle is not a security check, and the new test was shown to
+  fail without the fix.
+- Not run: the three checks with the installed Claude Code (nothing the broker
+  asks or a route allows changed) and the Linux container run (no code that
+  starts processes changed; CI runs Python 3.12).
+
 ## Widened once
 
 - A throttle on an ordinary, not streamed, request, and one refused before the
@@ -66,3 +78,24 @@ All on 2026-12-11, offline.
 No live run. A throttle cannot be asked for from Bedrock, and the owner runs
 every AWS command. The frames are built from the library's own description of
 the stream, not captured from Bedrock.
+
+## Verifier pass, 2026-12-11
+
+Verdict: holds, with caveats. It read the frames with the real library through
+the whole adapter and through the gateway, found no wrong 429 and nothing from
+the error's text in a reply or a log line, and left no process running.
+
+| Finding | Answer |
+|---|---|
+| The 429 hangs on one exact spelling. An error frame that is not one of the stream's own members can carry `ThrottlingException`, and was answered 502 | Fixed: both names are a throttle. Tests for four frame forms, among them the capitalised name as an exception type, for which the library reports no code and the answer stays 502 |
+| No committed test showed the gateway handing this 429 to its caller | Fixed: the gateway-level test now sends such a frame and checks the status and the `rate_limit_error` body |
+| The record named `modelTimeoutException`, which is not a member of this stream | Corrected |
+| "Byte for byte as Bedrock frames it" said more than was shown | Corrected: built from the library's description, not captured |
+| `ModelNotReadyException` before a stream opens is answered 502 where the service says 429; so before this task | Filed in the backlog as `bedrock-model-not-ready` |
+| The record did not say the lists of deliberate mistakes were rerun | They were, after the pass; results above |
+
+## Lesson
+
+Captured as a pitfall in `workflow/PROJECT.md`: this Mac has no `timeout`
+command, and a command wrapped in one fails without running. The first whole
+run of the suites in this task did nothing for that reason.
