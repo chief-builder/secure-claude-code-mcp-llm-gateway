@@ -1315,14 +1315,29 @@ file = 'components/broker/broker.py'
 find = '''
         for attempt in range(2):
             session.check_active()
-            headers = {
-                "authorization": f"DPoP {session.mcp_token}",'''
+            # Read once, as for a model request.
+            token = session.mcp_token'''
 replace = '''
         for attempt in range(2):
-            headers = {
-                "authorization": f"DPoP {session.mcp_token}",'''
-tests = 'components/broker/tests/test_broker_properties.py'
-select = 'test_p_relay_1'
+            # Read once, as for a model request.
+            token = session.mcp_token'''
+# Since 0.11.0 the session is checked a second time when the proof arrives, so the
+# property test no longer sees this one: nothing is sent either way. What the first
+# check still does alone is keep a signer that failed from being asked again.
+tests = 'components/broker/tests/test_broker_proof_wait.py'
+select = 'test_a_request_that_waited_its_turn_does_not_ask_a_signer_that_failed_meanwhile'
+
+[[mutant]]
+id = 'V-RELAY-b2'
+rule = 'P-RELAY-1'
+file = 'components/broker/broker.py'
+find = '''    proof = await asyncio.to_thread(ask)
+    session.check_active()
+'''
+replace = '''    proof = await asyncio.to_thread(ask)
+'''
+tests = 'components/broker/tests/test_broker_proof_wait.py'
+select = 'test_a_session_that_ends_during_the_wait_sends_nothing'
 
 [[mutant]]
 id = 'V-RELAY-c'

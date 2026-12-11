@@ -28,7 +28,10 @@ the idea with a diagram.
 > both again on 2026-12-08, with
 > [a session a person types in](#a-tool-call-by-a-real-model) for both users
 > ([record](../../workflow/releases/0.10.0/broker-interactive-session/outcome.md)).
-> The change of the owner's own address was also last run then. Never run: a
+> The change of the owner's own address was also last run then. On 2026-12-10,
+> steps 1 to 6 with the switch to Bedrock with tool use and a session a person
+> types in that was renewed three times
+> ([record](../../workflow/releases/0.11.0/release-record.md)). Never run: a
 > failed creation kept for reading, and the 3-hour power-off.
 
 | File | What it is |
