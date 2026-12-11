@@ -33,4 +33,4 @@ request.
 | 2 | The `/mcp` handler uses it. Tests with the real web server: leaves during the proof (written, fails today), leaves while waiting its turn, leaves after sending, stays. | The four tests; broker suite. | done |
 | 3 | Deliberate mistakes for the new check; both whole lists; the timing models. | All caught; models hold. | done |
 | 4 | Broker README; the page on failures if needed; roadmap row. | Docs check. | done |
-| 5 | The whole: suites, lint, three Claude Code checks, Linux 3.12; live run of MCP mode with the owner signing in; verifier. | `MOCK_TOOL_OK`; findings answered in the outcome. | todo |
+| 5 | The whole: suites, lint, three Claude Code checks, Linux 3.12; live run of MCP mode with the owner signing in; verifier. | `MOCK_TOOL_OK`; findings answered in the outcome. | done |
