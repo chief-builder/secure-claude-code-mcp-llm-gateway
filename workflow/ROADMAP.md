@@ -17,30 +17,30 @@ whose laptops are mostly Macs with a few Windows machines, and for one where it 
 the other way round. It will not become a production
 gateway, and it will not handle real identities or data.
 
-## Current release: 0.12.0
+## Current release: 0.13.0
 
-Planned on 2026-12-10 · Theme: the lab's addresses are configuration, so its services can later sit on separate hosts
+Planned on 2026-12-11 · Theme: shape Windows support for the laptop side, and close three gaps the 0.12.0 verifiers found
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| addresses-as-configuration | Hosted identity services | shipped | [workflow/releases/0.12.0/addresses-as-configuration/](releases/0.12.0/addresses-as-configuration/) |
-| mcp-departed-caller | Local credential broker | shipped | [workflow/releases/0.12.0/mcp-departed-caller/](releases/0.12.0/mcp-departed-caller/) |
-| bedrock-midstream-throttle | Gateway and inference | shipped | [workflow/releases/0.12.0/bedrock-midstream-throttle/](releases/0.12.0/bedrock-midstream-throttle/) |
-| output-limit-one-place | Local credential broker | shipped | [workflow/releases/0.12.0/output-limit-one-place/](releases/0.12.0/output-limit-one-place/) |
-| deck-refresh | Sender-constrained access | shipped | [workflow/releases/0.12.0/deck-refresh/](releases/0.12.0/deck-refresh/) |
+| shape-windows-support | Windows laptops | backlog | |
+| bedrock-model-not-ready | Gateway and inference | backlog | |
+| manual-check-with-addresses | Verification evidence | backlog | |
+| default-policy-other-addresses | Hosted identity services | backlog | |
 
-What each task is, in build order. The owner chose the theme and the four smaller
-tasks on 2026-12-10.
+What each task is. The owner chose the theme and the three smaller tasks on
+2026-12-11; the smaller ones do not depend on the shaping and can be built in any
+order.
 
-- **addresses-as-configuration** — Make the issuer, Keycloak, gateway and callback addresses configuration instead of constants, in Python and in the Swift signer's endpoint list; a change to accepted security modules, needed before the services can sit on separate hosts. Doing it before the Windows signing helper is written means that helper is written once (Hosted identity services, filed: 0.2.0) The main task. A change to accepted security modules and to the signer's list of addresses, so its plan needs approval and it closes with a live run
-- **mcp-departed-caller** — An MCP request whose caller has left is still sent to the MCP gateway: the `/mcp` handler in `components/broker/broker.py` has no watcher for a caller who leaves, where a model request has one (`wait_disconnect` in the gateway's `Invocation`). A tool call can so be made for nobody. There since MCP mode was built; shown by the verifier of `hardware-proof-nonblocking` with the real web server (Local credential broker, filed: 0.11.0)
-- **bedrock-midstream-throttle** — A throttle that Bedrock sends in the middle of a stream is answered with 502 where a throttle at the start is answered with 429. The AWS library raises it as `EventStreamError` with the code `throttlingException` in lower case, and `sdk_error` in `components/gateway/bedrock.py` knows only `ThrottlingException`. Shown by the verifier of `bedrock-rejected-reason` with hand-built frames, not yet seen live; since that task the log names it `throttled` (Gateway and inference, filed: 0.11.0)
-- **output-limit-one-place** — The 10,000 output tokens the broker's text-only profile asks for is written twice, in `child_env` in the broker and in `manual_claude_check.py`, and no test ties either to what a route allows; a change to one breaks the offline Claude Code checks without any automated test noticing, as happened before 0.10.0 (filed: 0.10.0) From the debt register
-- **deck-refresh** — Bring the slide deck (`docs/media/secure-claude-code-deck.pdf`) up to date when the next demo is recorded: it says the helper signs for three addresses, and since `signer-keycloak-endpoint` it is four; it says a session ends after five minutes, and since `broker-token-refresh` an interactive one is renewed for up to an hour. It is a record of the run on 2026-12-08 and true of that day (Sender-constrained access, filed: 0.11.0)
+- **shape-windows-support** — Shape Windows support for the laptop side, ending in a decision and the tasks to build it: the broker and Claude Code on Windows, a signing helper that holds the DPoP key in the machine's Trusted Platform Module (TPM) as the Secure Enclave helper does on a Mac, PowerShell instructions beside the zsh ones, a Windows runner in CI and a live run on a real Windows machine. The server side stays as it is. Open questions: whether the owner has a Windows machine with a TPM, and whether native Windows is the target or Windows Subsystem for Linux is enough, which would likely mean a software key. The helper is key-handling code, so its plan will need approval when it is built. Raised by the owner on 2026-12-07 (Windows laptops, filed: 0.9.0) The main task; shaping only, the build is a later release
+- **bedrock-model-not-ready** — Bedrock's `ModelNotReadyException`, which the service sends with status 429 before a stream opens, is answered with 502: `sdk_error` in `components/gateway/bedrock.py` does not list it. A caller that retries on 429 gives up. Found by the verifier of `bedrock-midstream-throttle`, not seen live (Gateway and inference, filed: 0.12.0)
+- **manual-check-with-addresses** — `manual_claude_check.py --mcp --addresses FILE` runs the plain check and reports success, because it picks its mode by comparing its whole argument list; either take the option properly or refuse extra arguments. A check the release relies on can so pass without running (Verification evidence, filed: 0.12.0)
+- **default-policy-other-addresses** — The authorization server started with `--addresses` and without `--exchange-policy` stops with the general "policy configuration invalid" message, because the committed `policy.json` names today's Keycloak; say so in the message or build the default policy from the addresses (Hosted identity services, filed: 0.12.0)
 
-Tentative for the release after that, as before:
+Tentative for the release after that:
 
-- Shape Windows support, then build it; see the backlog line (Windows laptops)
+- Build Windows support as shaped
+- Split identity and the gateway onto separate hosts; see the backlog line (Hosted identity services)
 - Two checks slipped from 0.2.0 because the owner will do them later, left out of every release since by the owner's choice, last confirmed on 2026-12-01: a gateway call with a debugger-recovered token and software key, and the operating system refusing to sign during screen lock. The third, reachability from a second device, was done in 0.7.0's live run for the arrangement on AWS; its local-lab half is on the backlog (Sender-constrained access)
 
 ## Backlog
@@ -51,7 +51,6 @@ being lost in a conversation. Each line ends with the release it was filed in, s
 release planning can tell how long it has waited. Reviewed when planning each release;
 pruned without guilt.
 
-- Windows support for the laptop side: the broker and Claude Code on Windows, a signing helper that holds the DPoP key in the machine's Trusted Platform Module (TPM) as the Secure Enclave helper does on a Mac, PowerShell instructions beside the zsh ones, a Windows runner in CI and a live run on a real Windows machine. The server side stays as it is. Needs shaping first; open questions: whether the owner has a Windows machine with a TPM, and whether native Windows is the target or Windows Subsystem for Linux is enough, which would likely mean a software key. The helper is key-handling code, so its plan needs approval. Raised by the owner on 2026-12-07 (Windows laptops, filed: 0.9.0)
 - Reword the `component_03_succeeded` message that `lab_exchange.py init-client` prints during setup, where it reads like a test result (Sign-in and token issuance, filed: 0.1.0)
 - Two loose ends in the broker's helper client (`components/broker/hardware_signer.py`), neither reachable today. A request too large to send raises "Hardware signer unavailable" and leaves the helper open and usable; nothing can send one, because a nonce is at most 256 characters and a token is short. A proof from the helper is checked only for being a string of at most 8,192 characters, so one that is not a proof fails later, when it is sent. Key-handling code, so a plan needs approval. Found by the verifier of `signer-invalid-json-close` (Sender-constrained access, filed: 0.11.0)
 - A proof being made for a caller who has left is not stopped, and the Secure Enclave helper makes one proof at a time, so later proofs wait behind it: 7.7 seconds in a trial with a helper that took 2 seconds and three callers who left. Needs a helper that answers slowly but correctly; one that does not answer is closed after five seconds. Two possible cures: hold a request until its proof is done, or let the helper be told to give up one proof. Key-handling code, so a plan needs approval. New with `hardware-proof-nonblocking`, found by its verifier (Local credential broker, filed: 0.11.0)
@@ -72,12 +71,8 @@ pruned without guilt.
 - Read the bills, in the AWS billing console: what AWS charged for the 0.5.0, 0.6.0 and 0.7.0 runs, and the November 2026 bill for the 0.2.0 run. Owed since 0.6.0; the owner's to read, and each run's charge appears a day after it (Hosted identity services, filed: 0.7.0)
 - Reachability of the local lab's own services from a second device, the half of the 0.2.0 check that `two-mac-live-run` did not do: the lab running on one Mac, a second Mac on a network that lets devices reach each other, and a listener opened on purpose as a control. Left for later by the owner's choice on 2026-12-06 (Sender-constrained access, filed: 0.7.0)
 
-- **manual-check-with-addresses** — `manual_claude_check.py --mcp --addresses FILE` runs the plain check and reports success, because it picks its mode by comparing its whole argument list; either take the option properly or refuse extra arguments (filed: 0.12.0)
-- **default-policy-other-addresses** — The authorization server started with `--addresses` and without `--exchange-policy` stops with the general "policy configuration invalid" message, because the committed `policy.json` names today's Keycloak; say so in the message or build the default policy from the addresses (filed: 0.12.0)
-
 - **videos-after-renewal** — The three narrated videos under `docs/media` tell the run of 2026-12-08, as the slide deck does, and were not checked for the two statements corrected in the deck: that the helper signs for three addresses (now four) and that a session ends after five minutes (now renewed for up to an hour). Watch them, and re-cut or add a note beside their links if they say so (Sender-constrained access, filed: 0.12.0)
 - **host-route-limit-read-as-text** — Accepted risk. The test that ties the text-only profile's output limit to the lab's routes reads `deploy/aws/use-bedrock.sh` as text, so a limit there that depends on a condition or is assigned again later would pass it while the AWS host refuses every text-only request. Found by the verifier of `output-limit-one-place` (Local credential broker, filed: 0.12.0)
-- **bedrock-model-not-ready** — Bedrock's `ModelNotReadyException`, which the service sends with status 429 before a stream opens, is answered with 502: `sdk_error` in `components/gateway/bedrock.py` does not list it. A caller that retries on 429 gives up. Found by the verifier of `bedrock-midstream-throttle`, not seen live (Gateway and inference, filed: 0.12.0)
 - **departure-hidden-by-extra-bytes** — A caller of the broker who sends anything after a request's body (a stray line end, the start of a second request) and then closes is not noticed: the web server stops reading that connection and reports no close, so the request is still sent with the session's token. True of model and MCP requests alike; needs the session secret; Claude Code does not do it. Shown by the verifier of `mcp-departed-caller` (Local credential broker, filed: 0.12.0)
 
 ## Debt register
