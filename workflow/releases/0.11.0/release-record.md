@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: waiting for ship approval
+Status: shipped 2026-12-10
 
 **Scope.** The five tasks the release was planned with on 2026-12-09, all shipped,
 none slipped: `signer-keycloak-endpoint`, `broker-token-refresh`,
@@ -153,10 +153,25 @@ renewed or that outlives its hour, a broker that leaves a process or an
 unusable terminal behind, or a secret found in the tagged history. For a
 defect, the normal course is a fix and a new release.
 
-**Ship.** Not approved yet.
+**Ship.** The owner approved the ship on 2026-12-10. The release pull request
+(90) was merged after its twelve checks passed; its head was `3f30d78`. The
+merge commit `c8cd5eb` on `main` was tagged `v0.11.0` after continuous
+integration passed on it (all six jobs), and the GitHub release was published
+with the 0.11.0 changelog section, its links pointed at the tag. Nothing is
+deployed.
+
+**Hygiene pass, after the ship.** The roadmap's five rows for this release read
+shipped. The five accepted decisions were listed; the one this release built,
+decision 0005 on renewing sessions, describes the code. The capability map
+carries this release's lines as done. The pitfalls in `workflow/PROJECT.md`
+were read; this release added several and one more now, on rerunning the list
+of deliberate mistakes after changing a line it quotes. Nothing was dropped
+from the backlog or the debt register. No task folder of this release holds a
+`notes.md`. No task branch remains.
+
+Not done by this pass: the roadmap still shows 0.11.0 as the current release.
+Choosing the next release's tasks is release planning.
 
 ## Next action
 
-Waiting for the owner: merge of the release pull request, then approval to tag
-the merge commit `v0.11.0` and publish the GitHub release. Then the hygiene
-pass.
+None. The release is shipped. Next is planning the release after it.
