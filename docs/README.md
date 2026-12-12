@@ -20,9 +20,12 @@ Explanations of the system as it is now.
 | [Run the lab on other addresses](other-addresses.md) | A second lab on `localhost` and six other ports, from a fresh folder to a tool call |
 | [A demo to record](demo.md) | A script for a five-minute recording with a real model on AWS and both synthetic users |
 | [The recorded run, as slides](media/secure-claude-code-deck.pdf) | Sixteen slides (PDF) of one run of that demo on 2026-12-08: the sign-in, the two sessions, a stolen token refused five ways, the Secure Enclave key, and the limits. The screenshots are from that day; the wording was brought up to date on 2026-12-11 |
-| [Watch it run](media/secure-claude-code-watch-it-run.mp4) | A video (2 minutes 51 seconds) of that recorded run, narrated over its screenshots |
+| [Watch it run](media/secure-claude-code-watch-it-run.mp4) | A video (2 minutes 54 seconds) of that recorded run, narrated over its screenshots |
 | [Two people, one gate](media/secure-claude-code-two-people-one-gate.mp4) | A video (1 minute 42 seconds) of how each of two users gets only their own tools, in plain language |
-| [How do you know it works?](media/secure-claude-code-how-do-you-know.mp4) | A video (2 minutes 34 seconds) of how the lab tests its own checks with property tests and model checking, what they found, and what a pass does not prove |
+| [How do you know it works?](media/secure-claude-code-how-do-you-know.mp4) | A video (2 minutes 28 seconds) of how the lab tests its own checks with property tests and model checking, what they found, and what a pass does not prove |
+| [An overview](media/secure-claude-code-overview.mp4) | A video (1 minute 50 seconds) of the three ideas behind the lab, for someone new to the subject |
+| [For architects](media/secure-claude-code-for-architects.mp4) | A video (3 minutes 32 seconds) of the token exchange, the proof on every request, key custody, and what a thief would need |
+| [For product and risk managers](media/secure-claude-code-for-product-and-risk.mp4) | A video (2 minutes 35 seconds) of the controls, the evidence, the residual risk and the status |
 | [The MCP gateway, step by step](concepts/mcp-gateway.md) | The path of a tool call, the order of the checks, and how a tool is hidden, in diagrams |
 | [A tool call through the Bedrock adapter](concepts/tool-call-on-bedrock.md) | What the gateway changes between Claude Code's form of a tool call and Amazon Bedrock's, and what it refuses, in diagrams |
 | [The shape of an MCP request](concepts/mcp-request.md) | What Claude Code sends to a tool server, and why each request says the same facts twice, in diagrams |
