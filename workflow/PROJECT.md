@@ -305,6 +305,14 @@ joined by dashes and share one name; decision records are
   body, and a connection it is not reading reports no close. Code that watches
   for a caller who leaves does not see such a caller go. Found by the verifier of
   `mcp-departed-caller`; it is a listed limitation of the broker.
+- A freshly started Keycloak answers its first requests slowly, and a live test's
+  five-second limit can run out: the first run of the sign-in suite after Keycloak
+  starts failed twice in the 0.13.0 release checks, in different tests. Run it once
+  to warm Keycloak up before the run that counts, and keep a failing run's output.
+- The AWS library's `Stubber` hands the caller an error that is already read: no
+  reply exists, and the library's reading and retrying never run. To test what the
+  library makes of a reply, give it one from a `before-send` handler, with the real
+  client's retry setting. Found by the verifier of `bedrock-model-not-ready`.
 - This Mac has no `timeout` command (and no `gtimeout`). A command wrapped in
   one does not run, and a line that prints only the last line of its output
   hides that. Bound a command with the tool's own time limit, or with

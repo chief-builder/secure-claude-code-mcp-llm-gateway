@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: waiting for ship approval
+Status: shipped 2026-12-12
 
 **Scope.** The four tasks the release was planned with on 2026-12-11, all
 shipped, none slipped: `shape-windows-support`, `bedrock-model-not-ready`,
@@ -96,11 +96,27 @@ reported something else, or a secret or a local detail found in the tagged
 history or in the videos. For a defect, the normal course is a fix and a new
 release.
 
-**Ship.** Not yet approved.
+**Ship.** The owner approved the ship on 2026-12-12. The release pull request
+(108) was merged after its twelve checks passed; its head was `5805772`. The
+merge commit `b18d3db` on `main` was tagged `v0.13.0` after continuous
+integration passed on it (all six jobs), and the GitHub release was published
+with the 0.13.0 changelog section, its links pointed at the tag. Nothing is
+deployed.
+
+**Hygiene pass, after the ship.** The roadmap's four rows for this release read
+shipped. The six accepted decisions were listed; the one this release wrote,
+0006 on Windows laptops, is the only one whose area it touched. The capability
+map carries Windows laptops as planned, with what is not planned. Two pitfalls
+were added to `workflow/PROJECT.md`, both met in this release: the live Keycloak
+tests on a freshly started Keycloak, and the AWS library's `Stubber`; none was
+dropped. Two lines left the backlog during the release by the owner's word, the
+reworded set-up message and the videos; this pass dropped none. The release
+filed six lines there, the two Windows build tasks among them. No task folder of
+this release holds a `notes.md`. No task branch remains.
+
+Not done by this pass: the roadmap still shows 0.13.0 as the current release.
+Choosing the next release's tasks is release planning.
 
 ## Next action
 
-The owner approves the ship. Then: merge the release pull request after its
-twelve checks pass, tag the merge commit `v0.13.0` once continuous integration
-has passed on it, publish the GitHub release with the 0.13.0 changelog section,
-and run the hygiene pass.
+None. The release is shipped. Next is planning the release after it.
