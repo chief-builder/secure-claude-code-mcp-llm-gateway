@@ -263,7 +263,7 @@ operating system refusing to sign during screen lock, and reading the AWS bills.
 The project was built with AI coding assistants under a gated workflow, and
 the repository keeps the evidence. Components 1–8 were built with Codex
 (ChatGPT, powered by Codex & OWL, version 26.1027.51404) using
-GPI 6.1 Sol (light).
+GPT 6.1 Sol (light).
 
 - **The agent works to written rules.** Components 1–8 were built under a
   Design → Review → Approve → Implement → Test → Accept sequence that forbade
