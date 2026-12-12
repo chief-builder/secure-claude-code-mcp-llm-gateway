@@ -1,0 +1,133 @@
+# Known limitations
+
+Every limit of the lab that is known, with its detail. The
+[root README](../README.md#known-limitations) has the same list in one line each.
+The lab is accepted for synthetic identities and disposable keys only; read this
+page before borrowing any part of it.
+
+- **Lab acceptance only.** Every gate was accepted for the synthetic lab. None
+  of this is production-ready.
+- **The exchange client key sits on the laptop.** The broker authenticates to
+  the authorization server with an RSA key file. In production that authority
+  belongs at a separate service boundary
+  ([Component 6 design](component-06/design-spec.md)).
+- **The broker is a smoke harness.** It launches Claude Code for one fixed
+  prompt with its built-in tools disabled, or for a second fixed prompt in MCP
+  mode, where the lab's MCP tools are the only ones it may call. With `--interactive` a person types instead
+  ([how](../components/broker/README.md#with-a-person-typing)); the model is under
+  the same restrictions, but the person can run a shell command or attach a
+  file from Claude Code's prompt, and the result goes to the model. A fixed
+  prompt has the five minutes of its tokens. An interactive session is renewed
+  for at most one hour after the sign-in, and then ends; a new session is a new
+  sign-in.
+- **Renewal keeps a refresh token in the broker's memory.** For up to an hour an
+  interactive broker holds a Keycloak refresh token. It is tied to the session's
+  DPoP key, so a copy is useless without that key, and Keycloak replaces it at
+  each use; it is never written to a file, a log or Claude Code's environment.
+  With the software signer the key is in the same memory, so whoever can read
+  that memory has both. With `--secure-signer` the key cannot be copied.
+- **A person disabled at Keycloak keeps a running session for up to five
+  minutes.** The next renewal is refused and the session ends when the tokens it
+  already has expire. Nothing revokes a gateway token before its end.
+- **An interactive session is recorded on disk while it runs.** Claude Code
+  keeps the conversation in the broker's temporary folder, which only your
+  account can read and which the broker deletes at the end. A broker killed
+  with no chance to clean up leaves it behind.
+- **Text and tool calls only on Bedrock.** Images, thinking and prompt caching
+  are rejected by the Bedrock backend, and so is tool use unless the route lists
+  the capability `tool_use`. Tool use there is proven with the real Claude Code
+  and a stand-in for Bedrock, and by live runs on 2026-12-07 and 2026-12-08 with
+  Claude Haiku 4.5 ([record of the first](../workflow/releases/0.9.0/real-model-tool-call/outcome.md));
+  no other model has been tried. A model
+  cannot be made to call a tool (`tool_choice`), a tool's result must be text,
+  and a tool call cut off by the output limit breaks the stream
+  ([what is translated and refused](concepts/tool-call-on-bedrock.md)).
+  With the mock model, requests that offer tools pass through, which MCP mode
+  relies on. The Bedrock adapter supports one route and caps output at 10,000 tokens.
+- **The software DPoP key can be extracted** by a debugger with macOS
+  Developer Tools authorization
+  ([evidence](component-06/debugger-extraction-verification.md)).
+- **The Secure Enclave helper is an unsigned local build** and detects screen
+  lock by polling every 250 ms.
+- **The sign-in at Keycloak is tied to the DPoP key, the sign-in code and the ID
+  token are not.** Keycloak refuses a sign-in without a proof and names the key in
+  the tokens it issues; a Keycloak container left running from before 0.11.0
+  does not refuse, and nothing reports it, so recreate it after updating. The code is tied only to its PKCE verifier, and the ID
+  token works for whoever holds it for one minute, once per kind of token, with
+  the exchange client's assertion. Commands that have no session key (the
+  stand-alone sign-in, the token exchange check and Bearer mode) sign in with a
+  software key made for that one sign-in
+  ([diagram](concepts/tokens-and-modes.md#the-sign-in-at-keycloak-is-tied-to-the-key-too)).
+- **A streamed Bedrock reply with several stop sequences does not say which
+  matched.** For an ordinary reply, live Bedrock names the matched sequence and the
+  gateway passes it on. For a streamed reply, Bedrock reports only that a stop
+  sequence matched (checked live on 2026-12-03 with Claude Haiku 4.5,
+  [record](../workflow/releases/0.5.0/bedrock-stop-sequence-live/outcome.md)). When
+  the request gave one stop sequence the gateway names it itself; when it gave
+  several, the reply has the stop reason `stop_sequence` and a `stop_sequence` of
+  `null`. The one-sequence case was seen against live Bedrock on 2026-12-04
+  ([record](../workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)).
+- **One sign-in is good for one hour with each key, as long as the identity
+  provider's sessions last under a day.** The authorization server accepts each ID
+  token once for each kind of token, and accepts the ID tokens of one sign-in with
+  one DPoP key for one hour after the first. It remembers that first use for a
+  day; an identity provider that still issues ID tokens for the same sign-in a
+  day later would get a second hour. The hour is counted for each key because
+  Keycloak gives every sign-in from one browser the same name (`sid`) and each
+  broker makes its own key. So the server does not tie a sign-in to one key: what
+  ends a browser's sign-in is Keycloak, after one hour (`ssoSessionMaxLifespan`
+  in the realm file). Tokens without a key (Bearer mode) have no such hour.
+- **The broker knows a tool call by its header.** It goes by the `Mcp-Method`
+  header alone. A tool call sent without it is refused by the MCP gateway, and
+  the broker's exit code can still be 0. Claude Code sends the header.
+- **The MCP tool call is scripted.** Claude Code, through the broker, lists the
+  tools a user is allowed and calls `lab_echo`, because the mock model is written
+  to ask for that one tool once. With the Bedrock backend on a route with tool
+  use a real model can choose the tool
+  ([the procedure](../deploy/aws/README.md#a-tool-call-by-a-real-model)); that was
+  run live on 2026-12-07 and again on 2026-12-08, with one model. The MCP gateway offers tools only,
+  from one mock tool server. An ordinary MCP client cannot use the gateway directly, having no
+  DPoP key.
+- **On AWS, one host holds everything.** With [`deploy/aws`](../deploy/aws/README.md)
+  the token signing key, the sign-in service and the AWS role share one host. In
+  the first live Bedrock run the signing key stayed on the Mac and only the
+  gateway, with the role, was on AWS. Each service
+  runs as its own user there, and the host lives for hours. The signing key is a
+  file on the host's encrypted disk, not a key in AWS KMS. The Mac's SSH key can
+  only open tunnels; an administrator's key exists only if asked for, and whoever
+  holds it then controls the host. The AWS user that creates the
+  host cannot give itself more and cannot delete what the lab did not make, but its
+  key can still run hosts in the account and call Bedrock. Both were run on AWS on
+  2026-12-04 ([record](../workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)).
+- **On AWS, a key belongs to a Mac, not to a person.** A second Mac can use the
+  host with a tunnel key and a client key of its own, but neither key says who
+  is signed in: either Mac's keys work for either synthetic user. Only the token
+  is personal. Run on AWS with two Macs on 2026-12-06
+  ([record](../workflow/releases/0.7.0/two-mac-live-run/outcome.md)).
+- **No mutual TLS.** Every live Bedrock run reached the gateway through SSH
+  forwarding with server-verified HTTPS inside it.
+- **Every service listens on loopback only.** The six service addresses can be
+  changed with one file ([how](other-addresses.md)), which changes names and
+  ports: by default 8080 (Keycloak), 8081 (authorization server), 8082 (gateway),
+  8083 (MCP gateway), 8765 (mock) and 8767 (mock tool server). A service still
+  binds to `127.0.0.1`, the two mocks cannot be on another host, and the sign-in
+  callback is fixed at `127.0.0.1:8766`. Services on separate hosts are not
+  supported yet.
+- **A Secure Enclave signer works for one set of addresses**, compiled into it. The
+  broker refuses one built for another set; nothing stops a person from building one.
+
+## Checks that were planned but not completed
+
+- Reachability of the local lab's own services from a second device. With the
+  servers on AWS it was checked on 2026-12-06: nothing on the Mac's tunnel
+  ports, or on the host's service ports, answered another machine. The
+  broker's own listener was not part of that check
+  ([record](../workflow/releases/0.7.0/two-mac-live-run/outcome.md)).
+- Calling the gateway with a debugger-recovered token and key (Component 6).
+- Observing the operating system refuse signing during screen lock,
+  independently of the helper's own lock check (Component 7).
+- Reading the AWS bills: the final November invoice for the first live Bedrock
+  run, and what the runs of 0.5.0, 0.6.0 and 0.7.0 were charged. The estimate for
+  the first, about $0.04, and the budget alert's verified recipient are
+  [recorded](../workflow/releases/0.2.0/close-pending-checks/billing-check.md); no
+  alert email has been observed arriving (Component 8).

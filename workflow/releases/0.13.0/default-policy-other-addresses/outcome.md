@@ -1,6 +1,6 @@
 # Outcome: default-policy-other-addresses
 
-Status: in review
+Status: merged on 2026-12-12 (pull request 104).
 
 A bug fix small enough that this page is its whole record: the problem, the
 cause, the fix and the proof.

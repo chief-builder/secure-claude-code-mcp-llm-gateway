@@ -83,8 +83,9 @@ component directories that are importable.
   policy allowed, because no other record says who called which tool. Never
   arguments, results, or a tool name supplied by the caller.
 - Prefer open-source and free components for local development.
-- Document security limitations where they are introduced, and list them in the root
-  `README.md` under Known limitations.
+- Document security limitations where they are introduced. List each in one line in
+  the root `README.md` under Known limitations, with its detail in
+  `docs/limitations.md`.
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `docs:` and so on).
 - Design specs and verification records written before this workflow was adopted
   live in `docs/component-NN/`. They are frozen history. New work goes under
