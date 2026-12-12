@@ -20,7 +20,8 @@ from exchange import ACCESS, ASSERTION, ASSERTION_TYPE, CLIENT, GRANT, SCOPE, TA
 from foundation import EXCHANGE_CANDIDATE as CANDIDATE
 from foundation import ISSUER, MCP_RESOURCE, MCP_SCOPE, UPSTREAM, FoundationError, public_jwk
 from test_foundation import issuer_transport, reply, running
-from lab_address_sets import FOREIGN
+import lab_addresses
+from lab_address_sets import FOREIGN, OTHER
 
 SUBJECT = "synthetic-employee-id"
 MAPPED = "opaque-synthetic-gateway-id"
@@ -967,6 +968,7 @@ def test_a_token_mode_must_be_chosen_by_name(local):
 def test_the_command_line_refuses_to_start_without_one_mode(options, starts, monkeypatch, capsys):
     started = []
     monkeypatch.setattr(authorization_server.uvicorn, "run", lambda *args, **kwargs: started.append(args))
+    monkeypatch.setattr(authorization_server, "UPSTREAM", lab_addresses.DEFAULTS["keycloak"])
     monkeypatch.setattr("sys.argv", [
         "app.py", "serve", "--key-dir", "keys", "--upstream-ca", "ca", "--tls-cert", "cert",
         "--tls-key", "key", *options])
@@ -980,6 +982,37 @@ def test_the_command_line_refuses_to_start_without_one_mode(options, starts, mon
     assert stopped.value.code == 2 and not started
     if not any(option in ("--allow", "--a") for option in options):
         assert "--allow-bearer" in message and "--dpop-nonce-key" in message
+
+
+@pytest.mark.parametrize("keycloak, options, starts", [
+    (lab_addresses.DEFAULTS["keycloak"], [], True),
+    (OTHER["keycloak"], [], False),
+    (OTHER["keycloak"], ["--exchange-policy", "policy", "--dpop-nonce-key", "nonce"], True),
+    (OTHER["keycloak"], ["--exchange-policy", "policy", "--allow-bearer"], True),
+])
+def test_the_command_line_says_why_the_built_in_policy_does_not_fit_another_keycloak(
+        keycloak, options, starts, monkeypatch, capsys):
+    """Before, the server stopped later with a message that named the keys, the CA and the policy alike."""
+    started = []
+    monkeypatch.setattr(authorization_server.uvicorn, "run", lambda *args, **kwargs: started.append(args))
+    monkeypatch.setattr(authorization_server, "UPSTREAM", keycloak)
+    monkeypatch.setattr("sys.argv", [
+        "app.py", "serve", "--key-dir", "keys", "--upstream-ca", "ca", "--tls-cert", "cert",
+        "--tls-key", "key", *options])
+    if starts:
+        authorization_server.main()
+        assert len(started) == 1
+        return
+    with pytest.raises(SystemExit) as stopped:
+        authorization_server.main()
+    message = capsys.readouterr().err
+    assert stopped.value.code == 2 and not started
+    assert "--exchange-policy" in message and lab_addresses.DEFAULTS["keycloak"] in message
+
+
+def test_the_built_in_policy_names_the_address_the_message_gives():
+    committed = json.loads(authorization_server.POLICY_PATH.read_text())
+    assert committed["candidate"]["issuer"] == lab_addresses.DEFAULTS["keycloak"]
 
 
 @pytest.mark.parametrize("error", [RuntimeError("unplanned"), KeyError("unplanned")])
