@@ -2358,6 +2358,15 @@ tests = 'components/oauth-lab/tests/test_addresses_one_place.py'
 select = 'test_every_program_that_takes'
 
 [[mutant]]
+id = 'M-ADDR-2p'
+rule = 'P-ADDR-2'
+file = 'components/gateway/manual_claude_check.py'
+find = '''allow_abbrev=False'''
+replace = '''allow_abbrev=True'''
+tests = 'components/oauth-lab/tests/test_addresses_one_place.py'
+select = 'test_every_program_that_takes'
+
+[[mutant]]
 id = 'M-ADDR-2n'
 rule = 'P-ADDR-2'
 file = 'components/broker/broker.py'

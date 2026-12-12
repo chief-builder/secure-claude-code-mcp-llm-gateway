@@ -54,7 +54,7 @@ def test_every_listener_is_on_loopback():
 def test_every_program_that_takes_the_option_refuses_a_shortened_one():
     """With shortened names allowed, `--addr FILE` would start a program on today's addresses."""
     programs = [path for path in SOURCES if "lab_addresses.option(" in path.read_text()]
-    assert len(programs) == 9
+    assert len(programs) == 10
     for path in programs:
         parsers = re.findall(r"(?:ArgumentParser|add_parser)\(([^\n]*(?:\n\s+[^\n]*)*?)\)\n", path.read_text())
         assert parsers and all("allow_abbrev=False" in arguments for arguments in parsers), path.name
