@@ -27,24 +27,33 @@ against, and a list that maps each part of the story to the standard behind it.
 [![A night street with a house, a thief's room and a guarded gate, under the title Secure Claude Code – MCP & LLM Gateway. Select to get the video.](docs/media/secure-claude-code-explainer-poster.jpg)](docs/media/secure-claude-code-explainer.mp4)
 
 Select the picture, then **View raw** to download the video and watch it (3 minutes
-22 seconds, 7 MB, with captions and narration). GitHub does not play a file of this
+22 seconds, 8 MB, with captions and narration). GitHub does not play a file of this
 size in the page.
 
 For the real thing instead of the story, [sixteen slides](docs/media/secure-claude-code-deck.pdf)
 show one recorded run on 2026-12-08, with a real model on Amazon Bedrock: the
 sign-in, two people with different tools, a stolen token refused, and the limits.
 
-Three more short videos, each narrated with captions. As with the first, select
+Six more short videos, each narrated with captions. As with the first, select
 **View raw** to download one:
 
-- [Watch it run](docs/media/secure-claude-code-watch-it-run.mp4) (2 minutes 51
-  seconds, 7 MB): that recorded run, narrated over its screenshots.
+- [Watch it run](docs/media/secure-claude-code-watch-it-run.mp4) (2 minutes 54
+  seconds, 8 MB): that recorded run, narrated over its screenshots.
 - [Two people, one gate](docs/media/secure-claude-code-two-people-one-gate.mp4)
   (1 minute 42 seconds, 4 MB): how each user gets only their own tools, in the
   story's plain language.
 - [How do you know it works?](docs/media/secure-claude-code-how-do-you-know.mp4)
-  (2 minutes 34 seconds, 7 MB): how the lab tests its own checks, what that
+  (2 minutes 28 seconds, 7 MB): how the lab tests its own checks, what that
   found, and what a pass does not prove.
+- [An overview](docs/media/secure-claude-code-overview.mp4) (1 minute 50
+  seconds, 6 MB): the three ideas behind the lab, for someone new to the
+  subject.
+- [For architects](docs/media/secure-claude-code-for-architects.mp4) (3 minutes
+  32 seconds, 7 MB): the token exchange, the proof on every request, key
+  custody, and what a thief would need.
+- [For product and risk managers](docs/media/secure-claude-code-for-product-and-risk.mp4)
+  (2 minutes 35 seconds, 7 MB): the controls, the evidence, the residual risk
+  and the status.
 
 ## What it demonstrates
 
