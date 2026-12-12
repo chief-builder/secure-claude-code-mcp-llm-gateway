@@ -25,7 +25,7 @@ Planned on 2026-12-11 · Theme: shape Windows support for the laptop side, and c
 |------|------------|--------|-----------|
 | shape-windows-support | Windows laptops | backlog | |
 | bedrock-model-not-ready | Gateway and inference | shipped | [workflow/releases/0.13.0/bedrock-model-not-ready/](releases/0.13.0/bedrock-model-not-ready/) |
-| manual-check-with-addresses | Verification evidence | backlog | |
+| manual-check-with-addresses | Verification evidence | shipped | [workflow/releases/0.13.0/manual-check-with-addresses/](releases/0.13.0/manual-check-with-addresses/) |
 | default-policy-other-addresses | Hosted identity services | backlog | |
 
 What each task is. The owner chose the theme and the three smaller tasks on

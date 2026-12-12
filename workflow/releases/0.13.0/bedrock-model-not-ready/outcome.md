@@ -1,6 +1,6 @@
 # Outcome: bedrock-model-not-ready
 
-Status: in review
+Status: merged on 2026-12-11 (pull request 102).
 
 A bug fix small enough that this page is its whole record: the problem, the
 cause, the fix and the proof.
