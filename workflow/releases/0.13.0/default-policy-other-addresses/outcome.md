@@ -54,9 +54,10 @@ All on 2026-12-11, offline.
   message and ended with exit code 2.
 - Suites on this Mac: mock-llm 27, mock-mcp 33, oauth-lab 143 (23 live skipped),
   oauth-as 267, gateway 660, broker 285 (22 hardware skipped), tools 185; lint and
-  docs check pass.
+  docs check pass. Only the authorization server suite was run again after the
+  verifier pass, which added one test and two sentences to a README.
 - The property tests' whole list of deliberate mistakes was rerun, because it
-  names `app.py`: 253 of 253 caught. No entry was added: the new refusal is a clearer
+  names `app.py`: 253 of 253 caught, and again after the verifier pass. No entry was added: the new refusal is a clearer
   message for a start the server already refused, not a security check. The
   model checking list names none of the files changed.
 - Not run: the three checks with the installed Claude Code and the Linux
