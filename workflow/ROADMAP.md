@@ -25,7 +25,7 @@ Planned on 2026-12-11 · Theme: shape Windows support for the laptop side, and c
 |------|------------|--------|-----------|
 | shape-windows-support | Windows laptops | backlog | |
 | bedrock-model-not-ready | Gateway and inference | shipped | [workflow/releases/0.13.0/bedrock-model-not-ready/](releases/0.13.0/bedrock-model-not-ready/) |
-| manual-check-with-addresses | Verification evidence | backlog | |
+| manual-check-with-addresses | Verification evidence | shipped | [workflow/releases/0.13.0/manual-check-with-addresses/](releases/0.13.0/manual-check-with-addresses/) |
 | default-policy-other-addresses | Hosted identity services | backlog | |
 
 What each task is. The owner chose the theme and the three smaller tasks on
@@ -74,6 +74,7 @@ pruned without guilt.
 - **host-route-limit-read-as-text** — Accepted risk. The test that ties the text-only profile's output limit to the lab's routes reads `deploy/aws/use-bedrock.sh` as text, so a limit there that depends on a condition or is assigned again later would pass it while the AWS host refuses every text-only request. Found by the verifier of `output-limit-one-place` (Local credential broker, filed: 0.12.0)
 - **stream-model-not-ready** — Accepted risk. An error frame in a Bedrock stream that is not one of the stream's own members and carries the name `ModelNotReadyException` is answered with 502 by `stream_failure` in `components/gateway/bedrock.py`, where the same frame named `ThrottlingException` is answered with 429. The library's description of the stream has no such member and none has been seen. Found by the verifier of `bedrock-model-not-ready` (Gateway and inference, filed: 0.13.0)
 - **sdk-error-category** — A refusal from Bedrock that the AWS library raises is logged by `sdk_error` with `category=UnexpectedError`: the library raises a class named after the error, not `ClientError`, so the list of categories never matches it. `docs/concepts/when-a-request-fails.md` gives `UnexpectedError` another meaning, a reply that lacks a member. No test notices, because the tests raise a stand-in class. Found by the verifier of `bedrock-model-not-ready` (Gateway and inference, filed: 0.13.0)
+- **aws-script-arguments** — Two scripts under `deploy/aws` choose what to do from words they compare by hand. `host-setup.sh` compares its first word only with `prepare`, so `prepar` or `--prepare` runs the whole set-up and further words are ignored; `use-bedrock.sh` knows `prepare` and `tool-use` only in that order, and takes `prepare` as the model's name when they are swapped. Refuse a word that is not known. Needs the host rehearsal. Found by the verifier of `manual-check-with-addresses` (Hosted identity services, filed: 0.13.0)
 - **departure-hidden-by-extra-bytes** — A caller of the broker who sends anything after a request's body (a stray line end, the start of a second request) and then closes is not noticed: the web server stops reading that connection and reports no close, so the request is still sent with the session's token. True of model and MCP requests alike; needs the session secret; Claude Code does not do it. Shown by the verifier of `mcp-departed-caller` (Local credential broker, filed: 0.12.0)
 
 ## Debt register

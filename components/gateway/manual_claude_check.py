@@ -5,8 +5,10 @@ mode: the real `claude` program through the broker, both gateways, the mock mode
 and the mock tool server, all in this process, with no Keycloak. With --bedrock-mcp
 it checks MCP mode with the Bedrock adapter in place of the mock model, and a
 stand-in for Bedrock that answers with a tool call and then with the tool's result.
+Each takes --addresses FILE, as the lab's programs do.
 """
 
+import argparse
 import asyncio
 import contextlib
 import importlib
@@ -27,6 +29,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 import broker
 import gateway
+import lab_addresses
 import mcp_gateway
 import mock_mcp
 from foundation import MCP_RESOURCE, MCP_SCOPE, public_jwk
@@ -177,7 +180,18 @@ async def check_mcp(claude, with_bedrock=False):
     print("Offline Claude Code MCP check passed" + " with the Bedrock adapter" * with_bedrock)
 
 
-if __name__ == "__main__":
+def chosen(arguments):
+    """Return which check the arguments ask for: None, "--mcp" or "--bedrock-mcp"."""
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--mcp", dest="mode", action="store_const", const="--mcp")
+    mode.add_argument("--bedrock-mcp", dest="mode", action="store_const", const="--bedrock-mcp")
+    lab_addresses.option(parser)
+    return parser.parse_args(arguments).mode
+
+
+def main(arguments):
+    mode = chosen(arguments)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
@@ -185,8 +199,11 @@ if __name__ == "__main__":
         executable = shutil.which("claude")
         if executable is None:
             raise ValueError("Claude Code unavailable")
-        asyncio.run(check_mcp(executable, sys.argv[1:] == ["--bedrock-mcp"])
-                    if sys.argv[1:] in (["--mcp"], ["--bedrock-mcp"]) else check(executable))
+        asyncio.run(check_mcp(executable, mode == "--bedrock-mcp") if mode else check(executable))
     except (ValueError, OSError, TimeoutError):
         print("Offline Claude Code adapter check incomplete", file=sys.stderr)
         raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
