@@ -232,10 +232,13 @@ def test_sdk_error_audit_excludes_untrusted_details(caplog):
     bedrock.sdk_error(SDKFailure("untrusted-code-canary"))
     assert "code=Unclassified" in caplog.text
     assert "untrusted-code-canary" not in caplog.text
+    caplog.clear()
+    bedrock.sdk_error(SDKFailure("ModelNotReadyException"))
+    assert "code=ModelNotReadyException" in caplog.text
 
 
 @pytest.mark.parametrize("code,status", [
-    ("ThrottlingException", 429), ("AccessDeniedException", 503),
+    ("ThrottlingException", 429), ("ModelNotReadyException", 429), ("AccessDeniedException", 503),
     ("ResourceNotFoundException", 503), ("ModelTimeoutException", 504),
     ("UnknownException", 502),
 ])
@@ -251,6 +254,42 @@ def test_errors_and_single_attempt(code, status):
             await asyncio.sleep(0.001)
     asyncio.run(check())
     assert len(sdk.calls) == 1 and sdk.closed
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_model_not_ready_from_the_library_is_answered_429(stream):
+    """The AWS library reads a 429 reply itself; the reply is a stand-in for the network."""
+    import io
+
+    import boto3
+    from botocore.awsrequest import AWSResponse
+    from botocore.config import Config
+
+    class Raw(io.BytesIO):
+        def stream(self, *args, **kwargs):
+            yield self.read()
+
+    sends = []
+
+    def reply(request, **kwargs):
+        sends.append(request.url)
+        return AWSResponse(request.url, 429, {"x-amzn-ErrorType": "ModelNotReadyException",
+                                              "content-type": "application/json"},
+                           Raw(b'{"message": "secret-canary"}'))
+
+    # The retry setting is workload_client's: with the library's default it would send three times.
+    sdk = boto3.client("bedrock-runtime", region_name="us-east-1", aws_access_key_id="test",
+                       aws_secret_access_key="test",
+                       config=Config(retries={"total_max_attempts": 1, "mode": "standard"}))
+    sdk.meta.events.register("before-send.bedrock-runtime.*", reply)
+
+    async def check():
+        async with httpx.AsyncClient(transport=bedrock.BedrockTransport(routes(), lambda _: sdk)) as client:
+            response = await client.post("http://fixture", json=payload(stream=stream))
+            assert response.status_code == 429
+            assert "secret-canary" not in response.text
+    asyncio.run(check())
+    assert len(sends) == 1 and sends[0].endswith("/converse-stream" if stream else "/converse")
 
 
 def test_cancel_keeps_capacity_until_worker_finishes():
