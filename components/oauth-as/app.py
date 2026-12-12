@@ -174,6 +174,10 @@ def main():
     if args.exchange_policy is None:
         if args.dpop_nonce_key is not None or args.allow_bearer:
             parser.error("--dpop-nonce-key and --allow-bearer require --exchange-policy")
+        built_in = lab_addresses.DEFAULTS["keycloak"]
+        if UPSTREAM != built_in:
+            parser.error(f"--exchange-policy is required with this Keycloak address: the built-in policy "
+                         f"names {built_in}")
     elif (args.dpop_nonce_key is not None) == args.allow_bearer:
         parser.error("Choose one mode: give --dpop-nonce-key for DPoP, or --allow-bearer "
                      "to issue tokens that are not tied to a key")
