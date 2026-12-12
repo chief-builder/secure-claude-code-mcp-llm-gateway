@@ -415,11 +415,11 @@ def sdk_error(error):
     codes = {"ThrottlingException", "ServiceQuotaExceededException", "AccessDeniedException",
              "UnrecognizedClientException", "ExpiredTokenException", "ResourceNotFoundException",
              "ServiceUnavailableException", "ModelTimeoutException", "ValidationException",
-             "ModelErrorException", "InternalServerException"}
+             "ModelErrorException", "InternalServerException", "ModelNotReadyException"}
     LOG.warning("bedrock event=sdk_error category=%s code=%s",
                 type(error).__name__ if type(error).__name__ in categories else "UnexpectedError",
                 code if isinstance(code, str) and code in codes else "Unclassified")
-    if code in ("ThrottlingException", "ServiceQuotaExceededException"):
+    if code in ("ThrottlingException", "ServiceQuotaExceededException", "ModelNotReadyException"):
         return AdapterError(429)
     if code in ("AccessDeniedException", "UnrecognizedClientException", "ExpiredTokenException",
                 "ResourceNotFoundException", "ServiceUnavailableException"):
