@@ -2,6 +2,58 @@
 
 What changed in each release, for someone using the lab. Newest first.
 
+## 0.13.0 — Windows support is decided, and three gaps are closed
+
+A small release. It decides how the laptop side will run on Windows and builds
+none of it: there is no Windows code here. It also closes three gaps that the
+checks of 0.12.0 found, and brings the videos and the README up to date
+([record](workflow/releases/0.13.0/release-record.md)).
+
+### For someone running the lab
+
+- **Nothing has to be done.** The Secure Enclave helper, the dependencies and
+  every command in the quickstart, the MCP guide and the AWS guide are the same
+  as in 0.12.0. A lab folder made under 0.12.0 keeps working.
+
+### What is decided
+
+- **How Windows laptops will be supported.** The laptop side (Claude Code, the
+  broker and the signing helper) will run on native Windows from PowerShell,
+  with the DPoP key in the machine's Trusted Platform Module, against the server
+  side on the AWS host. The broker with the software key comes first, the
+  helper after it. Not planned: the server side on Windows, and Windows
+  Subsystem for Linux
+  ([decision](workflow/decisions/0006-windows-laptops-run-natively-against-the-aws-host.md)).
+
+### What is fixed
+
+- **Bedrock's "model not ready" refusal is answered with 429,** where it was
+  502. The service sends it with 429, so a caller that waits and retries now
+  does. Proven with the AWS library reading a stand-in reply, not against the
+  service ([record](workflow/releases/0.13.0/bedrock-model-not-ready/outcome.md)).
+- **The offline check with the installed Claude Code runs the mode it was asked
+  for.** `manual_claude_check.py --mcp --addresses FILE` ran the text-only check
+  and reported success. The script now takes `--addresses FILE` in each of its
+  three modes and stops on an argument it does not know
+  ([record](workflow/releases/0.13.0/manual-check-with-addresses/outcome.md)).
+- **The authorization server says why it will not start without a policy on
+  another Keycloak address.** Started with `--addresses FILE` and without
+  `--exchange-policy`, it stopped with a message that named the keys, the
+  certificate and the policy alike. It now says at once that
+  `--exchange-policy` is required, and ends with exit code 2 where it was 3
+  ([record](workflow/releases/0.13.0/default-policy-other-addresses/outcome.md)).
+
+### Documents
+
+- **Seven videos.** The four from before are cut again to say that a session
+  is renewed for up to an hour, and three are new: an overview, one for
+  architects, and one for product and risk managers. All are listed in the
+  [documentation index](docs/README.md).
+- **A shorter README.** Each known limitation is one line there, with its
+  detail on a page of its own ([known limitations](docs/limitations.md)). Two
+  counts of tests and the number of live tool-call runs were wrong and are
+  corrected.
+
 ## 0.12.0 — The lab's addresses are configuration
 
 Until now the six service addresses were written into the code: `127.0.0.1` and
