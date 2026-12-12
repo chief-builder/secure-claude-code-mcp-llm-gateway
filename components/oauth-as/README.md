@@ -17,7 +17,9 @@ its lab paths are loaded and Keycloak is running. Port 8081 must be free.
 
 ### Metadata and keys only
 
-Leave out the exchange options to serve only metadata and the public signing key:
+Leave out the exchange options to serve only metadata and the public signing key.
+This works with today's Keycloak address only: the built-in policy names it, and
+with another one in `--addresses` the server asks for `--exchange-policy`.
 
 ```sh
 uv run python app.py serve \

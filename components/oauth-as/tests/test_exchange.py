@@ -1010,6 +1010,11 @@ def test_the_command_line_says_why_the_built_in_policy_does_not_fit_another_keyc
     assert "--exchange-policy" in message and lab_addresses.DEFAULTS["keycloak"] in message
 
 
+def test_the_built_in_policy_names_the_address_the_message_gives():
+    committed = json.loads(authorization_server.POLICY_PATH.read_text())
+    assert committed["candidate"]["issuer"] == lab_addresses.DEFAULTS["keycloak"]
+
+
 @pytest.mark.parametrize("error", [RuntimeError("unplanned"), KeyError("unplanned")])
 def test_an_unexpected_error_is_logged_once_and_passed_on(profile, caplog, monkeypatch, error):
     caplog.set_level(logging.INFO, logger="uvicorn.error")

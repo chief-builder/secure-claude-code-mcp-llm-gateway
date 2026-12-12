@@ -53,7 +53,7 @@ All on 2026-12-11, offline.
 - The real command with the second address set and no policy printed the new
   message and ended with exit code 2.
 - Suites on this Mac: mock-llm 27, mock-mcp 33, oauth-lab 143 (23 live skipped),
-  oauth-as 266, gateway 660, broker 285 (22 hardware skipped), tools 185; lint and
+  oauth-as 267, gateway 660, broker 285 (22 hardware skipped), tools 185; lint and
   docs check pass.
 - The property tests' whole list of deliberate mistakes was rerun, because it
   names `app.py`: 253 of 253 caught. No entry was added: the new refusal is a clearer
@@ -68,9 +68,20 @@ All on 2026-12-11, offline.
 The gateway and the MCP gateway have no built-in policy file. Their route and
 tool policies are always given on the command line.
 
-## Not verified
+## Verifier pass, 2026-12-11
 
-The old message was not reproduced with the real command, which needs keys and
-a certificate to get that far. The test shows that before the fix the command
-line went on to start the server, and the cause above shows why start-up then
-failed.
+Verdict: holds. It reproduced the old behaviour with the real command, which
+this record had not: `main`'s server with disposable keys and another Keycloak
+address stopped with the general message and exit code 3, and this branch's
+stopped with the new message and exit code 2. With today's Keycloak and the
+other five addresses changed, both went on and behaved the same. It found the
+built-in policy depends on the Keycloak address alone, and that a differently
+spelled address is refused before the check is reached. With the check removed
+one test failed, and with its condition inverted three. It left no process
+running.
+
+| Finding | Answer |
+|---|---|
+| No test read the committed policy file, so the file and the address the message gives could drift apart unnoticed | Fixed: a test compares the two |
+| Both command-line tests replace the address constant, so none runs the command line against the real one | Accepted: a wrong constant would still be caught through the replaced name, and the verifier ran the real command |
+| The README did not say that serving metadata only needs today's Keycloak address | Fixed: two sentences in `components/oauth-as/README.md` |
