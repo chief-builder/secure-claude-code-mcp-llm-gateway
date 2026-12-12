@@ -190,8 +190,8 @@ def chosen(arguments):
     return parser.parse_args(arguments).mode
 
 
-if __name__ == "__main__":
-    mode = chosen(sys.argv[1:])
+def main(arguments):
+    mode = chosen(arguments)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
@@ -203,3 +203,7 @@ if __name__ == "__main__":
     except (ValueError, OSError, TimeoutError):
         print("Offline Claude Code adapter check incomplete", file=sys.stderr)
         raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
