@@ -17,29 +17,27 @@ whose laptops are mostly Macs with a few Windows machines, and for one where it 
 the other way round. It will not become a production
 gateway, and it will not handle real identities or data.
 
-## Current release: 0.13.0
+## Current release: 0.14.0
 
-Planned on 2026-12-11 · Theme: shape Windows support for the laptop side, and close three gaps the 0.12.0 verifiers found
+Planned on 2026-12-12 · Theme: the laptop side runs on native Windows with the software DPoP key, against the server side on the AWS host
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| shape-windows-support | Windows laptops | shipped | [decision 0006](decisions/0006-windows-laptops-run-natively-against-the-aws-host.md) |
-| bedrock-model-not-ready | Gateway and inference | shipped | [workflow/releases/0.13.0/bedrock-model-not-ready/](releases/0.13.0/bedrock-model-not-ready/) |
-| manual-check-with-addresses | Verification evidence | shipped | [workflow/releases/0.13.0/manual-check-with-addresses/](releases/0.13.0/manual-check-with-addresses/) |
-| default-policy-other-addresses | Hosted identity services | shipped | [workflow/releases/0.13.0/default-policy-other-addresses/](releases/0.13.0/default-policy-other-addresses/) |
+| windows-broker-software-key | Windows laptops | backlog | — |
 
-What each task is. The owner chose the theme and the three smaller tasks on
-2026-12-11; the smaller ones do not depend on the shaping and can be built in any
-order.
+What the task is. The owner chose the theme on 2026-12-12 and chose to put no
+smaller task beside it. It is the first of the two build tasks of
+[decision 0006](decisions/0006-windows-laptops-run-natively-against-the-aws-host.md);
+whether `windows-tpm-helper` follows is decided once this one works. It changes
+the broker's local boundary and key handling, so its plan needs approval, and it
+ends with a live run on the owner's Windows machine, for which the owner runs
+the AWS commands.
 
-- **shape-windows-support** — Shape Windows support for the laptop side, ending in a decision and the tasks to build it: the broker and Claude Code on Windows, a signing helper that holds the DPoP key in the machine's Trusted Platform Module (TPM) as the Secure Enclave helper does on a Mac, PowerShell instructions beside the zsh ones, a Windows runner in CI and a live run on a real Windows machine. The server side stays as it is. Open questions: whether the owner has a Windows machine with a TPM, and whether native Windows is the target or Windows Subsystem for Linux is enough, which would likely mean a software key. The helper is key-handling code, so its plan will need approval when it is built. Raised by the owner on 2026-12-07 (Windows laptops, filed: 0.9.0) The main task; shaping only, the build is a later release
-- **bedrock-model-not-ready** — Bedrock's `ModelNotReadyException`, which the service sends with status 429 before a stream opens, is answered with 502: `sdk_error` in `components/gateway/bedrock.py` does not list it. A caller that retries on 429 gives up. Found by the verifier of `bedrock-midstream-throttle`, not seen live (Gateway and inference, filed: 0.12.0)
-- **manual-check-with-addresses** — `manual_claude_check.py --mcp --addresses FILE` runs the plain check and reports success, because it picks its mode by comparing its whole argument list; either take the option properly or refuse extra arguments. A check the release relies on can so pass without running (Verification evidence, filed: 0.12.0)
-- **default-policy-other-addresses** — The authorization server started with `--addresses` and without `--exchange-policy` stops with the general "policy configuration invalid" message, because the committed `policy.json` names today's Keycloak; say so in the message or build the default policy from the addresses (Hosted identity services, filed: 0.12.0)
+- **windows-broker-software-key** — The broker and Claude Code on native Windows, from PowerShell, with the software DPoP key, against the server side on the AWS host as a second machine. The broker's Unix-only parts need a Windows form: the terminal it saves and restores (`termios`), stopping Claude Code by process group, `SIGTERM` handling, and the owner-and-mode checks on the client key, which on Windows are access control lists; `lab_exchange.py init-client` has the same checks. With it: PowerShell instructions for joining the AWS host (tunnel key, client key, tunnels), a Windows runner in CI for the broker suite, and a live run on the owner's Windows 11 machine. To confirm first, by trying: that Claude Code on native Windows takes the broker's settings as it does on a Mac. The broker's local boundary and key handling, so its plan needs approval. The first slice by the owner's choice on 2026-12-12 ([decision 0006](decisions/0006-windows-laptops-run-natively-against-the-aws-host.md); Windows laptops, filed: 0.13.0)
 
 Tentative for the release after that:
 
-- Build Windows support as shaped, in this order: `windows-broker-software-key`, then `windows-tpm-helper`; see the backlog lines (Windows laptops)
+- The second Windows task, `windows-tpm-helper`, if the first shows it is wanted; see the backlog line (Windows laptops)
 - Split identity and the gateway onto separate hosts; see the backlog line (Hosted identity services)
 - Two checks slipped from 0.2.0 because the owner will do them later, left out of every release since by the owner's choice, last confirmed on 2026-12-01: a gateway call with a debugger-recovered token and software key, and the operating system refusing to sign during screen lock. The third, reachability from a second device, was done in 0.7.0's live run for the arrangement on AWS; its local-lab half is on the backlog (Sender-constrained access)
 
@@ -51,7 +49,6 @@ being lost in a conversation. Each line ends with the release it was filed in, s
 release planning can tell how long it has waited. Reviewed when planning each release;
 pruned without guilt.
 
-- **windows-broker-software-key** — The broker and Claude Code on native Windows, from PowerShell, with the software DPoP key, against the server side on the AWS host as a second machine. The broker's Unix-only parts need a Windows form: the terminal it saves and restores (`termios`), stopping Claude Code by process group, `SIGTERM` handling, and the owner-and-mode checks on the client key, which on Windows are access control lists; `lab_exchange.py init-client` has the same checks. With it: PowerShell instructions for joining the AWS host (tunnel key, client key, tunnels), a Windows runner in CI for the broker suite, and a live run on the owner's Windows 11 machine. To confirm first, by trying: that Claude Code on native Windows takes the broker's settings as it does on a Mac. The broker's local boundary and key handling, so its plan needs approval. The first slice by the owner's choice on 2026-12-12 ([decision 0006](decisions/0006-windows-laptops-run-natively-against-the-aws-host.md); Windows laptops, filed: 0.13.0)
 - **windows-tpm-helper** — A signing helper for Windows that holds the session's P-256 DPoP key in the machine's Trusted Platform Module and speaks the same line protocol as the Secure Enclave helper, with the addresses it signs for compared with the broker's at start. The broker's helper client waits on the helper's pipe with `selectors`, which does not work on pipes on Windows. To settle in its spec: the language and toolchain the helper is written in, what it does when the screen is locked, and where a TPM-held key differs from a Secure Enclave one for the threat model. Its tests skip without a TPM, as the hardware tests do on a Mac without the helper; a live run on the owner's machine. Key-handling code, so its plan needs approval. After `windows-broker-software-key` ([decision 0006](decisions/0006-windows-laptops-run-natively-against-the-aws-host.md); Windows laptops, filed: 0.13.0)
 - Two loose ends in the broker's helper client (`components/broker/hardware_signer.py`), neither reachable today. A request too large to send raises "Hardware signer unavailable" and leaves the helper open and usable; nothing can send one, because a nonce is at most 256 characters and a token is short. A proof from the helper is checked only for being a string of at most 8,192 characters, so one that is not a proof fails later, when it is sent. Key-handling code, so a plan needs approval. Found by the verifier of `signer-invalid-json-close` (Sender-constrained access, filed: 0.11.0)
 - A proof being made for a caller who has left is not stopped, and the Secure Enclave helper makes one proof at a time, so later proofs wait behind it: 7.7 seconds in a trial with a helper that took 2 seconds and three callers who left. Needs a helper that answers slowly but correctly; one that does not answer is closed after five seconds. Two possible cures: hold a request until its proof is done, or let the helper be told to give up one proof. Key-handling code, so a plan needs approval. New with `hardware-proof-nonblocking`, found by its verifier (Local credential broker, filed: 0.11.0)
