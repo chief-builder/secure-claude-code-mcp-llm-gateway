@@ -10,7 +10,12 @@ adds the two `test-windows` lines to the branch protection of `main`.
 
 The live run is in [live-run.md](live-run.md). After its fix to `broker.py`
 (`3943dc7`), on the Mac on 2026-12-13: the three offline checks with Claude Code
-exit 0, and both lists of deliberate mistakes were run again (result below).
+exit 0; the property list caught 262 of 262 and the model-checking list 47 of 47;
+mock-llm 27, mock-mcp 33, oauth-lab 143 (23 skipped), oauth-as 275 (16 skipped),
+gateway 660, broker 291 (31 skipped: 22 hardware, 9 Windows-only), tools 185;
+lint, `shellcheck` and the docs check pass. The hardware tests were run before
+that fix, at `84343e7`, and not again: the fix changes a name written on Windows
+only.
 
 ## Decided on the owner's behalf, to read at the pull request
 
