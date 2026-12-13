@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import socket
+import sys
 import time
 
 import httpx
@@ -10,6 +11,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 
 import broker
+from claude_stand_in import windows_stand_in
 from dpop import Verifier, token_hash
 
 HOST = "127.0.0.1:54321"
@@ -153,6 +155,25 @@ def test_child_environment_has_only_local_credential(tmp_path, monkeypatch):
     assert env["CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL"] == "1"
 
 
+@pytest.mark.parametrize("names", [broker.UNIX_CHILD_ENV, broker.WINDOWS_CHILD_ENV], ids=["unix", "windows"])
+def test_the_variables_claude_code_is_given_are_a_fixed_list_that_names_no_credential(tmp_path, monkeypatch, names):
+    assert broker.CHILD_ENV in (broker.UNIX_CHILD_ENV, broker.WINDOWS_CHILD_ENV)
+    assert "PATH" in names and len(set(names)) == len(names)
+    for name in names:
+        assert not any(word in name for word in ("TOKEN", "KEY", "SECRET", "AWS", "ANTHROPIC", "CLAUDE", "PROXY"))
+        monkeypatch.setenv(name, "from-the-person")
+    monkeypatch.setenv("LAB_NOT_LISTED", "untrusted-canary")
+    monkeypatch.setattr(broker, "CHILD_ENV", names)
+    env = broker.child_env("http://127.0.0.1:43210", "local-only", tmp_path)
+    assert {name for name, value in env.items() if value == "from-the-person"} == set(names)
+    assert "untrusted-canary" not in env.values()
+
+
+def test_claude_code_on_windows_is_given_the_variable_it_cannot_start_without():
+    assert "SYSTEMROOT" in broker.WINDOWS_CHILD_ENV
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="an owner and a mode; Windows has a test of its own below")
 def test_lab_exchange_key_requires_safe_path_and_permissions(tmp_path):
     tmp_path.chmod(0o700)
     key_path = tmp_path / "assertion.key"
@@ -164,6 +185,45 @@ def test_lab_exchange_key_requires_safe_path_and_permissions(tmp_path):
     key_path.chmod(0o644)
     with pytest.raises(ValueError):
         broker.read_exchange_key(tmp_path)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="asks Windows about real files")
+def test_on_windows_the_client_key_is_read_only_from_a_folder_private_to_the_user(tmp_path):
+    import subprocess
+
+    import lab_exchange
+    public = tmp_path / "public"
+    public.mkdir()
+    lab_exchange.provision(tmp_path / "exchanger", public)
+    key = broker.read_exchange_key(tmp_path / "exchanger")
+    assert key.key_size == 2048
+    # Reached through a junction, the same folder is refused.
+    subprocess.run(["cmd", "/c", "mklink", "/J", str(tmp_path / "link"), str(tmp_path / "exchanger")],
+                   check=True, capture_output=True)
+    with pytest.raises(ValueError):
+        broker.read_exchange_key(tmp_path / "link")
+    # So is one that lists anyone else.
+    subprocess.run(["icacls", str(tmp_path / "exchanger" / "assertion.key"), "/grant", "*S-1-1-0:R"],
+                   check=True, capture_output=True)
+    with pytest.raises(ValueError):
+        broker.read_exchange_key(tmp_path / "exchanger")
+
+
+def test_a_client_key_inside_the_repository_is_refused():
+    with pytest.raises(ValueError, match="outside the repository"):
+        broker.read_exchange_key(broker.REPO / "components" / "broker")
+
+
+def test_on_windows_the_hardware_signer_is_refused_before_any_sign_in(tmp_path, capsys, caplog, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sys, "argv", ["broker.py", str(tmp_path), "--keycloak-ca", "ca.pem", "--as-ca", "ca.pem",
+                                      "--gateway-ca", "ca.pem", "--secure-signer", str(tmp_path / "helper")])
+    monkeypatch.setattr(broker, "acquire", lambda *_: pytest.fail("the broker went on to sign in"))
+    monkeypatch.setattr(broker.shutil, "which", lambda *_: pytest.fail("the broker went on to look for Claude Code"))
+    assert broker.main() == 1
+    assert capsys.readouterr().err == ("--secure-signer is not available on Windows yet: "
+                                       "there is no signing helper for it.\n")
+    assert "signer_selected" not in caplog.text
 
 
 def test_software_key_custody_baseline():
@@ -197,8 +257,7 @@ def test_child_exit_or_cancellation_releases_listener(tmp_path, monkeypatch, can
 
     script = tmp_path / "client"
     report = tmp_path / "port"
-    code = f"""#!/bin/sh
-exec {shlex.quote(sys.executable)} - <<'PYTHON'
+    program = f"""
 import json, os, time, urllib.request
 from pathlib import Path
 url = os.environ["ANTHROPIC_BASE_URL"]
@@ -210,10 +269,12 @@ assert json.load(urllib.request.urlopen(request, timeout=3)) == {{"ok": True}}
 Path({str(report)!r}).write_text(url)
 if {cancel!r}:
     time.sleep(30)
-PYTHON
 """
-    script.write_text(code)
-    script.chmod(0o700)
+    if sys.platform == "win32":
+        script = windows_stand_in(tmp_path, program)
+    else:
+        script.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} - <<'PYTHON'{program}PYTHON\n")
+        script.chmod(0o700)
     monkeypatch.setenv("PATH", os.environ["PATH"])
 
     def upstream(_request):
@@ -349,3 +410,10 @@ def test_text_only_profile_is_explicit_and_bounded(tmp_path):
     assert restricted["DISABLE_PROMPT_CACHING"] == "1"
     assert restricted["CLAUDE_CODE_DISABLE_STRUCTURED_OUTPUTS"] == "1"
     assert restricted["CLAUDE_CODE_MAX_RETRIES"] == "0"
+
+
+def test_the_session_folder_is_named_to_claude_code_the_way_it_looks_it_up():
+    assert broker.project_names("/private/tmp/llm-broker-x", windows=False) == ["/private/tmp/llm-broker-x"]
+    # Seen in the configuration Claude Code 2.1.341 wrote on Windows: forward slashes, either case of the drive.
+    assert broker.project_names("C:\\Users\\someone\\Temp\\llm-broker-x\\session", windows=True) == [
+        "C:/Users/someone/Temp/llm-broker-x/session", "c:/Users/someone/Temp/llm-broker-x/session"]

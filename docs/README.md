@@ -15,6 +15,7 @@ Explanations of the system as it is now.
 | [Tokens and modes](concepts/tokens-and-modes.md) | Bearer mode against DPoP mode, and the two kinds of token, in diagrams |
 | [From Claude Code to a tool server](concepts/claude-code-to-tool-server.md) | The whole MCP path: one sign-in, what each part holds, how a tool call works, and what Claude Code is told, in diagrams |
 | [An interactive session](concepts/interactive-session.md) | A person typing to Claude Code through the broker: what differs from a fixed prompt and the three ways a session ends, in diagrams |
+| [The laptop side on Windows](concepts/windows-laptop.md) | The broker and Claude Code on Windows 11: what is the same as on a Mac, what Windows does its own way, and the rule for a private file |
 | [Two users, one set of services](concepts/two-users.md) | What tells the lab's two synthetic users apart, from sign-in to a tool call, and how to be the second user on one Mac |
 | [The lab's addresses](concepts/addresses.md) | The six addresses in one file: who reads it, what is compared with an address, and what does not change, with a diagram |
 | [Run the lab on other addresses](other-addresses.md) | A second lab on `localhost` and six other ports, from a fresh folder to a tool call |

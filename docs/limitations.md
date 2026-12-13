@@ -115,6 +115,22 @@ page before borrowing any part of it.
   supported yet.
 - **A Secure Enclave signer works for one set of addresses**, compiled into it. The
   broker refuses one built for another set; nothing stops a person from building one.
+- **On Windows, the laptop side only, with the software key.** The broker and
+  Claude Code run on Windows 11 from PowerShell
+  ([how](../deploy/aws/README-windows.md)); no server component does, and the
+  host is created from a Mac. `--secure-signer` is refused: there is no helper
+  for the machine's Trusted Platform Module yet, so the DPoP key is the software
+  one. The client key's access list allows the user, the system and the
+  Administrators group, so an administrator of the laptop can read the key
+  without first taking the file; on a Mac that takes `root`. The broker ends
+  Claude Code on Windows by ending its job, with no request to finish first.
+  When the person signs out of Windows or shuts it down during a session, Claude
+  Code is ended but the session's folder may be left in the temporary folder.
+  Windows 10, Windows on ARM and `cmd.exe` were not tried.
+- **On Windows, the model is told the laptop's user name.** Claude Code tells the
+  model where its memory folder is. The broker puts that folder in the user's
+  temporary folder, whose path on Windows contains the user name. On a Mac the
+  path has no name in it.
 
 ## Checks that were planned but not completed
 

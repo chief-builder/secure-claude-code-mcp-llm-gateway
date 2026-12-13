@@ -17,7 +17,7 @@ from dpop import token_hash
 from foundation import MCP_RESOURCE, MCP_SCOPE
 from oidc import CLIENT_ID, ENDPOINTS, LoginError, LoginUnavailable, SignerFailed, Transaction
 from oidc import ISSUER as KEYCLOAK_ISSUER
-from test_broker_interactive import session_with
+from test_broker_interactive import UNIX_TERMINAL, session_with
 from test_broker_mcp import LIST, MCP_TOKEN, MODEL_TOKEN, json_reply, local, run_app, signed, start
 
 START = 1_800_000_000
@@ -532,6 +532,7 @@ async def once(session):
     (signer, "the signing helper failed.", ["session_renewal_signer_failed"], 0),
     (once, "its sign-in has lasted one hour.", ["session_renewed"], 5),
 ], ids=["refused", "unreachable", "signer", "the hour"])
+@UNIX_TERMINAL
 def test_the_closing_line_and_the_log_say_why_the_session_ended(
         tmp_path, capfd, caplog, monkeypatch, renew, line, logged, lasted):
     caplog.set_level(logging.INFO)
@@ -590,6 +591,7 @@ def test_a_session_with_a_fixed_prompt_sends_no_refresh_and_keeps_no_connection(
         assert capsys.readouterr().err == ""
 
 
+@UNIX_TERMINAL
 def test_the_refresh_token_reaches_no_log_file_environment_argument_or_configuration(
         monkeypatch, tmp_path, capfd, caplog):
     """The real renewal, twice, under a session with a stand-in Claude Code."""

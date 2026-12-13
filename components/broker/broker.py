@@ -15,7 +15,6 @@ import ssl
 import stat
 import sys
 import tempfile
-import termios
 import time
 import uuid
 from contextlib import contextmanager, nullcontext
@@ -31,7 +30,9 @@ from fastapi import FastAPI, Request
 from starlette.requests import ClientDisconnect
 from starlette.responses import Response
 
+import broker_windows
 import lab_addresses
+import windows_private
 from gateway import (
     BODY_LIMIT, Failure, Invocation, Trust, access_credential, enforce_policy, error_response,
     read_messages, strict_json, until_finished_or_disconnected, validate_access_token,
@@ -41,12 +42,25 @@ from foundation import MCP_RESOURCE, MCP_SCOPE
 from lab_invoke import GATEWAY, ExchangeLogin, LoginError, ProofClient, exchange_token, login, tls_client
 from oidc import LoginUnavailable, SignerFailed
 
+if sys.platform != "win32":
+    import termios
+
+# Windows has no signal that cannot be refused; ending a job there is always final.
+KILL = getattr(signal, "SIGKILL", signal.SIGTERM)
+
 REPO = Path(__file__).resolve().parents[2]
 LOG = logging.getLogger("uvicorn.error")
 PROMPT = "Reply with the synthetic lab response."
 # In MCP mode, something a tool can answer. It names no tool: the model chooses.
 MCP_PROMPT = "Echo the text LAB_TOOL_CALL with a tool you have been given, then reply with what the tool returned."
-CHILD_ENV = ("HOME", "PATH", "USER", "LOGNAME", "SHELL", "TERM", "LANG", "LC_ALL", "TMPDIR")
+UNIX_CHILD_ENV = ("HOME", "PATH", "USER", "LOGNAME", "SHELL", "TERM", "LANG", "LC_ALL", "TMPDIR")
+# Without SYSTEMROOT, Claude Code on Windows ends before its first request. The rest
+# are where Windows programs look for the system, the person's folders and programs.
+WINDOWS_CHILD_ENV = ("PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP",
+                     "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "USERNAME", "APPDATA", "LOCALAPPDATA",
+                     "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "COMMONPROGRAMFILES")
+# The only variables of the person's that Claude Code is given.
+CHILD_ENV = WINDOWS_CHILD_ENV if sys.platform == "win32" else UNIX_CHILD_ENV
 # The output tokens the text-only profile asks for. A Bedrock route must allow as many.
 PROFILE_OUTPUT_TOKENS = 10_000
 # The three headers MCP copies from the request body. The broker passes them on with
@@ -80,12 +94,8 @@ def audit(event, request_id, gateway_id=None):
                  event, request_id, gateway_id)
 
 
-def read_exchange_key(directory):
-    if directory.is_symlink():
-        raise ValueError("Expected an owner-only lab key directory")
-    directory = directory.resolve(strict=True)
-    if directory.is_relative_to(REPO):
-        raise ValueError("Keep the lab key directory outside the repository")
+def read_owner_only(directory):
+    """The client key's bytes, if the folder and the file are their owner's alone. Not for Windows."""
     directory_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         info = os.fstat(directory_fd)
@@ -97,9 +107,20 @@ def read_exchange_key(directory):
             if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
                     or stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1):
                 raise ValueError("Expected an owner-only lab assertion key")
-            pem = file.read(65537)
+            return file.read(65537)
     finally:
         os.close(directory_fd)
+
+
+def read_exchange_key(directory):
+    # On Windows a junction is a link to a folder that is not called a symbolic link.
+    if directory.is_symlink() or directory.is_junction():
+        raise ValueError("Expected an owner-only lab key directory")
+    directory = directory.resolve(strict=True)
+    if directory.is_relative_to(REPO):
+        raise ValueError("Keep the lab key directory outside the repository")
+    pem = (windows_private.read_private(directory, "assertion.key", 65537) if sys.platform == "win32"
+           else read_owner_only(directory))
     if len(pem) > 65536:
         raise ValueError("Oversized assertion key")
     key = serialization.load_pem_private_key(pem, password=None)
@@ -549,6 +570,18 @@ def write_mcp_config(work, host, secret):
         "type": "http", "url": f"http://{host}/mcp", "headers": {"Authorization": f"Bearer {secret}"}}}})
 
 
+def project_names(folder, windows):
+    """The names under which Claude Code looks a folder up in its configuration.
+
+    On Windows it writes the folder with forward slashes, and was seen (version
+    2.1.341) to use the drive letter in both cases.
+    """
+    if not windows:
+        return [folder]
+    forward = folder.replace("\\", "/")
+    return sorted({forward[:1].upper() + forward[1:], forward[:1].lower() + forward[1:]})
+
+
 def seed_config(config, work):
     """Answer the three questions an interactive Claude Code asks on its first run.
 
@@ -558,10 +591,15 @@ def seed_config(config, work):
     """
     return write_private(config / ".claude.json", {
         "hasCompletedOnboarding": True, "theme": "dark",
-        "projects": {str(work.resolve()): {"hasTrustDialogAccepted": True}}})
+        "projects": {name: {"hasTrustDialogAccepted": True}
+                     for name in project_names(str(work.resolve()), sys.platform == "win32")}})
 
 
 def write_private(path, value):
+    if sys.platform == "win32":
+        with windows_private.create_private_file(path) as file:
+            file.write(json.dumps(value).encode())
+        return path
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "w") as file:
         file.write(json.dumps(value))
     return path
@@ -695,12 +733,20 @@ async def launch(claude, model, session, gateway, *, text_only=False, mcp_gatewa
 async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, terminal, renew=None, ends=None):
     interactive = terminal is not None
     # A Claude Code that is stopped from outside can leave the terminal unusable.
-    saved = termios.tcgetattr(terminal) if interactive else None
+    windows = sys.platform == "win32"
+    if interactive:
+        saved = broker_windows.console_modes() if windows else termios.tcgetattr(terminal)
+    job = None
     ended = alive_task = None
     with tempfile.TemporaryDirectory(prefix="llm-broker-") as directory, socket.socket() as listener:
         work = Path(directory)
-        config = work / "config"
-        config.mkdir(mode=0o700)
+        if sys.platform == "win32":
+            # Made private by the broker itself, whatever the temporary folder allows.
+            work = windows_private.make_private_folder(work / "session")
+            config = windows_private.make_private_folder(work / "config")
+        else:
+            config = work / "config"
+            config.mkdir(mode=0o700)
         listener.bind((lab_addresses.LOOPBACK, 0))
         host = f"{lab_addresses.LOOPBACK}:{listener.getsockname()[1]}"
         server = BrokerServer(uvicorn.Config(create_app(session, gateway, host, mcp_gateway),
@@ -743,11 +789,16 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                 # The broker owns the pipe. If asyncio owned it, some Python versions
                 # would not report the child's exit while anything it started still
                 # held the pipe open.
-                read_end, write_end = os.pipe()
-                reader = asyncio.StreamReader(limit=REPORT_LIMIT)
-                report_pipe, _ = await asyncio.get_running_loop().connect_read_pipe(
-                    lambda: asyncio.StreamReaderProtocol(reader), os.fdopen(read_end, "rb", 0))
+                if windows:
+                    reader, write_end = broker_windows.report_pipe(asyncio.get_running_loop(), REPORT_LIMIT)
+                else:
+                    read_end, write_end = os.pipe()
+                    reader = asyncio.StreamReader(limit=REPORT_LIMIT)
+                    report_pipe, _ = await asyncio.get_running_loop().connect_read_pipe(
+                        lambda: asyncio.StreamReaderProtocol(reader), os.fdopen(read_end, "rb", 0))
                 output = {"stdout": write_end, "stdin": asyncio.subprocess.DEVNULL}
+            if windows:
+                job = broker_windows.Job()
             try:
                 prompt = [] if interactive else ["--", PROMPT if mcp_gateway is None else MCP_PROMPT]
                 process = await asyncio.create_subprocess_exec(
@@ -759,6 +810,8 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                     # An interactive Claude Code stays in the broker's session, so that it
                     # shares the terminal and hears when the window changes size.
                     start_new_session=not interactive, **output,
+                    # On Windows it does not run until it is in the job: see `Job.add`.
+                    **({"creationflags": broker_windows.START_SUSPENDED} if windows else {}),
                     # Claude Code's own error output belongs on the screen, not in the
                     # broker's log, which standard error may be sent to.
                     **({"stderr": asyncio.subprocess.STDOUT} if interactive else {}),
@@ -766,6 +819,9 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
             finally:
                 if output:
                     os.close(write_end)
+            if windows:
+                # Claude Code has not run yet. Whatever it starts is in the job with it.
+                job.add(process.pid)
             report, report_task = {}, None
             if output:
                 report_task = asyncio.create_task(read_report(reader, report))
@@ -815,6 +871,10 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                 # A fixed-prompt child leads a group of its own, which can outlive it. An
                 # interactive one is a single process, signalled only while it runs:
                 # afterwards its number may belong to another program.
+                if windows:
+                    # Windows has one way to end the job, and it is not a request.
+                    job.end()
+                    return
                 try:
                     if not interactive:
                         os.killpg(process.pid, how)
@@ -829,14 +889,19 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                     try:
                         await asyncio.wait_for(process.wait(), timeout=2)
                     except TimeoutError:
-                        stop(signal.SIGKILL)
+                        stop(KILL)
                         await process.wait()
             finally:
                 # Reached too when the broker is told to stop a second time while it waits.
                 if interactive:
                     if process is not None:
-                        stop(signal.SIGKILL)
-                    termios.tcsetattr(terminal, termios.TCSAFLUSH, saved)
+                        stop(KILL)
+                    if windows:
+                        broker_windows.restore_console(saved)
+                    else:
+                        termios.tcsetattr(terminal, termios.TCSAFLUSH, saved)
+                if job is not None:
+                    job.close()
             if ended:
                 print(f"\nThis session is over: {ENDINGS[ended]} "
                       "Start the broker again for a new session.", flush=True)
@@ -869,7 +934,11 @@ async def verified(trust, proof, token, mcp_token):
 async def run(args, claude, token, proof, mcp_token=None, renewal=None):
     loop = asyncio.get_running_loop()
     task = asyncio.current_task()
-    loop.add_signal_handler(signal.SIGTERM, task.cancel)
+    if sys.platform == "win32":
+        # Windows has no such signal. Its requests to stop arrive on another thread.
+        requests = broker_windows.StopRequests(lambda: loop.call_soon_threadsafe(task.cancel))
+    else:
+        loop.add_signal_handler(signal.SIGTERM, task.cancel)
     monitor = None
     if hasattr(proof, "process"):
         monitor = asyncio.create_task(supervise_signer(proof, task))
@@ -903,7 +972,10 @@ async def run(args, claude, token, proof, mcp_token=None, renewal=None):
             # left, and the event loop does not end before its threads have. Closing the
             # helper ends such a wait at once.
             proof.close()
-        loop.remove_signal_handler(signal.SIGTERM)
+        if sys.platform == "win32":
+            requests.finished()
+        else:
+            loop.remove_signal_handler(signal.SIGTERM)
 
 
 def main():
@@ -928,6 +1000,10 @@ def main():
     for logger in ("httpx", "httpcore"):
         logging.getLogger(logger).setLevel(logging.WARNING)
     proof = renewal = None
+    if args.secure_signer is not None and sys.platform == "win32":
+        print("--secure-signer is not available on Windows yet: there is no signing helper for it.",
+              file=sys.stderr)
+        return 1
     try:
         if args.secure_signer is not None:
             from hardware_signer import HardwareProofClient, OtherAddresses

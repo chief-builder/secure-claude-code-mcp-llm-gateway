@@ -3,12 +3,9 @@ import asyncio
 import json
 import logging
 import os
-import pty
 import shlex
 import sys
-import termios
 import time
-import tty
 from pathlib import Path
 
 import httpx
@@ -16,6 +13,15 @@ import pytest
 
 import broker
 from test_broker_mcp import MCP_TOKEN, MODEL_TOKEN, json_reply
+
+# These tests give the broker a Unix pseudo-terminal. Windows has none; its
+# interactive session has tests of its own.
+UNIX_TERMINAL = pytest.mark.skipif(sys.platform == "win32", reason="needs a Unix pseudo-terminal")
+pytestmark = UNIX_TERMINAL
+if sys.platform != "win32":
+    import pty
+    import termios
+    import tty
 
 RECORD = """
 import json, os, sys, time

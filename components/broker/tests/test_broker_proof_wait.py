@@ -17,7 +17,7 @@ from dpop import token_hash
 from foundation import MCP_RESOURCE
 from test_broker import HOST, PAYLOAD
 from test_broker_mcp import CALL, CALL_HEADERS as MCP_CALL, LIST, MCP, json_reply
-from test_hardware_signer_stand_in import stand_in
+from test_hardware_signer_stand_in import NO_WINDOWS_HELPER, stand_in
 
 OLD, NEW, OLD_MCP, NEW_MCP = "model-token-old", "model-token-new", "mcp-token-old", "mcp-token-new"
 # How long the held signer waits to be released. On an event loop that is stopped by
@@ -104,6 +104,7 @@ def test_the_broker_answers_another_request_while_a_proof_is_waited_for(kind):
     assert still_waiting and waited < HOLD / 2
 
 
+@NO_WINDOWS_HELPER
 def test_the_event_loop_keeps_ticking_while_a_slow_helper_makes_a_proof(tmp_path):
     """With the real helper client, and a stand-in helper that takes a second to answer."""
     signer, _ = stand_in(tmp_path, '{"id":"ID","proof":"a.b.c"}', delay=1)

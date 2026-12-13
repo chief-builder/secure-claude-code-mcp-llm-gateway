@@ -153,6 +153,24 @@ Enclave for the session and cannot be exported. The option also works together
 with `--mcp-gateway-ca`: the model token and the MCP token are then both bound to
 the hardware key, and the helper signs the proofs for both gateways.
 
+### On Windows
+
+The broker runs on Windows 11 from PowerShell with the software key, in all three
+ways above: a fixed prompt, with MCP tools, and with a person typing.
+`--secure-signer` is refused there. The servers are not run on Windows, so the
+laptop joins [an AWS host](../../deploy/aws/README-windows.md).
+[The laptop side on Windows](../../docs/concepts/windows-laptop.md) says what
+differs. To try the broker and the installed Claude Code alone, with no lab at
+all, on a Mac or on Windows:
+
+```sh
+uv run python manual_broker_check.py --mcp
+```
+
+It puts the mock model and the mock tool server in the broker's own process in
+place of the two gateways. With no option it runs the text-only prompt, and with
+`--interactive` you type.
+
 ### Options
 
 | Option | Effect |

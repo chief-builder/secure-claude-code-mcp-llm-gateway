@@ -27,6 +27,7 @@ from foundation import MCP_RESOURCE, MCP_SCOPE, public_jwk
 from lab_fixtures import Bytes, reply
 import lab_addresses
 from lab_address_sets import MINE
+from claude_stand_in import windows_stand_in
 
 HOST = "127.0.0.1:54321"
 MODEL_TOKEN, MCP_TOKEN = "model-token-canary", "mcp-token-canary"
@@ -372,6 +373,7 @@ def trust(request):
     return reply({"keys": [JWK]})
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="runs the gateways' own code, which Windows does not run")
 def test_through_the_real_mcp_gateway_claude_code_would_see_only_its_allowed_tool(tmp_path):
     tmp_path.chmod(0o700)
     nonce = tmp_path / "nonce.key"
@@ -534,6 +536,7 @@ def test_mcp_mode_starts_with_the_bedrock_profile(monkeypatch):
     assert seen == {"text_only": True, "mcp_gateway_ca": "d", "model": "lab-claude-text", "mcp_token": "mcp"}
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="no signing helper for Windows yet")
 def test_mcp_mode_runs_with_the_hardware_signer(monkeypatch, tmp_path):
     """Both tokens are asked for with the hardware signer, which is closed when the session ends."""
     import hardware_signer
@@ -569,6 +572,8 @@ def test_mcp_mode_runs_with_the_hardware_signer(monkeypatch, tmp_path):
 
 def stand_in(tmp_path, body):
     """A program in place of `claude` that records how it was started."""
+    if sys.platform == "win32":
+        return windows_stand_in(tmp_path, body)
     script = tmp_path / "client"
     script.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} - \"$@\" <<'PYTHON'\n{body}\nPYTHON\n")
     script.chmod(0o700)
@@ -582,12 +587,18 @@ arguments = sys.argv[1:]
 path = Path(arguments[arguments.index("--mcp-config") + 1])
 config = json.loads(path.read_text())
 server = config["mcpServers"]["lab"]
+def mode(what, folder):
+    if sys.platform != "win32":
+        return stat.S_IMODE(what.stat().st_mode)
+    # Windows has no mode: say the Mac's, if Windows calls it private to this user.
+    import windows_private
+    return (0o700 if folder else 0o600) if windows_private.is_private(what, folder) else 0
 request = urllib.request.Request(server["url"], data=b'{}', headers={
     **server["headers"], "Content-Type": "application/json", "Mcp-Method": "tools/list"})
 listed = json.load(urllib.request.urlopen(request, timeout=3))
 Path(%(record)r).write_text(json.dumps({
     "arguments": arguments, "environment": dict(os.environ), "config": config, "path": str(path),
-    "mode": stat.S_IMODE(path.stat().st_mode), "folder_mode": stat.S_IMODE(path.parent.stat().st_mode),
+    "mode": mode(path, False), "folder_mode": mode(path.parent, True),
     "listed": listed}))
 print("not json")
 print(json.dumps(["not", "an", "event"]))
@@ -691,7 +702,7 @@ import json, subprocess, sys
 print(json.dumps({"type": "system", "subtype": "init", "tools": ["mcp__lab__lab_echo"]}))
 print(json.dumps({"type": "system", "subtype": "init", "tools": []}))
 print(json.dumps({"type": "result", "result": "MOCK_OK"}), flush=True)
-subprocess.Popen(["sleep", "30"])
+subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
 """)
 
     async def check():
@@ -716,6 +727,8 @@ sys.exit(0 if os.path.samestat(os.fstat(0), os.stat(os.devnull)) else 7)
     script = tmp_path / "client"
     script.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(program))}\n")
     script.chmod(0o700)
+    if sys.platform == "win32":
+        script = windows_stand_in(tmp_path, program.read_text())
 
     async def check():
         session = broker.Session(MODEL_TOKEN, broker.ProofClient(), int(time.time()) + 120, mcp_token=MCP_TOKEN)
@@ -731,7 +744,10 @@ def test_the_configuration_file_is_never_written_over_an_existing_one(tmp_path):
     with pytest.raises(FileExistsError):
         broker.write_mcp_config(tmp_path, HOST, "secret")
     path.unlink()
-    path.symlink_to(tmp_path / "elsewhere")
+    try:
+        path.symlink_to(tmp_path / "elsewhere")
+    except OSError:
+        pytest.skip("this user may not make symbolic links")
     with pytest.raises(OSError):
         broker.write_mcp_config(tmp_path, HOST, "secret")
     assert not (tmp_path / "elsewhere").exists()
@@ -755,6 +771,7 @@ def test_without_mcp_mode_claude_code_is_started_as_before(tmp_path):
 
 # --- what offering tools does to the model call ---
 
+@pytest.mark.skipif(sys.platform == "win32", reason="runs the gateways' own code, which Windows does not run")
 def test_a_model_request_that_offers_tools_still_reaches_the_mock_model(tmp_path, monkeypatch):
     """Shaped like the request Claude Code 2.1.331 sent when it had MCP tools (probe, 2026-11-27)."""
     import importlib
