@@ -1,7 +1,7 @@
 # Spec: windows-tpm-helper
 
 Consumes: [intent.md](intent.md)
-Status: draft
+Status: **approved** by the owner on 2026-12-13
 
 ## Decided before this spec
 
