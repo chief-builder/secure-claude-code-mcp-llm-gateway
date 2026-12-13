@@ -26,6 +26,7 @@ line of reason, and the human says yes.
 - Build: none (the components run from source)
 - Test: `uv sync`, then `for c in mock-llm mock-mcp oauth-lab oauth-as gateway broker; do (cd components/$c && uv run python -m pytest -q); done` and `(cd tools && uv run python -m pytest -q)`
 - Lint: `uv run ruff check` (a small rule set; no formatter, no type checker)
+- Windows: nothing here runs Windows code. The `test-windows` job in CI runs the broker's suite, `components/oauth-as/tests/test_windows_private.py` and the Windows list of deliberate mistakes (`workflow/verification/properties/mutants-windows.toml`) on every push; push the task branch and read that job
 - Docs check: `uv run python tools/check_docs.py` (links, heading anchors, shell blocks)
 - AWS host rehearsal: `bash deploy/aws/rehearse.sh` (needs Docker; about four minutes; run after any change under `deploy/aws` or to a service's command line), and `shellcheck deploy/aws/*.sh`
 - Run locally: follow the component READMEs in the order the root `README.md` lists
@@ -50,6 +51,11 @@ component directories that are importable.
 - `components/broker` — Components 6 and 7: the local broker that launches Claude
   Code, and the Swift Secure Enclave signer under `native/`. In MCP mode the broker
   is also Claude Code's MCP server on loopback and relays to the MCP gateway.
+  The broker also runs on Windows 11 with the software key: what Windows does its
+  own way is in `broker_windows.py` (the job that ends Claude Code, requests to
+  stop, the console) and `components/oauth-as/windows_private.py` (the rule and
+  the calls for a file private to the user), chosen where `sys.platform` is
+  `win32`. No server component runs on Windows.
 - `deploy/aws` — a CloudFormation template and a host set-up script that run the
   whole server side on one short-lived AWS host, reached from the Mac by SSH
   tunnels. No component code differs. The owner runs every `aws` command.
@@ -155,7 +161,8 @@ joined by dashes and share one name; decision records are
   `PYTHONPATH` set to the directories a component imports from.
 - Without `LAB_TLS_DIR`, 23 live Keycloak tests skip; without
   `SECURE_SIGNER_TEST_BINARY`, 22 hardware signer tests skip. A green run does not
-  cover them.
+  cover them. On a Mac, 7 more broker tests and 16 in `oauth-as` are Windows-only
+  and skip; on the Windows job, 69 broker tests skip, each with its reason.
 - The permission rules deny the Read tool on `~/secure-claude-lab` and on key and
   certificate files, so existing lab directories cannot be inspected; build a fresh
   lab instead.
@@ -318,3 +325,27 @@ joined by dashes and share one name; decision records are
   hides that. Bound a command with the tool's own time limit, or with
   `perl -e 'alarm 120; exec @ARGV' command`. A whole run of the suites did
   nothing this way in `bedrock-midstream-throttle`.
+- CI's Windows machine is not an ordinary Windows machine: its user is an
+  administrator (may make symbolic links, may give a file away) and Git's Unix
+  programs such as `sleep` are on its `PATH`. Two tests passed there and failed
+  on the owner's laptop in `windows-broker-software-key`. A Windows test starts
+  Python, not a Unix program, and skips with a reason where it needs a right.
+- A Windows structure declared for `ctypes` gets padding that Windows' own
+  layout may not have: a 64-bit field after a 32-bit one moved every later field,
+  and the reader refused every correct key. Declare such fields as 32-bit halves
+  and test the accepting case on Windows, not only the refusals.
+- A Windows job object holds only what its members start after they join. Start
+  the process suspended, add it, then let it run; a test that passes without that
+  only won a race. Found by the verifier of `windows-broker-software-key`.
+- Claude Code on Windows names a folder in its configuration with forward
+  slashes and the drive letter in either case. A name written with backslashes
+  is not found, and an interactive session asks whether to trust the folder. To
+  learn what Claude Code expects in its configuration, read the file it writes.
+- Windows PowerShell 5.1, which a Windows 11 laptop opens by default, differs
+  from a Mac's shell where a page's blocks are concerned: `>` writes UTF-16 (use
+  `Out-File -Encoding ascii` for a file another program reads), `curl` is not
+  curl (write `curl.exe`), scripts are blocked (give blocks to paste, and keep
+  values in text files, not a script to load), and an empty argument (`-N ''`)
+  is dropped.
+- The broker prints no reason when it refuses a client key, on any system. A
+  page must not quote the reason as something the person will see.

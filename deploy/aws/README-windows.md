@@ -146,7 +146,8 @@ MOCK_TOOL_OK — lab_echo returned: {"result":"MOCK_TOOL_CALL"}
 Leave out `--mcp-gateway-ca` and its file for the model alone; the run then ends
 with `MOCK_OK — Local inference working`. Add `--interactive` to either command
 to type to Claude Code yourself; the broker's log then goes to a file if you end
-the command with `2> "$work\broker.log"`. Leave a session with Ctrl-C twice, or
+the command with `2> "$work\broker.log"`. Windows PowerShell 5.1 wraps the
+file's first line in an error report; the rest is the log as written. Leave a session with Ctrl-C twice, or
 close the window: either way the broker ends Claude Code and everything it
 started, and removes the session's folder.
 

@@ -86,7 +86,7 @@ the AWS host; the server side is the same for both. Direction set on 2026-12-07,
 shaped on 2026-12-12. Decision:
 [native Windows against the AWS host](decisions/0006-windows-laptops-run-natively-against-the-aws-host.md).
 
-- The broker launching Claude Code on Windows with the software DPoP key, joined to the AWS host as a second machine, with PowerShell instructions and a Windows runner in CI — planned, the first slice
+- The broker launching Claude Code on Windows with the software DPoP key, joined to the AWS host as a second machine, with PowerShell instructions and a Windows runner in CI — shipped in 0.14.0 ([how](../deploy/aws/README-windows.md))
 - A DPoP key held in the machine's Trusted Platform Module, as the Secure Enclave holds it on a Mac — planned, after the first slice
 - The server side on Windows, or the laptop side inside Windows Subsystem for Linux — not planned (decision 0006)
 

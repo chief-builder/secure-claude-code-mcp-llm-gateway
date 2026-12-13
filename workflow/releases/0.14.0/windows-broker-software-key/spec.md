@@ -101,30 +101,34 @@ with the software DPoP key.
 
 **Acceptance criteria.**
 
-- [ ] On the Windows job, the broker's suite and the client key tests pass on
+- [x] On the Windows job, the broker's suite and the client key tests pass on
       Python 3.12 and 3.14, and the skips are counted and named.
-- [ ] On the owner's Windows 11 laptop, joined to an AWS host by the written page
+- [x] On the owner's Windows 11 laptop, joined to an AWS host by the written page
       alone, a fixed-prompt run with `--text-only` ends with `MOCK_OK` and exit
-      code 0.
-- [ ] There, a run with `--mcp-gateway-ca` lists the second user's two tools and
+      code 0. *Met in part: the run against the host was without `--text-only`;
+      the text-only profile ran on the laptop offline.*
+- [x] There, a run with `--mcp-gateway-ca` lists the second user's two tools and
       ends with `MOCK_TOOL_OK`.
-- [ ] There, an interactive session answers a typed question, is still answering
+- [x] There, an interactive session answers a typed question, is still answering
       after its first tokens' end (so a renewal happened), and after Ctrl-C twice
       the console works and no `claude` process is left.
-- [ ] There, closing the PowerShell window during a session leaves no `claude`
+- [x] There, closing the PowerShell window during a session leaves no `claude`
       process and no session folder.
-- [ ] The host's logs for those runs show the exchanges and calls of the second
+- [x] The host's logs for those runs show the exchanges and calls of the second
       user, and no token.
-- [ ] A client key folder with an entry for another user, one that takes entries
+- [x] A client key folder with an entry for another user, one that takes entries
       from above, and one reached through a junction are each refused before the
       sign-in, in a test and by hand on the laptop.
-- [ ] `--secure-signer` on Windows is refused in one line, exit code 1.
-- [ ] Every PowerShell block of the page was pasted into an interactive PowerShell
+- [x] `--secure-signer` on Windows is refused in one line, exit code 1.
+- [x] Every PowerShell block of the page was pasted into an interactive PowerShell
       on the laptop as written.
-- [ ] Each Windows check was shown able to fail on Windows; the record lists them.
-- [ ] On the Mac: all suites, both lists of deliberate mistakes, the three offline
+- [x] Each Windows check was shown able to fail on Windows; the record lists them.
+- [x] On the Mac: all suites, both lists of deliberate mistakes, the three offline
       checks, lint and the docs check pass; the hardware tests pass.
-- [ ] The verifier's findings are answered in the record.
+- [x] The verifier's findings are answered in the record.
+
+
+Where each was met: [the live run](live-run.md) and [the notes](notes.md).
 
 **Open questions.**
 

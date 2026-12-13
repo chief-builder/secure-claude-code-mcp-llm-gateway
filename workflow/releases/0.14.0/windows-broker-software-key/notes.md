@@ -5,12 +5,26 @@ it closes.
 
 ## Next action
 
-Unit 13: the live run with an
-AWS host, where the PowerShell page's blocks are pasted and the real `broker.py`
-signs in, renews and is closed by its window. The Mac's reruns after the last change to
-`broker.py` are done, at commit `84343e7` on 2026-12-12: the property list 262 of
-262 caught, the model-checking list 47 of 47, and the three offline checks with
-Claude Code exit 0. A further change to `broker.py` means running them again.
+The pull request is open; it merges on the owner's word. After the merge the owner
+adds the two `test-windows` lines to the branch protection of `main`.
+
+The live run is in [live-run.md](live-run.md). After its fix to `broker.py`
+(`3943dc7`), on the Mac on 2026-12-13: the three offline checks with Claude Code
+exit 0, and both lists of deliberate mistakes were run again (result below).
+
+## Decided on the owner's behalf, to read at the pull request
+
+- The list the client key's access may hold, and that deny entries are accepted,
+  other kinds of entry refused, and a file owned by the Administrators group
+  refused (the last three are mine; the first is the owner's answer).
+- The verifier's smaller findings that were accepted and not acted on, now one
+  backlog line, `windows-broker-loose-ends`.
+- A second list of deliberate mistakes for Windows, run by CI, in place of one
+  throwaway commit.
+- `--ssl-no-revoke` on the page's `curl.exe` lines, on the verifier's prediction;
+  never shown to be needed.
+- The run against the host without `--text-only`: I gave the owner the command
+  without it and noticed afterwards. Recorded as met in part.
 
 ## The owner's Windows laptop, offline (unit 9, 2026-12-12)
 
