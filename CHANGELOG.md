@@ -2,6 +2,58 @@
 
 What changed in each release, for someone using the lab. Newest first.
 
+## 0.14.0 — The laptop side runs on Windows
+
+The broker and Claude Code now run natively on Windows 11, from PowerShell, with
+the software DPoP key, against the lab's servers on the AWS host. It was run
+live from a Windows laptop joined to a host as the second machine
+([record](workflow/releases/0.14.0/release-record.md)).
+
+### For someone running the lab on a Mac
+
+- **Nothing has to be done.** The Secure Enclave helper, the dependencies and
+  every command in the quickstart, the MCP guide and the AWS guide are the same
+  as in 0.13.0. A lab folder made under 0.13.0 keeps working.
+
+### What is new
+
+- **A Windows 11 laptop can be the lab's second machine.**
+  [A Windows laptop joining the AWS host](deploy/aws/README-windows.md) has the
+  steps in PowerShell: make the session's keys, give the host's owner the public
+  values, open the tunnels, and run the broker. All three ways of running it
+  work: a fixed prompt, with MCP tools, and with a person typing, whose session
+  is renewed as on a Mac.
+- **The same boundaries, kept the Windows way.** The client key, its folder and
+  the broker's session files are private to the user: owned by the user, with an
+  access list of their own that allows only the user, the system and the
+  Administrators group. A key reached through a link or a junction, or with
+  another entry, is refused. Claude Code runs in a job object, so it and
+  everything it started end with the broker, however the broker ends; Ctrl-Break
+  and a closed window stop a session and remove its folder.
+  [The laptop side on Windows](docs/concepts/windows-laptop.md) shows what is
+  the same as on a Mac and what differs.
+- **An offline check of the laptop side alone**, on a Mac or on Windows:
+  `manual_broker_check.py` in `components/broker` runs the broker with the
+  installed Claude Code and no servers.
+- **Continuous integration runs on Windows too**: the broker's tests, the tests
+  of private files, and a list of deliberate mistakes in the Windows-only code
+  that its tests must notice.
+
+### Limits on Windows
+
+- **The software key only.** `--secure-signer` is refused: there is no helper
+  for the Trusted Platform Module yet. That is the next piece of work.
+- **The laptop side only.** No server runs on Windows, and the AWS host is
+  created from a Mac.
+- **An administrator of the laptop can read the client key**: the system and
+  the Administrators group are on its access list.
+- **The model is told the laptop's user name**, inside the path of a folder.
+- **At a sign-out or a shutdown during a session** the session's folder may be
+  left in the temporary folder. Claude Code is still ended.
+- Tried on Windows 11 with Windows PowerShell 5.1 as an ordinary user. Not
+  tried: Windows 10, Windows on ARM, `cmd.exe`, PowerShell 7, a user folder with
+  a space in its path, real Bedrock from Windows.
+
 ## 0.13.0 — Windows support is decided, and three gaps are closed
 
 A small release. It decides how the laptop side will run on Windows and builds
