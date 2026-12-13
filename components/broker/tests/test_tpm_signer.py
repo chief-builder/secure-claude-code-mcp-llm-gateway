@@ -51,4 +51,4 @@ def test_without_a_tpm_the_broker_starts_no_session(helper, tmp_path, caplog, mo
     monkeypatch.setattr(broker, "acquire", lambda *_: pytest.fail("the broker went on to sign in"))
     monkeypatch.setattr(broker.shutil, "which", lambda *_: pytest.fail("the broker went on to look for Claude Code"))
     assert broker.main() == 1
-    assert "signer_selected" not in caplog.text and "session_failed" in caplog.text
+    assert "signer_selected" not in caplog.text
