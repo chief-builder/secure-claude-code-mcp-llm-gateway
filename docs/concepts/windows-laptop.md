@@ -35,8 +35,8 @@ is asked a different question to reach the same answer.
 |---|---|---|
 | "Private to the user", for the client key, its folder, the session's folder and the file with the session's secret | The file's owner is the user and its mode is `0600` (`0700` for a folder) | The owner is the user; the access list is the file's own, takes nothing from the folder above, and allows only the user, the system and the Administrators group |
 | A link in place of the key or its folder | Refused: opened with "do not follow links" | Refused: a symbolic link, a junction or a second name for the file |
-| Ending Claude Code and whatever it started | The broker signals Claude Code's process group | Claude Code runs in a job object that Windows empties when the broker ends, however it ends |
-| Hearing "stop" | Signals: Ctrl-C, `SIGTERM`, the terminal hanging up | Ctrl-C, Ctrl-Break, and Windows saying the window is closing, the person is signing out or the machine is shutting down |
+| Ending Claude Code and whatever it started | The broker signals Claude Code's process group | Claude Code is put in a job object before it runs, and Windows empties the job when the broker ends, however it ends |
+| Hearing "stop" | Signals: Ctrl-C, `SIGTERM`, the terminal hanging up | Ctrl-C, Ctrl-Break, and Windows saying the window is closing. At a sign-out or a shutdown Windows still ends Claude Code, but the broker may get no chance to remove the session's folder |
 | The terminal after an interactive session | The terminal's settings are saved and put back | The console's modes are saved and put back |
 | Variables Claude Code is given | `PATH`, `HOME` and a few more | The ones a Windows program cannot start without, such as `SystemRoot` and `USERPROFILE`; still none of the person's Claude or AWS settings |
 | The DPoP key in hardware | `--secure-signer`, in the Secure Enclave | Not yet: the option is refused. The software key is used |

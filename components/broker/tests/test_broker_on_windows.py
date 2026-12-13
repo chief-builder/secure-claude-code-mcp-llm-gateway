@@ -111,6 +111,49 @@ def test_nothing_claude_code_started_outlives_the_session_and_its_folder_is_remo
     assert not Path(seen["folder"]).exists() and not Path(seen["folder"]).parent.exists()
 
 
+def test_claude_code_does_not_run_before_it_is_in_the_job(tmp_path, monkeypatch):
+    import broker_windows
+    record = tmp_path / "record.json"
+    claude = windows_stand_in(tmp_path, (STAND_IN % {"first": "", "record": str(record)}).rsplit(
+        "time.sleep(60)", 1)[0])
+    add = broker_windows.Job.add
+
+    def late(job, pid):
+        # Long enough for a stand-in that was running to have started its second program.
+        time.sleep(3)
+        assert not record.exists()
+        add(job, pid)
+    monkeypatch.setattr(broker_windows.Job, "add", late)
+
+    async def check():
+        session = broker.Session("token", broker.ProofClient(), int(time.time()) + 120)
+        reply = lambda request: httpx.Response(200, json={})  # noqa: E731
+        async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
+            async with asyncio.timeout(30):
+                return await broker.launch(claude, "sonnet", session, client)
+
+    assert asyncio.run(check()) == 0
+    assert gone(json.loads(record.read_text())["pids"])
+
+
+def test_when_the_broker_is_ended_without_warning_windows_ends_claude_code(tmp_path):
+    record = tmp_path / "record.json"
+    process = driver(tmp_path, STAND_IN % {"first": "", "record": str(record)}, "fixed")
+    try:
+        until = time.monotonic() + 20
+        while not record.exists() and process.poll() is None and time.monotonic() < until:
+            time.sleep(0.05)
+        assert record.exists(), "the stand-in did not start"
+        time.sleep(0.3)
+        # No request to stop: the broker has no chance to clear up.
+        process.kill()
+        process.wait(timeout=10)
+    finally:
+        if process.poll() is None:
+            process.kill()
+    assert gone(json.loads(record.read_text())["pids"])
+
+
 def test_the_session_folder_is_private_to_the_user_while_claude_code_runs(tmp_path):
     record = tmp_path / "record.json"
     first = ("import windows_private\n"

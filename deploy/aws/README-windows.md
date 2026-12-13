@@ -22,6 +22,8 @@ any server component, and creating or deleting the host
   `git --version`, `uv --version` and `claude --version` each print a version.
 - The OpenSSH client that comes with Windows 11: `ssh -V` prints a version.
 - The repository at the same commit as the owner's Mac, with `uv sync` done in it.
+- A user folder whose path has no space in it. One with a space was not tried,
+  and the tunnel command below would need its file names quoted differently.
 
 Run every block from the repository's folder unless it says otherwise.
 
@@ -35,8 +37,8 @@ $repo = (Get-Location).Path
 $lab = Join-Path $HOME "secure-claude-lab"
 $work = Join-Path $lab ("aws." + (Get-Date -Format "yyyyMMdd-HHmmss"))
 New-Item -ItemType Directory -Force "$work\as-public", "$work\ca" | Out-Null
-Set-Content -Encoding ascii "$lab\aws-repo.txt" $repo
-Set-Content -Encoding ascii "$lab\aws-work.txt" $work
+Set-Content -Encoding utf8 "$lab\aws-repo.txt" $repo
+Set-Content -Encoding utf8 "$lab\aws-work.txt" $work
 ssh-keygen -q -t ed25519 -C secure-claude-lab-tunnel -f "$work\tunnel"
 ```
 
@@ -112,15 +114,17 @@ foreach ($name in "keycloak", "as", "gateway", "mcp") {
   curl.exe --fail --silent --output "$work\ca\$name-ca.pem" "http://127.0.0.1:8090/$name-ca.pem"
 }
 Get-ChildItem "$work\ca" -Name
-curl.exe --fail --silent --output NUL --cacert "$work\ca\keycloak-ca.pem" https://127.0.0.1:8080/realms/claude-security-lab/.well-known/openid-configuration
+curl.exe --fail --silent --output NUL --ssl-no-revoke --cacert "$work\ca\keycloak-ca.pem" https://127.0.0.1:8080/realms/claude-security-lab/.well-known/openid-configuration
 if ($?) { echo "Keycloak is ready" }
-curl.exe --fail --silent --cacert "$work\ca\as-ca.pem" https://127.0.0.1:8081/.well-known/oauth-authorization-server
-curl.exe --fail --silent --cacert "$work\ca\gateway-ca.pem" https://127.0.0.1:8082/health
-curl.exe --fail --silent --cacert "$work\ca\mcp-ca.pem" https://127.0.0.1:8083/health
+curl.exe --fail --silent --ssl-no-revoke --cacert "$work\ca\as-ca.pem" https://127.0.0.1:8081/.well-known/oauth-authorization-server
+curl.exe --fail --silent --ssl-no-revoke --cacert "$work\ca\gateway-ca.pem" https://127.0.0.1:8082/health
+curl.exe --fail --silent --ssl-no-revoke --cacert "$work\ca\mcp-ca.pem" https://127.0.0.1:8083/health
 ```
 
 Write `curl.exe`, not `curl`: in Windows PowerShell the short name is another
-command.
+command. `--ssl-no-revoke` is there because Windows' own `curl.exe` otherwise asks
+whether each certificate was revoked, and the lab's certificates name nowhere to
+ask.
 
 ## 5. Run Claude Code through the broker
 
@@ -157,9 +161,10 @@ Remove-Item "$HOME\secure-claude-lab\aws-repo.txt", "$HOME\secure-claude-lab\aws
 
 ## If something fails
 
-- *`Expected an owner-only lab key directory`* or *`... lab assertion key`*: the
-  client key's folder or file has an entry the broker does not accept, or was
-  not made by `init-client`. Make a new one with step 1; do not repair the old.
+- *The broker ends at once with `event=session_failed`*, before any browser
+  opens: it prints no reason, as on a Mac. The likely one is that the client
+  key's folder or file is not private as `init-client` made it, or is not the
+  one `init-client` made. Make a new one with step 1; do not repair the old.
 - *`--secure-signer is not available on Windows yet`*: leave the option out.
 - *`ssh` says `Permission denied (publickey)`*: the owner's host was created
   without this laptop's tunnel key, or with another one. Compare the fingerprint

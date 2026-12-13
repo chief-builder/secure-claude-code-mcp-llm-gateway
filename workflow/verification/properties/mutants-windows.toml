@@ -144,3 +144,23 @@ replace = '''            if True:
                 return 0'''
 tests = 'components/broker/tests/test_broker_on_windows.py'
 select = 'test_ctrl_break or test_a_request_the_handler'
+
+# Claude Code runs before it is in the job, so what it starts at once is outside it.
+[[mutant]]
+id = 'W-BROKER-7'
+rule = 'P-WINKEY-1'
+file = 'components/broker/broker.py'
+find = '''**({"creationflags": broker_windows.START_SUSPENDED} if windows else {}),'''
+replace = ''''''
+tests = 'components/broker/tests/test_broker_on_windows.py'
+select = 'test_claude_code_does_not_run_before'
+
+# The job does not end when the broker is gone.
+[[mutant]]
+id = 'W-BROKER-8'
+rule = 'P-WINKEY-1'
+file = 'components/broker/broker_windows.py'
+find = '''limits.basic.flags = _END_WITH_THE_HANDLE'''
+replace = '''limits.basic.flags = 0'''
+tests = 'components/broker/tests/test_broker_on_windows.py'
+select = 'test_when_the_broker_is_ended_without_warning'

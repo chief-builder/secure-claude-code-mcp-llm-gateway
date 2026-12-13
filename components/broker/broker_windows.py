@@ -12,9 +12,13 @@ import threading
 import time
 
 _END_WITH_THE_HANDLE = 0x2000
+# Given when Claude Code is started: it exists, and does nothing until `Job.add` lets it run.
+START_SUSPENDED = 0x00000004
 _INPUT, _OUTPUT = -10, -11
-# Ctrl-C is 0 and is left to Python. These are Ctrl-Break, the window being closed,
-# the person signing out, and Windows shutting down.
+# Ctrl-C is 0 and is left to Python. These are Ctrl-Break and the window being closed,
+# and the two Windows sends for a sign-out and a shutdown. Windows documents the last
+# two as reaching services only, so the broker may never hear them; only the first two
+# were tried.
 _STOP_REQUESTS = (1, 2, 5, 6)
 
 
@@ -53,6 +57,7 @@ def _kernel():
             ("AssignProcessToJobObject", flag, [void, void]),
             ("TerminateJobObject", flag, [void, u32]),
             ("OpenProcess", void, [u32, flag, u32]),
+            ("TerminateProcess", flag, [void, u32]),
             ("CloseHandle", flag, [void]),
             ("GetStdHandle", void, [u32]),
             ("GetConsoleMode", flag, [void, ctypes.POINTER(u32)]),
@@ -61,6 +66,9 @@ def _kernel():
         ):
             function = getattr(kernel, name)
             function.restype, function.argtypes = result, arguments
+        # Lets a process started suspended run. Not in Windows' documented set, and long stable.
+        kernel.resume = ctypes.WinDLL("ntdll").NtResumeProcess
+        kernel.resume.restype, kernel.resume.argtypes = ctypes.c_int32, [void]
         _KERNEL = kernel
     return _KERNEL
 
@@ -89,14 +97,24 @@ class Job:
             raise error
 
     def add(self, pid):
+        """Put a process that was started suspended in the set, then let it run.
+
+        A set holds only what its members start after they join, so the process must
+        not have run before. If it cannot be added it is ended, never left running.
+        """
         kernel = _kernel()
-        # The rights to put a process in a job and to end it.
-        process = kernel.OpenProcess(0x0100 | 0x0001, 0, pid)
+        # The rights to put a process in a job, to end it and to let it run.
+        process = kernel.OpenProcess(0x0100 | 0x0001 | 0x0800, 0, pid)
         if not process:
             raise _failed()
         try:
             if not kernel.AssignProcessToJobObject(self.handle, process):
-                raise _failed()
+                error = _failed()
+                kernel.TerminateProcess(process, 1)
+                raise error
+            if kernel.resume(process) < 0:
+                kernel.TerminateProcess(process, 1)
+                raise OSError("Claude Code could not be let run")
         finally:
             kernel.CloseHandle(process)
 
@@ -121,7 +139,7 @@ class Job:
 
 
 class StopRequests:
-    """Hears Ctrl-Break, the window being closed, a sign-out and a shutdown.
+    """Hears Ctrl-Break and the window being closed.
 
     `stop` is called, on a thread of Windows' own, when one arrives. Windows ends the
     program soon after such a request is answered, so the answer waits, for at most

@@ -797,6 +797,8 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                     # An interactive Claude Code stays in the broker's session, so that it
                     # shares the terminal and hears when the window changes size.
                     start_new_session=not interactive, **output,
+                    # On Windows it does not run until it is in the job: see `Job.add`.
+                    **({"creationflags": broker_windows.START_SUSPENDED} if windows else {}),
                     # Claude Code's own error output belongs on the screen, not in the
                     # broker's log, which standard error may be sent to.
                     **({"stderr": asyncio.subprocess.STDOUT} if interactive else {}),
@@ -805,7 +807,7 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                 if output:
                     os.close(write_end)
             if windows:
-                # Whatever Claude Code starts from here on is in the job with it.
+                # Claude Code has not run yet. Whatever it starts is in the job with it.
                 job.add(process.pid)
             report, report_task = {}, None
             if output:

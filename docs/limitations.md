@@ -124,6 +124,8 @@ page before borrowing any part of it.
   Administrators group, so an administrator of the laptop can read the key
   without first taking the file; on a Mac that takes `root`. The broker ends
   Claude Code on Windows by ending its job, with no request to finish first.
+  When the person signs out of Windows or shuts it down during a session, Claude
+  Code is ended but the session's folder may be left in the temporary folder.
   Windows 10, Windows on ARM and `cmd.exe` were not tried.
 - **On Windows, the model is told the laptop's user name.** Claude Code tells the
   model where its memory folder is. The broker puts that folder in the user's
