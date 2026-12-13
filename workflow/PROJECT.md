@@ -26,7 +26,7 @@ line of reason, and the human says yes.
 - Build: none (the components run from source)
 - Test: `uv sync`, then `for c in mock-llm mock-mcp oauth-lab oauth-as gateway broker; do (cd components/$c && uv run python -m pytest -q); done` and `(cd tools && uv run python -m pytest -q)`
 - Lint: `uv run ruff check` (a small rule set; no formatter, no type checker)
-- Windows: nothing here runs Windows code. The `test-windows` job in CI runs the broker's suite, `components/oauth-as/tests/test_windows_private.py` and the Windows list of deliberate mistakes (`workflow/verification/properties/mutants-windows.toml`) on every push; push the task branch and read that job
+- Windows: nothing here runs Windows code. The `test-windows` job in CI runs the broker's suite, `components/oauth-as/tests/test_windows_private.py`, the signing helper's tests against its software-store variant, and the two Windows lists of deliberate mistakes (`mutants-windows.toml` and `mutants-tpm.toml` under `workflow/verification/properties/`) on every push; push the task branch and read that job. What needs a TPM runs only on the owner's Windows laptop, with `SECURE_SIGNER_TEST_BINARY` set
 - Docs check: `uv run python tools/check_docs.py` (links, heading anchors, shell blocks)
 - AWS host rehearsal: `bash deploy/aws/rehearse.sh` (needs Docker; about four minutes; run after any change under `deploy/aws` or to a service's command line), and `shellcheck deploy/aws/*.sh`
 - Run locally: follow the component READMEs in the order the root `README.md` lists
@@ -49,9 +49,11 @@ component directories that are importable.
   (`mcp_gateway.py`), a separate process that imports the same token and proof
   checks and applies per-tool rules in front of the mock MCP server.
 - `components/broker` — Components 6 and 7: the local broker that launches Claude
-  Code, and the Swift Secure Enclave signer under `native/`. In MCP mode the broker
+  Code, and the two signing helpers under `native/`: Swift for the Mac's Secure
+  Enclave, C# for a Windows laptop's Trusted Platform Module (TPM), built by
+  `native/build_signer.py` and spoken to by one client, `hardware_signer.py`. In MCP mode the broker
   is also Claude Code's MCP server on loopback and relays to the MCP gateway.
-  The broker also runs on Windows 11 with the software key: what Windows does its
+  The broker also runs on Windows 11, with either key: what Windows does its
   own way is in `broker_windows.py` (the job that ends Claude Code, requests to
   stop, the console) and `components/oauth-as/windows_private.py` (the rule and
   the calls for a file private to the user), chosen where `sys.platform` is
@@ -160,9 +162,10 @@ joined by dashes and share one name; decision records are
   dependency ever shadows one. A host without the editable install needs
   `PYTHONPATH` set to the directories a component imports from.
 - Without `LAB_TLS_DIR`, 23 live Keycloak tests skip; without
-  `SECURE_SIGNER_TEST_BINARY`, 22 hardware signer tests skip. A green run does not
-  cover them. On a Mac, 9 more broker tests and 16 in `oauth-as` are Windows-only
-  and skip; on the Windows job, 69 broker tests skip, each with its reason.
+  `SECURE_SIGNER_TEST_BINARY`, 49 hardware signer tests skip (41 run on a Mac
+  with it set, all 49 on a Windows laptop with a TPM). A green run does not
+  cover them. On a Mac, 15 more broker tests and 16 in `oauth-as` are Windows-only
+  and skip; on the Windows job the broker's run skips the hardware tests and 22 more, each with its reason.
 - The permission rules deny the Read tool on `~/secure-claude-lab` and on key and
   certificate files, so existing lab directories cannot be inspected; build a fresh
   lab instead.
@@ -349,3 +352,25 @@ joined by dashes and share one name; decision records are
   is dropped.
 - The broker prints no reason when it refuses a client key, on any system. A
   page must not quote the reason as something the person will see.
+- CI's Windows machine has the C# compiler that ships with Windows (`csc.exe`) and
+  no TPM. The Windows signing helper is tested there through a variant the tests
+  build from its source (`components/broker/tests/tpm_tools.py`); a change to a
+  line that file quotes makes the variant fail to build, loudly. A green CI run
+  does not cover the key's secret, the helper's two checks at start, or the lock.
+- A question about CI's machine, or about whether new Windows code compiles, is
+  answered in three minutes by a throwaway branch with a one-job workflow, deleted
+  afterwards. Do this before asking the owner to try anything on the Windows
+  laptop: both trial programs of `windows-tpm-helper` ran there first, and
+  everything worked on the laptop at the first attempt.
+- A test that starts a program of its own gives it the run's addresses
+  (`--addresses`, from `lab_address_sets.MINE`); without them it passes alone and
+  fails in the second run with other addresses, and only where the test is not
+  skipped. One such test failed on the owner's laptop and nowhere else.
+- Claude Code turns on a keyboard mode in its window and, when the broker stops
+  it at once, leaves it on: Ctrl-Z then arrives as `^[[122;5u`. Try anything
+  typed by hand in a new window, not in one where a session was just ended.
+- Windows' TPM key store makes no key without a name, and lets a key be deleted
+  without the secret it was made with. A statement about what a key store allows
+  is tried on the store in question: the software store allows and refuses
+  different things.
+

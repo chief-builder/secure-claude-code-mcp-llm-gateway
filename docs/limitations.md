@@ -47,8 +47,9 @@ page before borrowing any part of it.
 - **The software DPoP key can be extracted** by a debugger with macOS
   Developer Tools authorization
   ([evidence](component-06/debugger-extraction-verification.md)).
-- **The Secure Enclave helper is an unsigned local build** and detects screen
-  lock by polling every 250 ms.
+- **The signing helper is an unsigned local build**, the Secure Enclave one on a
+  Mac and the TPM one on Windows, and detects screen lock by polling every
+  250 ms.
 - **The sign-in at Keycloak is tied to the DPoP key, the sign-in code and the ID
   token are not.** Keycloak refuses a sign-in without a proof and names the key in
   the tokens it issues; a Keycloak container left running from before 0.11.0
@@ -113,20 +114,35 @@ page before borrowing any part of it.
   binds to `127.0.0.1`, the two mocks cannot be on another host, and the sign-in
   callback is fixed at `127.0.0.1:8766`. Services on separate hosts are not
   supported yet.
-- **A Secure Enclave signer works for one set of addresses**, compiled into it. The
+- **A signing helper works for one set of addresses**, compiled into it. The
   broker refuses one built for another set; nothing stops a person from building one.
-- **On Windows, the laptop side only, with the software key.** The broker and
+- **On Windows, the laptop side only.** The broker and
   Claude Code run on Windows 11 from PowerShell
   ([how](../deploy/aws/README-windows.md)); no server component does, and the
-  host is created from a Mac. `--secure-signer` is refused: there is no helper
-  for the machine's Trusted Platform Module yet, so the DPoP key is the software
-  one. The client key's access list allows the user, the system and the
+  host is created from a Mac. The client key's access list allows the user, the system and the
   Administrators group, so an administrator of the laptop can read the key
   without first taking the file; on a Mac that takes `root`. The broker ends
   Claude Code on Windows by ending its job, with no request to finish first.
   When the person signs out of Windows or shuts it down during a session, Claude
   Code is ended but the session's folder may be left in the temporary folder.
   Windows 10, Windows on ARM and `cmd.exe` were not tried.
+- **On Windows, the TPM-held key has a name in the user's key store.** Windows'
+  TPM key store makes no key without a name, so for as long as a session lasts
+  its key can be found and opened by any program running as the same user. The
+  helper makes the key with a random secret that only its own memory holds, and
+  a program that has no secret to give is refused a signature; but it can delete
+  the key, which ends the session. A program that could also read the helper's
+  memory, as a debugger run by the same user can, would have the secret; if it
+  had copied the key's file from the store as well, it could put the file back
+  after the session and go on using the key on this laptop, though on no other
+  machine. That was not tried. What such a key is good for is bounded by the
+  tokens bound to it: five minutes for a gateway token, an hour for the sign-in. A helper that is stopped by force leaves its key
+  in the store until the next helper starts and deletes it; nobody has the
+  secret for it. The TPM signs on a locked screen: refusing then is the helper's
+  own check, with nothing in the hardware behind it, where macOS also ties a
+  Secure Enclave key to an unlocked Mac. Tried on one laptop, with a TPM 2.0
+  made by Intel
+  ([the comparison](../components/broker/native/README.md#a-tpm-held-key-and-a-secure-enclave-one)).
 - **On Windows, the model is told the laptop's user name.** Claude Code tells the
   model where its memory folder is. The broker puts that folder in the user's
   temporary folder, whose path on Windows contains the user name. On a Mac the

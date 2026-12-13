@@ -1,11 +1,14 @@
-"""The helper client against a stand-in helper that answers badly, so no Secure Enclave is needed."""
+"""The helper client against a stand-in helper that answers badly, so no Secure Enclave or TPM is needed."""
 
 import asyncio
+import contextlib
 import json
 import shlex
+import subprocess
 import sys
 import time
 from pathlib import Path
+from unittest import mock
 
 import pytest
 
@@ -16,13 +19,12 @@ from hardware_signer import SIGNS, HardwareProofClient, OtherAddresses
 from lab_address_sets import FOREIGN, MINE
 from oidc import SignInKey
 
-# The signing helper, and the broker's client for it, have no Windows form yet.
-NO_WINDOWS_HELPER = pytest.mark.skipif(sys.platform == "win32", reason="no signing helper for Windows yet")
-pytestmark = NO_WINDOWS_HELPER
+WINDOWS_ONLY = pytest.mark.skipif(sys.platform != "win32", reason="how the client closes a helper on Windows")
 
 # Answers the first two requests (its public key, the addresses it signs for) properly
 # and every later request with one fixed line.
 # Each request it receives is recorded, so a test can show that nothing more was sent.
+# When its input ends it leaves a file, so a test can tell that end from being stopped.
 HELPER = '''
 import json, sys, time
 jwk, answer, record, delay = json.loads(sys.argv[1]), sys.argv[2], sys.argv[3], float(sys.argv[4])
@@ -39,9 +41,10 @@ for line in sys.stdin:
         sys.exit(1)
     else:
         time.sleep(delay)
-        reply = answer.replace("ID", request["id"])
+        reply = answer.replace("ID", request["id"]).replace("FLOOD", "a" * 400000)
     sys.stdout.write(reply + "\\n")
     sys.stdout.flush()
+open(record + ".ended", "w").close()
 '''
 
 # Four ways for a line not to be one JSON object. The last is refused as nested too deep
@@ -56,6 +59,13 @@ def stand_in(folder, answer, delay=0, addresses=SIGNS):
     `delay` is how many seconds the stand-in takes to answer a request for a proof.
     `addresses` is what it says it signs for; "refuses" makes it stop when asked, as a
     helper built before 0.12.0 does."""
+    script, arguments, record = written(folder, answer, delay, addresses)
+    with started_as(script, arguments):
+        return HardwareProofClient(Path(script)), record
+
+
+def written(folder, answer, delay=0, addresses=SIGNS):
+    """Writes the stand-in. Returns its script, the command the script stands for, and the file of requests."""
     program, record = folder / "helper.py", folder / "requests"
     program.write_text(HELPER)
     # The public half of a key made here, in memory. The stand-in never signs.
@@ -64,7 +74,27 @@ def stand_in(folder, answer, delay=0, addresses=SIGNS):
     script = folder / "helper"
     script.write_text("#!/bin/sh\nexec " + " ".join(shlex.quote(part) for part in arguments) + "\n")
     script.chmod(0o700)
-    return HardwareProofClient(Path(script)), record
+    return script, arguments, record
+
+
+@contextlib.contextmanager
+def started_as(script, arguments):
+    """On Windows, has the client start Python with the stand-in's arguments where it starts `script`.
+
+    Windows cannot run the shell script, and a command file would put a second process
+    between the client and the stand-in, one the client's stop would end without ending
+    the stand-in. Only the program's name is exchanged: the pipes and everything else
+    about the start are the client's own."""
+    if sys.platform != "win32":
+        yield
+        return
+    popen = subprocess.Popen
+
+    def start(command, **settings):
+        ours = len(command) == 1 and Path(command[0]).resolve() == Path(script).resolve()
+        return popen(arguments if ours else command, **settings)
+    with mock.patch.object(subprocess, "Popen", start):
+        yield
 
 
 def requests(record):
@@ -97,6 +127,53 @@ def test_an_answer_that_is_not_one_json_object_closes_the_helper(tmp_path, answe
         assert requests(record) == ["public", "addresses", "proof"]
     finally:
         signer.close()
+
+
+def test_an_answer_longer_than_the_client_reads_closes_the_helper(tmp_path):
+    # A proper answer in every way but its length, so that only the limit refuses it.
+    signer, _ = stand_in(tmp_path, '{"id":"ID","proof":"' + "a" * 20000 + '"}')
+    try:
+        with pytest.raises(ValueError, match="Hardware signer unavailable"):
+            signer.sign(GATEWAY, "synthetic-token")
+        assert closed(signer)
+    finally:
+        signer.close()
+
+
+@WINDOWS_ONLY
+def test_a_helper_that_writes_far_more_than_is_read_leaves_no_thread_and_a_quick_close(tmp_path):
+    """More than the reading thread may hold: it must not be left waiting to hand the rest on.
+
+    The stand-in writes 400,000 letters where its answer says FLOOD."""
+    signer, _ = stand_in(tmp_path, '{"id":"ID","proof":"FLOOD"}')
+    with pytest.raises(ValueError, match="Hardware signer unavailable"):
+        signer.sign(GATEWAY, "synthetic-token")
+    assert closed(signer) and not signer.reader.is_alive()
+    started = time.monotonic()
+    signer.close()
+    assert time.monotonic() - started < 1
+
+
+def test_a_helper_that_answers_too_late_is_closed_after_five_seconds(tmp_path):
+    signer, _ = stand_in(tmp_path, '{"id":"ID","proof":"a.b.c"}', delay=15)
+    try:
+        started = time.monotonic()
+        with pytest.raises(ValueError, match="Hardware signer unavailable"):
+            signer.sign(GATEWAY, "synthetic-token")
+        # Well before the stand-in would have answered. The limit is five seconds; on
+        # Windows the client then gives the helper two more to end by itself.
+        assert 4 < time.monotonic() - started < 11 and closed(signer)
+    finally:
+        signer.close()
+
+
+@WINDOWS_ONLY
+def test_closing_lets_the_helper_end_by_itself(tmp_path):
+    """On Windows a helper that is stopped by force cannot delete its key, so its input is ended first."""
+    signer, record = stand_in(tmp_path, '{"id":"ID","proof":"a.b.c"}')
+    assert signer.sign(GATEWAY, "synthetic-token") == "a.b.c"
+    signer.close()
+    assert closed(signer) and Path(str(record) + ".ended").exists()
 
 
 @pytest.mark.parametrize("answer", BAD_ANSWERS)
@@ -171,11 +248,11 @@ def test_a_helper_built_for_other_addresses_is_refused_before_it_signs(tmp_path,
 
 
 def test_the_broker_ends_with_a_line_that_says_to_build_the_helper_again(tmp_path, capsys, monkeypatch):
-    with pytest.raises(OtherAddresses):
-        stand_in(tmp_path, "unused", addresses=FOREIGN_SIGNS)
+    script, arguments, _ = written(tmp_path, "unused", addresses=FOREIGN_SIGNS)
     monkeypatch.setattr(sys, "argv", ["broker.py", str(tmp_path), "--keycloak-ca", "ca.pem", "--as-ca", "ca.pem",
                                       "--gateway-ca", "ca.pem", "--secure-signer", str(tmp_path / "helper")])
     monkeypatch.setattr(broker, "acquire", lambda *_: pytest.fail("the broker went on to sign in"))
-    assert broker.main() == 1
+    with started_as(script, arguments):
+        assert broker.main() == 1
     printed = capsys.readouterr().err
     assert "native/build_signer.py" in printed and "--addresses FILE" in printed

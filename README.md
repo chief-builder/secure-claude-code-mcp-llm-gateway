@@ -47,7 +47,7 @@ risk managers, are listed in the [documentation index](docs/README.md).
 | [`private_key_jwt` client authentication](docs/glossary.md#client-assertion-private_key_jwt) ([RFC 7523](https://www.rfc-editor.org/rfc/rfc7523.html), as updated by [RFC 10070](https://www.rfc-editor.org/rfc/rfc10070.html)) | Exchange client → authorization server |
 | [JWT](docs/glossary.md#jwt-json-web-token) [access tokens](docs/glossary.md#access-token) ([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068.html)) | Authorization server → gateway |
 | [DPoP](docs/glossary.md#dpop-demonstrating-proof-of-possession) with server [nonces](docs/glossary.md#nonce) ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449.html)) | A proof at the Keycloak sign-in, token binding at the authorization server and a proof per request at the gateway |
-| Apple [Secure Enclave](docs/glossary.md#secure-enclave) | Hardware-held DPoP signing key |
+| Apple [Secure Enclave](docs/glossary.md#secure-enclave), or a Windows laptop's [TPM](docs/glossary.md#trusted-platform-module-tpm) | Hardware-held DPoP signing key |
 | Amazon [Bedrock Converse](docs/glossary.md#bedrock-converse) API | Inference behind the gateway, using an [instance role](docs/glossary.md#instance-role) |
 
 ## Architecture
@@ -193,7 +193,7 @@ able to fail by breaking the code on purpose.
 |---|---|---|
 | `mock-llm`, `mock-mcp`, `oauth-as`, `gateway`, `tools` | All tests | — |
 | `oauth-lab` | Fixture tests | 23 tests need the running Keycloak realm; they run when `LAB_TLS_DIR` is set, so unset it when Keycloak is down |
-| `broker` | Broker tests | 22 tests need the built signer and Secure Enclave hardware (`SECURE_SIGNER_TEST_BINARY` set) |
+| `broker` | Broker tests | The hardware tests need the built signer and the machine's Secure Enclave or TPM (`SECURE_SIGNER_TEST_BINARY` set): 41 on a Mac, 49 on Windows |
 
 ## Threat model
 
@@ -207,12 +207,12 @@ able to fail by breaking the code on purpose.
 - **Token substitution and downgrade.** Tokens are checked for issuer,
   audience, type, lifetime, scope and client. A DPoP-bound token is refused as
   a Bearer token and the reverse.
-- **Copying the signing key (hardware profile).** The Secure Enclave key is
-  created per session and cannot be exported.
+- **Copying the signing key (hardware profile).** The key is created per session
+  in the Mac's Secure Enclave or the Windows laptop's TPM and cannot be exported.
 
 **What it does not defend against**
 
-- **Code running as the same macOS user.** It can read the child's session
+- **Code running as the same user on the laptop.** It can read the child's session
   secret, drive the broker, or ask the signer helper to sign. Hardware custody
   stops the key being copied; it does not decide who may use it.
 - **A compromised gateway host, identity provider or authorization server.**
@@ -239,7 +239,7 @@ the evidence.
 - **Text and tool calls only on Bedrock**, on one route, with at most 10,000
   output tokens. Tool use was run live with one model.
 - **The software DPoP key can be extracted** with a debugger.
-- **The Secure Enclave helper is an unsigned local build.**
+- **The signing helper is an unsigned local build**, on a Mac and on Windows.
 - **The sign-in at Keycloak is tied to the DPoP key; the sign-in code and the ID
   token are not.**
 - **A streamed Bedrock reply with several stop sequences does not say which
@@ -254,10 +254,12 @@ the evidence.
 - **No mutual TLS.**
 - **Every service listens on loopback only.** Services on separate hosts are not
   supported yet.
-- **A Secure Enclave signer works for one set of addresses**, compiled into it.
-- **On Windows, the laptop side only, with the software key**, on Windows 11 from
-  PowerShell. The system and the Administrators group are on the client key's
-  access list.
+- **A signing helper works for one set of addresses**, compiled into it.
+- **On Windows, the laptop side only**, on Windows 11 from PowerShell. The system
+  and the Administrators group are on the client key's access list.
+- **On Windows, the TPM-held key has a name in the user's key store.** Another
+  program of the same user cannot sign with it, but can delete it; and the screen
+  lock is the helper's own check.
 - **On Windows, the model is told the laptop's user name**, inside a folder's path.
 
 Four checks were planned and not completed: reachability of the local lab from a

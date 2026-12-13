@@ -18,12 +18,13 @@ flowchart LR
         B -->|"starts, with a throwaway token<br/>and the broker's loopback address"| C["Claude Code"]
         C -->|"model and tool requests,<br/>loopback only"| B
         KEY["Client key and session files<br/>private to the user"] -.-> B
+        B <-->|"with --secure-signer:<br/>requests for proofs, on pipes"| S["Signing helper<br/>holds the DPoP key in hardware:<br/>Secure Enclave or TPM"]
     end
     B ==>|"SSH tunnels<br/>tokens bound to the session's DPoP key"| H["AWS host<br/>Keycloak, authorization server,<br/>both gateways, mocks"]
     classDef same fill:#3f3f46,stroke:#a1a1aa,color:#fff
     classDef differs fill:#7c2d12,stroke:#fb923c,color:#fff
     class P,B,C,H same
-    class KEY differs
+    class KEY,S differs
 ```
 
 Grey is the same code doing the same thing. Orange is where the operating system
@@ -39,7 +40,9 @@ is asked a different question to reach the same answer.
 | Hearing "stop" | Signals: Ctrl-C, `SIGTERM`, the terminal hanging up | Ctrl-C, Ctrl-Break, and Windows saying the window is closing. At a sign-out or a shutdown Windows still ends Claude Code, but the broker may get no chance to remove the session's folder |
 | The terminal after an interactive session | The terminal's settings are saved and put back | The console's modes are saved and put back |
 | Variables Claude Code is given | `PATH`, `HOME` and a few more | The ones a Windows program cannot start without, such as `SystemRoot` and `USERPROFILE`; still none of the person's Claude or AWS settings |
-| The DPoP key in hardware | `--secure-signer`, in the Secure Enclave | Not yet: the option is refused. The software key is used |
+| The DPoP key in hardware | `--secure-signer`, in the Secure Enclave. The key has no name; only the helper holds it | `--secure-signer`, in the Trusted Platform Module (TPM). The key has a name in the user's key store, so it is made with a secret that only the helper has |
+| Waiting for the helper's answer | The broker waits on the helper's pipe | Windows cannot wait on a pipe that way: a thread reads it and the broker waits on what was read |
+| Closing the helper | Stopped at once: its key is gone with it | Its input is ended first, so that it can delete its key from the store; stopped by force only after two seconds |
 
 ## The rule for a private file
 
@@ -76,5 +79,41 @@ The Windows job in CI runs the broker's tests and the private-file tests on
 every push, on Python 3.12 and 3.14, and then makes each Windows check fail on
 purpose to show its test notices
 ([the list](../../workflow/verification/properties/mutants-windows.toml)).
-The tests that need a Unix terminal or the Secure Enclave helper are skipped
-there by name.
+The tests that need a Unix terminal are skipped there by name.
+
+## The key in the TPM
+
+```mermaid
+sequenceDiagram
+    participant B as Broker
+    participant H as Helper (TpmSigner)
+    participant K as Windows key store,<br/>in front of the TPM
+    B->>H: start
+    H->>K: delete keys left by helpers that are gone
+    H->>K: make a P-256 key, with a name and a random secret
+    K-->>H: public key
+    Note over H: checks: the store is the TPM's,<br/>the key cannot be exported,<br/>a signature verifies
+    B->>H: public key? which addresses?
+    H-->>B: the key, the four addresses
+    loop each request
+        B->>H: a proof for this address, nonce and token
+        Note over H: the screen is unlocked,<br/>the address is on the list
+        H->>K: sign, with the secret
+        K-->>H: signature
+        H-->>B: the DPoP proof
+    end
+    B->>H: end of input
+    H->>K: delete the key
+```
+
+The secret is what makes the named key the helper's alone: another program of
+the same user can open the key by its name and is refused a signature. The
+helper's page has
+[what a TPM gives and where it differs from the Secure Enclave](../../components/broker/native/README.md#a-tpm-held-key-and-a-secure-enclave-one).
+
+CI's Windows machine has no TPM. It builds the helper, shows that it refuses to
+start there, and runs the helper's tests and
+[its list of deliberate mistakes](../../workflow/verification/properties/mutants-tpm.toml)
+against a variant that the tests build from the helper's source, with the key in
+Windows' software key store. What only a TPM shows (the secret, the checks at
+start, the lock) was run on a Windows 11 laptop on 2026-12-13.

@@ -99,7 +99,7 @@ with code 0:
 | its sign-in has lasted one hour | The limit. Start the broker again for a new session |
 | it could not be renewed, because the request was refused | Keycloak or the authorization server said no, for example because the person was disabled or the sign-in ended at Keycloak. The session ran on until the tokens it had expired, five minutes at most |
 | it could not be renewed, because a service could not be reached | Keycloak or the authorization server gave no answer. The broker tried every 15 seconds until the tokens expired |
-| the signing helper failed | The Secure Enclave helper stopped or answered wrongly. The session ends at once |
+| the signing helper failed | The signing helper stopped or answered wrongly. The session ends at once |
 | its token has expired | The computer slept past the tokens' end |
 
 The log has an event for each renewal (`session_renewed`), for each try that
@@ -145,19 +145,22 @@ What is different from a fixed prompt, and why:
 [An interactive session](../../docs/concepts/interactive-session.md) shows the
 parts and the three ways a session ends.
 
-### With the Secure Enclave signer
+### With the hardware signer
 
 Build the helper and add `--secure-signer` as described in the
-[signer README](native/README.md). The DPoP key is then created inside the Secure
-Enclave for the session and cannot be exported. The option also works together
+[signer README](native/README.md). The DPoP key is then created for the session
+inside the Mac's Secure Enclave, or a Windows laptop's Trusted Platform Module
+(TPM), and cannot be exported. The option also works together
 with `--mcp-gateway-ca`: the model token and the MCP token are then both bound to
 the hardware key, and the helper signs the proofs for both gateways.
 
 ### On Windows
 
-The broker runs on Windows 11 from PowerShell with the software key, in all three
-ways above: a fixed prompt, with MCP tools, and with a person typing.
-`--secure-signer` is refused there. The servers are not run on Windows, so the
+The broker runs on Windows 11 from PowerShell, in all three ways above: a fixed
+prompt, with MCP tools, and with a person typing. With `--secure-signer` the DPoP
+key is kept in the laptop's TPM
+([how](../../deploy/aws/README-windows.md#the-key-in-the-tpm)); without it, it is
+the software key. The servers are not run on Windows, so the
 laptop joins [an AWS host](../../deploy/aws/README-windows.md).
 [The laptop side on Windows](../../docs/concepts/windows-laptop.md) says what
 differs. To try the broker and the installed Claude Code alone, with no lab at
@@ -177,7 +180,7 @@ place of the two gateways. With no option it runs the text-only prompt, and with
 |---|---|
 | `--model NAME` | Model name passed to the CLI. Default `sonnet` |
 | `--claude PATH` | The Claude Code executable. Default `claude` on `PATH` |
-| `--secure-signer PATH` | Use the Secure Enclave helper for the DPoP key |
+| `--secure-signer PATH` | Use the signing helper at `PATH` for the DPoP key: the Secure Enclave helper on a Mac, the TPM helper on Windows |
 | `--text-only` | The restricted profile required by the Bedrock backend: at most 10,000 output tokens, no thinking, no retries, no prompt caching. Despite its name it can be combined with MCP mode, for a Bedrock route that carries tool calls |
 | `--interactive` | Start Claude Code on this terminal with no prompt, for a person to type, for up to an hour. Needs a terminal. Combines with every option above and below |
 | `--mcp-gateway-ca PATH` | MCP mode: also relay Claude Code's MCP requests to the MCP gateway, trusting this certificate authority. The broker's prompt then asks for something a tool can do, naming no tool |
@@ -252,7 +255,7 @@ So is a body with such a message and a number too large for a float, such as
   supported.
 - While a model reply is streaming, an MCP request waits for it, up to 35 seconds:
   the broker sends one request to a gateway at a time.
-- The Secure Enclave helper may take up to five seconds to make a proof. The broker
+- The signing helper may take up to five seconds to make a proof. The broker
   waits on a separate thread and goes on with its other work: other requests are
   read, the session's tokens are renewed, and a caller who leaves a model request
   is noticed. A request whose proof arrives after the session has ended is not

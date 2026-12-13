@@ -536,7 +536,6 @@ def test_mcp_mode_starts_with_the_bedrock_profile(monkeypatch):
     assert seen == {"text_only": True, "mcp_gateway_ca": "d", "model": "lab-claude-text", "mcp_token": "mcp"}
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="no signing helper for Windows yet")
 def test_mcp_mode_runs_with_the_hardware_signer(monkeypatch, tmp_path):
     """Both tokens are asked for with the hardware signer, which is closed when the session ends."""
     import hardware_signer

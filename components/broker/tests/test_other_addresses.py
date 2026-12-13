@@ -24,10 +24,18 @@ def test_the_constants_follow_the_addresses():
 
 
 
-def test_the_helper_is_built_from_a_source_that_names_this_runs_four_addresses():
-    written = dict(re.findall(r'"(https://[^"]+)": (true|false)', build_signer.source()))
+def test_the_mac_helper_is_built_from_a_source_that_names_this_runs_four_addresses():
+    source = build_signer.source(windows=False)
+    written = dict(re.findall(r'"(https://[^"]+)": (true|false)', source))
     assert written == {address: str(token).lower() for address, token in hardware_signer.SIGNS.items()}
-    assert len(re.findall(r"https?://", build_signer.source())) == 4
+    assert len(re.findall(r"https?://", source)) == 4
+
+
+def test_the_windows_helper_is_built_from_a_source_that_names_them_too():
+    source = build_signer.source(windows=True)
+    written = dict(re.findall(r'\{ "(https://[^"]+)", (true|false) \}', source))
+    assert written == {address: str(token).lower() for address, token in hardware_signer.SIGNS.items()}
+    assert len(re.findall(r"https?://", source)) == 4
 
 
 @pytest.mark.skipif(in_child(), reason="this is the run with the other addresses")

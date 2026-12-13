@@ -31,7 +31,7 @@ jobs:
 
   test-windows:
     # The laptop side on Windows: the broker's suite and the client key's files. The
-    # server side does not run on Windows. No Claude Code and no hardware key here.
+    # server side does not run on Windows. No Claude Code and no TPM here.
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -45,14 +45,30 @@ jobs:
       - run: uv sync --locked
       - name: Run the broker's tests
         working-directory: components/broker
+        # This machine has no TPM: the tests build the signing helper and expect it to refuse.
+        env:
+          SECURE_SIGNER_EXPECT_NO_TPM: "1"
         run: uv run --locked python -m pytest -q -rs
       - name: Run the tests of private files and the client key
         if: always()
         working-directory: components/oauth-as
         run: uv run --locked python -m pytest -q -rs tests/test_windows_private.py
+      - name: Run the signing helper's tests against its software-store variant
+        if: always()
+        working-directory: components/broker
+        # No TPM here. The variant is the helper's source with its key in Windows' software
+        # key store, built by the tests: see components/broker/tests/tpm_tools.py.
+        env:
+          SECURE_SIGNER_TEST_BINARY: software-store-variant
+        run: uv run --locked python -m pytest -q -rs tests/test_hardware_signer.py
       - name: Show that the Windows checks can fail
         if: always()
         run: uv run --locked python .claude/skills/verify-properties/scripts/mutants.py workflow/verification/properties/mutants-windows.toml
+      - name: Show that the signing helper's checks can fail
+        if: always()
+        env:
+          SECURE_SIGNER_TEST_BINARY: software-store-variant
+        run: uv run --locked python .claude/skills/verify-properties/scripts/mutants.py workflow/verification/properties/mutants-tpm.toml --only W-TPM-1 W-TPM-2 W-TPM-3 W-TPM-4 W-TPM-5 W-TPM-6 W-TPM-7 W-TPM-8 W-TPM-10 W-TPM-11 W-TPM-12 W-TPM-13 W-TPM-14 W-TPM-15 W-TPM-16
 
   docs:
     # Links, heading anchors, and shell blocks that can be pasted as written.
