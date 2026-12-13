@@ -7,10 +7,10 @@ it closes.
 
 Unit 13: the live run with an
 AWS host, where the PowerShell page's blocks are pasted and the real `broker.py`
-signs in, renews and is closed by its window. Before the pull request, because
-`broker.py` changed after they last ran: both lists of deliberate mistakes and the
-three offline checks with Claude Code, once more on the Mac. (The property list
-was rerun after the pinned Host case: 262 of 262.)
+signs in, renews and is closed by its window. The Mac's reruns after the last change to
+`broker.py` are done, at commit `84343e7` on 2026-12-12: the property list 262 of
+262 caught, the model-checking list 47 of 47, and the three offline checks with
+Claude Code exit 0. A further change to `broker.py` means running them again.
 
 ## The owner's Windows laptop, offline (unit 9, 2026-12-12)
 
