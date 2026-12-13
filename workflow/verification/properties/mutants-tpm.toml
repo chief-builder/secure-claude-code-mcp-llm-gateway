@@ -1,0 +1,117 @@
+# Deliberate mistakes in the Windows signing helper, `components/broker/native/TpmSigner.cs`.
+#
+# The same form as mutants.toml beside it, and run by the same script. The tests these
+# mistakes must fail build the helper from the changed source, so they need Windows and
+# `SECURE_SIGNER_TEST_BINARY` set to one of two words:
+#
+#   build                   the helper as a person builds it; needs a TPM. On a laptop:
+#       uv run python .claude/skills/verify-properties/scripts/mutants.py workflow/verification/properties/mutants-tpm.toml
+#   software-store-variant  the helper with its key in Windows' software key store (see
+#                           components/broker/tests/tpm_tools.py); CI's Windows job runs
+#                           every entry but W-TPM-9 this way, on every push.
+#
+# W-TPM-9 needs a TPM: the software store takes no secret. Four checks have no entry:
+# the screen lock, which is tried by hand; that the store is the TPM's and that the key
+# cannot be exported, which `test_a_helper_whose_store_is_not_the_tpms_does_not_start`
+# shows one at a time; and that a member is not given twice, which the helper cannot
+# be made to accept by changing one place.
+
+# The helper signs for an address that is not on its list.
+[[mutant]]
+id = 'W-TPM-1'
+rule = 'P-TPMSIGNER-1'
+file = 'components/broker/native/TpmSigner.cs'
+find = '''        if (operation != "proof" || endpoint == null || !Endpoints.TryGetValue(endpoint, out takesToken))
+            throw new Rejected();'''
+replace = '''        if (operation != "proof" || endpoint == null) throw new Rejected();
+        if (!Endpoints.TryGetValue(endpoint, out takesToken)) takesToken = token != null;'''
+tests = 'components/broker/tests/test_hardware_signer.py'
+select = 'test_rejected_helper_requests_end_session'
+
+# A token is taken where none belongs.
+[[mutant]]
+id = 'W-TPM-2'
+rule = 'P-TPMSIGNER-1'
+file = 'components/broker/native/TpmSigner.cs'
+find = '''        else if (token != null) throw new Rejected();
+'''
+replace = ''''''
+tests = 'components/broker/tests/test_hardware_signer.py'
+select = 'test_rejected_helper_requests_end_session'
+
+# A proof for a gateway is made without a token.
+[[mutant]]
+id = 'W-TPM-3'
+rule = 'P-TPMSIGNER-1'
+file = 'components/broker/native/TpmSigner.cs'
+find = '''            if (token == null || token.Length == 0 || token.Length > 16384) throw new Rejected();'''
+replace = '''            if (token == null) token = "none";'''
+tests = 'components/broker/tests/test_hardware_signer.py'
+select = 'test_rejected_helper_requests_end_session'
+
+# A member the request for the addresses does not have is let through.
+[[mutant]]
+id = 'W-TPM-4'
+rule = 'P-TPMSIGNER-1'
+file = 'components/broker/native/TpmSigner.cs'
+find = '''            // What this build signs for, so the broker can tell a build made for other addresses.
+            if (request.Count != 2) throw new Rejected();'''
+replace = '''            // What this build signs for, so the broker can tell a build made for other addresses.'''
+tests = 'components/broker/tests/test_hardware_signer.py'
+select = 'test_the_helper_says_which_addresses_it_signs_for'
+
+# A request is taken in any spelling.
+[[mutant]]
+id = 'W-TPM-5'
+rule = 'P-TPMSIGNER-1'
+file = 'components/broker/native/TpmSigner.cs'
+find = '''        if (again.Length != line.Length) throw new Rejected();
+        for (int i = 0; i < line.Length; i++) if (again[i] != line[i]) throw new Rejected();
+'''
+replace = ''''''
+tests = 'components/broker/tests/test_hardware_signer.py'
+select = 'test_a_request_spelled_another_way'
+
+# The key is not deleted when the helper ends.
+[[mutant]]
+id = 'W-TPM-6'
+rule = 'P-TPMSIGNER-2'
+file = 'components/broker/native/TpmSigner.cs'
+find = '''                try { key.Delete(); } catch (Exception) { }
+                key = null;'''
+replace = '''                key = null;'''
+tests = 'components/broker/tests/test_hardware_signer.py'
+select = 'test_the_key_is_gone_when_the_helper_is_closed'
+
+# Keys left by helpers that were stopped by force are not cleared.
+[[mutant]]
+id = 'W-TPM-7'
+rule = 'P-TPMSIGNER-2'
+file = 'components/broker/native/TpmSigner.cs'
+find = '''            DeleteLeftKeys();
+'''
+replace = ''''''
+tests = 'components/broker/tests/test_hardware_signer.py'
+select = 'test_a_key_left_by_a_killed_helper'
+
+# The key of a helper that is still running is cleared with the rest.
+[[mutant]]
+id = 'W-TPM-8'
+rule = 'P-TPMSIGNER-2'
+file = 'components/broker/native/TpmSigner.cs'
+find = '''                    || Running(process, started)) continue;'''
+replace = '''                    ) continue;'''
+tests = 'components/broker/tests/test_hardware_signer.py'
+select = 'test_a_second_helper_leaves_a_running_helpers_key_alone'
+
+# The key is made without a secret. Needs a TPM.
+[[mutant]]
+id = 'W-TPM-9'
+rule = 'P-TPMSIGNER-2'
+file = 'components/broker/native/TpmSigner.cs'
+find = '''            parameters.Parameters.Add(new CngProperty(SecretProperty, Encoding.Unicode.GetBytes(secret + "\0"),
+                                                      CngPropertyOptions.None));
+'''
+replace = ''''''
+tests = 'components/broker/tests/test_hardware_signer.py'
+select = 'test_a_program_that_opens_the_key_by_its_name_cannot_sign'

@@ -53,9 +53,22 @@ jobs:
         if: always()
         working-directory: components/oauth-as
         run: uv run --locked python -m pytest -q -rs tests/test_windows_private.py
+      - name: Run the signing helper's tests against its software-store variant
+        if: always()
+        working-directory: components/broker
+        # No TPM here. The variant is the helper's source with its key in Windows' software
+        # key store, built by the tests: see components/broker/tests/tpm_tools.py.
+        env:
+          SECURE_SIGNER_TEST_BINARY: software-store-variant
+        run: uv run --locked python -m pytest -q -rs tests/test_hardware_signer.py
       - name: Show that the Windows checks can fail
         if: always()
         run: uv run --locked python .claude/skills/verify-properties/scripts/mutants.py workflow/verification/properties/mutants-windows.toml
+      - name: Show that the signing helper's checks can fail
+        if: always()
+        env:
+          SECURE_SIGNER_TEST_BINARY: software-store-variant
+        run: uv run --locked python .claude/skills/verify-properties/scripts/mutants.py workflow/verification/properties/mutants-tpm.toml --only W-TPM-1 W-TPM-2 W-TPM-3 W-TPM-4 W-TPM-5 W-TPM-6 W-TPM-7 W-TPM-8
 
   docs:
     # Links, heading anchors, and shell blocks that can be pasted as written.
