@@ -1,7 +1,7 @@
 # Spec: windows-broker-software-key
 
 Consumes: [intent.md](intent.md) · [what the Windows trial showed](windows-trial-result.md)
-Status: draft
+Status: **approved** by the owner on 2026-12-12
 
 **Behavior.** After this change the broker runs on Windows 11 as it does on a Mac,
 with the software DPoP key.
