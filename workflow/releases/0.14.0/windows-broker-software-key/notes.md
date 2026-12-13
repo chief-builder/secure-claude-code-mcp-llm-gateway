@@ -5,7 +5,7 @@ it closes.
 
 ## Next action
 
-The hardware tests with the owner at the Mac, then unit 13: the live run with an
+Unit 13: the live run with an
 AWS host, where the PowerShell page's blocks are pasted and the real `broker.py`
 signs in, renews and is closed by its window. Before the pull request, because
 `broker.py` changed after they last ran: both lists of deliberate mistakes and the
@@ -40,6 +40,13 @@ following [windows-laptop-check.md](windows-laptop-check.md).
 - The dash in `MOCK_OK — ...` shows as other characters in PowerShell 5's console
   and in a file written by `Tee-Object`. The broker's output is unchanged; not
   acted on.
+
+## The hardware tests on the Mac (2026-12-12)
+
+With the owner at the Mac and the helper built from `native/SecureSigner.swift`
+into a scratch folder (deleted afterwards), at commit `84343e7`: the broker's
+suite **312 passed, 9 skipped**. All 22 hardware tests ran with the real Secure
+Enclave; the 9 skipped are the Windows-only tests.
 
 ## The verifier's findings and their answers (unit 12, 2026-12-12)
 
