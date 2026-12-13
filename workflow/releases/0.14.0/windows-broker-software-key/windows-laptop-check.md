@@ -31,8 +31,9 @@ uv run python -m pytest -q -rs tests\test_windows_private.py | Tee-Object $HOME\
 ```
 
 In CI the first ends with `250 passed, 69 skipped` and the second with `24 passed`.
-On the laptop one or two of the second may be skipped: an ordinary user may not
-give a file away or make a symbolic link.
+On the laptop a few more are skipped (`249 passed, 70 skipped` and `21 passed, 3
+skipped` on 2026-12-12): an ordinary user may not give a file away or make a
+symbolic link.
 
 ## 3. A fixed prompt
 

@@ -125,6 +125,10 @@ page before borrowing any part of it.
   without first taking the file; on a Mac that takes `root`. The broker ends
   Claude Code on Windows by ending its job, with no request to finish first.
   Windows 10, Windows on ARM and `cmd.exe` were not tried.
+- **On Windows, the model is told the laptop's user name.** Claude Code tells the
+  model where its memory folder is. The broker puts that folder in the user's
+  temporary folder, whose path on Windows contains the user name. On a Mac the
+  path has no name in it.
 
 ## Checks that were planned but not completed
 

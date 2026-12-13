@@ -258,6 +258,7 @@ the evidence.
 - **On Windows, the laptop side only, with the software key**, on Windows 11 from
   PowerShell. The system and the Administrators group are on the client key's
   access list.
+- **On Windows, the model is told the laptop's user name**, inside a folder's path.
 
 Four checks were planned and not completed: reachability of the local lab from a
 second device, a gateway call with a debugger-recovered token and key, the

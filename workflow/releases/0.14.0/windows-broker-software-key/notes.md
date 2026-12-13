@@ -5,10 +5,38 @@ it closes.
 
 ## Next action
 
-Unit 9: the owner runs [windows-laptop-check.md](windows-laptop-check.md) on the
-Windows laptop and sends back what it shows. Then unit 10 (the PowerShell page for
-joining an AWS host, the diagram, the limitations), 11 (the Mac's evidence), 12
-(verifier) and 13 (the live run).
+Unit 11's rest (the property list of deliberate mistakes once more; the hardware
+tests with the owner at the Mac), then unit 12 (verifier) and unit 13 (the live
+run with an AWS host, where the PowerShell page's blocks are pasted).
+
+## The owner's Windows laptop, offline (unit 9, 2026-12-12)
+
+Windows 11, an ordinary user, Python 3.14 from `uv`, the installed Claude Code,
+following [windows-laptop-check.md](windows-laptop-check.md).
+
+- *Tests.* The broker's suite: first 247 passed, 3 failed, 69 skipped. Both real
+  failures were the tests' own: one started a program named `sleep`, which CI's
+  Windows machine has and the laptop does not; one made a symbolic link, which an
+  ordinary user may not. After the fix: **249 passed, 70 skipped**, none failed.
+  The private-file tests: 21 passed, 3 skipped (giving a file away twice, making a
+  link once: rights an ordinary user lacks, which CI's administrator has).
+- *A fixed prompt*: `MOCK_OK`, exit code 0. *With tools*: both tools listed,
+  `MOCK_TOOL_OK`, exit code 0.
+- *A session typed in*: answered, left with Ctrl-C twice, exit code 0; the console
+  worked afterwards, no `claude` process and no session folder were left.
+- *Closing the window*: at first the session folder was left behind, with no
+  `claude` process. The cause was the check script, which called the broker's
+  launch code without the part of `run` that hears a closing window. With that
+  added, the owner reported no `claude` process and no folder after closing the
+  window.
+- *Why the request names the Windows user*: Claude Code tells the model the path
+  of its memory folder, which is inside the session folder, which the broker
+  makes under the user's temporary folder: on Windows `C:\Users\<name>\AppData\...`.
+  On a Mac the temporary folder's path has no name in it. Listed as a limitation,
+  as the spec recommended.
+- The dash in `MOCK_OK — ...` shows as other characters in PowerShell 5's console
+  and in a file written by `Tee-Object`. The broker's output is unchanged; not
+  acted on.
 
 ## The Windows job, run by run
 
