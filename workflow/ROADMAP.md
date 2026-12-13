@@ -23,7 +23,7 @@ Planned on 2026-12-13 · Theme: on Windows the session's DPoP key is held in the
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| windows-tpm-helper | Windows laptops | backlog | |
+| windows-tpm-helper | Windows laptops | in-progress | [workflow/releases/0.15.0/windows-tpm-helper/](releases/0.15.0/windows-tpm-helper/) |
 
 What the task is. The owner chose the theme on 2026-12-13, after 0.14.0 showed
 the broker working on Windows with the software key. It is the second of the two
