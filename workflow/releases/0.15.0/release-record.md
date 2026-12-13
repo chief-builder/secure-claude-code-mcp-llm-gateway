@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: waiting for ship approval
+Status: shipped 2026-12-13
 
 **Scope.** The one task the release was planned with on 2026-12-13,
 `windows-tpm-helper`, shipped (pull request 116). Nothing slipped. Five videos
@@ -99,11 +99,33 @@ user's key store after its helper ended, a signature made while the screen was
 locked, or a secret or a local detail found in the tagged history. For a defect,
 the normal course is a fix and a new release.
 
-**Ship.** Not yet approved.
+**Ship.** The owner approved the ship on 2026-12-13. The release pull request
+(118) was merged after its sixteen checks passed; its head was `047750d`. The
+merge commit `45cc8ec` on `main` was tagged `v0.15.0` after continuous
+integration passed on it (all eight jobs), and the GitHub release was published
+with the 0.15.0 changelog section, its links pointed at the tag. Nothing is
+deployed.
+
+**Hygiene pass, after the ship.** The roadmap's one row for this release reads
+shipped. The six accepted decisions were listed; the one this release's area
+touches, 0006 on Windows laptops, still describes what was built: the software
+key first, then the helper for the Trusted Platform Module as its own task. The
+capability map carries both Windows lines as shipped. `workflow/PROJECT.md` was
+brought up to date in the task's pull request (the helper in the architecture,
+the test counts, and the pitfalls met in this release); this pass added and
+dropped nothing there. The backlog gained two lines in the task,
+`signer-write-without-limit` (an accepted risk) and
+`console-keys-after-ended-session`, and `windows-broker-loose-ends` lost the one
+item the live run did; this pass dropped none. The task's folder had no working
+notes left: its record is the outcome page, whose status line the release pull
+request corrected. The branches of the task, the videos and the release are
+deleted.
+
+Not done by this pass: the roadmap still shows 0.15.0 as the current release.
+Choosing the next release's tasks is release planning. With both build tasks of
+decision 0006 done, the tentative line is splitting identity and the gateway
+onto separate hosts.
 
 ## Next action
 
-The owner approves the ship. Then: merge the release pull request after its
-sixteen checks pass, tag the merge commit `v0.15.0` once continuous integration
-passes on it, publish the GitHub release with the changelog section, and run the
-hygiene pass.
+None. The release is shipped. Next is planning the release after it.
