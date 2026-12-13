@@ -56,10 +56,11 @@ prints `secure_signer_unavailable` and exits, and the broker starts no session.
 There is no fallback to a software key: a person who wants the software key
 leaves the option out.
 
-**The key's end.** When the helper ends, the key is gone. If the trial shows the
-store keeps only named keys, the helper gives the key a random name under a fixed
-prefix, deletes it as it exits, and at start deletes keys with that prefix left by
-a helper that was killed. The documentation says which of the two was built.
+**The key's end.** The laptop's TPM-backed store keeps only named keys (see
+[the trials](trial-result.md)). The helper gives the key a random name under a
+fixed prefix and deletes it as it exits. At start it deletes keys under that
+prefix left by a helper that was killed, and never the key of a helper that is
+still running.
 
 **Signing.** The helper answers the three requests the Secure Enclave helper
 answers (`public`, `addresses`, `proof`) with the same members, the same limits

@@ -28,6 +28,40 @@ GitHub's `windows-latest` machine, with [tpm_trial.cs](tpm_trial.cs).
   TPM that form, if it is given at all, is wrapped by the TPM; the laptop's
   report will say.
 
-## The owner's laptop
+## The owner's laptop, 2026-12-13
 
-Not yet run. Steps: [tpm-trial.md](tpm-trial.md).
+Run by the owner on the Windows 11 laptop, by the steps in
+[tpm-trial.md](tpm-trial.md). The TPM is version 2.0, made by Intel (`INTC`).
+
+1. **`csc.exe` is there** and built the program.
+2. **The TPM-backed store makes a P-256 signing key and keeps it.** Export of the
+   private key was refused in all four forms, the "opaque transport" form among
+   them. A signature is 64 bytes, verifies outside the store, and stops
+   verifying when one bit is changed. (The store reports the key's size as 0;
+   the public key has the right 72 bytes.)
+3. **A key must have a name.** A key with no name was refused ("Invalid flags
+   specified", `0x80090009`). A named key is not gone when the program ends: it
+   stays in the user's part of the store until it is deleted. Deleting worked,
+   and the count of keys went from 1 to 0.
+4. **A signature takes about 35 milliseconds**, 58 at the slowest of ten. The
+   client's five-second limit is ample.
+5. **A locked screen can be told, by one of the two ways tried.** The session's
+   lock flag (byte 16 of the session's information) went from 1 to 0 within the
+   second the screen was locked and back to 1 when the owner signed in again.
+   The name of the input desktop is no use: it read `Default` for most of the
+   locked time and failed only around the two changes.
+6. **The TPM signs while the screen is locked.** All 40 signatures were made,
+   17 of them on a locked screen. Refusing on lock is the helper's doing alone.
+
+**What a named key means.** On a Mac the session's key has no name and only the
+helper process holds a way to use it. On Windows the key sits in the user's key
+store under a name, and any program running as the same user can list the
+store, open the key by its name and have the TPM sign with it, without going
+near the helper, for as long as the session lasts. It still cannot be copied,
+and it is deleted at the session's end. A second trial
+([tpm-trial-2.md](tpm-trial-2.md)) finds out whether the key can be made with a
+secret that only the helper knows, so that another program cannot use it.
+
+**Also for the plan.** Clearing keys left by a killed helper must not delete the
+key of a session that is running in another window; the key's name has to say
+which helper made it.
