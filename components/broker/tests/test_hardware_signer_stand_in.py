@@ -16,6 +16,10 @@ from hardware_signer import SIGNS, HardwareProofClient, OtherAddresses
 from lab_address_sets import FOREIGN, MINE
 from oidc import SignInKey
 
+# The signing helper, and the broker's client for it, have no Windows form yet.
+NO_WINDOWS_HELPER = pytest.mark.skipif(sys.platform == "win32", reason="no signing helper for Windows yet")
+pytestmark = NO_WINDOWS_HELPER
+
 # Answers the first two requests (its public key, the addresses it signs for) properly
 # and every later request with one fixed line.
 # Each request it receives is recorded, so a test can show that nothing more was sent.

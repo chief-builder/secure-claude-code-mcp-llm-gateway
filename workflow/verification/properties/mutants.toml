@@ -2446,3 +2446,86 @@ replace = '''            response = await asyncio.shield(client.send(httpx.Reque
 tests = 'components/broker/tests/test_broker_proof_wait.py'
 select = 'test_a_tool_call_whose_caller_leaves_before_the_gateway_answers'
 
+# A private file on Windows: the owner is not compared.
+[[mutant]]
+id = 'M-WINKEY-1a'
+rule = 'P-WINKEY-1'
+file = 'components/broker/broker_windows.py'
+find = '''    if access.owner != user:
+        return False'''
+replace = '''    if False:
+        return False'''
+tests = 'components/broker/tests/test_broker_windows.py'
+select = 'test_a_file_owned_by_someone_else'
+
+# Entries taken from the folder above are accepted.
+[[mutant]]
+id = 'M-WINKEY-1b'
+rule = 'P-WINKEY-1'
+file = 'components/broker/broker_windows.py'
+find = '''    if not access.listed or access.inherits:'''
+replace = '''    if not access.listed:'''
+tests = 'components/broker/tests/test_broker_windows.py'
+select = 'test_a_file_that_takes_entries'
+
+# A file with no access list, open to everyone, is accepted.
+[[mutant]]
+id = 'M-WINKEY-1c'
+rule = 'P-WINKEY-1'
+file = 'components/broker/broker_windows.py'
+find = '''    if not access.listed or access.inherits:'''
+replace = '''    if access.inherits:'''
+tests = 'components/broker/tests/test_broker_windows.py'
+select = 'test_a_file_with_no_access_list'
+
+# One entry that came from above is accepted.
+[[mutant]]
+id = 'M-WINKEY-1d'
+rule = 'P-WINKEY-1'
+file = 'components/broker/broker_windows.py'
+find = '''        if from_above:
+            return False'''
+replace = '''        if False:
+            return False'''
+tests = 'components/broker/tests/test_broker_windows.py'
+select = 'test_a_file_that_takes_entries'
+
+# An entry for anyone else is accepted.
+[[mutant]]
+id = 'M-WINKEY-1e'
+rule = 'P-WINKEY-1'
+file = 'components/broker/broker_windows.py'
+find = '''        if kind != "allow" or who not in (user, SYSTEM, ADMINISTRATORS):'''
+replace = '''        if kind != "allow":'''
+tests = 'components/broker/tests/test_broker_windows.py'
+select = 'test_an_entry_for_anyone_else'
+
+# A kind of entry the rule does not know is accepted.
+[[mutant]]
+id = 'M-WINKEY-1f'
+rule = 'P-WINKEY-1'
+file = 'components/broker/broker_windows.py'
+find = '''        if kind != "allow" or who not in (user, SYSTEM, ADMINISTRATORS):'''
+replace = '''        if who not in (user, SYSTEM, ADMINISTRATORS):'''
+tests = 'components/broker/tests/test_broker_windows.py'
+select = 'test_a_kind_of_entry'
+
+# Every kind of entry but "allow" is passed over as harmless.
+[[mutant]]
+id = 'M-WINKEY-1g'
+rule = 'P-WINKEY-1'
+file = 'components/broker/broker_windows.py'
+find = '''        if kind == "deny":'''
+replace = '''        if kind != "allow":'''
+tests = 'components/broker/tests/test_broker_windows.py'
+select = 'test_a_kind_of_entry or test_whatever_is_called_private'
+
+# The system and administrators are refused, so no key made the usual way is accepted.
+[[mutant]]
+id = 'M-WINKEY-1h'
+rule = 'P-WINKEY-1'
+file = 'components/broker/broker_windows.py'
+find = '''who not in (user, SYSTEM, ADMINISTRATORS):'''
+replace = '''who not in (user,):'''
+tests = 'components/broker/tests/test_broker_windows.py'
+select = 'test_a_file_as_the_lab_makes_it'

@@ -154,6 +154,24 @@ def test_child_environment_has_only_local_credential(tmp_path, monkeypatch):
     assert env["CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL"] == "1"
 
 
+@pytest.mark.parametrize("names", [broker.UNIX_CHILD_ENV, broker.WINDOWS_CHILD_ENV], ids=["unix", "windows"])
+def test_the_variables_claude_code_is_given_are_a_fixed_list_that_names_no_credential(tmp_path, monkeypatch, names):
+    assert broker.CHILD_ENV in (broker.UNIX_CHILD_ENV, broker.WINDOWS_CHILD_ENV)
+    assert "PATH" in names and len(set(names)) == len(names)
+    for name in names:
+        assert not any(word in name for word in ("TOKEN", "KEY", "SECRET", "AWS", "ANTHROPIC", "CLAUDE", "PROXY"))
+        monkeypatch.setenv(name, "from-the-person")
+    monkeypatch.setenv("LAB_NOT_LISTED", "untrusted-canary")
+    monkeypatch.setattr(broker, "CHILD_ENV", names)
+    env = broker.child_env("http://127.0.0.1:43210", "local-only", tmp_path)
+    assert {name for name, value in env.items() if value == "from-the-person"} == set(names)
+    assert "untrusted-canary" not in env.values()
+
+
+def test_claude_code_on_windows_is_given_the_variable_it_cannot_start_without():
+    assert "SYSTEMROOT" in broker.WINDOWS_CHILD_ENV
+
+
 def test_lab_exchange_key_requires_safe_path_and_permissions(tmp_path):
     tmp_path.chmod(0o700)
     key_path = tmp_path / "assertion.key"

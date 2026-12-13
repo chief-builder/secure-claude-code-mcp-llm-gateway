@@ -48,7 +48,14 @@ LOG = logging.getLogger("uvicorn.error")
 PROMPT = "Reply with the synthetic lab response."
 # In MCP mode, something a tool can answer. It names no tool: the model chooses.
 MCP_PROMPT = "Echo the text LAB_TOOL_CALL with a tool you have been given, then reply with what the tool returned."
-CHILD_ENV = ("HOME", "PATH", "USER", "LOGNAME", "SHELL", "TERM", "LANG", "LC_ALL", "TMPDIR")
+UNIX_CHILD_ENV = ("HOME", "PATH", "USER", "LOGNAME", "SHELL", "TERM", "LANG", "LC_ALL", "TMPDIR")
+# Without SYSTEMROOT, Claude Code on Windows ends before its first request. The rest
+# are where Windows programs look for the system, the person's folders and programs.
+WINDOWS_CHILD_ENV = ("PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "TEMP", "TMP",
+                     "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "USERNAME", "APPDATA", "LOCALAPPDATA",
+                     "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "COMMONPROGRAMFILES")
+# The only variables of the person's that Claude Code is given.
+CHILD_ENV = WINDOWS_CHILD_ENV if sys.platform == "win32" else UNIX_CHILD_ENV
 # The output tokens the text-only profile asks for. A Bedrock route must allow as many.
 PROFILE_OUTPUT_TOKENS = 10_000
 # The three headers MCP copies from the request body. The broker passes them on with
