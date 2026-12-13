@@ -2,8 +2,8 @@
 
 Consumes: [spec.md](spec.md)
 
-This plan needs the owner's approval before any code: it changes the broker's
-local boundary and its key handling.
+Approved by the owner on 2026-12-12. It needed approval because it changes the
+broker's local boundary and its key handling.
 
 **Design summary.**
 

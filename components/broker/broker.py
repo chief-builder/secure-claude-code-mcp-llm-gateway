@@ -15,7 +15,6 @@ import ssl
 import stat
 import sys
 import tempfile
-import termios
 import time
 import uuid
 from contextlib import contextmanager, nullcontext
@@ -40,6 +39,9 @@ from exchange import SESSION_LIFETIME
 from foundation import MCP_RESOURCE, MCP_SCOPE
 from lab_invoke import GATEWAY, ExchangeLogin, LoginError, ProofClient, exchange_token, login, tls_client
 from oidc import LoginUnavailable, SignerFailed
+
+if sys.platform != "win32":
+    import termios
 
 REPO = Path(__file__).resolve().parents[2]
 LOG = logging.getLogger("uvicorn.error")

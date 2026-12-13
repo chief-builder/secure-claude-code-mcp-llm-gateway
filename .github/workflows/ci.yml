@@ -29,6 +29,24 @@ jobs:
           echo "== tools"
           (cd tools && uv run --locked python -m pytest -q)
 
+  test-windows:
+    # The laptop side on Windows: the broker's suite only. The server side does not
+    # run on Windows. No Claude Code and no hardware key here.
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --locked
+      - name: Run the broker's tests
+        working-directory: components/broker
+        run: uv run --locked python -m pytest -q
+
   docs:
     # Links, heading anchors, and shell blocks that can be pasted as written.
     runs-on: ubuntu-latest
