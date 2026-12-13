@@ -92,11 +92,9 @@ select = 'test_on_windows_the_client_key'
 [[mutant]]
 id = 'W-BROKER-2'
 rule = 'P-WINKEY-1'
-file = 'components/broker/broker.py'
-find = '''                job.add(process.pid)
-'''
-replace = '''                pass
-'''
+file = 'components/broker/broker_windows.py'
+find = '''if not kernel.AssignProcessToJobObject(self.handle, process):'''
+replace = '''if False:'''
 tests = 'components/broker/tests/test_broker_on_windows.py'
 select = 'test_nothing_claude_code_started'
 
