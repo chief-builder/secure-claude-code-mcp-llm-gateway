@@ -5,9 +5,10 @@ it closes.
 
 ## Next action
 
-Unit 4: the Windows layer (read owner and access list from an open handle, open
-without following links, create with an access list), then wire `read_exchange_key`,
-the session folder and `write_private` to it on Windows.
+Unit 9: the owner runs [windows-laptop-check.md](windows-laptop-check.md) on the
+Windows laptop and sends back what it shows. Then unit 10 (the PowerShell page for
+joining an AWS host, the diagram, the limitations), 11 (the Mac's evidence), 12
+(verifier) and 13 (the live run).
 
 ## The Windows job, run by run
 
@@ -28,6 +29,41 @@ the session folder and `write_private` to it on Windows.
   the Windows event loop when a failing test leaves a listener behind. To look at
   again once the tests pass: it may be only an effect of the failures.
 
+- *Third run*: 217 passed, 36 failed, 65 skipped, after the signing helper's tests
+  were skipped by name.
+- *Fourth run*, the file layer alone: 20 of its 23 tests passed, every refusal among
+  them. The three that failed were the accepting ones: the structure Windows fills
+  with a file's facts was declared with padding it does not have, so the count of
+  names was read from the wrong place.
+- *Fifth run*, with stopping and the console wired in: 240 passed, 7 failed. On
+  Python 3.12 only, a child that had ended was not reported ended while a program
+  it had started held the report's pipe, the case the Mac's own pipe exists for.
+  The broker now owns the pipe on Windows too, and a thread reads it.
+- *Sixth run*: both Windows jobs pass, 244 passed and 69 skipped; the file tests 24
+  passed, none skipped.
+- *Seventh run*, with the Windows-only tests of stopping, the session folder,
+  Ctrl-Break and the console: **250 passed, 69 skipped** on Python 3.12 and 3.14;
+  the file tests 24 passed. The runner has a console: neither the Ctrl-Break test
+  nor the console test was skipped.
+
+## What differs from the plan
+
+- The rule and the file layer are in `components/oauth-as/windows_private.py`, not
+  in the broker's folder: the key set-up (`lab_exchange.py`) is in `oauth-as` and
+  cannot import from the broker. `components/broker/broker_windows.py` holds the
+  job, the requests to stop, the console and the report's pipe.
+- The report's pipe on Windows is the broker's own, read by a thread, not the one
+  Python's process code makes: see the fifth run.
+- The Windows checks are shown able to fail by a list of their own,
+  `workflow/verification/properties/mutants-windows.toml`, which the Windows job
+  runs on every push, not once on a throwaway commit.
+- One check has no test that fails without it: that the key file that was opened
+  is in the folder that was checked (the comparison of the two full names in
+  `read_private`). It guards against a folder swapped between the two opens, which
+  a test cannot arrange. To name in the record and to the verifier.
+- New, not in the plan: `components/broker/manual_broker_check.py`, an offline check
+  of the laptop side that needs no server code, for unit 9. It runs on a Mac too.
+
 ## Decided on the owner's behalf
 
 - A key file with an entry that only takes access away (a "deny" entry) is
@@ -41,9 +77,20 @@ the session folder and `write_private` to it on Windows.
 
 ## Skipped on Windows, by name
 
-- `tests/test_broker_interactive.py`, all 14: they give the broker a Unix
-  pseudo-terminal. Unit 8 adds Windows tests of its own.
-- Two tests in `tests/test_broker_renewal.py` that use the same helper.
-- `tests/test_hardware_signer_stand_in.py`, all 23, and one test in
-  `tests/test_broker_proof_wait.py`: the signing helper has no Windows form yet.
-- The 22 hardware tests skip everywhere without the Secure Enclave helper.
+69 in the broker's suite on the Windows job:
+
+- 22 hardware tests, skipped everywhere without the Secure Enclave helper.
+- 14 in `tests/test_broker_interactive.py` and 5 in `tests/test_broker_renewal.py`
+  (two tests, one with four cases): they give the broker a Unix pseudo-terminal.
+  `tests/test_broker_on_windows.py` has the Windows tests of an interactive session.
+- 23 in `tests/test_hardware_signer_stand_in.py`, 1 in
+  `tests/test_broker_proof_wait.py` and 1 in `tests/test_broker_mcp.py`: the signing
+  helper has no Windows form yet.
+- 2 in `tests/test_broker_mcp.py` that run the two gateways' own code, which
+  Windows does not run.
+- 1 in `tests/test_broker.py`, the Mac's owner-and-mode test of the client key;
+  Windows has its own beside it.
+
+On a Mac, 6 tests in `tests/test_broker_on_windows.py`, 1 in `tests/test_broker.py`
+and 16 in `components/oauth-as/tests/test_windows_private.py` are skipped: they ask
+Windows about real files, processes and consoles.

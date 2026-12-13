@@ -162,6 +162,8 @@ Keys, certificates and replay databases are created under
   two kinds of token, in diagrams.
 - [An interactive session](docs/concepts/interactive-session.md) — typing to the
   model yourself through the broker, and [a demo to record](docs/demo.md).
+- [The laptop side on Windows](docs/concepts/windows-laptop.md) — what is the
+  same as on a Mac and what Windows does its own way
 - [Two users, one set of services](docs/concepts/two-users.md) — what tells the
   lab's two synthetic users apart, from sign-in to a tool call.
 - [When a request fails](docs/concepts/when-a-request-fails.md) — how every service
@@ -253,6 +255,9 @@ the evidence.
 - **Every service listens on loopback only.** Services on separate hosts are not
   supported yet.
 - **A Secure Enclave signer works for one set of addresses**, compiled into it.
+- **On Windows, the laptop side only, with the software key**, on Windows 11 from
+  PowerShell. The system and the Administrators group are on the client key's
+  access list.
 
 Four checks were planned and not completed: reachability of the local lab from a
 second device, a gateway call with a debugger-recovered token and key, the

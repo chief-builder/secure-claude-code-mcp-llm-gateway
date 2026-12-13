@@ -7,6 +7,13 @@
 #     uv run python .claude/skills/verify-properties/scripts/mutants.py workflow/verification/properties/mutants-windows.toml
 #
 # The plain rule for a private file, which runs on every machine, is in mutants.toml.
+#
+# Two checks in `read_private` have no entry, because each is covered by the other:
+# that the key folder is not a junction or a link, and that the key file that was
+# opened is in the folder that was checked. A junction's own full name is not its
+# target's, so with either check removed the other still refuses a junction
+# (tried on 2026-12-12: the first one's removal was not noticed). The second also
+# guards against a folder swapped between the two opens, which no test arranges.
 
 # The key file's owner and access list are not looked at.
 [[mutant]]
@@ -28,16 +35,6 @@ find = '''                or not private_to(describe(folder), user)):'''
 replace = '''                ):'''
 tests = 'components/oauth-as/tests/test_windows_private.py'
 select = 'test_an_entry_for_everyone or test_entries_taken'
-
-# A junction to the key folder is accepted.
-[[mutant]]
-id = 'W-FILE-3'
-rule = 'P-WINKEY-1'
-file = 'components/oauth-as/windows_private.py'
-find = '''        if (information.attributes & _ATTRIBUTE_LINK or not information.attributes & _ATTRIBUTE_DIRECTORY'''
-replace = '''        if (not information.attributes & _ATTRIBUTE_DIRECTORY'''
-tests = 'components/oauth-as/tests/test_windows_private.py'
-select = 'test_a_junction'
 
 # A key file with a second name is accepted.
 [[mutant]]

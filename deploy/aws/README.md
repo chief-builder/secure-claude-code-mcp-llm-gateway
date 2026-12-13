@@ -611,6 +611,10 @@ deletes the stack, remove the session's files there too, with the last block of
 A key belongs to a Mac, not to a person: see
 [what this does and does not protect](#what-this-does-and-does-not-protect).
 
+The second machine can be a Windows 11 laptop instead:
+[A Windows laptop joining the AWS host](README-windows.md) has its side in
+PowerShell. The owner's side is the one above.
+
 ## 6. Delete everything
 
 Stop the tunnel with Ctrl-C, then:

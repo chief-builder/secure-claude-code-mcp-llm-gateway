@@ -200,6 +200,15 @@ def test_a_key_file_that_is_a_link_is_refused(client, tmp_path):
         os.symlink(tmp_path / "elsewhere.key", client / "assertion.key")
     except OSError:
         pytest.skip("this user may not make symbolic links")
+    # The link itself is made as private as a key, so that being a link is all that is wrong with it.
+    user = "*" + windows_private.current_user()
+    icacls(client / "assertion.key", "/L", "/setowner", user)
+    icacls(client / "assertion.key", "/L", "/inheritance:r", "/grant:r", f"{user}:F")
+    handle, _ = windows_private._open(client / "assertion.key", folder=False)
+    try:
+        assert private_to(windows_private.describe(handle), windows_private.current_user())
+    finally:
+        windows_private._windows()[0].CloseHandle(handle)
     assert refused(client)
 
 
