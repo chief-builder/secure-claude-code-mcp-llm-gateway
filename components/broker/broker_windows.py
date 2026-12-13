@@ -5,7 +5,9 @@ ending Claude Code together with everything it started, hearing that the broker 
 to stop, and putting the console back as it was. Nothing here runs on a Mac.
 """
 
+import asyncio
 import ctypes
+import os
 import threading
 import time
 
@@ -142,6 +144,34 @@ class StopRequests:
     def finished(self):
         self.done.set()
         _kernel().SetConsoleCtrlHandler(self.handler, 0)
+
+
+def report_pipe(loop, limit):
+    """A pipe for Claude Code's report that the broker owns: (what to read from, the end to give the child).
+
+    Windows' event loop cannot read a pipe made this way, and with a pipe of its own
+    it does not report the child's exit, in some Python versions, while anything the
+    child started still holds the pipe. So a thread reads, and hands on what it reads.
+    It ends when every writer has gone, which ending the job makes sure of.
+    """
+    read_end, write_end = os.pipe()
+    reader = asyncio.StreamReader(limit=limit, loop=loop)
+
+    def pump():
+        try:
+            while chunk := os.read(read_end, 65536):
+                loop.call_soon_threadsafe(reader.feed_data, chunk)
+        except (OSError, RuntimeError):
+            # RuntimeError: the event loop has closed, so nobody is reading any more.
+            pass
+        finally:
+            os.close(read_end)
+            try:
+                loop.call_soon_threadsafe(reader.feed_eof)
+            except RuntimeError:
+                pass
+    threading.Thread(target=pump, daemon=True).start()
+    return reader, write_end
 
 
 def console_modes():

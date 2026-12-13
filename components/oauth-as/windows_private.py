@@ -73,7 +73,8 @@ _KINDS = {0: "allow", 1: "deny"}
 
 
 class _FileInformation(ctypes.Structure):
-    _fields_ = [("attributes", ctypes.c_uint32), ("times", ctypes.c_uint64 * 3),
+    # Three times of two 32-bit halves each: written as halves, so that nothing is padded.
+    _fields_ = [("attributes", ctypes.c_uint32), ("times", ctypes.c_uint32 * 6),
                 ("volume", ctypes.c_uint32), ("size_high", ctypes.c_uint32), ("size_low", ctypes.c_uint32),
                 ("links", ctypes.c_uint32), ("index_high", ctypes.c_uint32), ("index_low", ctypes.c_uint32)]
 

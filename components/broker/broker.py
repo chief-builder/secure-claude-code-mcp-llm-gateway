@@ -777,16 +777,13 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                 # would not report the child's exit while anything it started still
                 # held the pipe open.
                 if windows:
-                    # Windows' event loop cannot read a pipe the broker makes; it makes its own.
-                    write_end = None
-                    output = {"stdout": asyncio.subprocess.PIPE, "stdin": asyncio.subprocess.DEVNULL,
-                              "limit": REPORT_LIMIT}
+                    reader, write_end = broker_windows.report_pipe(asyncio.get_running_loop(), REPORT_LIMIT)
                 else:
                     read_end, write_end = os.pipe()
                     reader = asyncio.StreamReader(limit=REPORT_LIMIT)
                     report_pipe, _ = await asyncio.get_running_loop().connect_read_pipe(
                         lambda: asyncio.StreamReaderProtocol(reader), os.fdopen(read_end, "rb", 0))
-                    output = {"stdout": write_end, "stdin": asyncio.subprocess.DEVNULL}
+                output = {"stdout": write_end, "stdin": asyncio.subprocess.DEVNULL}
             if windows:
                 job = broker_windows.Job()
             try:
@@ -805,13 +802,11 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                     **({"stderr": asyncio.subprocess.STDOUT} if interactive else {}),
                 )
             finally:
-                if output and write_end is not None:
+                if output:
                     os.close(write_end)
             if windows:
                 # Whatever Claude Code starts from here on is in the job with it.
                 job.add(process.pid)
-                if output:
-                    reader = process.stdout
             report, report_task = {}, None
             if output:
                 report_task = asyncio.create_task(read_report(reader, report))

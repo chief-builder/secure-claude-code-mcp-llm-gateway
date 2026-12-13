@@ -373,6 +373,7 @@ def trust(request):
     return reply({"keys": [JWK]})
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="runs the gateways' own code, which Windows does not run")
 def test_through_the_real_mcp_gateway_claude_code_would_see_only_its_allowed_tool(tmp_path):
     tmp_path.chmod(0o700)
     nonce = tmp_path / "nonce.key"
@@ -535,6 +536,7 @@ def test_mcp_mode_starts_with_the_bedrock_profile(monkeypatch):
     assert seen == {"text_only": True, "mcp_gateway_ca": "d", "model": "lab-claude-text", "mcp_token": "mcp"}
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="no signing helper for Windows yet")
 def test_mcp_mode_runs_with_the_hardware_signer(monkeypatch, tmp_path):
     """Both tokens are asked for with the hardware signer, which is closed when the session ends."""
     import hardware_signer
@@ -585,12 +587,18 @@ arguments = sys.argv[1:]
 path = Path(arguments[arguments.index("--mcp-config") + 1])
 config = json.loads(path.read_text())
 server = config["mcpServers"]["lab"]
+def mode(what, folder):
+    if sys.platform != "win32":
+        return stat.S_IMODE(what.stat().st_mode)
+    # Windows has no mode: say the Mac's, if Windows calls it private to this user.
+    import windows_private
+    return (0o700 if folder else 0o600) if windows_private.is_private(what, folder) else 0
 request = urllib.request.Request(server["url"], data=b'{}', headers={
     **server["headers"], "Content-Type": "application/json", "Mcp-Method": "tools/list"})
 listed = json.load(urllib.request.urlopen(request, timeout=3))
 Path(%(record)r).write_text(json.dumps({
     "arguments": arguments, "environment": dict(os.environ), "config": config, "path": str(path),
-    "mode": stat.S_IMODE(path.stat().st_mode), "folder_mode": stat.S_IMODE(path.parent.stat().st_mode),
+    "mode": mode(path, False), "folder_mode": mode(path.parent, True),
     "listed": listed}))
 print("not json")
 print(json.dumps(["not", "an", "event"]))
@@ -760,6 +768,7 @@ def test_without_mcp_mode_claude_code_is_started_as_before(tmp_path):
 
 # --- what offering tools does to the model call ---
 
+@pytest.mark.skipif(sys.platform == "win32", reason="runs the gateways' own code, which Windows does not run")
 def test_a_model_request_that_offers_tools_still_reaches_the_mock_model(tmp_path, monkeypatch):
     """Shaped like the request Claude Code 2.1.331 sent when it had MCP tools (probe, 2026-11-27)."""
     import importlib
