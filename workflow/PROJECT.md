@@ -15,7 +15,7 @@ line of reason, and the human says yes.
 - Team: solo
 - Phase: stabilizing — since 2026-11, the repository is public and others may rely on it
 - Merge path: pull request, self-reviewed
-- CI: required to merge — enforced since 2026-11-25 by branch protection on `main`
+- CI: required to merge — enforced since 2026-11-25 by branch protection on `main`; the two `test-windows` lines are among the required checks since 2026-12-13
 - Deploy target: none
 - Released versions maintained: no
 - Autonomy: stop at gates

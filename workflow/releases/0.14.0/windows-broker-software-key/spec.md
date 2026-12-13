@@ -128,7 +128,7 @@ with the software DPoP key.
 - [x] The verifier's findings are answered in the record.
 
 
-Where each was met: [the live run](live-run.md) and [the notes](notes.md).
+Where each was met: [the live run](live-run.md) and [the outcome](outcome.md).
 
 **Open questions.**
 
