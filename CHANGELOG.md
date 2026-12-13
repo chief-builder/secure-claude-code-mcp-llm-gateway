@@ -2,6 +2,67 @@
 
 What changed in each release, for someone using the lab. Newest first.
 
+## 0.15.0 — On Windows the session's key is held in the TPM
+
+On a Windows 11 laptop the broker can now keep the session's DPoP key in the
+machine's Trusted Platform Module (TPM), as the Secure Enclave keeps it on a
+Mac. It was run live from a Windows laptop joined to an AWS host, with the mock
+model and with a real model on Amazon Bedrock
+([record](workflow/releases/0.15.0/release-record.md)).
+
+### For someone running the lab on a Mac
+
+- **Nothing has to be done.** The Secure Enclave helper's source, the
+  dependencies and every command in the quickstart, the MCP guide and the AWS
+  guide are the same as in 0.14.0. A lab folder and a helper made under 0.14.0
+  keep working.
+
+### What is new
+
+- **A signing helper for Windows.** `native/build_signer.py` builds it on the
+  laptop with the C# compiler that is part of Windows; nothing is installed.
+  Started with `--secure-signer`, the broker signs every proof with a P-256 key
+  that the TPM made for this one session and that cannot be exported. The
+  section [The key in the TPM](deploy/aws/README-windows.md#the-key-in-the-tpm)
+  has the two commands.
+- **The same rules as the Mac's helper.** It signs only for the four addresses
+  compiled into it, refuses a request that is not exactly a request, and makes
+  no key while the screen is locked. Locking the screen during a session ends
+  the session. The key is deleted when the helper ends, however it ends: closed
+  input, Ctrl-Break, a closed window, or the broker being killed.
+  [The laptop side on Windows](docs/concepts/windows-laptop.md) compares the two
+  helpers.
+- **A real model from Windows.** The live run ended with Claude Haiku 4.5 on
+  Amazon Bedrock calling a tool through both gateways, from the Windows laptop
+  with the key in its TPM. 0.14.0 had listed this as not tried.
+- **Tests that run without a TPM.** Continuous integration's Windows machine has
+  none, so the tests build a variant of the helper that differs only in the key
+  store it uses, and a list of 16 deliberate mistakes in the helper must be
+  noticed. The 49 hardware tests run on a laptop that has a TPM.
+- **Five videos brought up to date**, listed in [the docs index](docs/README.md).
+
+### Changed
+
+- **`--secure-signer` is no longer refused on Windows.**
+- **The broker's client for a signing helper** reads the helper's answers on a
+  thread on Windows, where a pipe cannot be waited on as on a Mac. On a Mac it
+  works as before.
+
+### Limits of the key in the TPM
+
+- **The key has a name in the user's key store** while the session runs. Another
+  program of the same user cannot sign with it, because it does not know the
+  key's secret, but can delete it, which ends the session.
+- **The screen lock is the helper's own check**, made when it starts and before
+  each signature. On a Mac the key is also made usable only while the Mac is
+  unlocked.
+- **The helper is an unsigned local build**, as on a Mac.
+- Tried on one Windows 11 laptop with a TPM 2.0, Windows PowerShell 5.1, as an
+  ordinary user. Not tried: Windows 10, Windows on ARM, `cmd.exe`, PowerShell 7,
+  a laptop without a TPM.
+- Typing Ctrl-Z in a window where a session was just ended can print stray
+  characters, because Claude Code leaves a keyboard mode on. Use a new window.
+
 ## 0.14.0 — The laptop side runs on Windows
 
 The broker and Claude Code now run natively on Windows 11, from PowerShell, with
