@@ -56,7 +56,8 @@ The tests make keys in the TPM's key store whose names start with
    uv run python -m pytest -q -rs | Tee-Object $HOME\tpm-check-2.txt
    ```
 
-5. Show that the helper's checks can fail. Each of nine deliberate mistakes is
+5. Show that the helper's checks can fail. Each of sixteen deliberate mistakes (nine
+   at the first check) is
    made in a copy of the source, the helper is built from the copy, and a test
    must fail. A few minutes:
 
@@ -133,3 +134,19 @@ deleted the first one's key, which it could only open by name. So keys left by a
 killed helper are cleared, and the other side of it holds too: any program
 running as the same user can delete a running session's key. That ends the
 session and gives the program nothing. It is listed as a limitation.
+
+## The second check, after the verifier's changes
+
+The helper changed after the check above: a request's identifier is checked
+letter by letter, and a request to stop prints nothing. Steps 1 to 5 are run
+once more, at the branch's newest commit. Expected: step 3 says 49 passed, and
+step 5 says 16 of 16 caught. Then one thing by hand, in `components\broker`:
+
+```powershell
+.env.native\secure-signer.exe
+```
+
+The helper waits and prints nothing. Press Ctrl-Z and then Enter: it ends and
+prints nothing.
+
+Result: not run yet.
