@@ -193,7 +193,7 @@ able to fail by breaking the code on purpose.
 |---|---|---|
 | `mock-llm`, `mock-mcp`, `oauth-as`, `gateway`, `tools` | All tests | — |
 | `oauth-lab` | Fixture tests | 23 tests need the running Keycloak realm; they run when `LAB_TLS_DIR` is set, so unset it when Keycloak is down |
-| `broker` | Broker tests | The hardware tests need the built signer and the machine's Secure Enclave or TPM (`SECURE_SIGNER_TEST_BINARY` set): 25 on a Mac, 31 on Windows |
+| `broker` | Broker tests | The hardware tests need the built signer and the machine's Secure Enclave or TPM (`SECURE_SIGNER_TEST_BINARY` set): 41 on a Mac, 49 on Windows |
 
 ## Threat model
 

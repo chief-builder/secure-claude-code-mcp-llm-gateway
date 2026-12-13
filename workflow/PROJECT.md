@@ -162,9 +162,9 @@ joined by dashes and share one name; decision records are
   dependency ever shadows one. A host without the editable install needs
   `PYTHONPATH` set to the directories a component imports from.
 - Without `LAB_TLS_DIR`, 23 live Keycloak tests skip; without
-  `SECURE_SIGNER_TEST_BINARY`, 31 hardware signer tests skip (25 run on a Mac
-  with it set, all 31 on a Windows laptop with a TPM). A green run does not
-  cover them. On a Mac, 14 more broker tests and 16 in `oauth-as` are Windows-only
+  `SECURE_SIGNER_TEST_BINARY`, 49 hardware signer tests skip (41 run on a Mac
+  with it set, all 49 on a Windows laptop with a TPM). A green run does not
+  cover them. On a Mac, 15 more broker tests and 16 in `oauth-as` are Windows-only
   and skip; on the Windows job the broker's run skips the hardware tests and 22 more, each with its reason.
 - The permission rules deny the Read tool on `~/secure-claude-lab` and on key and
   certificate files, so existing lab directories cannot be inspected; build a fresh
