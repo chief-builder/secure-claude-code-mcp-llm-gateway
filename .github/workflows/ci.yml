@@ -45,7 +45,7 @@ jobs:
       - run: uv sync --locked
       - name: Run the broker's tests
         working-directory: components/broker
-        run: uv run --locked python -m pytest -q
+        run: uv run --locked python -m pytest -q -rs
       - name: Run the tests of private files and the client key
         if: always()
         working-directory: components/oauth-as
