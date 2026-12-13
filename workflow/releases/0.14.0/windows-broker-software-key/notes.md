@@ -45,6 +45,14 @@ joining an AWS host, the diagram, the limitations), 11 (the Mac's evidence), 12
   Ctrl-Break and the console: **250 passed, 69 skipped** on Python 3.12 and 3.14;
   the file tests 24 passed. The runner has a console: neither the Ctrl-Break test
   nor the console test was skipped.
+- *Eighth run*, with the list of deliberate mistakes for the Windows-only code: 11
+  of 13 caught. The two that were not: a junction in place of the key folder, and
+  a link in place of the key file. Each was still refused by another check.
+- *Ninth run* (`49055085549`): the link in the test is now as private as a key, so
+  being a link is all that is wrong with it, and that mistake is caught. The
+  junction's entry was taken out, with the reason written in the list: its two
+  checks cover each other. **12 of 12 caught**, on Python 3.12 and 3.14; the suite
+  250 passed, 69 skipped; the file tests 24 passed.
 
 ## What differs from the plan
 
@@ -57,10 +65,23 @@ joining an AWS host, the diagram, the limitations), 11 (the Mac's evidence), 12
 - The Windows checks are shown able to fail by a list of their own,
   `workflow/verification/properties/mutants-windows.toml`, which the Windows job
   runs on every push, not once on a throwaway commit.
-- One check has no test that fails without it: that the key file that was opened
-  is in the folder that was checked (the comparison of the two full names in
-  `read_private`). It guards against a folder swapped between the two opens, which
-  a test cannot arrange. To name in the record and to the verifier.
+- Two checks in `read_private` have no deliberate mistake that is noticed, because
+  each covers the other: that the key folder is not a junction or link, and that
+  the key file that was opened is in the folder that was checked. The second also
+  guards against a folder swapped between the two opens, which no test arranges.
+  To name to the verifier.
+- Unit 10's pages are written (`deploy/aws/README-windows.md`,
+  `docs/concepts/windows-laptop.md`, the limitation). No PowerShell block has been
+  pasted on a Windows machine yet: that is part of units 9 and 13.
+
+## The Mac's evidence so far (unit 11)
+
+On 2026-12-12, at the commit of the ninth run: mock-llm 27, mock-mcp 33, oauth-lab
+143 (23 skipped), oauth-as 275 (16 skipped), gateway 660, broker 290 (29 skipped),
+tools 185; lint and docs check pass. The three offline checks with Claude Code
+2.1.337 print `MOCK_OK`, `MOCK_TOOL_OK` and `BEDROCK_TOOL_OK`, exit 0. Linux with
+Python 3.12 is CI's `test (3.12)` job, which passed on every push. Not yet: both
+full lists of deliberate mistakes, the hardware tests with the owner at the Mac.
 - New, not in the plan: `components/broker/manual_broker_check.py`, an offline check
   of the laptop side that needs no server code, for unit 9. It runs on a Mac too.
 
