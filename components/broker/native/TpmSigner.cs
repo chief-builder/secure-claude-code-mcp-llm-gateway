@@ -335,12 +335,24 @@ static class TpmSigner
         return request.TryGetValue(name, out value) ? (string)value : null;
     }
 
+    // Thirty-two hexadecimal digits in five groups, and nothing else.
+    static bool IsUuid(string id)
+    {
+        if (id == null || id.Length != 36) return false;
+        for (int i = 0; i < 36; i++)
+        {
+            char c = id[i];
+            bool dash = i == 8 || i == 13 || i == 18 || i == 23;
+            if (dash ? c != '-' : !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')))
+                return false;
+        }
+        return true;
+    }
+
     static SortedDictionary<string, object> Reply(SortedDictionary<string, object> request)
     {
         string id = Text(request, "id"), operation = Text(request, "op");
-        Guid parsed;
-        if (!Unlocked() || id == null || !Guid.TryParseExact(id, "D", out parsed) || operation == null)
-            throw new Rejected();
+        if (!Unlocked() || !IsUuid(id) || operation == null) throw new Rejected();
         SortedDictionary<string, object> reply = Members();
         reply.Add("id", id);
         if (operation == "public")
@@ -413,12 +425,13 @@ static class TpmSigner
     }
 
     // Ctrl+C reaches every program in the window. The broker handles it and ends this
-    // helper's input; the helper itself ignores it. A closed window, a sign-out and a
-    // shutdown give a few seconds, which is enough to delete the key.
+    // helper's input; the helper itself ignores it. Ctrl+Break, a closed window, a
+    // sign-out and a shutdown are requests to stop, and give a few seconds, which is
+    // enough to delete the key. Nothing is printed: nothing failed.
     static bool OnConsole(int signal)
     {
         if (signal == 0) return true;
-        End(1, "secure_signer_unavailable");
+        End(1, null);
         return false;
     }
 

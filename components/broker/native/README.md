@@ -106,16 +106,16 @@ key is kept.
 | | Mac, Secure Enclave | Windows, TPM |
 |---|---|---|
 | Where the key is between signatures | Nowhere a name reaches: only the helper process holds a reference to it | In the user's key store, under a name that starts `secure-claude-lab-session-`. Windows' TPM store makes no key without a name |
-| Who can sign with it | The helper | The helper. The key is made with a random secret that exists only in the helper's memory; a program that opens the key by its name is refused a signature |
+| Who can sign with it | The helper | The helper. The key is made with a random secret that exists only in the helper's memory; a program that opens the key by its name, and has no secret to give, is refused a signature. A wrong secret was not tried: a TPM counts those |
 | When the session ends | The key is gone with the helper | The helper deletes the key as it ends. A key left by a helper that was stopped by force is deleted by the next helper to start |
 | What another program of the same user can do to it | Stop the helper | Stop the helper, or delete the key from the store, which ends the session and gives the program nothing |
-| A locked screen | The helper checks, and macOS ties the key to an unlocked Mac | The helper checks, four times a second and before each signature. The TPM itself signs on a locked screen; nothing stands behind the helper's check |
-| A signature | A few milliseconds | About 35 milliseconds on the laptop it was tried on |
+| A locked screen | The helper checks, and the key is made with the attribute "usable while this Mac is unlocked". What was tried is the helper ending on a lock | The helper checks, four times a second and before each signature. The TPM itself signs on a locked screen, as a trial showed; nothing stands behind the helper's check |
+| After the session, for a program that read the helper's memory during it | Nothing: the key is gone | Possibly the key, on this laptop only. Windows keeps a TPM key as a file that only this TPM can open. A program that copied that file during the session, and read the secret from the helper's memory, could put the file back after the helper deleted the key. Not tried; it follows from how the store keeps keys |
 
 The same on both: the helper is an unsigned local build and signs for whoever
-starts it; a program that can read the helper's memory, as a debugger run by the
-same user can, could use the key while the session lasts, and still could not
-copy it; and the servers cannot tell a hardware-held key from a software one.
+starts it; the key cannot be used on another machine; and the servers cannot
+tell a hardware-held key from a software one. A signature takes about 35
+milliseconds on the Windows laptop it was tried on.
 
 Tried on one Windows 11 laptop with a TPM 2.0 made by Intel, on 2026-12-13
 ([the trials](../../../workflow/releases/0.15.0/windows-tpm-helper/trial-result.md),

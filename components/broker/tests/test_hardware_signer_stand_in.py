@@ -140,14 +140,27 @@ def test_an_answer_longer_than_the_client_reads_closes_the_helper(tmp_path):
         signer.close()
 
 
+@WINDOWS_ONLY
+def test_a_helper_that_writes_far_more_than_is_read_leaves_no_thread_and_a_quick_close(tmp_path):
+    """More than the reading thread may hold: it must not be left waiting to hand the rest on."""
+    signer, _ = stand_in(tmp_path, '{"id":"ID","proof":"' + "a" * 400000 + '"}')
+    with pytest.raises(ValueError, match="Hardware signer unavailable"):
+        signer.sign(GATEWAY, "synthetic-token")
+    assert closed(signer) and not signer.reader.is_alive()
+    started = time.monotonic()
+    signer.close()
+    assert time.monotonic() - started < 1
+
+
 def test_a_helper_that_answers_too_late_is_closed_after_five_seconds(tmp_path):
-    signer, _ = stand_in(tmp_path, '{"id":"ID","proof":"a.b.c"}', delay=9)
+    signer, _ = stand_in(tmp_path, '{"id":"ID","proof":"a.b.c"}', delay=15)
     try:
         started = time.monotonic()
         with pytest.raises(ValueError, match="Hardware signer unavailable"):
             signer.sign(GATEWAY, "synthetic-token")
-        # Well before the stand-in would have answered; the limit is five seconds.
-        assert 4 < time.monotonic() - started < 8 and closed(signer)
+        # Well before the stand-in would have answered. The limit is five seconds; on
+        # Windows the client then gives the helper two more to end by itself.
+        assert 4 < time.monotonic() - started < 11 and closed(signer)
     finally:
         signer.close()
 

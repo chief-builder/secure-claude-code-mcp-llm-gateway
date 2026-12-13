@@ -165,7 +165,7 @@ joined by dashes and share one name; decision records are
   `SECURE_SIGNER_TEST_BINARY`, 31 hardware signer tests skip (25 run on a Mac
   with it set, all 31 on a Windows laptop with a TPM). A green run does not
   cover them. On a Mac, 14 more broker tests and 16 in `oauth-as` are Windows-only
-  and skip; on the Windows job, 44 broker tests skip, each with its reason.
+  and skip; on the Windows job the broker's run skips the hardware tests and 22 more, each with its reason.
 - The permission rules deny the Read tool on `~/secure-claude-lab` and on key and
   certificate files, so existing lab directories cannot be inspected; build a fresh
   lab instead.

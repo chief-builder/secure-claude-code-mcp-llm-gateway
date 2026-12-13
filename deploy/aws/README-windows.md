@@ -196,9 +196,9 @@ Remove-Item "$HOME\secure-claude-lab\aws-repo.txt", "$HOME\secure-claude-lab\aws
 - *With `--secure-signer`, the broker ends at once with `event=session_failed`*
   and no `hardware_signer_selected` line: the helper did not start. Run it by
   itself, `.env.native\secure-signer.exe`. A helper that can work waits and
-  prints nothing (end it with Ctrl-Break); one that cannot prints
-  `secure_signer_unavailable`, which on a laptop with a TPM most often means the
-  TPM is turned off in the firmware settings.
+  prints nothing: end it by pressing Ctrl-Z and then Enter. One that cannot
+  prints `secure_signer_unavailable` at once; the laptop's TPM may be turned
+  off in its firmware settings.
 - *`ssh` says `Permission denied (publickey)`*: the owner's host was created
   without this laptop's tunnel key, or with another one. Compare the fingerprint
   from step 2 with what the owner saw.

@@ -10,11 +10,22 @@
 #                           components/broker/tests/tpm_tools.py); CI's Windows job runs
 #                           every entry but W-TPM-9 this way, on every push.
 #
-# W-TPM-9 needs a TPM: the software store takes no secret. Four checks have no entry:
-# the screen lock, which is tried by hand; that the store is the TPM's and that the key
-# cannot be exported, which `test_a_helper_whose_store_is_not_the_tpms_does_not_start`
-# shows one at a time; and that a member is not given twice, which the helper cannot
-# be made to accept by changing one place.
+# W-TPM-9 needs a TPM: the software store takes no secret.
+#
+# Checks with no entry, and why:
+# - the screen lock, and that the session is active: tried by hand, the lock only;
+# - that the store is the TPM's and that the key cannot be exported:
+#   `test_a_helper_whose_store_is_not_the_tpms_does_not_start` shows one at a time.
+#   Of the four export forms it shows one, the only one a store was found to hand out;
+# - that a member is not given twice, that a line is not empty, not longer than 24,576
+#   bytes and is UTF-8: a test sends each, but taking the check out leaves the helper
+#   refusing the line for another reason, so no single change is a mistake to catch;
+# - that a signature is 64 bytes and verifies before it is sent, that Windows may show
+#   no window when signing, and the shape of the public key: these guard against a key
+#   store that misbehaves, and no test has such a store;
+# - that Ctrl+C is ignored: a test cannot send it to one program; tried by hand;
+# - that a key whose helper cannot be asked about is left alone: needs a helper
+#   running as another user.
 
 # The helper signs for an address that is not on its list.
 [[mutant]]
@@ -115,3 +126,82 @@ find = '''            parameters.Parameters.Add(new CngProperty(SecretProperty, 
 replace = ''''''
 tests = 'components/broker/tests/test_hardware_signer.py'
 select = 'test_a_program_that_opens_the_key_by_its_name_cannot_sign'
+
+# A nonce of any length and with any characters is signed.
+[[mutant]]
+id = 'W-TPM-10'
+rule = 'P-TPMSIGNER-1'
+file = 'components/broker/native/TpmSigner.cs'
+find = '''            if (nonce.Length == 0 || nonce.Length > 256) throw new Rejected();
+            foreach (char c in nonce) if (c < 33 || c > 126) throw new Rejected();
+'''
+replace = ''''''
+tests = 'components/broker/tests/test_hardware_signer.py'
+select = 'test_rejected_helper_requests_end_session'
+
+# An empty token, or one of any length, is hashed into a proof.
+[[mutant]]
+id = 'W-TPM-11'
+rule = 'P-TPMSIGNER-1'
+file = 'components/broker/native/TpmSigner.cs'
+find = '''            if (token == null || token.Length == 0 || token.Length > 16384) throw new Rejected();'''
+replace = '''            if (token == null) throw new Rejected();'''
+tests = 'components/broker/tests/test_hardware_signer.py'
+select = 'test_rejected_helper_requests_end_session'
+
+# A token that is not ASCII is hashed into a proof.
+[[mutant]]
+id = 'W-TPM-12'
+rule = 'P-TPMSIGNER-1'
+file = 'components/broker/native/TpmSigner.cs'
+find = '''            foreach (char c in token) if (c >= 128) throw new Rejected();
+'''
+replace = ''''''
+tests = 'components/broker/tests/test_hardware_signer.py'
+select = 'test_rejected_helper_requests_end_session'
+
+# A request for a proof may carry a member the helper does not know.
+[[mutant]]
+id = 'W-TPM-13'
+rule = 'P-TPMSIGNER-1'
+file = 'components/broker/native/TpmSigner.cs'
+find = '''        foreach (string name in request.Keys)
+            if (name != "id" && name != "op" && name != "endpoint" && name != "nonce" && name != "token")
+                throw new Rejected();
+'''
+replace = ''''''
+tests = 'components/broker/tests/test_hardware_signer.py'
+select = 'test_rejected_helper_requests_end_session'
+
+# A request for the public key may carry more members.
+[[mutant]]
+id = 'W-TPM-14'
+rule = 'P-TPMSIGNER-1'
+file = 'components/broker/native/TpmSigner.cs'
+find = '''            if (request.Count != 2) throw new Rejected();
+            reply.Add("jwk", jwk);'''
+replace = '''            reply.Add("jwk", jwk);'''
+tests = 'components/broker/tests/test_hardware_signer.py'
+select = 'test_rejected_helper_requests_end_session'
+
+# Any text is taken as a request's identifier.
+[[mutant]]
+id = 'W-TPM-15'
+rule = 'P-TPMSIGNER-1'
+file = 'components/broker/native/TpmSigner.cs'
+find = '''        if (!Unlocked() || !IsUuid(id) || operation == null) throw new Rejected();'''
+replace = '''        if (!Unlocked() || id == null || operation == null) throw new Rejected();'''
+tests = 'components/broker/tests/test_hardware_signer.py'
+select = 'test_a_line_that_is_not_a_request_ends_the_helper'
+
+# A request to stop, as a closed window makes it, leaves the key behind.
+[[mutant]]
+id = 'W-TPM-16'
+rule = 'P-TPMSIGNER-2'
+file = 'components/broker/native/TpmSigner.cs'
+find = '''        End(1, null);
+        return false;'''
+replace = '''        Environment.Exit(1);
+        return false;'''
+tests = 'components/broker/tests/test_hardware_signer.py'
+select = 'test_the_key_is_gone_when_the_helper_is_told_to_stop'

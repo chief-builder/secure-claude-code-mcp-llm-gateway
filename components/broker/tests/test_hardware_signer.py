@@ -2,6 +2,7 @@ import asyncio
 import json
 import os
 import secrets
+import signal
 import subprocess
 import sys
 import tempfile
@@ -93,6 +94,12 @@ def test_hardware_proofs_and_key_replacement():
     *(("proof", {"endpoint": address, "token": "synthetic-mcp-token"}) for address in (
         MCP_RESOURCE + "/more", MCP_RESOURCE + "/", MCP_RESOURCE + "?a=1", MCP_RESOURCE.upper(),
         "https://unapproved.invalid/" + MCP_RESOURCE, MCP_RESOURCE.removesuffix("/mcp") + "/v1/messages")),
+    # A nonce that is empty, too long, or has a character a nonce may not have.
+    *(("proof", {"endpoint": KEYCLOAK, "nonce": nonce}) for nonce in ("", "n" * 257, "two words", "caf\u00e9")),
+    # A token that is empty, too long, or not ASCII.
+    *(("proof", {"endpoint": GATEWAY, "token": token}) for token in ("", "t" * 16385, "tok\u00e9n")),
+    # A member the request does not have.
+    ("proof", {"endpoint": KEYCLOAK, "extra": "x"}), ("public", {"extra": "x"}),
 ])
 def test_rejected_helper_requests_end_session(operation, fields):
     signer = HardwareProofClient(Path(BINARY))
@@ -138,9 +145,29 @@ def test_helper_death_stops_signing():
 
 
 def test_duplicate_ipc_members_end_helper():
+    """A proper request for the public key in every way but one: `op` is there twice."""
     signer = HardwareProofClient(Path(BINARY))
     try:
-        signer.process.stdin.write(b'{"id":"duplicate","op":"public","op":"export"}\n')
+        signer.process.stdin.write(b'{"id":"%s","op":"public","op":"public"}\n' % str(uuid.uuid4()).upper().encode())
+        assert signer.process.wait(timeout=3) != 0
+    finally:
+        signer.close()
+
+
+IDENTITY = b"6F9619FF-8B86-D011-B42D-00C04FC964FF"
+
+
+@pytest.mark.parametrize("line", [
+    # An identifier that is not a UUID as it is written: a word, a space before it, a sign in it.
+    b'{"id":"not-a-uuid","op":"public"}', b'{"id":" ' + IDENTITY + b'","op":"public"}',
+    b'{"id":"+' + IDENTITY[1:] + b'","op":"public"}',
+    # No operation; no request at all; bytes that are not UTF-8; a line longer than a request may be.
+    b'{"id":"' + IDENTITY + b'"}', b"", b'{"id":"' + IDENTITY + b'","op":"\xff"}', b"a" * 24577,
+])
+def test_a_line_that_is_not_a_request_ends_the_helper(line):
+    signer = HardwareProofClient(Path(BINARY))
+    try:
+        signer.process.stdin.write(line + b"\n")
         assert signer.process.wait(timeout=3) != 0
     finally:
         signer.close()
@@ -260,7 +287,46 @@ def test_a_second_helper_leaves_a_running_helpers_key_alone(probe):
         first.close()
 
 
-@pytest.mark.skipif(not WINDOWS or VARIANT, reason="the real Windows helper, pointed at a store that is not the TPM's")
+@ON_WINDOWS
+def test_the_key_is_gone_when_the_helpers_parent_is_killed(probe, tmp_path):
+    """Nobody closes the helper: the program that started it is stopped by force."""
+    parent = subprocess.Popen(
+        [sys.executable, "-c", "import sys, time; from pathlib import Path\n"
+         "from hardware_signer import HardwareProofClient\n"
+         "print(HardwareProofClient(Path(sys.argv[1])).process.pid, flush=True); time.sleep(60)", BINARY],
+        stdout=subprocess.PIPE, text=True)
+    try:
+        helper = int(parent.stdout.readline())
+        assert len(tpm_tools.key_of(probe, STORE, helper)) == 1
+    finally:
+        parent.kill()
+        parent.wait()
+    deadline = time.monotonic() + 10
+    while tpm_tools.key_of(probe, STORE, helper) and time.monotonic() < deadline:
+        time.sleep(0.2)
+    assert tpm_tools.key_of(probe, STORE, helper) == []
+
+
+@ON_WINDOWS
+def test_the_key_is_gone_when_the_helper_is_told_to_stop_as_a_closed_window_tells_it(probe):
+    """Ctrl+Break arrives the way a closed window, a sign-out and a shutdown do."""
+    helper = subprocess.Popen([BINARY], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
+    try:
+        helper.stdin.write(b'{"id":"%s","op":"public"}\n' % IDENTITY)
+        helper.stdin.flush()
+        assert b"jwk" in helper.stdout.readline()
+        assert len(tpm_tools.key_of(probe, STORE, helper.pid)) == 1
+        os.kill(helper.pid, signal.CTRL_BREAK_EVENT)
+        assert helper.wait(timeout=10) == 1
+        # A request to stop is not a failure: nothing is printed.
+        assert helper.stderr.read() == b"" and tpm_tools.key_of(probe, STORE, helper.pid) == []
+    finally:
+        helper.kill()
+        helper.wait()
+
+
+@pytest.mark.skipif(not WINDOWS, reason="the Windows helper's source, pointed at a store that is not the TPM's")
 @pytest.mark.parametrize("left_out", [2, 3])
 def test_a_helper_whose_store_is_not_the_tpms_does_not_start(tmp_path, left_out):
     """The helper's source with its store exchanged for the software store, and no secret.

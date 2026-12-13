@@ -130,8 +130,13 @@ page before borrowing any part of it.
   TPM key store makes no key without a name, so for as long as a session lasts
   its key can be found and opened by any program running as the same user. The
   helper makes the key with a random secret that only its own memory holds, and
-  a program without the secret is refused a signature; but it can delete the
-  key, which ends the session. A helper that is stopped by force leaves its key
+  a program that has no secret to give is refused a signature; but it can delete
+  the key, which ends the session. A program that could also read the helper's
+  memory, as a debugger run by the same user can, would have the secret; if it
+  had copied the key's file from the store as well, it could put the file back
+  after the session and go on using the key on this laptop, though on no other
+  machine. That was not tried. What such a key is good for is bounded by the
+  tokens bound to it: five minutes for a gateway token, an hour for the sign-in. A helper that is stopped by force leaves its key
   in the store until the next helper starts and deletes it; nobody has the
   secret for it. The TPM signs on a locked screen: refusing then is the helper's
   own check, with nothing in the hardware behind it, where macOS also ties a

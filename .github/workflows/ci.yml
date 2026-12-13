@@ -68,7 +68,7 @@ jobs:
         if: always()
         env:
           SECURE_SIGNER_TEST_BINARY: software-store-variant
-        run: uv run --locked python .claude/skills/verify-properties/scripts/mutants.py workflow/verification/properties/mutants-tpm.toml --only W-TPM-1 W-TPM-2 W-TPM-3 W-TPM-4 W-TPM-5 W-TPM-6 W-TPM-7 W-TPM-8
+        run: uv run --locked python .claude/skills/verify-properties/scripts/mutants.py workflow/verification/properties/mutants-tpm.toml --only W-TPM-1 W-TPM-2 W-TPM-3 W-TPM-4 W-TPM-5 W-TPM-6 W-TPM-7 W-TPM-8 W-TPM-10 W-TPM-11 W-TPM-12 W-TPM-13 W-TPM-14 W-TPM-15 W-TPM-16
 
   docs:
     # Links, heading anchors, and shell blocks that can be pasted as written.

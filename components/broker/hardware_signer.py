@@ -146,8 +146,14 @@ class HardwareProofClient(ProofClient):
                 self.process.wait()
         if sys.platform == "win32":
             # The helper has ended, so the reading thread is at the end of its output or
-            # will be at once. Closing the pipe under a read would wait for that read.
-            self.reader.join(timeout=2)
+            # will be once what it has read is taken from it. Closing the pipe under a
+            # read would wait for that read.
+            deadline = time.monotonic() + 2
+            while self.reader.is_alive() and time.monotonic() < deadline:
+                try:
+                    self.chunks.get(timeout=0.05)
+                except queue.Empty:
+                    pass
         for pipe in (self.process.stdin, self.process.stdout):
             if pipe is not None:
                 pipe.close()
