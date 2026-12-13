@@ -1,6 +1,6 @@
 # Outcome: windows-tpm-helper
 
-Status: built, verified and run live on 2026-12-13; in its pull request.
+Status: shipped. Built, verified and run live on 2026-12-13; merged by pull request 116.
 
 This page is the task's record beside [the spec](spec.md), [the plan](plan.md),
 [the trials](trial-result.md) and [the laptop check](laptop-check.md): what was
