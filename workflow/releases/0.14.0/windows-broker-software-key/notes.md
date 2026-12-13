@@ -5,9 +5,12 @@ it closes.
 
 ## Next action
 
-Unit 11's rest (the property list of deliberate mistakes once more; the hardware
-tests with the owner at the Mac), then unit 12 (verifier) and unit 13 (the live
-run with an AWS host, where the PowerShell page's blocks are pasted).
+The hardware tests with the owner at the Mac, then unit 13: the live run with an
+AWS host, where the PowerShell page's blocks are pasted and the real `broker.py`
+signs in, renews and is closed by its window. Before the pull request, because
+`broker.py` changed after they last ran: both lists of deliberate mistakes and the
+three offline checks with Claude Code, once more on the Mac. (The property list
+was rerun after the pinned Host case: 262 of 262.)
 
 ## The owner's Windows laptop, offline (unit 9, 2026-12-12)
 
@@ -37,6 +40,48 @@ following [windows-laptop-check.md](windows-laptop-check.md).
 - The dash in `MOCK_OK — ...` shows as other characters in PowerShell 5's console
   and in a file written by `Tee-Object`. The broker's output is unchanged; not
   acted on.
+
+## The verifier's findings and their answers (unit 12, 2026-12-12)
+
+Verdict: holds with caveats. It ran the Mac's suites, lint and docs check, and read
+the Windows code against Windows' documented behaviour; it ran nothing on Windows.
+It found the structure layouts, the handles, the rule against what Windows
+enforces, the description string and the Mac and Linux side of the change sound.
+
+1. *Claude Code ran for a moment before it was in the job*, so what it started in
+   that moment would be outside it; the plan's trial of this was never made.
+   **Fixed.** Claude Code is started suspended and let run only after it is in the
+   job; if it cannot be added it is ended. New test: the add is delayed three
+   seconds and nothing may have run. New entry `W-BROKER-7`.
+2. *The Windows page named refusal messages the broker never prints.* **Fixed**:
+   the page now says what is printed, `event=session_failed`, and what it likely
+   means. The broker prints no reason on a Mac either; unchanged.
+3. *Hearing a sign-out or a shutdown was claimed and is unsupported*: Windows
+   documents those two as reaching services only. **Fixed in the words**: the
+   concept page, the code's comments and a limitation now say the session's folder
+   may be left; Claude Code is still ended by the job.
+4. *Windows' own `curl.exe` will probably refuse the lab's certificates* because it
+   asks about revocation. **Changed on the prediction**: `--ssl-no-revoke` added to
+   the four lines. Proven or not in the live run.
+5. *"Ended with the broker however it went" had no test.* **Fixed**: a test ends
+   the broker without warning and looks for the stand-in. New entry `W-BROKER-8`.
+6. *The closing window was tried only through the check script's copy of the
+   wiring.* **Open until the live run**, where the real `broker.py` is closed.
+7. Smaller things:
+   - A user folder with a space, and one with letters outside ASCII: the page now
+     says a space was not tried, and the saved paths are written as UTF-8.
+   - *Accepted, not acted on*: the report's reading thread does not slow a child
+     that floods its output (bounded by the report's limit while it is read); the
+     job's end is waited for on the event loop for up to two seconds; an error
+     other than a refusal in `read_private` leaves as `OSError`, which every
+     caller catches; keys typed while a session stops may reach the prompt; in
+     PowerShell 5 a log sent to a file with `2>` is wrapped and in UTF-16.
+   - *Not checked by anyone*: whether Claude Code asks its trust question when
+     the temporary folder's path is in Windows' short form. The laptop's
+     interactive session did not ask.
+
+The verifier could not check the sign-in, exchange and renewal on Windows: the
+trial and the laptop check both go round them. The live run is the first time.
 
 ## The Windows job, run by run
 
@@ -81,6 +126,12 @@ following [windows-laptop-check.md](windows-laptop-check.md).
   junction's entry was taken out, with the reason written in the list: its two
   checks cover each other. **12 of 12 caught**, on Python 3.12 and 3.14; the suite
   250 passed, 69 skipped; the file tests 24 passed.
+- *Tenth run*, the verifier's fixes: 252 passed, 69 skipped; both new mistakes
+  caught. One older entry no longer failed but hung: with Claude Code started
+  suspended, never adding it to the job leaves it waiting for ever. The entry was
+  rewritten to let it run outside the job.
+- *Eleventh run* (`49061977023`): **252 passed, 69 skipped**; the file tests 24
+  passed; **14 of 14** deliberate mistakes caught, on Python 3.12 and 3.14.
 
 ## What differs from the plan
 
