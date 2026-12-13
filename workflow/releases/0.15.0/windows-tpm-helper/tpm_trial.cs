@@ -13,7 +13,9 @@ using Microsoft.Win32.SafeHandles;
 
 static class TpmTrial
 {
-    const string Store = "Microsoft Platform Crypto Provider";
+    // The TPM-backed store. CI, which has no TPM, names Windows' software store instead,
+    // only to show that this program runs to its end.
+    static string Store = "Microsoft Platform Crypto Provider";
     const string Prefix = "secure-claude-lab-trial-";
 
     [DllImport("ncrypt.dll", CharSet = CharSet.Unicode)]
@@ -215,6 +217,8 @@ static class TpmTrial
     static int Main(string[] arguments)
     {
         bool watch = arguments.Length == 0;
+        if (arguments.Length == 2) Store = arguments[1];
+        Say("key store", Store);
         Say("Windows", Environment.OSVersion.VersionString);
         Say(".NET", Environment.Version);
         Say("64-bit process", Environment.Is64BitProcess);
@@ -224,7 +228,16 @@ static class TpmTrial
         CngKey unnamed = TryMake("unnamed", null);
         if (unnamed != null) Examine("unnamed", unnamed);
 
-        string name = Prefix + Guid.NewGuid().ToString("N");
+        string name = Prefix + "key";
+        try
+        {
+            if (CngKey.Exists(name, new CngProvider(Store)))
+            {
+                CngKey.Open(name, new CngProvider(Store)).Delete();
+                Say("key left by an earlier run", "deleted");
+            }
+        }
+        catch (Exception e) { Say("looking for a key left by an earlier run", Problem(e)); }
         CngKey named = TryMake("named", name);
         SafeNCryptProviderHandle provider = null;
         try
