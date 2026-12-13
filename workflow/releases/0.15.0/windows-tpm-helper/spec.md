@@ -17,6 +17,8 @@ By the owner, on 2026-12-13:
 
 ## To confirm first, by trying
 
+Done on 2026-12-13: see [what the trials showed](trial-result.md).
+
 These are facts about machines, not choices. The plan is written after they are
 known, and a "no" to any of them comes back to the owner before anything is built.
 
@@ -55,6 +57,13 @@ verifies. If any of these fails, or the machine has no usable TPM, the helper
 prints `secure_signer_unavailable` and exits, and the broker starts no session.
 There is no fallback to a software key: a person who wants the software key
 leaves the option out.
+
+**Only the helper can use the key.** Added on 2026-12-13, after the trials. The
+laptop's key store keeps only named keys, and a named key can be opened by any
+program running as the same user. So the helper makes the key with a random
+secret that exists only in the helper's memory: never written to a file, the
+pipes or the error output. A program that opens the key by its name cannot sign
+with it. This is not a PIN and asks nothing of the person.
 
 **The key's end.** The laptop's TPM-backed store keeps only named keys (see
 [the trials](trial-result.md)). The helper gives the key a random name under a
@@ -142,6 +151,8 @@ the broker is killed or the PowerShell window is closed.
       helper, a helper built for other addresses is refused by the broker.
 - [ ] A test shows the private key cannot be exported, and that the helper exits
       rather than sign when the key store is not the TPM-backed one.
+- [ ] On the owner's laptop, a test opens the running helper's key by its name,
+      without the secret, and is refused a signature.
 - [ ] Locking the screen during a session ends it; checked by hand in the live
       run.
 - [ ] After a session ends, and after the helper is killed, no key of this lab is

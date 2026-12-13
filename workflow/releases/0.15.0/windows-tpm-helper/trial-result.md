@@ -58,9 +58,35 @@ helper process holds a way to use it. On Windows the key sits in the user's key
 store under a name, and any program running as the same user can list the
 store, open the key by its name and have the TPM sign with it, without going
 near the helper, for as long as the session lasts. It still cannot be copied,
-and it is deleted at the session's end. A second trial
-([tpm-trial-2.md](tpm-trial-2.md)) finds out whether the key can be made with a
-secret that only the helper knows, so that another program cannot use it.
+and it is deleted at the session's end. The second trial,
+below, shows the cure: a key made with a secret that only the helper knows.
+
+## The second trial on the owner's laptop, 2026-12-13
+
+Run by the owner, by the steps in [tpm-trial-2.md](tpm-trial-2.md), with
+[tpm_trial_2.cs](tpm_trial_2.cs). The question: can a key be made with a secret,
+so that a program which does not know it cannot sign? **Yes.**
+
+- The store made a key with a random secret given at creation.
+- The handle that made the key signed, and the signature verified.
+- A second handle, opened by the key's name with no secret and told to show no
+  window, was **refused** (`0x80090022`: the store would have had to ask a
+  person for the secret). It was refused in 0 milliseconds, by the key store,
+  before the TPM was asked; so it was not one of the TPM's counted attempts.
+  A program that lets Windows show its window gets a prompt for a secret no
+  person knows.
+- A third handle, opened by name and given the secret, signed.
+- Ten signatures with the secret: 32 milliseconds on average, 47 at the slowest.
+- The handle that made the key deleted it.
+
+Not shown by either trial: whether a handle opened by name *without* the secret
+can delete the key. The helper needs that to clear a key left by a helper that
+was killed, and another program could use it to end a session. The plan's first
+run on the laptop finds out.
+
+CI's machine could say nothing here: it has no TPM, and Windows' software key
+store refuses a secret given this way ("not supported"); there the program was
+run without one, only to show that it reaches its end.
 
 **Also for the plan.** Clearing keys left by a killed helper must not delete the
 key of a session that is running in another window; the key's name has to say
