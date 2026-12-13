@@ -41,7 +41,7 @@ for line in sys.stdin:
         sys.exit(1)
     else:
         time.sleep(delay)
-        reply = answer.replace("ID", request["id"])
+        reply = answer.replace("ID", request["id"]).replace("FLOOD", "a" * 400000)
     sys.stdout.write(reply + "\\n")
     sys.stdout.flush()
 open(record + ".ended", "w").close()
@@ -142,8 +142,10 @@ def test_an_answer_longer_than_the_client_reads_closes_the_helper(tmp_path):
 
 @WINDOWS_ONLY
 def test_a_helper_that_writes_far_more_than_is_read_leaves_no_thread_and_a_quick_close(tmp_path):
-    """More than the reading thread may hold: it must not be left waiting to hand the rest on."""
-    signer, _ = stand_in(tmp_path, '{"id":"ID","proof":"' + "a" * 400000 + '"}')
+    """More than the reading thread may hold: it must not be left waiting to hand the rest on.
+
+    The stand-in writes 400,000 letters where its answer says FLOOD."""
+    signer, _ = stand_in(tmp_path, '{"id":"ID","proof":"FLOOD"}')
     with pytest.raises(ValueError, match="Hardware signer unavailable"):
         signer.sign(GATEWAY, "synthetic-token")
     assert closed(signer) and not signer.reader.is_alive()

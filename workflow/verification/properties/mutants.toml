@@ -2323,9 +2323,9 @@ select = 'test_the_constants_follow_the_other_addresses_too'
 id = 'M-ADDR-3e'
 rule = 'P-ADDR-3'
 file = 'components/broker/broker.py'
-find = '''            except OtherAddresses:
+find = '''                built = ".env.native/secure-signer" + (".exe" if sys.platform == "win32" else "")
                 print('''
-replace = '''            except OtherAddresses:
+replace = '''                built = ".env.native/secure-signer" + (".exe" if sys.platform == "win32" else "")
                 (lambda *_, **__: None)('''
 tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
 select = 'test_the_broker_ends_with_a_line'
@@ -2529,13 +2529,3 @@ find = '''who not in (user, SYSTEM, ADMINISTRATORS):'''
 replace = '''who not in (user,):'''
 tests = 'components/oauth-as/tests/test_windows_private.py'
 select = 'test_a_file_as_the_lab_makes_it'
-
-# On Windows the hardware signer is not refused, and the broker goes on to start a helper that does not exist there.
-[[mutant]]
-id = 'M-WINKEY-2a'
-rule = 'P-WINKEY-1'
-file = 'components/broker/broker.py'
-find = '''    if args.secure_signer is not None and sys.platform == "win32":'''
-replace = '''    if False:'''
-tests = 'components/broker/tests/test_broker.py'
-select = 'test_on_windows_the_hardware_signer_is_refused'
