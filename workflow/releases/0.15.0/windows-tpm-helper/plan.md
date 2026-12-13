@@ -1,0 +1,101 @@
+# Plan: windows-tpm-helper
+
+Consumes: [spec.md](spec.md) and [what the trials showed](trial-result.md)
+
+Status: draft. It needs the owner's approval: this is key-handling code.
+
+**Design summary.**
+
+*One program, one file.* `components/broker/native/TpmSigner.cs`, about the size
+of the Swift helper, built by `csc.exe` into one `.exe`. It has four parts: the
+key, the lock check, the reading and writing of JSON lines, and the loop that
+answers requests. Nothing is shared with the Swift source; the two are kept
+alike by the tests, which are the same tests for both.
+
+*The key.* Made in the "Microsoft Platform Crypto Provider" as the trials made
+it: P-256, signing only, export policy "none", with a random secret of 32 bytes
+given at creation. Its name is `secure-claude-lab-session-`, then the helper's
+process number and the time the helper started. At start the helper checks: the
+store answers the question only the TPM-backed store answers (its platform,
+which must begin `TPM-Version:`); the private key is refused in each of the four
+export forms; a signature verifies with the public key outside the store. Each
+signature is asked for with the flag that forbids Windows to show a window, and
+is verified before it is sent.
+
+*The key's end, and keys left behind.* Every way the helper ends by itself
+(end of input, a refused request, a locked screen, an error) deletes the key
+first. A helper that is killed cannot. So at start the helper lists the keys
+under its prefix and deletes each one whose name gives a process number and
+start time that no running process has; a key whose helper is still running is
+left alone, so two sessions in two windows do not disturb each other. Whether a
+key can be deleted without its secret is not yet known (see Risks).
+
+*The lock check.* The session's lock flag, read as the trial read it (the number
+at byte 16 of the session's information, read by its position, not through a
+declared structure). Unlocked means: the call worked, the answer is long enough,
+the level is 1 and the flag is 1. Anything else counts as locked. Checked at
+start, before each signature, and every 250 milliseconds by a second thread.
+
+*JSON, by hand.* A request is one object whose members are all strings, so the
+reader accepts exactly that: no nesting, no numbers, no member twice. The writer
+produces the form the broker writes (members in order, no spaces, the same
+escapes), and a request is accepted only if writing it again gives the same
+bytes, as the Swift helper does. The broker's client is already as strict about
+the answers.
+
+*The broker's client on Windows.* `hardware_signer.py` keeps its Unix waiting as
+it is. On Windows a thread reads the helper's output into a queue and the
+request waits on the queue, with the same five-second limit and the same limit
+on an answer's size. Closing differs too: on Windows the client closes the
+helper's input first and gives it two seconds to end by itself, so that it can
+delete its key, and only then stops it by force. The alternative, one way of
+waiting for both systems, would change accepted key-handling code on the Mac and
+the model that was checked against it, for no gain there.
+
+*Building.* `build_signer.py` picks by system: on Windows the C# source, the
+list of addresses replaced in it the same way, and `csc.exe` from the Windows
+folder. The helper's file name on Windows ends in `.exe`.
+
+*What CI can and cannot show.* CI's Windows machine has `csc.exe` and no TPM. It
+builds the helper, shows that the helper refuses to start there and that the
+broker then starts no session, and runs the client's tests against the Python
+stand-in helper. Everything that needs a key runs only on the owner's laptop,
+with `SECURE_SIGNER_TEST_BINARY` set.
+
+**Units.** Each ends in a check and a commit.
+
+| # | Unit | Check | Status |
+|---|------|-------|--------|
+| 1 | The client on Windows: waiting by a reader thread, closing by end of input first. The stand-in helper tests lose their Windows skip; the stand-in is started on Windows without a shell script. Entries in the Windows list of deliberate mistakes for the time limit, the size limit and the order of closing. | The `test-windows` job passes with the stand-in tests running; the broker's suite passes on the Mac and in a `python:3.12-slim` container; the new mistakes are caught in CI. | todo |
+| 2 | The helper and its build: `TpmSigner.cs`, the Windows path in `build_signer.py`, and `broker.py` accepting `--secure-signer` on Windows. CI builds the helper. A test, run where there is no TPM, shows the helper printing `secure_signer_unavailable` and the broker starting no session. | The `test-windows` job builds the helper and passes that test; on the Mac `build_signer.py` builds the Swift helper as before and the suite passes. | todo |
+| 3 | First run on the owner's laptop. The existing hardware tests against the TPM, and new ones: a key opened by name without the secret does not sign; no key is left after a session; a key left by a killed helper is cleared at the next start; a second helper leaves a running helper's key alone. Then the helper's checks shown able to fail: each mistake made in a copy, the helper rebuilt, the tests rerun. By hand: locking the screen ends a session. Fix what this finds, and repeat. | The owner pastes the output: every hardware test passes, every mistake is caught, and the lock ends the session. Recorded in `laptop-check.md`. | todo |
+| 4 | Documentation: the Windows page, the helper's README, the root README's table and Known limitations, `docs/limitations.md`, the Windows laptop diagram, and the comparison of a TPM-held key with a Secure Enclave one. | The docs check passes; each PowerShell block is one the owner pasted in unit 3 or pastes in unit 6. | todo |
+| 5 | Verify the whole: every suite, lint, both lists of deliberate mistakes whole, the models that describe the client, the three offline checks with the installed Claude Code, the 22 hardware tests on the Mac with a freshly built Swift helper (the owner at the Mac). Then an independent verifier pass, its findings answered in this folder. | All pass; skips reported as skips; the verifier's findings each have an answer. | todo |
+| 6 | The live run: the owner creates an AWS host from the Mac; from the Windows laptop with `--secure-signer`, sign-in, exchange, a model request, a tool list and call, a session past one renewal, a locked screen, and a fixed prompt with `--text-only`. The stack is deleted. | Recorded in `live-run.md` with the host's log lines; nothing left on AWS. | todo |
+| 7 | Close: the roadmap row and the product file, the pull request with every check line read. The merge is the owner's word. | Pull request open, all check lines passing. | todo |
+
+**Order and why.** Unit 1 changes no key handling on the Mac and is proven
+entirely in CI, so it goes first and alone. Unit 2 can be proven in CI only as
+far as "builds, and refuses without a TPM"; unit 3 is where the helper is really
+tested, and it needs the owner at the laptop, so everything that can be ready
+before it is. The documentation waits for unit 3 because the trials have already
+changed what the page must say once.
+
+**Risks.**
+
+- *Deleting a key without its secret.* If the store refuses, keys left by a
+  killed helper cannot be cleared by the next one. They are useless to anyone
+  (nobody has the secret) and take a small file each. The page would then give
+  the one command that removes them. If the store allows it, another program can
+  delete a running session's key and so end the session; that is a listed
+  limitation, of the same kind as stopping the broker.
+- *The helper cannot be tested by CI.* A mistake in the helper's own code is
+  found only on the owner's laptop. Unit 3 may take more than one sitting.
+- *Closing the window.* Windows ends the helper without warning when its
+  PowerShell window is closed. The key is then left for the next start to clear.
+- *The older C# dialect.* No surprises in the two trial programs, which use the
+  same calls; the JSON code is new and is where a mistake is most likely.
+
+**Not in this plan.** What the spec's non-goals list. Also: no change to
+`broker_windows.py`'s job object (the helper ends when its input closes, which
+the broker's death causes), and no test mode in the helper.
