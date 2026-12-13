@@ -570,6 +570,18 @@ def write_mcp_config(work, host, secret):
         "type": "http", "url": f"http://{host}/mcp", "headers": {"Authorization": f"Bearer {secret}"}}}})
 
 
+def project_names(folder, windows):
+    """The names under which Claude Code looks a folder up in its configuration.
+
+    On Windows it writes the folder with forward slashes, and was seen (version
+    2.1.341) to use the drive letter in both cases.
+    """
+    if not windows:
+        return [folder]
+    forward = folder.replace("\\", "/")
+    return sorted({forward[:1].upper() + forward[1:], forward[:1].lower() + forward[1:]})
+
+
 def seed_config(config, work):
     """Answer the three questions an interactive Claude Code asks on its first run.
 
@@ -579,7 +591,8 @@ def seed_config(config, work):
     """
     return write_private(config / ".claude.json", {
         "hasCompletedOnboarding": True, "theme": "dark",
-        "projects": {str(work.resolve()): {"hasTrustDialogAccepted": True}}})
+        "projects": {name: {"hasTrustDialogAccepted": True}
+                     for name in project_names(str(work.resolve()), sys.platform == "win32")}})
 
 
 def write_private(path, value):

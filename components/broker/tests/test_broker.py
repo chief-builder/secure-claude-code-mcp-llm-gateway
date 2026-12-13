@@ -410,3 +410,10 @@ def test_text_only_profile_is_explicit_and_bounded(tmp_path):
     assert restricted["DISABLE_PROMPT_CACHING"] == "1"
     assert restricted["CLAUDE_CODE_DISABLE_STRUCTURED_OUTPUTS"] == "1"
     assert restricted["CLAUDE_CODE_MAX_RETRIES"] == "0"
+
+
+def test_the_session_folder_is_named_to_claude_code_the_way_it_looks_it_up():
+    assert broker.project_names("/private/tmp/llm-broker-x", windows=False) == ["/private/tmp/llm-broker-x"]
+    # Seen in the configuration Claude Code 2.1.341 wrote on Windows: forward slashes, either case of the drive.
+    assert broker.project_names("C:\\Users\\someone\\Temp\\llm-broker-x\\session", windows=True) == [
+        "C:/Users/someone/Temp/llm-broker-x/session", "c:/Users/someone/Temp/llm-broker-x/session"]
