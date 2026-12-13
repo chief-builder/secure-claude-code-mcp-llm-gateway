@@ -362,6 +362,13 @@ joined by dashes and share one name; decision records are
   afterwards. Do this before asking the owner to try anything on the Windows
   laptop: both trial programs of `windows-tpm-helper` ran there first, and
   everything worked on the laptop at the first attempt.
+- A test that starts a program of its own gives it the run's addresses
+  (`--addresses`, from `lab_address_sets.MINE`); without them it passes alone and
+  fails in the second run with other addresses, and only where the test is not
+  skipped. One such test failed on the owner's laptop and nowhere else.
+- Claude Code turns on a keyboard mode in its window and, when the broker stops
+  it at once, leaves it on: Ctrl-Z then arrives as `^[[122;5u`. Try anything
+  typed by hand in a new window, not in one where a session was just ended.
 - Windows' TPM key store makes no key without a name, and lets a key be deleted
   without the secret it was made with. A statement about what a key store allows
   is tried on the store in question: the software store allows and refuses

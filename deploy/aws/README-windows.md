@@ -11,6 +11,10 @@ The laptop needs no AWS access and runs no `aws` command. Nothing secret leaves
 it or arrives on it: it sends two public keys and its public address, and is
 given the host's address and a fingerprint.
 
+Last run on 2026-12-13, with the key in the TPM, the mock model and then a real
+model on Bedrock
+([record](../../workflow/releases/0.15.0/windows-tpm-helper/live-run.md)).
+
 What Windows does not do: any server component, and creating or deleting the
 host ([limits](../../docs/limitations.md)). The DPoP key can be kept in the
 laptop's Trusted Platform Module (TPM): see
@@ -196,7 +200,9 @@ Remove-Item "$HOME\secure-claude-lab\aws-repo.txt", "$HOME\secure-claude-lab\aws
 - *With `--secure-signer`, the broker ends at once with `event=session_failed`*
   and no `hardware_signer_selected` line: the helper did not start. Run it by
   itself, `.env.native\secure-signer.exe`. A helper that can work waits and
-  prints nothing: end it by pressing Ctrl-Z and then Enter. One that cannot
+  prints nothing: end it by pressing Ctrl-Z and then Enter. Do this in a new
+  PowerShell window: in one where a session was ended for you, Ctrl-Z can
+  arrive as other characters, and the helper then ends with the same word. One that cannot
   prints `secure_signer_unavailable` at once; the laptop's TPM may be turned
   off in its firmware settings.
 - *`ssh` says `Permission denied (publickey)`*: the owner's host was created

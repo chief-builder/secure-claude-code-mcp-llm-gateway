@@ -1,7 +1,6 @@
 # Outcome: windows-tpm-helper
 
-Status: built and verified offline; the live run and the pull request are still
-to come.
+Status: built, verified and run live on 2026-12-13; in its pull request.
 
 This page is the task's record beside [the spec](spec.md), [the plan](plan.md),
 [the trials](trial-result.md) and [the laptop check](laptop-check.md): what was
@@ -22,6 +21,9 @@ a helper built for other addresses names no one system. After the verifier:
   took a few spellings the Mac's helper refuses.
 - One finding is filed as an accepted risk and not fixed
   (`signer-write-without-limit` on the roadmap).
+- The keyboard mode Claude Code leaves on in a window when the broker ends a
+  session is filed (`console-keys-after-ended-session`), not fixed here: it is
+  the broker's, and older than this task.
 - The entry `M-WINKEY-2a` is removed from the main list of deliberate mistakes:
   it weakened the refusal of `--secure-signer` on Windows, which this task
   removes on purpose.
@@ -58,10 +60,13 @@ against the software-store variant 48 passed, 1 skipped (the secret); 17 of 17
 Windows mistakes and 15 of 15 mistakes in the helper caught.
 
 On the owner's Windows laptop, against the TPM, at `3dfea99`, before the
-verifier's changes: see [laptop-check.md](laptop-check.md). The helper has
-changed since (the identifier check, the quiet stop) and has 18 more tests and 7
-more deliberate mistakes; these have run in CI against the variant and not yet
-against the TPM. They are run on the laptop with the live run.
+verifier's changes, and again at `a797337` after them: see
+[laptop-check.md](laptop-check.md). The second check found a fault in one new
+test, fixed and run again there: the helper's tests 49 passed, the broker's
+suite 330 passed and 27 skipped, 16 of 16 deliberate mistakes caught.
+
+Live, against an AWS host, with the mock model and then Claude Haiku 4.5 on
+Bedrock: see [live-run.md](live-run.md).
 
 ## The verifier's findings and their answers
 

@@ -149,4 +149,14 @@ step 5 says 16 of 16 caught. Then one thing by hand, in `components\broker`:
 The helper waits and prints nothing. Press Ctrl-Z and then Enter: it ends and
 prints nothing.
 
-Result: not run yet.
+Result, 2026-12-13, at commit `a797337`: step 3 said 49 passed; step 5 said 16
+of 16 caught. Step 4 said 329 passed, 27 skipped, 1 failed: in the part that
+runs the suite again with other addresses, the new test that kills the helper's
+parent started that parent without the run's addresses, so the client refused
+the helper. A fault in the test; it had passed in the ordinary run. Fixed in
+`02a1cf2` and run again on the laptop: 330 passed, 27 skipped. The exit by hand, in a
+new window: the helper waited, and after Ctrl-Z and Enter ended with nothing
+printed. In a window where a session had just been ended by the lock, Ctrl-Z
+arrived as `^[[122;5u` and the helper refused that line with
+`secure_signer_unavailable`, as it refuses any line that is not a request
+([the live run](live-run.md) says why).
