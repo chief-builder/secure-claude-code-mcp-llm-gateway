@@ -80,7 +80,7 @@ static class TpmTrial2
 
     static int Main(string[] arguments)
     {
-        if (arguments.Length == 1) Store = arguments[0];
+        if (arguments.Length >= 1) Store = arguments[0];
         Say("key store", Store);
         DeleteLeftover();
 
@@ -95,7 +95,9 @@ static class TpmTrial2
             parameters.Provider = new CngProvider(Store);
             parameters.KeyUsage = CngKeyUsages.Signing;
             parameters.ExportPolicy = CngExportPolicies.None;
-            parameters.Parameters.Add(new CngProperty(SecretProperty, Text(secret), CngPropertyOptions.None));
+            // CI's software store takes no secret; a second argument leaves it out there, to run the rest.
+            if (arguments.Length < 2)
+                parameters.Parameters.Add(new CngProperty(SecretProperty, Text(secret), CngPropertyOptions.None));
             try
             {
                 key = CngKey.Create(CngAlgorithm.ECDsaP256, Name, parameters);
