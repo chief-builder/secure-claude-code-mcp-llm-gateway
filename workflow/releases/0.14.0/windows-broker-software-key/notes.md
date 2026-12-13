@@ -80,8 +80,17 @@ On 2026-12-12, at the commit of the ninth run: mock-llm 27, mock-mcp 33, oauth-l
 143 (23 skipped), oauth-as 275 (16 skipped), gateway 660, broker 290 (29 skipped),
 tools 185; lint and docs check pass. The three offline checks with Claude Code
 2.1.337 print `MOCK_OK`, `MOCK_TOOL_OK` and `BEDROCK_TOOL_OK`, exit 0. Linux with
-Python 3.12 is CI's `test (3.12)` job, which passed on every push. Not yet: both
-full lists of deliberate mistakes, the hardware tests with the owner at the Mac.
+Python 3.12 is CI's `test (3.12)` job, which passed on every push. Not yet: the
+hardware tests with the owner at the Mac.
+
+Both full lists of deliberate mistakes, same day: the model-checking list 47 of 47
+caught; the property list 261 of 262. Not caught: `M-LOCAL-1e`, a second Host
+header accepted when the right one is also there. The broker's code for that
+check is unchanged; the generated examples no longer included the case, the
+pitfall recorded after `broker-token-refresh` (new constants change the
+examples). The case is now pinned in the fixed test beside it, and that rule's
+six mistakes are caught again. The whole property list is to be rerun once more
+before the pull request.
 - New, not in the plan: `components/broker/manual_broker_check.py`, an offline check
   of the laptop side that needs no server code, for unit 9. It runs on a Mac too.
 

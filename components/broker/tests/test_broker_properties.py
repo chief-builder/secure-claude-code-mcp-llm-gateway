@@ -194,6 +194,10 @@ def test_p_local_1_pinned_secrets_and_empty_boundary_headers():
         headers = [*base, ("authorization", f"Bearer {credential}")]
         assert not local_boundary_model(host, secret, headers, [], True, now, int(now) + 60)
         assert run_local(host, secret, headers, [], True, now, int(now) + 60) == 401, change
+    # A second Host header, whichever comes first. Generated examples do not reliably include this.
+    for hosts in ([("host", host), ("host", "other.example")], [("host", "other.example"), ("host", host)]):
+        assert not local_boundary_model(host, secret, [*hosts, right], [], True, now, int(now) + 60)
+        assert run_local(host, secret, [*hosts, right], [], True, now, int(now) + 60) == 400, hosts
     for name in ("x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "origin", "forwarded", "dpop"):
         for value in ("", "x"):
             headers = [*base, right, (name, value)]
