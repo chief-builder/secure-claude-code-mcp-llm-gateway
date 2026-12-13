@@ -1000,19 +1000,16 @@ def main():
     for logger in ("httpx", "httpcore"):
         logging.getLogger(logger).setLevel(logging.WARNING)
     proof = renewal = None
-    if args.secure_signer is not None and sys.platform == "win32":
-        print("--secure-signer is not available on Windows yet: there is no signing helper for it.",
-              file=sys.stderr)
-        return 1
     try:
         if args.secure_signer is not None:
             from hardware_signer import HardwareProofClient, OtherAddresses
             try:
                 proof = HardwareProofClient(args.secure_signer.resolve(strict=True))
             except OtherAddresses:
-                print("The Secure Enclave helper was not built for the addresses this broker was started "
+                built = ".env.native/secure-signer" + (".exe" if sys.platform == "win32" else "")
+                print("The signing helper was not built for the addresses this broker was started "
                       "with. Build it again: in components/broker run `uv run python native/build_signer.py "
-                      "-o .env.native/secure-signer`, with the same `--addresses FILE` as the broker if it "
+                      f"-o {built}`, with the same `--addresses FILE` as the broker if it "
                       "has one, then start the broker again.", file=sys.stderr)
                 raise
         audit("hardware_signer_selected" if proof is not None else "software_signer_selected", uuid.uuid4().hex)

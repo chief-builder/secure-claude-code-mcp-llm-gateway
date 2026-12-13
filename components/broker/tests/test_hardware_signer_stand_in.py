@@ -59,6 +59,13 @@ def stand_in(folder, answer, delay=0, addresses=SIGNS):
     `delay` is how many seconds the stand-in takes to answer a request for a proof.
     `addresses` is what it says it signs for; "refuses" makes it stop when asked, as a
     helper built before 0.12.0 does."""
+    script, arguments, record = written(folder, answer, delay, addresses)
+    with started_as(script, arguments):
+        return HardwareProofClient(Path(script)), record
+
+
+def written(folder, answer, delay=0, addresses=SIGNS):
+    """Writes the stand-in. Returns its script, the command the script stands for, and the file of requests."""
     program, record = folder / "helper.py", folder / "requests"
     program.write_text(HELPER)
     # The public half of a key made here, in memory. The stand-in never signs.
@@ -67,8 +74,7 @@ def stand_in(folder, answer, delay=0, addresses=SIGNS):
     script = folder / "helper"
     script.write_text("#!/bin/sh\nexec " + " ".join(shlex.quote(part) for part in arguments) + "\n")
     script.chmod(0o700)
-    with started_as(script, arguments):
-        return HardwareProofClient(Path(script)), record
+    return script, arguments, record
 
 
 @contextlib.contextmanager
@@ -85,7 +91,8 @@ def started_as(script, arguments):
     popen = subprocess.Popen
 
     def start(command, **settings):
-        return popen(arguments if command == [str(script)] else command, **settings)
+        ours = len(command) == 1 and Path(command[0]).resolve() == Path(script).resolve()
+        return popen(arguments if ours else command, **settings)
     with mock.patch.object(subprocess, "Popen", start):
         yield
 
@@ -225,13 +232,12 @@ def test_a_helper_built_for_other_addresses_is_refused_before_it_signs(tmp_path,
     assert requests(tmp_path / "requests") == ["public", "addresses"]
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="the broker refuses --secure-signer on Windows until the helper exists")
 def test_the_broker_ends_with_a_line_that_says_to_build_the_helper_again(tmp_path, capsys, monkeypatch):
-    with pytest.raises(OtherAddresses):
-        stand_in(tmp_path, "unused", addresses=FOREIGN_SIGNS)
+    script, arguments, _ = written(tmp_path, "unused", addresses=FOREIGN_SIGNS)
     monkeypatch.setattr(sys, "argv", ["broker.py", str(tmp_path), "--keycloak-ca", "ca.pem", "--as-ca", "ca.pem",
                                       "--gateway-ca", "ca.pem", "--secure-signer", str(tmp_path / "helper")])
     monkeypatch.setattr(broker, "acquire", lambda *_: pytest.fail("the broker went on to sign in"))
-    assert broker.main() == 1
+    with started_as(script, arguments):
+        assert broker.main() == 1
     printed = capsys.readouterr().err
     assert "native/build_signer.py" in printed and "--addresses FILE" in printed

@@ -31,7 +31,7 @@ jobs:
 
   test-windows:
     # The laptop side on Windows: the broker's suite and the client key's files. The
-    # server side does not run on Windows. No Claude Code and no hardware key here.
+    # server side does not run on Windows. No Claude Code and no TPM here.
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -45,6 +45,9 @@ jobs:
       - run: uv sync --locked
       - name: Run the broker's tests
         working-directory: components/broker
+        # This machine has no TPM: the tests build the signing helper and expect it to refuse.
+        env:
+          SECURE_SIGNER_EXPECT_NO_TPM: "1"
         run: uv run --locked python -m pytest -q -rs
       - name: Run the tests of private files and the client key
         if: always()

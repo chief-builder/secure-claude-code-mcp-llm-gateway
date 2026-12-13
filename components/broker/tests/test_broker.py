@@ -214,18 +214,6 @@ def test_a_client_key_inside_the_repository_is_refused():
         broker.read_exchange_key(broker.REPO / "components" / "broker")
 
 
-def test_on_windows_the_hardware_signer_is_refused_before_any_sign_in(tmp_path, capsys, caplog, monkeypatch):
-    monkeypatch.setattr(sys, "platform", "win32")
-    monkeypatch.setattr(sys, "argv", ["broker.py", str(tmp_path), "--keycloak-ca", "ca.pem", "--as-ca", "ca.pem",
-                                      "--gateway-ca", "ca.pem", "--secure-signer", str(tmp_path / "helper")])
-    monkeypatch.setattr(broker, "acquire", lambda *_: pytest.fail("the broker went on to sign in"))
-    monkeypatch.setattr(broker.shutil, "which", lambda *_: pytest.fail("the broker went on to look for Claude Code"))
-    assert broker.main() == 1
-    assert capsys.readouterr().err == ("--secure-signer is not available on Windows yet: "
-                                       "there is no signing helper for it.\n")
-    assert "signer_selected" not in caplog.text
-
-
 def test_software_key_custody_baseline():
     signer = broker.ProofClient()
     exported = signer.key.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
