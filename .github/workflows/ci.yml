@@ -50,6 +50,9 @@ jobs:
         if: always()
         working-directory: components/oauth-as
         run: uv run --locked python -m pytest -q -rs tests/test_windows_private.py
+      - name: Show that the Windows checks can fail
+        if: always()
+        run: uv run --locked python .claude/skills/verify-properties/scripts/mutants.py workflow/verification/properties/mutants-windows.toml
 
   docs:
     # Links, heading anchors, and shell blocks that can be pasted as written.

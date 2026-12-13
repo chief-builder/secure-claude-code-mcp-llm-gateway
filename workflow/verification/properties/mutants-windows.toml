@@ -1,0 +1,149 @@
+# Deliberate mistakes in what only Windows runs.
+#
+# The same form as mutants.toml beside it, and run by the same script, but on
+# Windows: the tests these mistakes must fail are skipped everywhere else. The
+# Windows job in CI runs the list on every push:
+#
+#     uv run python .claude/skills/verify-properties/scripts/mutants.py workflow/verification/properties/mutants-windows.toml
+#
+# The plain rule for a private file, which runs on every machine, is in mutants.toml.
+
+# The key file's owner and access list are not looked at.
+[[mutant]]
+id = 'W-FILE-1'
+rule = 'P-WINKEY-1'
+file = 'components/oauth-as/windows_private.py'
+find = '''                    or not private_to(describe(file), user)
+'''
+replace = ''''''
+tests = 'components/oauth-as/tests/test_windows_private.py'
+select = 'test_an_entry_for_everyone or test_another_owner'
+
+# The key folder's owner and access list are not looked at.
+[[mutant]]
+id = 'W-FILE-2'
+rule = 'P-WINKEY-1'
+file = 'components/oauth-as/windows_private.py'
+find = '''                or not private_to(describe(folder), user)):'''
+replace = '''                ):'''
+tests = 'components/oauth-as/tests/test_windows_private.py'
+select = 'test_an_entry_for_everyone or test_entries_taken'
+
+# A junction to the key folder is accepted.
+[[mutant]]
+id = 'W-FILE-3'
+rule = 'P-WINKEY-1'
+file = 'components/oauth-as/windows_private.py'
+find = '''        if (information.attributes & _ATTRIBUTE_LINK or not information.attributes & _ATTRIBUTE_DIRECTORY'''
+replace = '''        if (not information.attributes & _ATTRIBUTE_DIRECTORY'''
+tests = 'components/oauth-as/tests/test_windows_private.py'
+select = 'test_a_junction'
+
+# A key file with a second name is accepted.
+[[mutant]]
+id = 'W-FILE-4'
+rule = 'P-WINKEY-1'
+file = 'components/oauth-as/windows_private.py'
+find = '''or information.links != 1
+'''
+replace = '''
+'''
+tests = 'components/oauth-as/tests/test_windows_private.py'
+select = 'test_a_key_file_with_a_second_name'
+
+# A key file that is a link is accepted.
+[[mutant]]
+id = 'W-FILE-5'
+rule = 'P-WINKEY-1'
+file = 'components/oauth-as/windows_private.py'
+find = '''            if (information.attributes & (_ATTRIBUTE_LINK | _ATTRIBUTE_DIRECTORY) or'''
+replace = '''            if (information.attributes & _ATTRIBUTE_DIRECTORY or'''
+tests = 'components/oauth-as/tests/test_windows_private.py'
+select = 'test_a_key_file_that_is_a_link'
+
+# What the lab makes takes entries from the folder above.
+[[mutant]]
+id = 'W-FILE-6'
+rule = 'P-WINKEY-1'
+file = 'components/oauth-as/windows_private.py'
+find = '''    written = (f"O:{user}D:P(A;'''
+replace = '''    written = (f"O:{user}D:(A;'''
+tests = 'components/oauth-as/tests/test_windows_private.py'
+select = 'test_what_the_lab_makes or test_each_thing'
+
+# What the lab makes lets everyone read it.
+[[mutant]]
+id = 'W-FILE-7'
+rule = 'P-WINKEY-1'
+file = 'components/oauth-as/windows_private.py'
+find = '''(A;{passed_on};FA;;;BA)")'''
+replace = '''(A;{passed_on};FA;;;BA)(A;{passed_on};FR;;;WD)")'''
+tests = 'components/oauth-as/tests/test_windows_private.py'
+select = 'test_what_the_lab_makes or test_each_thing'
+
+# The broker follows a junction to the key folder.
+[[mutant]]
+id = 'W-BROKER-1'
+rule = 'P-WINKEY-1'
+file = 'components/broker/broker.py'
+find = '''    if directory.is_symlink() or directory.is_junction():'''
+replace = '''    if directory.is_symlink():'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_on_windows_the_client_key'
+
+# Claude Code is not put in the job, so what it started outlives it.
+[[mutant]]
+id = 'W-BROKER-2'
+rule = 'P-WINKEY-1'
+file = 'components/broker/broker.py'
+find = '''                job.add(process.pid)
+'''
+replace = '''                pass
+'''
+tests = 'components/broker/tests/test_broker_on_windows.py'
+select = 'test_nothing_claude_code_started'
+
+# The session folder is made the ordinary way.
+[[mutant]]
+id = 'W-BROKER-3'
+rule = 'P-WINKEY-1'
+file = 'components/broker/broker.py'
+find = '''            work = windows_private.make_private_folder(work / "session")'''
+replace = '''            work = work / "session"
+            work.mkdir()'''
+tests = 'components/broker/tests/test_broker_on_windows.py'
+select = 'test_the_session_folder_is_private'
+
+# The file with the session secret is made the ordinary way.
+[[mutant]]
+id = 'W-BROKER-4'
+rule = 'P-WINKEY-1'
+file = 'components/broker/broker.py'
+find = '''        with windows_private.create_private_file(path) as file:
+            file.write(json.dumps(value).encode())'''
+replace = '''        with open(path, "xb") as file:
+            file.write(json.dumps(value).encode())'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_claude_code_is_given_a_private_configuration_file'
+
+# The console is not put back after an interactive session.
+[[mutant]]
+id = 'W-BROKER-5'
+rule = 'P-WINKEY-1'
+file = 'components/broker/broker.py'
+find = '''                        broker_windows.restore_console(saved)'''
+replace = '''                        pass'''
+tests = 'components/broker/tests/test_broker_on_windows.py'
+select = 'test_after_an_interactive_session'
+
+# A request to stop is not heard.
+[[mutant]]
+id = 'W-BROKER-6'
+rule = 'P-WINKEY-1'
+file = 'components/broker/broker_windows.py'
+find = '''            if request not in _STOP_REQUESTS:
+                return 0'''
+replace = '''            if True:
+                return 0'''
+tests = 'components/broker/tests/test_broker_on_windows.py'
+select = 'test_ctrl_break or test_a_request_the_handler'
