@@ -11,9 +11,10 @@ The laptop needs no AWS access and runs no `aws` command. Nothing secret leaves
 it or arrives on it: it sends two public keys and its public address, and is
 given the host's address and a fingerprint.
 
-What Windows does not do yet: the hardware signer (`--secure-signer` is refused),
-any server component, and creating or deleting the host
-([limits](../../docs/limitations.md)).
+What Windows does not do: any server component, and creating or deleting the
+host ([limits](../../docs/limitations.md)). The DPoP key can be kept in the
+laptop's Trusted Platform Module (TPM): see
+[the key in the TPM](#the-key-in-the-tpm) below.
 
 ## Before you start
 
@@ -151,6 +152,32 @@ file's first line in an error report; the rest is the log as written. Leave a se
 close the window: either way the broker ends Claude Code and everything it
 started, and removes the session's folder.
 
+## The key in the TPM
+
+Without this step the session's DPoP key is a software key in the broker's
+memory. With it, the key is made in the laptop's TPM and cannot be copied off the
+laptop. It needs a TPM 2.0, which a Windows 11 laptop has, and nothing installed:
+the helper is built with the C# compiler that is part of Windows.
+
+Build the helper once. It prints nothing when it works:
+
+```powershell
+cd "$repo\components\broker"
+New-Item -ItemType Directory -Force .env.native | Out-Null
+uv run python native\build_signer.py -o .env.native\secure-signer.exe
+```
+
+Then add one option to the broker's command of step 5:
+
+```powershell
+uv run python broker.py "$work\exchanger" --keycloak-ca "$work\ca\keycloak-ca.pem" --as-ca "$work\ca\as-ca.pem" --gateway-ca "$work\ca\gateway-ca.pem" --mcp-gateway-ca "$work\ca\mcp-ca.pem" --secure-signer "$PWD\.env.native\secure-signer.exe"
+```
+
+The broker's log then has `event=hardware_signer_selected`. Locking the screen
+ends the session, as on a Mac. What the TPM gives, and where it differs from a
+Mac's Secure Enclave, is in
+[the helper's page](../../components/broker/native/README.md#on-windows-the-tpm).
+
 ## 6. Remove the session's files
 
 When the owner has deleted the host:
@@ -166,7 +193,12 @@ Remove-Item "$HOME\secure-claude-lab\aws-repo.txt", "$HOME\secure-claude-lab\aws
   opens: it prints no reason, as on a Mac. The likely one is that the client
   key's folder or file is not private as `init-client` made it, or is not the
   one `init-client` made. Make a new one with step 1; do not repair the old.
-- *`--secure-signer is not available on Windows yet`*: leave the option out.
+- *With `--secure-signer`, the broker ends at once with `event=session_failed`*
+  and no `hardware_signer_selected` line: the helper did not start. Run it by
+  itself, `.env.native\secure-signer.exe`. A helper that can work waits and
+  prints nothing (end it with Ctrl-Break); one that cannot prints
+  `secure_signer_unavailable`, which on a laptop with a TPM most often means the
+  TPM is turned off in the firmware settings.
 - *`ssh` says `Permission denied (publickey)`*: the owner's host was created
   without this laptop's tunnel key, or with another one. Compare the fingerprint
   from step 2 with what the owner saw.

@@ -103,3 +103,33 @@ The tests make keys in the TPM's key store whose names start with
 
    The reports can hold your Windows user name inside a path. They hold no key
    and no token.
+
+## What it showed, 2026-12-13
+
+Run by the owner on the Windows 11 laptop (TPM 2.0, Intel), at commit `3dfea99`,
+as an ordinary user. Nothing failed, and nothing had to be fixed and run again.
+
+- **The helper built** with `csc.exe`, with no output.
+- **The helper's tests against the TPM: 31 passed**, none skipped, in 13 seconds.
+  Among them: proofs for all four addresses accepted by the lab's DPoP verifier;
+  every refused request ends the helper; a helper built for other addresses is
+  refused by the broker; a program that opens the key by its name is refused a
+  signature; no key is left after a session; a second helper leaves a running
+  helper's key alone; and a helper whose store is not the TPM's does not start,
+  shown for each of its two start checks alone.
+- **The broker's whole suite: 311 passed, 27 skipped**, each skip named: 19 need
+  a Unix pseudo-terminal, 2 run the gateways' code, 1 is the Unix form of a
+  Windows test, 1 needs the right to make symbolic links, and 4 are for a
+  machine with no TPM.
+- **Nine of nine deliberate mistakes in the helper were caught**, each built from
+  a changed copy of the source and run against the TPM, the missing secret
+  (W-TPM-9) among them.
+- **Locking the screen ended the helper**: it printed
+  `secure_signer_session_locked` and ended with exit code 1.
+
+**The question the plan left open: a key can be deleted without its secret.**
+The test that kills a helper and starts another passed: the second helper
+deleted the first one's key, which it could only open by name. So keys left by a
+killed helper are cleared, and the other side of it holds too: any program
+running as the same user can delete a running session's key. That ends the
+session and gives the program nothing. It is listed as a limitation.

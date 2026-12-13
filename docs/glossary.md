@@ -174,13 +174,21 @@ A local process that signs in, exchanges tokens, holds the
 gateway tokens (one for the model, and one for the MCP gateway in MCP mode) and the
 DPoP key, and launches Claude Code. Claude Code talks only to the
 broker, on loopback, with a random secret that is valid for one session. With `--secure-signer` the key
-is in the Secure Enclave, and the broker holds only the means to ask for a proof.
+is in the Mac's Secure Enclave or the Windows laptop's TPM, and the broker holds only the means to ask for a proof.
 
 ### Secure Enclave
 
 Hardware in Apple devices that can create a private key and sign
 with it without ever revealing the key to software. The lab can keep the DPoP key
 there. [Apple documentation](https://support.apple.com/guide/security/secure-enclave-sec59b0b31ff/web)
+
+### Trusted Platform Module (TPM)
+
+A chip, or a protected part of the processor, in a Windows laptop that can
+create a private key and sign with it without revealing the key to software. On
+Windows the lab can keep the DPoP key there, as it keeps it in the Secure
+Enclave on a Mac.
+[Microsoft documentation](https://learn.microsoft.com/windows/security/hardware-security/tpm/trusted-platform-module-overview)
 
 ### Mock LLM
 
