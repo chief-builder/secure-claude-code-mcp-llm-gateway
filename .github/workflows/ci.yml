@@ -30,8 +30,8 @@ jobs:
           (cd tools && uv run --locked python -m pytest -q)
 
   test-windows:
-    # The laptop side on Windows: the broker's suite only. The server side does not
-    # run on Windows. No Claude Code and no hardware key here.
+    # The laptop side on Windows: the broker's suite and the client key's files. The
+    # server side does not run on Windows. No Claude Code and no hardware key here.
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -46,6 +46,10 @@ jobs:
       - name: Run the broker's tests
         working-directory: components/broker
         run: uv run --locked python -m pytest -q
+      - name: Run the tests of private files and the client key
+        if: always()
+        working-directory: components/oauth-as
+        run: uv run --locked python -m pytest -q -rs tests/test_windows_private.py
 
   docs:
     # Links, heading anchors, and shell blocks that can be pasted as written.

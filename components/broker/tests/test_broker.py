@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import socket
+import sys
 import time
 
 import httpx
@@ -172,6 +173,7 @@ def test_claude_code_on_windows_is_given_the_variable_it_cannot_start_without():
     assert "SYSTEMROOT" in broker.WINDOWS_CHILD_ENV
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="an owner and a mode; Windows has a test of its own below")
 def test_lab_exchange_key_requires_safe_path_and_permissions(tmp_path):
     tmp_path.chmod(0o700)
     key_path = tmp_path / "assertion.key"
@@ -183,6 +185,33 @@ def test_lab_exchange_key_requires_safe_path_and_permissions(tmp_path):
     key_path.chmod(0o644)
     with pytest.raises(ValueError):
         broker.read_exchange_key(tmp_path)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="asks Windows about real files")
+def test_on_windows_the_client_key_is_read_only_from_a_folder_private_to_the_user(tmp_path):
+    import subprocess
+
+    import lab_exchange
+    public = tmp_path / "public"
+    public.mkdir()
+    lab_exchange.provision(tmp_path / "exchanger", public)
+    key = broker.read_exchange_key(tmp_path / "exchanger")
+    assert key.key_size == 2048
+    # Reached through a junction, the same folder is refused.
+    subprocess.run(["cmd", "/c", "mklink", "/J", str(tmp_path / "link"), str(tmp_path / "exchanger")],
+                   check=True, capture_output=True)
+    with pytest.raises(ValueError):
+        broker.read_exchange_key(tmp_path / "link")
+    # So is one that lists anyone else.
+    subprocess.run(["icacls", str(tmp_path / "exchanger" / "assertion.key"), "/grant", "*S-1-1-0:R"],
+                   check=True, capture_output=True)
+    with pytest.raises(ValueError):
+        broker.read_exchange_key(tmp_path / "exchanger")
+
+
+def test_a_client_key_inside_the_repository_is_refused():
+    with pytest.raises(ValueError, match="outside the repository"):
+        broker.read_exchange_key(broker.REPO / "components" / "broker")
 
 
 def test_software_key_custody_baseline():

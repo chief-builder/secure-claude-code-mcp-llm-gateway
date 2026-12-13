@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 import lab_addresses
+import windows_private
 from exchange import ACCESS, ASSERTION, ASSERTION_TYPE, CLIENT, GRANT, SCOPE, TARGET
 from foundation import CANDIDATE, EXCHANGE_CLIENT_JWKS, ISSUER, public_jwk
 
@@ -29,27 +30,41 @@ class ExchangeLogin(Keycloak):
         return identity
 
 
-def provision(client_dir, as_keys):
+def new_key_file(client_dir):
+    """The client's folder and its empty key file, for their owner alone from the moment they exist."""
+    if sys.platform == "win32":
+        windows_private.make_private_folder(client_dir)
+        return windows_private.create_private_file(client_dir / "assertion.key")
     client_dir.mkdir(mode=0o700)
+    return os.fdopen(os.open(client_dir / "assertion.key", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb")
+
+
+def provision(client_dir, as_keys):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    fd = os.open(client_dir / "assertion.key", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    with os.fdopen(fd, "wb") as target:
+    with new_key_file(client_dir) as target:
         target.write(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
                                        serialization.NoEncryption()))
     with (as_keys / EXCHANGE_CLIENT_JWKS).open("x") as target:
         json.dump({"keys": [public_jwk(key.public_key())]}, target)
 
 
-def probe(args):
-    key_file = args.client_dir / "assertion.key"
-    directory = args.client_dir.lstat()
+def read_client_key(client_dir):
+    """The client key's bytes, if the folder and the file are their owner's alone."""
+    if sys.platform == "win32":
+        return windows_private.read_private(client_dir, "assertion.key", 65537)
+    key_file = client_dir / "assertion.key"
+    directory = client_dir.lstat()
     info = key_file.lstat()
     if (directory.st_uid != os.getuid() or directory.st_mode & 0o777 != 0o700
-            or args.client_dir.is_symlink() or info.st_uid != os.getuid()
+            or client_dir.is_symlink() or info.st_uid != os.getuid()
             or info.st_mode & 0o777 != 0o600 or not key_file.is_file()
             or key_file.is_symlink() or info.st_nlink != 1):
         raise ValueError
-    key = serialization.load_pem_private_key(key_file.read_bytes(), password=None)
+    return key_file.read_bytes()
+
+
+def probe(args):
+    key = serialization.load_pem_private_key(read_client_key(args.client_dir), password=None)
     kid = public_jwk(key.public_key())["kid"]
     with tls_client(args.keycloak_ca) as upstream, tls_client(args.as_ca) as client:
         keycloak = ExchangeLogin(upstream)

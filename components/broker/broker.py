@@ -31,6 +31,7 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import Response
 
 import lab_addresses
+import windows_private
 from gateway import (
     BODY_LIMIT, Failure, Invocation, Trust, access_credential, enforce_policy, error_response,
     read_messages, strict_json, until_finished_or_disconnected, validate_access_token,
@@ -89,12 +90,8 @@ def audit(event, request_id, gateway_id=None):
                  event, request_id, gateway_id)
 
 
-def read_exchange_key(directory):
-    if directory.is_symlink():
-        raise ValueError("Expected an owner-only lab key directory")
-    directory = directory.resolve(strict=True)
-    if directory.is_relative_to(REPO):
-        raise ValueError("Keep the lab key directory outside the repository")
+def read_owner_only(directory):
+    """The client key's bytes, if the folder and the file are their owner's alone. Not for Windows."""
     directory_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         info = os.fstat(directory_fd)
@@ -106,9 +103,20 @@ def read_exchange_key(directory):
             if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
                     or stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1):
                 raise ValueError("Expected an owner-only lab assertion key")
-            pem = file.read(65537)
+            return file.read(65537)
     finally:
         os.close(directory_fd)
+
+
+def read_exchange_key(directory):
+    # On Windows a junction is a link to a folder that is not called a symbolic link.
+    if directory.is_symlink() or directory.is_junction():
+        raise ValueError("Expected an owner-only lab key directory")
+    directory = directory.resolve(strict=True)
+    if directory.is_relative_to(REPO):
+        raise ValueError("Keep the lab key directory outside the repository")
+    pem = (windows_private.read_private(directory, "assertion.key", 65537) if sys.platform == "win32"
+           else read_owner_only(directory))
     if len(pem) > 65536:
         raise ValueError("Oversized assertion key")
     key = serialization.load_pem_private_key(pem, password=None)
@@ -571,6 +579,10 @@ def seed_config(config, work):
 
 
 def write_private(path, value):
+    if sys.platform == "win32":
+        with windows_private.create_private_file(path) as file:
+            file.write(json.dumps(value).encode())
+        return path
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "w") as file:
         file.write(json.dumps(value))
     return path
@@ -708,8 +720,13 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
     ended = alive_task = None
     with tempfile.TemporaryDirectory(prefix="llm-broker-") as directory, socket.socket() as listener:
         work = Path(directory)
-        config = work / "config"
-        config.mkdir(mode=0o700)
+        if sys.platform == "win32":
+            # Made private by the broker itself, whatever the temporary folder allows.
+            work = windows_private.make_private_folder(work / "session")
+            config = windows_private.make_private_folder(work / "config")
+        else:
+            config = work / "config"
+            config.mkdir(mode=0o700)
         listener.bind((lab_addresses.LOOPBACK, 0))
         host = f"{lab_addresses.LOOPBACK}:{listener.getsockname()[1]}"
         server = BrokerServer(uvicorn.Config(create_app(session, gateway, host, mcp_gateway),
