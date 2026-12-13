@@ -2,7 +2,7 @@
 
 Consumes: [spec.md](spec.md) and [what the trials showed](trial-result.md)
 
-Status: draft. It needs the owner's approval: this is key-handling code.
+Approved by the owner on 2026-12-13. It needed approval because it is key-handling code.
 
 **Design summary.**
 

@@ -162,3 +162,37 @@ find = '''limits.basic.flags = _END_WITH_THE_HANDLE'''
 replace = '''limits.basic.flags = 0'''
 tests = 'components/broker/tests/test_broker_on_windows.py'
 select = 'test_when_the_broker_is_ended_without_warning'
+
+# The broker's client for the signing helper, where Windows waits and closes its own way.
+
+# The client waits a minute for an answer, not five seconds.
+[[mutant]]
+id = 'W-SIGNER-1'
+rule = 'P-WINSIGNER-1'
+file = 'components/broker/hardware_signer.py'
+find = '''                chunk = self.chunks.get(timeout=max(0, deadline - time.monotonic()))'''
+replace = '''                chunk = self.chunks.get(timeout=60)'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_helper_that_answers_too_late'
+
+# An answer of any length is read.
+[[mutant]]
+id = 'W-SIGNER-2'
+rule = 'P-WINSIGNER-1'
+file = 'components/broker/hardware_signer.py'
+find = '''                raise ValueError("Hardware signer timeout") from None
+            if not chunk or len(self.buffer) + len(chunk) > 16384:'''
+replace = '''                raise ValueError("Hardware signer timeout") from None
+            if not chunk:'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_an_answer_longer_than_the_client_reads'
+
+# The helper is stopped by force without its input being ended first.
+[[mutant]]
+id = 'W-SIGNER-3'
+rule = 'P-WINSIGNER-1'
+file = 'components/broker/hardware_signer.py'
+find = '''        if sys.platform == "win32" and self.process.poll() is None:'''
+replace = '''        if False:'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_closing_lets_the_helper_end_by_itself'

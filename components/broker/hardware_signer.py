@@ -2,8 +2,10 @@
 
 import json
 import os
+import queue
 import selectors
 import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -32,6 +34,13 @@ class HardwareProofClient(ProofClient):
         self.process = subprocess.Popen([str(executable)], stdin=subprocess.PIPE,
                                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                         close_fds=True, bufsize=0)
+        if sys.platform == "win32":
+            # Windows cannot wait on a pipe as `request` does below, so a thread reads the
+            # helper's output and `request` waits on what it has read. At most eight pieces
+            # are held: a helper that writes without being asked is not read any further.
+            self.chunks = queue.Queue(maxsize=8)
+            self.reader = threading.Thread(target=self.read_output, daemon=True)
+            self.reader.start()
         try:
             response = self.request("public")
             self.jwk = response["jwk"]
@@ -64,15 +73,18 @@ class HardwareProofClient(ProofClient):
             try:
                 self.process.stdin.write(body + b"\n")
                 deadline = time.monotonic() + 5
-                with selectors.DefaultSelector() as selector:
-                    selector.register(self.process.stdout, selectors.EVENT_READ)
-                    while b"\n" not in self.buffer:
-                        if not selector.select(max(0, deadline - time.monotonic())):
-                            raise ValueError("Hardware signer timeout")
-                        chunk = os.read(self.process.stdout.fileno(), 4096)
-                        if not chunk or len(self.buffer) + len(chunk) > 16384:
-                            raise ValueError("Hardware signer unavailable")
-                        self.buffer.extend(chunk)
+                if sys.platform == "win32":
+                    self.read_line_on_windows(deadline)
+                else:
+                    with selectors.DefaultSelector() as selector:
+                        selector.register(self.process.stdout, selectors.EVENT_READ)
+                        while b"\n" not in self.buffer:
+                            if not selector.select(max(0, deadline - time.monotonic())):
+                                raise ValueError("Hardware signer timeout")
+                            chunk = os.read(self.process.stdout.fileno(), 4096)
+                            if not chunk or len(self.buffer) + len(chunk) > 16384:
+                                raise ValueError("Hardware signer unavailable")
+                            self.buffer.extend(chunk)
                 line, _, remainder = self.buffer.partition(b"\n")
                 self.buffer = bytearray(remainder)
                 result = read_object(line)
@@ -84,6 +96,25 @@ class HardwareProofClient(ProofClient):
                 # FoundationError: the answer was not one JSON object.
                 self.close()
                 raise ValueError("Hardware signer unavailable") from None
+
+    def read_output(self):
+        """On Windows, in a thread: hand on what the helper writes, then an empty piece at its end."""
+        try:
+            while chunk := self.process.stdout.read(4096):
+                self.chunks.put(chunk)
+        except (OSError, ValueError):
+            pass
+        self.chunks.put(b"")
+
+    def read_line_on_windows(self, deadline):
+        while b"\n" not in self.buffer:
+            try:
+                chunk = self.chunks.get(timeout=max(0, deadline - time.monotonic()))
+            except queue.Empty:
+                raise ValueError("Hardware signer timeout") from None
+            if not chunk or len(self.buffer) + len(chunk) > 16384:
+                raise ValueError("Hardware signer unavailable")
+            self.buffer.extend(chunk)
 
     def sign(self, endpoint, token=None):
         fields = {"endpoint": endpoint}
@@ -98,6 +129,14 @@ class HardwareProofClient(ProofClient):
         return proof
 
     def close(self):
+        if sys.platform == "win32" and self.process.poll() is None:
+            # A helper stopped by force on Windows cannot delete its key from the key store;
+            # one whose input ends can. So it is given two seconds to end by itself first.
+            try:
+                self.process.stdin.close()
+                self.process.wait(timeout=2)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
         if self.process.poll() is None:
             self.process.terminate()
             try:
@@ -105,6 +144,10 @@ class HardwareProofClient(ProofClient):
             except subprocess.TimeoutExpired:
                 self.process.kill()
                 self.process.wait()
+        if sys.platform == "win32":
+            # The helper has ended, so the reading thread is at the end of its output or
+            # will be at once. Closing the pipe under a read would wait for that read.
+            self.reader.join(timeout=2)
         for pipe in (self.process.stdin, self.process.stdout):
             if pipe is not None:
                 pipe.close()
