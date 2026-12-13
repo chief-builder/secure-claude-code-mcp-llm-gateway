@@ -290,10 +290,14 @@ def test_a_second_helper_leaves_a_running_helpers_key_alone(probe):
 @ON_WINDOWS
 def test_the_key_is_gone_when_the_helpers_parent_is_killed(probe, tmp_path):
     """Nobody closes the helper: the program that started it is stopped by force."""
+    # The parent is a new program: it is told this run's addresses, as the helper was built for them.
+    addresses = tmp_path / "addresses.json"
+    addresses.write_text(json.dumps(MINE))
     parent = subprocess.Popen(
         [sys.executable, "-c", "import sys, time; from pathlib import Path\n"
          "from hardware_signer import HardwareProofClient\n"
-         "print(HardwareProofClient(Path(sys.argv[1])).process.pid, flush=True); time.sleep(60)", BINARY],
+         "print(HardwareProofClient(Path(sys.argv[1])).process.pid, flush=True); time.sleep(60)",
+         BINARY, "--addresses", str(addresses)],
         stdout=subprocess.PIPE, text=True)
     try:
         helper = int(parent.stdout.readline())
