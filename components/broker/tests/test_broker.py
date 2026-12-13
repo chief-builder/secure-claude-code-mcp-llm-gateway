@@ -10,6 +10,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 
 import broker
+from claude_stand_in import windows_stand_in
 from dpop import Verifier, token_hash
 
 HOST = "127.0.0.1:54321"
@@ -197,8 +198,7 @@ def test_child_exit_or_cancellation_releases_listener(tmp_path, monkeypatch, can
 
     script = tmp_path / "client"
     report = tmp_path / "port"
-    code = f"""#!/bin/sh
-exec {shlex.quote(sys.executable)} - <<'PYTHON'
+    program = f"""
 import json, os, time, urllib.request
 from pathlib import Path
 url = os.environ["ANTHROPIC_BASE_URL"]
@@ -210,10 +210,12 @@ assert json.load(urllib.request.urlopen(request, timeout=3)) == {{"ok": True}}
 Path({str(report)!r}).write_text(url)
 if {cancel!r}:
     time.sleep(30)
-PYTHON
 """
-    script.write_text(code)
-    script.chmod(0o700)
+    if sys.platform == "win32":
+        script = windows_stand_in(tmp_path, program)
+    else:
+        script.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} - <<'PYTHON'{program}PYTHON\n")
+        script.chmod(0o700)
     monkeypatch.setenv("PATH", os.environ["PATH"])
 
     def upstream(_request):

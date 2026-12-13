@@ -27,6 +27,7 @@ from foundation import MCP_RESOURCE, MCP_SCOPE, public_jwk
 from lab_fixtures import Bytes, reply
 import lab_addresses
 from lab_address_sets import MINE
+from claude_stand_in import windows_stand_in
 
 HOST = "127.0.0.1:54321"
 MODEL_TOKEN, MCP_TOKEN = "model-token-canary", "mcp-token-canary"
@@ -569,6 +570,8 @@ def test_mcp_mode_runs_with_the_hardware_signer(monkeypatch, tmp_path):
 
 def stand_in(tmp_path, body):
     """A program in place of `claude` that records how it was started."""
+    if sys.platform == "win32":
+        return windows_stand_in(tmp_path, body)
     script = tmp_path / "client"
     script.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} - \"$@\" <<'PYTHON'\n{body}\nPYTHON\n")
     script.chmod(0o700)
@@ -716,6 +719,8 @@ sys.exit(0 if os.path.samestat(os.fstat(0), os.stat(os.devnull)) else 7)
     script = tmp_path / "client"
     script.write_text(f"#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(program))}\n")
     script.chmod(0o700)
+    if sys.platform == "win32":
+        script = windows_stand_in(tmp_path, program.read_text())
 
     async def check():
         session = broker.Session(MODEL_TOKEN, broker.ProofClient(), int(time.time()) + 120, mcp_token=MCP_TOKEN)
