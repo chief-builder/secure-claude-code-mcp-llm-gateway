@@ -109,6 +109,23 @@ def test_windows_names_the_signed_in_user():
 
 
 @ON_WINDOWS
+def test_each_thing_the_reader_asks_of_a_key_file_holds_for_one_the_lab_made(client):
+    kernel = windows_private._windows()[0]
+    folder, _ = windows_private._open(client, folder=True)
+    file, information = windows_private._open(client / "assertion.key", folder=False)
+    try:
+        assert not information.attributes & 0x410, hex(information.attributes)
+        assert information.links == 1
+        assert private_to(windows_private.describe(file), windows_private.current_user()), \
+            (windows_private.describe(file), windows_private.current_user())
+        assert os.path.normcase(windows_private._where(file)) == os.path.normcase(
+            os.path.join(windows_private._where(folder), "assertion.key"))
+    finally:
+        kernel.CloseHandle(file)
+        kernel.CloseHandle(folder)
+
+
+@ON_WINDOWS
 def test_what_the_lab_makes_is_private_and_can_be_read(client):
     user = windows_private.current_user()
     assert windows_private.read_private(client, "assertion.key", 100) == b"KEY"

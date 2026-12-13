@@ -2529,3 +2529,13 @@ find = '''who not in (user, SYSTEM, ADMINISTRATORS):'''
 replace = '''who not in (user,):'''
 tests = 'components/oauth-as/tests/test_windows_private.py'
 select = 'test_a_file_as_the_lab_makes_it'
+
+# On Windows the hardware signer is not refused, and the broker goes on to start a helper that does not exist there.
+[[mutant]]
+id = 'M-WINKEY-2a'
+rule = 'P-WINKEY-1'
+file = 'components/broker/broker.py'
+find = '''    if args.secure_signer is not None and sys.platform == "win32":'''
+replace = '''    if False:'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_on_windows_the_hardware_signer_is_refused'

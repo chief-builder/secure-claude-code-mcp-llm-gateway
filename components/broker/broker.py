@@ -30,6 +30,7 @@ from fastapi import FastAPI, Request
 from starlette.requests import ClientDisconnect
 from starlette.responses import Response
 
+import broker_windows
 import lab_addresses
 import windows_private
 from gateway import (
@@ -43,6 +44,9 @@ from oidc import LoginUnavailable, SignerFailed
 
 if sys.platform != "win32":
     import termios
+
+# Windows has no signal that cannot be refused; ending a job there is always final.
+KILL = getattr(signal, "SIGKILL", signal.SIGTERM)
 
 REPO = Path(__file__).resolve().parents[2]
 LOG = logging.getLogger("uvicorn.error")
@@ -716,7 +720,10 @@ async def launch(claude, model, session, gateway, *, text_only=False, mcp_gatewa
 async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, terminal, renew=None, ends=None):
     interactive = terminal is not None
     # A Claude Code that is stopped from outside can leave the terminal unusable.
-    saved = termios.tcgetattr(terminal) if interactive else None
+    windows = sys.platform == "win32"
+    if interactive:
+        saved = broker_windows.console_modes() if windows else termios.tcgetattr(terminal)
+    job = None
     ended = alive_task = None
     with tempfile.TemporaryDirectory(prefix="llm-broker-") as directory, socket.socket() as listener:
         work = Path(directory)
@@ -769,11 +776,19 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                 # The broker owns the pipe. If asyncio owned it, some Python versions
                 # would not report the child's exit while anything it started still
                 # held the pipe open.
-                read_end, write_end = os.pipe()
-                reader = asyncio.StreamReader(limit=REPORT_LIMIT)
-                report_pipe, _ = await asyncio.get_running_loop().connect_read_pipe(
-                    lambda: asyncio.StreamReaderProtocol(reader), os.fdopen(read_end, "rb", 0))
-                output = {"stdout": write_end, "stdin": asyncio.subprocess.DEVNULL}
+                if windows:
+                    # Windows' event loop cannot read a pipe the broker makes; it makes its own.
+                    write_end = None
+                    output = {"stdout": asyncio.subprocess.PIPE, "stdin": asyncio.subprocess.DEVNULL,
+                              "limit": REPORT_LIMIT}
+                else:
+                    read_end, write_end = os.pipe()
+                    reader = asyncio.StreamReader(limit=REPORT_LIMIT)
+                    report_pipe, _ = await asyncio.get_running_loop().connect_read_pipe(
+                        lambda: asyncio.StreamReaderProtocol(reader), os.fdopen(read_end, "rb", 0))
+                    output = {"stdout": write_end, "stdin": asyncio.subprocess.DEVNULL}
+            if windows:
+                job = broker_windows.Job()
             try:
                 prompt = [] if interactive else ["--", PROMPT if mcp_gateway is None else MCP_PROMPT]
                 process = await asyncio.create_subprocess_exec(
@@ -790,8 +805,13 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                     **({"stderr": asyncio.subprocess.STDOUT} if interactive else {}),
                 )
             finally:
-                if output:
+                if output and write_end is not None:
                     os.close(write_end)
+            if windows:
+                # Whatever Claude Code starts from here on is in the job with it.
+                job.add(process.pid)
+                if output:
+                    reader = process.stdout
             report, report_task = {}, None
             if output:
                 report_task = asyncio.create_task(read_report(reader, report))
@@ -841,6 +861,10 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                 # A fixed-prompt child leads a group of its own, which can outlive it. An
                 # interactive one is a single process, signalled only while it runs:
                 # afterwards its number may belong to another program.
+                if windows:
+                    # Windows has one way to end the job, and it is not a request.
+                    job.end()
+                    return
                 try:
                     if not interactive:
                         os.killpg(process.pid, how)
@@ -855,14 +879,19 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                     try:
                         await asyncio.wait_for(process.wait(), timeout=2)
                     except TimeoutError:
-                        stop(signal.SIGKILL)
+                        stop(KILL)
                         await process.wait()
             finally:
                 # Reached too when the broker is told to stop a second time while it waits.
                 if interactive:
                     if process is not None:
-                        stop(signal.SIGKILL)
-                    termios.tcsetattr(terminal, termios.TCSAFLUSH, saved)
+                        stop(KILL)
+                    if windows:
+                        broker_windows.restore_console(saved)
+                    else:
+                        termios.tcsetattr(terminal, termios.TCSAFLUSH, saved)
+                if job is not None:
+                    job.close()
             if ended:
                 print(f"\nThis session is over: {ENDINGS[ended]} "
                       "Start the broker again for a new session.", flush=True)
@@ -895,7 +924,11 @@ async def verified(trust, proof, token, mcp_token):
 async def run(args, claude, token, proof, mcp_token=None, renewal=None):
     loop = asyncio.get_running_loop()
     task = asyncio.current_task()
-    loop.add_signal_handler(signal.SIGTERM, task.cancel)
+    if sys.platform == "win32":
+        # Windows has no such signal. Its requests to stop arrive on another thread.
+        requests = broker_windows.StopRequests(lambda: loop.call_soon_threadsafe(task.cancel))
+    else:
+        loop.add_signal_handler(signal.SIGTERM, task.cancel)
     monitor = None
     if hasattr(proof, "process"):
         monitor = asyncio.create_task(supervise_signer(proof, task))
@@ -929,7 +962,10 @@ async def run(args, claude, token, proof, mcp_token=None, renewal=None):
             # left, and the event loop does not end before its threads have. Closing the
             # helper ends such a wait at once.
             proof.close()
-        loop.remove_signal_handler(signal.SIGTERM)
+        if sys.platform == "win32":
+            requests.finished()
+        else:
+            loop.remove_signal_handler(signal.SIGTERM)
 
 
 def main():
@@ -954,6 +990,10 @@ def main():
     for logger in ("httpx", "httpcore"):
         logging.getLogger(logger).setLevel(logging.WARNING)
     proof = renewal = None
+    if args.secure_signer is not None and sys.platform == "win32":
+        print("--secure-signer is not available on Windows yet: there is no signing helper for it.",
+              file=sys.stderr)
+        return 1
     try:
         if args.secure_signer is not None:
             from hardware_signer import HardwareProofClient, OtherAddresses
