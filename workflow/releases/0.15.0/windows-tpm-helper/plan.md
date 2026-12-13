@@ -67,7 +67,7 @@ with `SECURE_SIGNER_TEST_BINARY` set.
 | # | Unit | Check | Status |
 |---|------|-------|--------|
 | 1 | The client on Windows: waiting by a reader thread, closing by end of input first. The stand-in helper tests lose their Windows skip; the stand-in is started on Windows without a shell script. Entries in the Windows list of deliberate mistakes for the time limit, the size limit and the order of closing. | The `test-windows` job passes with the stand-in tests running; the broker's suite passes on the Mac and in a `python:3.12-slim` container; the new mistakes are caught in CI. | done 2026-12-13: CI run 49135984526, 279 passed on Windows (252 before), 3 of 3 new mistakes caught; Mac 293 passed, 32 skipped; Linux 3.12 the same |
-| 2 | The helper and its build: `TpmSigner.cs`, the Windows path in `build_signer.py`, and `broker.py` accepting `--secure-signer` on Windows. CI builds the helper. A test, run where there is no TPM, shows the helper printing `secure_signer_unavailable` and the broker starting no session. | The `test-windows` job builds the helper and passes that test; on the Mac `build_signer.py` builds the Swift helper as before and the suite passes. | todo |
+| 2 | The helper and its build: `TpmSigner.cs`, the Windows path in `build_signer.py`, and `broker.py` accepting `--secure-signer` on Windows. CI builds the helper. A test, run where there is no TPM, shows the helper printing `secure_signer_unavailable` and the broker starting no session. | The `test-windows` job builds the helper and passes that test; on the Mac `build_signer.py` builds the Swift helper as before and the suite passes. | done 2026-12-13: CI run 49139195709, all eight jobs; on Windows 285 passed, then 28 passed against the variant below, and 8 of 8 mistakes in the helper caught. The Swift build on the Mac is checked in unit 5. |
 | 3 | First run on the owner's laptop. The existing hardware tests against the TPM, and new ones: a key opened by name without the secret does not sign; no key is left after a session; a key left by a killed helper is cleared at the next start; a second helper leaves a running helper's key alone. Then the helper's checks shown able to fail: each mistake made in a copy, the helper rebuilt, the tests rerun. By hand: locking the screen ends a session. Fix what this finds, and repeat. | The owner pastes the output: every hardware test passes, every mistake is caught, and the lock ends the session. Recorded in `laptop-check.md`. | todo |
 | 4 | Documentation: the Windows page, the helper's README, the root README's table and Known limitations, `docs/limitations.md`, the Windows laptop diagram, and the comparison of a TPM-held key with a Secure Enclave one. | The docs check passes; each PowerShell block is one the owner pasted in unit 3 or pastes in unit 6. | todo |
 | 5 | Verify the whole: every suite, lint, both lists of deliberate mistakes whole, the models that describe the client, the three offline checks with the installed Claude Code, the 22 hardware tests on the Mac with a freshly built Swift helper (the owner at the Mac). Then an independent verifier pass, its findings answered in this folder. | All pass; skips reported as skips; the verifier's findings each have an answer. | todo |
@@ -99,3 +99,25 @@ changed what the page must say once.
 **Not in this plan.** What the spec's non-goals list. Also: no change to
 `broker_windows.py`'s job object (the helper ends when its input closes, which
 the broker's death causes), and no test mode in the helper.
+
+**Changed while building** (each decided without asking; the owner hears of them with unit 3).
+
+- *CI does test the helper's own code, through a variant the tests build.* The plan
+  said CI could show only that the helper builds and refuses without a TPM. The
+  tests now also build the helper's source with four changes (the software key
+  store, no secret, no question about the TPM, one export form not tried) and run
+  the hardware tests and the list of deliberate mistakes against it, on every
+  push: `components/broker/tests/tpm_tools.py`. The helper a person builds has no
+  such mode; the spec's non-goal stands. What only a TPM shows is still left to
+  the laptop: the secret, the two start checks, and the lock.
+- *The helper ignores Ctrl+C and deletes its key when its window is closed.*
+  Ctrl+C reaches every program in the window; the broker handles it and ends the
+  helper's input. A closed window, a sign-out and a shutdown give the helper a few
+  seconds, in which it deletes its key.
+- *Unlocked also means "active".* Beside the lock flag the helper requires the
+  session's state to be "active", so a disconnected remote session counts as
+  locked.
+- *The build refuses an output name that does not end in `.exe`*, because Windows
+  would not start it.
+- *The broker's line about a helper built for other addresses* now says "the
+  signing helper" on both systems, and gives the `.exe` name on Windows.
