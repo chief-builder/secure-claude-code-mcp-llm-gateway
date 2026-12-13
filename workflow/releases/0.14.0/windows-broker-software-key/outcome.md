@@ -1,21 +1,21 @@
-# Notes: windows-broker-software-key
+# Outcome: windows-broker-software-key
 
-Working notes while the task is open. Distilled into the record and deleted when
-it closes.
+Status: merged on 2026-12-13 (pull request 111), shipped in 0.14.0.
 
-## Next action
+The broker and Claude Code run natively on Windows 11 with the software DPoP key.
+This page is the task's record beside [the spec](spec.md), [the plan](plan.md)
+and [the live run](live-run.md): what was decided along the way, what each kind
+of evidence showed, the verifier's findings and their answers. It was the task's
+working notes, kept as they were written; "so far" and "not yet" in a heading or
+a sentence describe the day it was written. The Mac's final evidence, at the
+tree that was merged: the three offline checks with Claude Code exit 0; the
+property list 262 of 262 and the model-checking list 47 of 47; mock-llm 27,
+mock-mcp 33, oauth-lab 143 (23 skipped), oauth-as 275 (16 skipped), gateway 660,
+broker 291 (31 skipped: 22 hardware, 9 Windows-only), tools 185; lint,
+`shellcheck` and the docs check pass.
 
-The pull request is open; it merges on the owner's word. After the merge the owner
-adds the two `test-windows` lines to the branch protection of `main`.
-
-The live run is in [live-run.md](live-run.md). After its fix to `broker.py`
-(`3943dc7`), on the Mac on 2026-12-13: the three offline checks with Claude Code
-exit 0; the property list caught 262 of 262 and the model-checking list 47 of 47;
-mock-llm 27, mock-mcp 33, oauth-lab 143 (23 skipped), oauth-as 275 (16 skipped),
-gateway 660, broker 291 (31 skipped: 22 hardware, 9 Windows-only), tools 185;
-lint, `shellcheck` and the docs check pass. The hardware tests were run before
-that fix, at `84343e7`, and not again: the fix changes a name written on Windows
-only.
+After the merge the owner added the two `test-windows` lines to the branch
+protection of `main` (2026-12-13).
 
 ## Decided on the owner's behalf, to read at the pull request
 

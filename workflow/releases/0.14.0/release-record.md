@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: waiting for ship approval
+Status: shipped 2026-12-13
 
 **Scope.** The one task the release was planned with on 2026-12-12,
 `windows-broker-software-key`, shipped (pull request 111). Nothing slipped. The
@@ -47,7 +47,7 @@ and `components/broker/manual_broker_check.py`.
   host's logs. The stack was deleted and nothing was left. In full:
   [the task's live run](windows-broker-software-key/live-run.md).
 - The task had an independent verifier pass, answered in
-  [its notes](windows-broker-software-key/notes.md). None was made for the
+  [its outcome page](windows-broker-software-key/outcome.md). None was made for the
   release branch: it changes no code.
 - Not verified for this release: the live Keycloak suite (23 tests; nothing under
   `components/oauth-lab` changed but one count in a test, and the live run signed
@@ -84,9 +84,29 @@ Claude Code process left running after the broker on Windows, or a secret or a
 local detail found in the tagged history. For a defect, the normal course is a
 fix and a new release.
 
+**Ship.** The owner approved the ship on 2026-12-13. The release pull request
+(112) was merged after its sixteen checks passed; its head was `b76c64e`. The
+merge commit `c3a8d88` on `main` was tagged `v0.14.0` after continuous
+integration passed on it (all eight jobs), and the GitHub release was published
+with the 0.14.0 changelog section, its links pointed at the tag. Nothing is
+deployed.
+
+**Hygiene pass, after the ship.** The roadmap's one row for this release reads
+shipped. The six accepted decisions were listed; the one this release's area
+touches, 0006 on Windows laptops, still describes what was built (native
+Windows, the software key first, against the AWS host). The capability map
+carries the Windows broker as shipped and the Trusted Platform Module helper as
+planned. Six pitfalls were added to `workflow/PROJECT.md` in the task's pull
+request, all met in this release; none was dropped. The backlog gained one line,
+`windows-broker-loose-ends`; this pass dropped none. The task's working notes
+became its outcome page. The two branches of this release are deleted. The
+Windows job's two check lines are required to merge since 2026-12-13, set by the
+owner.
+
+Not done by this pass: the roadmap still shows 0.14.0 as the current release.
+Choosing the next release's tasks is release planning; `windows-tpm-helper` is
+the line the direction points at.
+
 ## Next action
 
-The owner's word on the ship. Then: merge the release pull request when every
-check line is green, tag the merge commit `v0.14.0` once continuous integration
-has passed on it, publish the GitHub release with the 0.14.0 changelog section,
-and run the hygiene pass.
+None. The release is shipped. Next is planning the release after it.

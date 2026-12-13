@@ -17,7 +17,7 @@ router, so the host admitted one address. The laptop signed in as
 |---|---|
 | The page's steps 1 to 4 on the laptop: keys, public values, the host's identity, tunnels, certificate files, health checks | Every block ran as written. The tunnel key's fingerprint was the same on both machines, and the host's fingerprint the same from AWS, from the Mac and from the laptop. All four services answered through the tunnels. |
 | The broker with `--mcp-gateway-ca`, a fixed prompt | `MCP tools: mcp__lab__lab_add, mcp__lab__lab_echo`, then `MOCK_TOOL_OK`. The first sign-in and token exchange from Windows. |
-| The broker without it, a fixed prompt | `MOCK_OK — Local inference working`. Run without `--text-only`; the text-only profile ran on the laptop offline only (see [notes](notes.md)). |
+| The broker without it, a fixed prompt | `MOCK_OK — Local inference working`. Run without `--text-only`; the text-only profile ran on the laptop offline only (see [the outcome page](outcome.md)). |
 | `--interactive` with the tools | A typed message was answered at 11:32 PM and another at 11:43 PM. The broker's log has three `session_renewed` lines between them; the first tokens lasted five minutes. After Ctrl-C twice the console worked, with no `claude` process and no session folder. |
 | Closing the tab of a session of the real `broker.py` | No `claude` process and no session folder ten seconds later. |
 | The host's logs, read from the Mac with the session's administrator key | Authorization server: 17 `exchange_succeeded`. Model gateway: 9 `invocation_succeeded`. MCP gateway: 4 `tools_listed`, 4 `tool_called`, each `subject=synthetic-gateway-subject-02 tool=lab_echo`; two request IDs are the ones in the laptop's broker log. Event names and IDs only. |
