@@ -26,6 +26,7 @@ import time
 import httpx
 
 import broker
+import broker_windows
 import lab_addresses
 import mock_mcp
 
@@ -75,9 +76,18 @@ async def check(claude, mode):
                 httpx.AsyncClient(transport=tools, trust_env=False) as tools_client):
         session = broker.Session("not-a-real-token", broker.ProofClient(), int(time.time()) + 600,
                                  mcp_token="not-a-real-token" if with_tools else None)
-        code = await broker.launch(claude, "sonnet", session, model_client, text_only=mode == "text",
-                                   mcp_gateway=tools_client if with_tools else None,
-                                   terminal=sys.stdin.fileno() if mode == "interactive" else None)
+        # As the broker's own `run` does: on Windows a closed window or Ctrl-Break stops the session.
+        requests = None
+        if sys.platform == "win32":
+            loop, task = asyncio.get_running_loop(), asyncio.current_task()
+            requests = broker_windows.StopRequests(lambda: loop.call_soon_threadsafe(task.cancel))
+        try:
+            code = await broker.launch(claude, "sonnet", session, model_client, text_only=mode == "text",
+                                       mcp_gateway=tools_client if with_tools else None,
+                                       terminal=sys.stdin.fileno() if mode == "interactive" else None)
+        finally:
+            if requests is not None:
+                requests.finished()
     print()
     print("Claude Code ended with exit code", code)
     print("Requests to the mock model:", len(model.bodies), "| to the mock tool server:", len(tools.bodies))
