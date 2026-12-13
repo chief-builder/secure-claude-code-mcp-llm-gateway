@@ -702,7 +702,7 @@ import json, subprocess, sys
 print(json.dumps({"type": "system", "subtype": "init", "tools": ["mcp__lab__lab_echo"]}))
 print(json.dumps({"type": "system", "subtype": "init", "tools": []}))
 print(json.dumps({"type": "result", "result": "MOCK_OK"}), flush=True)
-subprocess.Popen(["sleep", "30"])
+subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
 """)
 
     async def check():
@@ -744,7 +744,10 @@ def test_the_configuration_file_is_never_written_over_an_existing_one(tmp_path):
     with pytest.raises(FileExistsError):
         broker.write_mcp_config(tmp_path, HOST, "secret")
     path.unlink()
-    path.symlink_to(tmp_path / "elsewhere")
+    try:
+        path.symlink_to(tmp_path / "elsewhere")
+    except OSError:
+        pytest.skip("this user may not make symbolic links")
     with pytest.raises(OSError):
         broker.write_mcp_config(tmp_path, HOST, "secret")
     assert not (tmp_path / "elsewhere").exists()
