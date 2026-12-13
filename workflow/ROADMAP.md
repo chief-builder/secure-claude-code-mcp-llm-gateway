@@ -23,7 +23,7 @@ Planned on 2026-12-12 · Theme: the laptop side runs on native Windows with the 
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| windows-broker-software-key | Windows laptops | backlog | — |
+| windows-broker-software-key | Windows laptops | in-progress | [workflow/releases/0.14.0/windows-broker-software-key/](releases/0.14.0/windows-broker-software-key/) |
 
 What the task is. The owner chose the theme on 2026-12-12 and chose to put no
 smaller task beside it. It is the first of the two build tasks of
