@@ -62,3 +62,6 @@ template, runs only for a working session, and is removed with one command.
   servers does not remove that known limitation.
 - The second slice needs the configurable-address work and benefits from real
   packages, both already on the backlog.
+  *Added 2026-12-14:* the second slice was shaped in
+  [decision 0007](0007-two-aws-hosts-joined-by-one-tunnel.md): a tunnel between
+  the hosts, so it needs neither.
