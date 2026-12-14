@@ -315,10 +315,13 @@ joined by dashes and share one name; decision records are
   body, and a connection it is not reading reports no close. Code that watches
   for a caller who leaves does not see such a caller go. Found by the verifier of
   `mcp-departed-caller`; it is a listed limitation of the broker.
-- A freshly started Keycloak answers its first requests slowly, and a live test's
-  five-second limit can run out: the first run of the sign-in suite after Keycloak
-  starts failed twice in the 0.13.0 release checks, in different tests. Run it once
-  to warm Keycloak up before the run that counts, and keep a failing run's output.
+- The first run of the sign-in suite after Keycloak starts failed twice in the
+  0.13.0 release checks, in different tests, once with a request past its
+  five-second limit. A fresh Keycloak alone does not do it: 10 fresh starts in
+  0.16.0 passed, the slowest test at 3.6 seconds with Keycloak held to a third of
+  a CPU. A fresh Keycloak is about twice as slow as a warm one, so on a Mac busy
+  with other checks, run the suite once before the run that counts, and keep a
+  failing run's whole output: without it the cause cannot be found.
 - The AWS library's `Stubber` hands the caller an error that is already read: no
   reply exists, and the library's reading and retrying never run. To test what the
   library makes of a reply, give it one from a `before-send` handler, with the real

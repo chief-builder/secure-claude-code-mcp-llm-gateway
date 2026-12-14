@@ -1,6 +1,6 @@
 # Outcome: sdk-error-category
 
-Status: in its pull request, opened on 2026-12-14.
+Status: merged on 2026-12-14 (pull request 124).
 
 A bug fix small enough that this page is its whole record: the problem, the
 cause, the fix, the proof and the verifier's findings.
