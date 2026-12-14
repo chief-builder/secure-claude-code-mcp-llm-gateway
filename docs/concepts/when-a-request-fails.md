@@ -157,7 +157,7 @@ gateway event=bedrock_rejected request_id=5f0c…
 |---|---|
 | `reply_refused reason=…` | Bedrock answered and the adapter refused the answer. The word names the check, below |
 | `busy` | The adapter serves one request at a time and was serving another (429) |
-| `sdk_error category=… code=…` | The AWS library raised an error: no credentials, access denied, throttling, a timeout. Also an ordinary reply that lacks a member, with the category `UnexpectedError` |
+| `sdk_error category=… code=…` | The AWS library raised an error: no credentials, access denied, throttling, a timeout. A refusal from Bedrock has the category `ClientError` and its name as the code. The category `UnexpectedError` is everything the adapter has no category for: an ordinary reply that lacks a member, or a connection cut part-way through a reply |
 | `worker_not_started` | The gateway process could not start a thread (503) |
 
 The reason is one of twelve words fixed in the code, each for a group of checks in

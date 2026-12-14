@@ -257,8 +257,9 @@ def test_errors_and_single_attempt(code, status):
 
 
 @pytest.mark.parametrize("stream", [False, True])
-def test_model_not_ready_from_the_library_is_answered_429(stream):
+def test_model_not_ready_from_the_library_is_answered_429(stream, caplog):
     """The AWS library reads a 429 reply itself; the reply is a stand-in for the network."""
+    caplog.set_level(logging.WARNING, logger="uvicorn.error")
     import io
 
     import boto3
@@ -290,6 +291,8 @@ def test_model_not_ready_from_the_library_is_answered_429(stream):
             assert "secret-canary" not in response.text
     asyncio.run(check())
     assert len(sends) == 1 and sends[0].endswith("/converse-stream" if stream else "/converse")
+    # The library raises a class named after the error, made from ClientError.
+    assert "bedrock event=sdk_error category=ClientError code=ModelNotReadyException" in caplog.text
 
 
 def test_cancel_keeps_capacity_until_worker_finishes():

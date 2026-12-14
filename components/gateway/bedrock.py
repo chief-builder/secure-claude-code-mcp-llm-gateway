@@ -416,8 +416,10 @@ def sdk_error(error):
              "UnrecognizedClientException", "ExpiredTokenException", "ResourceNotFoundException",
              "ServiceUnavailableException", "ModelTimeoutException", "ValidationException",
              "ModelErrorException", "InternalServerException", "ModelNotReadyException"}
+    # The library raises a refusal as a class named after it, made from ClientError.
+    names = [base.__name__ for base in type(error).__mro__]
     LOG.warning("bedrock event=sdk_error category=%s code=%s",
-                type(error).__name__ if type(error).__name__ in categories else "UnexpectedError",
+                next((name for name in names if name in categories), "UnexpectedError"),
                 code if isinstance(code, str) and code in codes else "Unclassified")
     if code in ("ThrottlingException", "ServiceQuotaExceededException", "ModelNotReadyException"):
         return AdapterError(429)
