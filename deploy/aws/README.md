@@ -16,23 +16,24 @@ the idea with a diagram.
 > that is off still costs a few cents a day for its disk. Only
 > [deleting the stack](#6-delete-everything) removes it. Do that step every time.
 
-> **Last run on AWS on 2026-12-06**: steps 1 to 6 with
-> [a second Mac](#a-second-mac) and the change of the second Mac's address, as
-> [the lab's AWS user](#a-user-made-for-the-lab)
-> ([record](../../workflow/releases/0.7.0/two-mac-live-run/outcome.md)). The
-> switch to Bedrock was last run on 2026-12-04
-> ([record](../../workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)),
-> and with tool use, followed by
-> [a tool call by a real model](#a-tool-call-by-a-real-model), on 2026-12-07
-> ([record](../../workflow/releases/0.9.0/real-model-tool-call/outcome.md));
-> both again on 2026-12-08, with
-> [a session a person types in](#a-tool-call-by-a-real-model) for both users
-> ([record](../../workflow/releases/0.10.0/broker-interactive-session/outcome.md)).
-> The change of the owner's own address was also last run then. On 2026-12-10,
-> steps 1 to 6 with the switch to Bedrock with tool use and a session a person
-> types in that was renewed three times
-> ([record](../../workflow/releases/0.11.0/release-record.md)). Never run: a
-> failed creation kept for reading, and the 3-hour power-off.
+> **Last run on AWS on 2026-12-10**: steps 1 to 6, with the switch to Bedrock
+> with tool use.
+> [When each part was last run](#when-each-part-was-last-run) has every date and
+> its record.
+
+The steps, in order:
+
+1. [Make the session's keys on the Mac](#1-make-the-sessions-keys-on-the-mac).
+2. [Create the host](#2-create-the-host). This takes about ten minutes.
+3. [Check the host's identity](#3-check-the-hosts-identity).
+4. [Open the tunnels](#4-open-the-tunnels).
+5. [Run Claude Code through the broker](#5-run-claude-code-through-the-broker).
+6. [Delete everything](#6-delete-everything). Do this every time.
+
+Optional, and each needs something done early: [a real model on Amazon Bedrock](#optional-use-amazon-bedrock)
+in place of the mock model comes after step 5 and needs the administrator's key
+from step 1; [a second Mac](#a-second-mac) or a Windows laptop gives its public
+values before step 2.
 
 | File | What it is |
 |---|---|
@@ -100,8 +101,8 @@ the AWS console, signed in as an administrator:
 2. Create a second policy the same way from
    [`operator-policy.json`](operator-policy.json), named
    `secure-claude-lab-operator-policy`. It is too long to be typed into a user as
-   an inline policy. It was enough for what was last run on AWS, which the
-   note at the top lists. If a step is refused, the error names the missing
+   an inline policy. It was enough for what was last run on AWS, which
+   [the list of last runs](#when-each-part-was-last-run) gives. If a step is refused, the error names the missing
    permission.
 3. IAM → Users → Create user. Name it `secure-claude-lab-operator`. Do not give it
    console access. Attach `secure-claude-lab-operator-policy` to it directly, and
@@ -173,8 +174,9 @@ ssh-keygen -q -t ed25519 -N '' -C secure-claude-lab-admin -f "$aws_work/admin"
 
 ## 2. Create the host
 
-Name the Bedrock model the host's role may call. The mock model answers in this
-procedure, so nothing is called; the role is ready for the Bedrock backend. Use the
+Name the Bedrock model the host's role may call. In these steps the mock model
+answers, so Bedrock is not called. Naming the model now makes the role ready for
+[the switch to Bedrock](#optional-use-amazon-bedrock) later. Use the
 ARNs of a model your account can use, separated by commas, for example an inference
 profile and the model behind it:
 
@@ -380,8 +382,9 @@ key from step 1. Each request then costs a
 little: the route allows at most 10,000 output tokens for one reply. Your account must be allowed to
 use the model, and it must be the one you named in `model_arns` in step 2.
 
-The script takes what the gateway asks Bedrock for, the model behind it, and every
-Region a request may be served from. For Claude Haiku 4.5 through the `us.`
+The script takes, in this order: what the gateway asks Bedrock for (a model ID
+or an inference profile ID), the model behind it, and every Region a request may
+be served from. For Claude Haiku 4.5 through the `us.`
 inference profile:
 
 ```sh
@@ -425,12 +428,15 @@ because the account may not use the model, the probe prints
 `stop_sequence_check_failed: a request did not complete`; the gateway's log on the
 host says why.
 
-After the switch the broker's run in step 5 fails as it stands. The route knows
-one model name, `lab-claude-text`, and the route this command writes is text
-only, so the Bedrock backend refuses a request that offers tools, as MCP mode
-always does. The next section gives the route tool use and passes the broker
-that model name. There is no command to switch back
-to the mock model: delete the stack and create a new host.
+After the switch, the broker command from step 5 no longer works as written.
+The route knows only one model name, `lab-claude-text`, and the broker command
+does not pass it. And the route that the switch above writes carries text only,
+while MCP mode always offers tools, which the Bedrock backend then refuses. The
+next section lets the route carry tool calls and gives the broker command the
+options the Bedrock backend needs.
+
+There is no command to switch back to the mock model. Delete the stack and
+create a new host.
 
 ### A tool call by a real model
 
@@ -704,6 +710,21 @@ The change decides who may open a new connection. A connection that is already
 open, from the old address, keeps working until it ends: AWS's firewall does not
 cut it.
 
+## When each part was last run
+
+Each run on AWS, oldest first. The latest row that names a part is when that part
+was last run.
+
+| When | What was run on AWS | Record |
+|---|---|---|
+| 2026-12-04 | The switch to Bedrock, and the change of the owner's own address | [record](../../workflow/releases/0.6.0/aws-hardening-live-run/outcome.md) |
+| 2026-12-06 | Steps 1 to 6 with [a second Mac](#a-second-mac) and the change of the second Mac's address, as [the lab's AWS user](#a-user-made-for-the-lab) | [record](../../workflow/releases/0.7.0/two-mac-live-run/outcome.md) |
+| 2026-12-07 | The switch with tool use, followed by [a tool call by a real model](#a-tool-call-by-a-real-model) | [record](../../workflow/releases/0.9.0/real-model-tool-call/outcome.md) |
+| 2026-12-08 | The switch with tool use and the tool call again, with [a session a person types in](#a-tool-call-by-a-real-model) for both users | [record](../../workflow/releases/0.10.0/broker-interactive-session/outcome.md) |
+| 2026-12-10 | Steps 1 to 6 with the switch to Bedrock with tool use, and a session a person types in that was renewed three times | [record](../../workflow/releases/0.11.0/release-record.md) |
+
+Never run: a failed creation kept for reading, and the 3-hour power-off.
+
 ## Changing the host scripts
 
 The rules the host keeps are checked without AWS by a rehearsal. It runs
@@ -766,13 +787,14 @@ a live run.
 - **The Mac's key can only forward.** It signs in as `lab-tunnel`, a user with no
   shell, and may open five loopback ports on the host: the four services and the
   public certificate files. It cannot run a command, open a terminal, reach any
-  other port, or open a port back toward the Mac. Those limits are set twice, on
-  the key and in the SSH server's settings, and the rehearsal shows each alone
-  refusing every one of them, even with a shell given back to the user. One smaller
-  thing only the server's settings stop: with the key's options alone, the key's
-  holder could still make a socket file in a folder that user can write, which
-  nothing on the host listens for. So whoever controls the Mac during a session can
-  use the services, as any program on the Mac can, but cannot read the host's keys.
+  other port, or open a port back toward the Mac. Those limits are set in two
+  places: on the key and in the SSH server's settings. The rehearsal shows that
+  either place alone refuses every one of them, even with a shell given back to
+  the user. The server's settings also stop one smaller thing that the key's
+  options do not: the key's holder making a socket file in a folder that user
+  can write. Nothing on the host listens for such a file. In short, whoever
+  controls the Mac during a session can use the services, as any program on the
+  Mac can, but cannot read the host's keys.
 - **A key belongs to a Mac, not to a person.** With [a second Mac](#a-second-mac)
   the host holds two tunnel keys, each with the same limits, and the authorization
   server two client keys. Neither says who is signed in: either Mac's keys work
@@ -809,13 +831,13 @@ a live run.
 - **Not protected: the administrator account, when it has a key.** `ec2-user` can
   become root, and it owns Keycloak's certificate key because Keycloak's container
   runs under that account's number.
-- **Not protected: your AWS account's own access.** Someone who can act in the AWS
-  account can still reach the host by other means, for example by replacing it.
-  The lab's AWS user is such a someone while its key is active, and its profile is
-  on the Mac: with it, the host could be replaced by one that accepts an
-  administrator's key. The replaced host's own keys are gone with it, not handed
-  over. That user is [held in several ways](#a-user-made-for-the-lab): its roles
-  sit under a ceiling and it cannot delete or re-open what the lab did not make.
+- **Not protected: your AWS account's own access.** Anyone who can act in the AWS
+  account can still get at the host in other ways, for example by replacing it.
+  The lab's AWS user can do that while its key is active, and its profile is on
+  the Mac: the host could be replaced by one that accepts an administrator's
+  key. The old host's keys are destroyed with it, not handed over. That user is
+  [limited in several ways](#a-user-made-for-the-lab): its roles sit under a
+  ceiling, and it cannot delete or re-open what the lab did not make.
   It can still run hosts of its own design in the account's networks, call
   Bedrock, and leave a Bedrock-only role behind.
 - **Two services of Amazon's image are removed.** The image ships EC2 Instance
