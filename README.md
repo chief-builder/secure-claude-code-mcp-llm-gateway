@@ -1,6 +1,6 @@
 # Secure Claude Code – MCP & LLM Gateway
 
-If someone copies an AI assistant’s pass to a service, can they use it too?
+If someone copies an AI assistant's pass to a service, can they use it too?
 This lab shows how to make a stolen pass useless on its own.
 For each request, the service also asks for a fresh digital signature.
 
@@ -8,8 +8,8 @@ For each request, the service also asks for a fresh digital signature.
 > made-up data and disposable keys. Never use patient data, production tokens
 > or enterprise secrets. Read [Known limitations](#known-limitations) first.
 
-In [version 0.15.0](pyproject.toml), Claude Code runs on macOS, or on Windows 11
-when it joins an AWS host that a Mac has set up.
+Claude Code runs on macOS, or on Windows 11 when it joins an AWS host that a
+Mac has set up.
 A program on the laptop, the [broker](docs/glossary.md#credential-broker),
 keeps the pass (an [access token](docs/glossary.md#access-token)) and gets
 a signed proof for each request. A [gateway](docs/glossary.md#gateway) checks both
@@ -101,7 +101,7 @@ flowchart TD
    It launches Claude Code with a random secret for this session only.
    Claude Code gets no gateway token, signing key or AWS credentials.
 2. **The identity services (purple)** check who you are and what you can do.
-   The authorization server verifies Keycloak’s signature. It accepts an ID
+   The authorization server verifies Keycloak's signature. It accepts an ID
    token up to one minute old, once for model access and once for tool access, if allowed.
 3. **The broker** keeps the model token. It gets a separate tool token only
    with `--mcp-gateway-ca PATH`. Each lasts **at most five minutes**.
@@ -115,7 +115,7 @@ flowchart TD
 In the local lab, every box runs on one Mac. The colours show where each part
 would sit in a real deployment.
 
-The broker normally keeps the session’s DPoP key in memory.
+The broker normally keeps the session's DPoP key in memory.
 With `--secure-signer PATH`, a helper signs with a hardware key instead.
 The broker uses a separate client key to identify itself at token exchange.
 
@@ -130,7 +130,7 @@ The broker uses a separate client key to identify itself at token exchange.
 | 4 | Gateway checks on identity and permissions | [`components/gateway`](components/gateway) | [docs](docs/component-04) |
 | 5 | DPoP tokens tied to a key | [`oauth-as/dpop.py`](components/oauth-as/dpop.py), [`gateway`](components/gateway) | [docs](docs/component-05) |
 | 6 | macOS and Windows 11 broker | [`components/broker`](components/broker), [Windows code](components/broker/broker_windows.py) | [docs](docs/component-06) |
-| 7 | [Secure Enclave](components/broker/native/SecureSigner.swift) (Swift) and [TPM](components/broker/native/TpmSigner.cs) (C#) | [`components/broker/native`](components/broker/native), [build script](components/broker/native/build_signer.py) | [docs](docs/component-07) |
+| 7 | Signing helpers: [Secure Enclave](components/broker/native/SecureSigner.swift) (Swift) and [TPM](components/broker/native/TpmSigner.cs) (C#) | [`components/broker/native`](components/broker/native), [build script](components/broker/native/build_signer.py) | [docs](docs/component-07) |
 | 8 | Bedrock integration | [`gateway/bedrock.py`](components/gateway/bedrock.py) | [docs](docs/component-08) |
 | — | Mock MCP tool server | [`components/mock-mcp`](components/mock-mcp) | [decision](workflow/decisions/0004-mock-mcp-server-uses-the-official-sdk.md) |
 | — | MCP gateway checks tokens and tool permissions | [`gateway/mcp_gateway.py`](components/gateway/mcp_gateway.py), [README](components/gateway/README-mcp.md) | [decision](workflow/decisions/0003-mcp-through-the-broker-with-its-own-tokens.md) |
@@ -164,10 +164,10 @@ and turns off features Bedrock refuses. Use it even when the
 
 - [Quickstart](docs/quickstart.md) · [Glossary](docs/glossary.md) · [Documentation index](docs/README.md) · [Changelog](CHANGELOG.md)
 - Follow [one request](docs/concepts/request-walkthrough.md) through the [authorization server](docs/concepts/authorization-server-walkthrough.md) and [model gateway](docs/concepts/gateway-walkthrough.md). Compare [tokens and modes](docs/concepts/tokens-and-modes.md).
-- Trace [Claude Code’s tool call](docs/concepts/claude-code-to-tool-server.md), the [MCP request](docs/concepts/mcp-request.md), the [MCP gateway](docs/concepts/mcp-gateway.md) and [what changes on Bedrock](docs/concepts/tool-call-on-bedrock.md).
+- Trace [Claude Code's tool call](docs/concepts/claude-code-to-tool-server.md), the [MCP request](docs/concepts/mcp-request.md), the [MCP gateway](docs/concepts/mcp-gateway.md) and [what changes on Bedrock](docs/concepts/tool-call-on-bedrock.md).
 - Try [an interactive session](docs/concepts/interactive-session.md), [two users](docs/concepts/two-users.md) or [a demo to record](docs/demo.md).
 - See [what runs on Windows](docs/concepts/windows-laptop.md) and [what moves to AWS](docs/concepts/servers-on-aws.md).
-- Check [the lab’s addresses](docs/concepts/addresses.md), [change them](docs/other-addresses.md) or [trace a failed request](docs/concepts/when-a-request-fails.md).
+- Check [the lab's addresses](docs/concepts/addresses.md), [change them](docs/other-addresses.md) or [trace a failed request](docs/concepts/when-a-request-fails.md).
 
 ## Tests
 
@@ -201,7 +201,7 @@ CI does not run the installed Claude Code, live Keycloak or real hardware checks
 **What the design defends against**
 
 - **A stolen gateway token.** In DPoP mode, each request needs a fresh
-  [proof](docs/glossary.md#dpop-proof) signed with the token’s P-256 key.
+  [proof](docs/glossary.md#dpop-proof) signed with the token's P-256 key.
   It identifies the token, request method and address. It includes a recent
   challenge from the gateway and an identifier the gateway accepts only once.
 - **Using the wrong token.** Gateways check who issued it, its intended
@@ -209,17 +209,17 @@ CI does not run the installed Claude Code, live Keycloak or real hardware checks
   a DPoP token presented as a [Bearer token](docs/glossary.md#bearer-token)
   and vice versa. The gateway's Bearer mode exists only for comparison: there a
   copied token works on its own.
-  The MCP gateway and the model gateway’s Bedrock mode require DPoP.
+  The MCP gateway and the model gateway's Bedrock mode require DPoP.
 - **AWS credentials on the laptop that runs Claude Code.** On AWS, only the
   gateway host has the credentials it uses for Bedrock, and they are temporary.
   The AWS key used to create the host stays on the Mac that creates it, and that
   key can also call Bedrock.
 - **Copying a hardware key to another machine.** The helper creates a new
-  private key each session. The hardware won’t export it.
+  private key each session. The hardware won't export it.
 
 **What it does not defend against**
 
-- **Another program running as you** can read Claude Code’s session secret,
+- **Another program running as you** can read Claude Code's session secret,
   use the broker or ask a helper to sign. Hardware does not decide who may ask.
 - **An attacker who controls the gateway host, Keycloak or the authorization server.**
 - **Leaks of real data.** The lab has no controls to prevent them.
@@ -230,9 +230,9 @@ CI does not run the installed Claude Code, live Keycloak or real hardware checks
 [Details and evidence](docs/limitations.md) cover all 22 limits.
 
 - **Lab use only.** Nothing here is production-ready.
-- **The broker’s client key sits on the laptop** as an RSA key file, even with hardware signing.
-- **The broker runs a demo.** One fixed prompt gets up to five minutes. With `--interactive`, for up to an hour, the model's built-in tools stay off, but you can run a shell command (`!`) or attach a file (`@`) from Claude Code's prompt, and the result goes to the model.
-- **For renewal the broker keeps a Keycloak [refresh token](docs/glossary.md#refresh-token) in memory** for up to an hour. It needs the DPoP key, which shares that memory in software mode.
+- **The broker's client key sits on the laptop** as an RSA key file, even with hardware signing.
+- **The broker runs a demo.** One fixed prompt gets up to five minutes. With `--interactive` you type for up to an hour. The model's built-in tools stay off, but you can run a shell command (`!`) or attach a file (`@`) from Claude Code's prompt, and the result goes to the model.
+- **For renewal the broker keeps a Keycloak [refresh token](docs/glossary.md#refresh-token) in memory** for up to an hour. A copy is useless without the session's DPoP key, but in software mode that key is in the same memory.
 - **Disabling a user in Keycloak can take up to five minutes to cut off access.** Existing gateway tokens cannot be revoked early.
 - **Claude Code saves the conversation on disk** during interactive use. The broker removes the temporary folder on normal exit. A crash can leave it behind.
 - **The lab supports one Bedrock route** for text and, with `tool_use`, tool calls. The limit is 10,000 output tokens (pieces of text). Images, thinking and prompt caching are refused. Only Claude Haiku 4.5 has been tried live with tools.
@@ -243,13 +243,13 @@ CI does not run the installed Claude Code, live Keycloak or real hardware checks
 - **One sign-in can be exchanged for tokens for one hour per DPoP key.** A new broker run on the same browser sign-in gets a new hour. The server remembers a sign-in for a day, so a sign-in service whose sessions last longer could get a second hour. Bearer-mode tokens have no such limit.
 - **The broker recognises a tool call only by its `Mcp-Method` header.** Without it the gateway refuses the call but the broker can still report success.
 - **The mock model follows a script** and asks for `lab_echo` if offered. A real model can choose. There is one mock tool server. Ordinary MCP clients cannot use the gateway directly.
-- **One AWS host holds the token signing key, sign-in service and AWS role.** An administrator controls all three.
-- **On AWS, tunnel and client keys belong to a laptop.** Either synthetic user can sign in with either laptop’s keys.
-- **No mutual TLS.** HTTPS verifies the server’s certificate only (on AWS, inside the SSH tunnel).
+- **One AWS host holds the token signing key, sign-in service and AWS role.** Whoever controls that host controls all three.
+- **On AWS, tunnel and client keys belong to a laptop.** Either synthetic user can sign in with either laptop's keys.
+- **No mutual TLS.** HTTPS verifies the server's certificate only (on AWS, inside the SSH tunnel).
 - **All services listen on [loopback](docs/glossary.md#loopback) only** (`127.0.0.1`). `--addresses FILE` changes names and ports. The browser returns to `127.0.0.1:8766` regardless. Splitting services across hosts is unsupported.
 - **Each helper signs only for the four addresses built into it.** The broker refuses a helper built for other addresses, but nothing stops a person from building one.
 - **Windows 11 runs only the laptop side** from PowerShell. SYSTEM and Administrators can read the client key. Signing out or shutting down can leave session files behind. Windows 10, Windows on ARM and `cmd.exe` were not tried.
-- **The Windows TPM key has a name in the user’s key store.** Another program running as you can delete it. To sign with it, the program also needs a secret that only the helper's memory holds, and a debugger running as you could read that memory. The TPM itself signs on a locked screen; only the helper refuses.
+- **The Windows TPM key has a name in the user's key store.** Another program running as you can delete it. To sign with it, the program also needs a secret that only the helper's memory holds, and a debugger running as you could read that memory. The TPM itself signs on a locked screen; only the helper refuses.
 - **On Windows the model sees your user name** in a folder path.
 
 **Four checks remain open.** See the [outstanding checks](docs/limitations.md#checks-that-were-planned-but-not-completed)

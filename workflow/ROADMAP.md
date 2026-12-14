@@ -23,7 +23,7 @@ Planned on 2026-12-14 · Theme: simpler documentation, a decision on separate ho
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| readme-plain-language | Documentation | backlog | the branch `readme-plain-language` |
+| readme-plain-language | Documentation | shipped | pull request 120 |
 | shape-separate-hosts | Hosted identity services | backlog | a decision record, to be written |
 | sdk-error-category | Gateway and inference | backlog | |
 | aws-script-arguments | Hosted identity services | backlog | |
