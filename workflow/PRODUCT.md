@@ -65,7 +65,8 @@ Decision: [MCP through the broker, with its own tokens and per-tool rules](decis
 Keycloak, the authorization server and the gateway running on AWS, so the laptop
 holds only Claude Code, the broker and the signing helper. Decisions:
 [one host first, then split](decisions/0001-one-aws-host-reached-by-tunnels-first.md);
-[the signing key stays a file](decisions/0002-token-signing-key-stays-a-file.md).
+[the signing key stays a file](decisions/0002-token-signing-key-stays-a-file.md);
+[two hosts joined by one tunnel](decisions/0007-two-aws-hosts-joined-by-one-tunnel.md).
 
 - One AWS host with the whole server side (Keycloak, the authorization server, both gateways and the two mocks), created from a template and reached by tunnels, with no component code change — done
 - The Mac's SSH key limited to opening tunnels, and no administrator's key on the host unless asked for — done
@@ -75,7 +76,7 @@ holds only Claude Code, the broker and the signing helper. Decisions:
 - The image's two unused ways in from AWS, EC2 Instance Connect and the Systems Manager agent, removed from the host — done
 - Two synthetic users on two Macs using one deployment at the same time — done
 - Addresses as configuration: the six service addresses come from one file, in Python and in the Swift signer; listeners stay on loopback — done
-- Identity services and the gateway on separate hosts — planned
+- Identity services and the gateway on separate hosts, made by one stack and joined by one SSH tunnel that carries the gateways' fetch of the public keys; listeners stay on loopback and no component code changes — planned, shaped on 2026-12-14 (decision 0007)
 - An always-on deployment with real host names, for people without tunnel access — idea
 
 ### Windows laptops
