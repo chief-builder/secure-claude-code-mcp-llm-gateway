@@ -13,24 +13,28 @@ A session is a chain. Each stage can end it, and a later stage is never reached
 once an earlier one has failed.
 
 ```mermaid
+%%{init: {'flowchart': {'wrappingWidth': 300}}}%%
 flowchart TD
-    S1["1 · Start<br/>options, the addresses file,<br/>Claude Code on the PATH"]
-    S2["2 · The client key file<br/>the user's alone, not a link,<br/>outside the repository, RSA of 2048 bits"]
-    S3["3 · The signing helper<br/>starts, shows its public key,<br/>was built for these addresses"]
-    S4["4 · Sign-in and token exchange<br/>Keycloak, the browser,<br/>the authorization server"]
-    S5["5 · The tokens are checked<br/>issuer, audience, lifetime,<br/>tied to this session's key"]
-    S6["6 · The local listener<br/>on loopback, a port of its own,<br/>a secret for this session"]
-    S7["7 · Claude Code is started<br/>a private folder, built-in tools off,<br/>a fixed list of variables"]
+    subgraph before["Before Claude Code runs"]
+        S1["1 · Start<br/>options, the addresses file,<br/>Claude Code on the PATH"]
+        S2["2 · The client key file<br/>the user's alone, not a link,<br/>outside the repository, RSA of 2048 bits"]
+        S3["3 · The signing helper<br/>starts, shows its public key,<br/>was built for these addresses"]
+        S4["4 · Sign-in and token exchange<br/>Keycloak, the browser,<br/>the authorization server"]
+        S5["5 · The tokens are checked<br/>issuer, audience, lifetime,<br/>tied to this session's key"]
+        S6["6 · The local listener<br/>on loopback, a port of its own,<br/>a secret for this session"]
+        S7["7 · Claude Code is started<br/>a private folder, built-in tools off,<br/>a fixed list of variables"]
+        S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7
+    end
     S8["8 and 9 · Each request<br/>the local boundary, the body,<br/>a fresh proof, the gateway's answer"]
     S10["10 · Renewal<br/>every five minutes,<br/>for one hour at most"]
     S11["11 · The end<br/>Claude Code is stopped,<br/>the folder is removed"]
     X["The broker exits.<br/>Exit code 1 and the line session_failed,<br/>today with no reason"]
     R["Claude Code gets a refusal<br/>with a status and an event name.<br/>The session goes on"]
     E["The session ends<br/>with a closing line that says why"]
-    S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> S8
+    S7 --> S8
     S8 --> S10 --> S8
     S8 --> S11
-    S1 & S2 & S3 & S4 & S5 & S6 & S7 -.->|fails| X
+    before -.->|"any of these fails"| X
     S8 -.->|"one request refused"| R
     S8 -.->|"the signer failed"| E
     S10 -.->|"refused, or the hour is up"| E
@@ -67,6 +71,7 @@ would notice if the check were gone. So each protecting check has two things:
 a test, and a proof that the test can fail.
 
 ```mermaid
+%%{init: {'flowchart': {'wrappingWidth': 300}}}%%
 flowchart LR
     C["A protecting check<br/>'the key file must be<br/>the user's alone'"]
     T["A test that sets up<br/>exactly that condition<br/>and expects the refusal's own words"]
@@ -105,6 +110,7 @@ that only the broker applies protects against mistakes and against the model,
 not against the person at the laptop or a program running as them.
 
 ```mermaid
+%%{init: {'flowchart': {'wrappingWidth': 300}}}%%
 flowchart LR
     subgraph laptop["The laptop: the person can change everything here"]
         B["The broker's rules"]
