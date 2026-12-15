@@ -119,6 +119,26 @@ def test_rejects_local_requests_and_expiry_before_forwarding():
     run_app(check, unexpected)
 
 
+@pytest.mark.parametrize("body", [{**PAYLOAD, "access_token": "synthetic"}, {**PAYLOAD, "api_key": "synthetic"},
+                                  {**PAYLOAD, "stream": "true"}],
+                         ids=["access_token", "api_key", "stream that is not a boolean"])
+def test_a_credential_in_the_body_or_a_stream_that_is_not_a_boolean_is_refused_and_nothing_is_sent(caplog, body):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    sent = []
+
+    def upstream(request):
+        sent.append(request)
+        return httpx.Response(200, stream=Chunks(b"{}"), headers={"content-type": "application/json"})
+
+    async def check(client, session):
+        response = await client.post("/v1/messages", json=body, headers={"authorization": f"Bearer {session.secret}"})
+        assert response.status_code == 400
+        assert [line.split()[1] for line in caplog.messages if line.startswith("broker event=")] == ["event=invalid_body"]
+
+    run_app(check, upstream)
+    assert not sent
+
+
 @pytest.mark.parametrize("event", ["transport", "bad_nonce", "repeated_nonce"])
 def test_only_retries_explicit_well_formed_nonce_challenge(event):
     calls = []
@@ -141,6 +161,34 @@ def test_only_retries_explicit_well_formed_nonce_challenge(event):
         assert nonce not in response.text and "unsafe upstream text" not in response.text
 
     run_app(check, upstream)
+
+
+def test_a_session_that_ends_between_the_challenge_and_the_retry_asks_for_no_second_proof(caplog):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    sent, asked, sessions = [], [], []
+
+    def upstream(request):
+        sent.append(request)
+        sessions[0].active = False
+        return httpx.Response(401, stream=Chunks(), headers={
+            "www-authenticate": 'DPoP error="use_dpop_nonce"', "dpop-nonce": "a" * 75})
+
+    async def check(client, session):
+        sessions.append(session)
+        real = session.proof.sign
+
+        def sign(endpoint, token=None):
+            asked.append(endpoint)
+            return real(endpoint, token)
+        session.proof.sign = sign
+        response = await client.post("/v1/messages", json=PAYLOAD,
+                                     headers={"authorization": f"Bearer {session.secret}"})
+        assert response.status_code == 401
+        events = [line.split()[1] for line in caplog.messages if line.startswith("broker event=")]
+        assert events == ["event=gateway_nonce_required", "event=session_expired"]
+
+    run_app(check, upstream)
+    assert len(sent) == len(asked) == 1
 
 
 def test_child_environment_has_only_local_credential(tmp_path, monkeypatch):

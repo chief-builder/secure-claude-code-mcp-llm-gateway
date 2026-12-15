@@ -2903,3 +2903,180 @@ find = '''if (renewed_mcp is None) != (mcp_token is None):'''
 replace = '''if False:'''
 tests = 'components/broker/tests/test_broker_renewal.py'
 select = 'test_renewed_tokens_that_fail_a_check_are_a_refusal'
+
+# Claude Code is started for a session that ended before the listener was up.
+[[mutant]]
+id = 'M-FMAP-6a'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''            session.check_active()
+            mcp_options, output = [], {}'''
+replace = '''            mcp_options, output = [], {}'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_a_session_that_has_ended_before_claude_code_starts_does_not_start_it'
+
+# A local request with an Origin header is passed on.
+[[mutant]]
+id = 'M-FMAP-8a'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''name in request.headers for name in ("origin", "forwarded", "dpop")'''
+replace = '''name in request.headers for name in ("forwarded", "dpop")'''
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_local_1_pinned_secrets_and_empty_boundary_headers'
+
+# A local request with a Forwarded header is passed on.
+[[mutant]]
+id = 'M-FMAP-8b'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''name in request.headers for name in ("origin", "forwarded", "dpop")'''
+replace = '''name in request.headers for name in ("origin", "dpop")'''
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_local_1_pinned_secrets_and_empty_boundary_headers'
+
+# A model request with any query is passed on.
+[[mutant]]
+id = 'M-FMAP-8c'
+rule = 'broker-failure-map'
+file = 'components/gateway/gateway.py'
+find = '''if request.url.query not in ("", "beta=true"):'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_rejects_local_requests_and_expiry_before_forwarding'
+
+# A model request whose body carries an access token is passed on.
+[[mutant]]
+id = 'M-FMAP-8d'
+rule = 'broker-failure-map'
+file = 'components/gateway/gateway.py'
+find = '''"access_token" in data or "api_key" in data'''
+replace = '''"api_key" in data'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_credential_in_the_body_or_a_stream_that_is_not_a_boolean_is_refused_and_nothing_is_sent'
+
+# A model request whose body carries an API key is passed on.
+[[mutant]]
+id = 'M-FMAP-8e'
+rule = 'broker-failure-map'
+file = 'components/gateway/gateway.py'
+find = '''"access_token" in data or "api_key" in data'''
+replace = '''"access_token" in data'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_credential_in_the_body_or_a_stream_that_is_not_a_boolean_is_refused_and_nothing_is_sent'
+
+# A model request whose stream member is not a boolean is passed on.
+[[mutant]]
+id = 'M-FMAP-8f'
+rule = 'broker-failure-map'
+file = 'components/gateway/gateway.py'
+find = '''or type(data.get("stream", False)) is not bool):'''
+replace = '''or False):'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_credential_in_the_body_or_a_stream_that_is_not_a_boolean_is_refused_and_nothing_is_sent'
+
+# After a nonce challenge, a model request asks the signer for a proof for a session that has ended.
+[[mutant]]
+id = 'M-FMAP-8g'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''        for attempt in range(2):
+            self.session.check_active()'''
+replace = '''        for attempt in range(2):'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_session_that_ends_between_the_challenge_and_the_retry_asks_for_no_second_proof'
+
+# A signer that failed is asked again on the next request.
+[[mutant]]
+id = 'M-FMAP-8h'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''session.active = False
+            raise Failure(503, "signer_unavailable") from None'''
+replace = '''raise Failure(503, "signer_unavailable") from None'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_a_failed_signer_is_reported_as_a_failed_request'
+
+# A model nonce of any length is remembered and the request sent again.
+[[mutant]]
+id = 'M-FMAP-8i'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''nonce, = response.headers.get_list("dpop-nonce")
+                if not re.fullmatch(r"[A-Za-z0-9_-]{75}", nonce):'''
+replace = '''nonce, = response.headers.get_list("dpop-nonce")
+                if not re.fullmatch(r"[A-Za-z0-9_-]+", nonce):'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_only_retries_explicit_well_formed_nonce_challenge'
+
+# An MCP request with a query is passed on.
+[[mutant]]
+id = 'M-FMAP-9a'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if request.url.query:'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_refuses_other_local_requests_and_sends_nothing'
+
+# An MCP header sent twice is passed on.
+[[mutant]]
+id = 'M-FMAP-9b'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''len(values) > 1 or (values'''
+replace = '''(values'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_refuses_other_local_requests_and_sends_nothing'
+
+# An empty MCP header is passed on.
+[[mutant]]
+id = 'M-FMAP-9c'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''{1,1024}'''
+replace = '''{0,1024}'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_refuses_locally_and_sends_nothing'
+
+# An MCP header longer than 1024 characters is passed on.
+[[mutant]]
+id = 'M-FMAP-9d'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''{1,1024}'''
+replace = '''{1,}'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_refuses_locally_and_sends_nothing'
+
+# An MCP header with a character that does not print is passed on.
+[[mutant]]
+id = 'M-FMAP-9e'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''[\x20-\x7e]'''
+replace = '''[\x20-\x7f]'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_refuses_locally_and_sends_nothing'
+
+# A signer that raises on an MCP request is not reported as an unavailable signer.
+[[mutant]]
+id = 'M-FMAP-9f'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''raise Failure(503, "signer_unavailable") from None'''
+replace = '''raise'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_a_failed_signer_is_reported_as_a_failed_request and mcp_gateway_nonce_required'
+
+# An MCP nonce of any length is remembered and the request sent again.
+[[mutant]]
+id = 'M-FMAP-9g'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''nonce, = response.headers.get_list("dpop-nonce")
+                        if not re.fullmatch(r"[A-Za-z0-9_-]{75}", nonce):'''
+replace = '''nonce, = response.headers.get_list("dpop-nonce")
+                        if not re.fullmatch(r"[A-Za-z0-9_-]+", nonce):'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_gateway_replies'

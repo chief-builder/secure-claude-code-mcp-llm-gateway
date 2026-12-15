@@ -773,6 +773,21 @@ def test_without_mcp_mode_claude_code_is_started_as_before(tmp_path):
     assert stat.S_IMODE(os.stat(tmp_path).st_mode) & 0o700
 
 
+def test_a_session_that_has_ended_before_claude_code_starts_does_not_start_it(tmp_path):
+    record = tmp_path / "started"
+    claude = stand_in(tmp_path, f"open({str(record)!r}, 'w').close()")
+
+    async def check():
+        session = broker.Session(MODEL_TOKEN, broker.ProofClient(), int(time.time()) - 1)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: json_reply({}))) as llm:
+            with pytest.raises(broker.Failure) as failure:
+                await broker.launch(claude, "sonnet", session, llm)
+        assert (failure.value.status, failure.value.event) == (401, "session_expired")
+
+    asyncio.run(check())
+    assert not record.exists()
+
+
 # --- what offering tools does to the model call ---
 
 @pytest.mark.skipif(sys.platform == "win32", reason="runs the gateways' own code, which Windows does not run")
