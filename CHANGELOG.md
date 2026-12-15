@@ -2,6 +2,58 @@
 
 What changed in each release, for someone using the lab. Newest first.
 
+## 0.16.0 — Plainer documentation, separate hosts decided, two small fixes
+
+No new feature. The two main pages were rewritten to be easier to read, the
+split of the AWS host into two was decided before any of it is built, and two
+small faults were fixed. Nothing in this release was run on AWS
+([record](workflow/releases/0.16.0/release-record.md)).
+
+### For someone running the lab
+
+- **Nothing has to be done.** No command in the quickstart, the MCP guide, the
+  AWS guide or the Windows guide changed, and neither did a dependency or
+  either signing helper. A lab folder made under 0.15.0 keeps working.
+
+### What changed
+
+- **A plainer README.** The root [`README.md`](README.md) is rewritten in
+  simpler words and brought up to 0.15.0: the Windows laptop side, the helper
+  for the Trusted Platform Module, and the test counts.
+- **An AWS guide that is easier to follow.** [`deploy/aws/README.md`](deploy/aws/README.md)
+  starts with a list of its six steps and shows the last runs as a table. No
+  command block, heading or link changed.
+- **Separate hosts are decided, not built.** Identity (Keycloak, the
+  authorization server and the signing key) and the gateways (with the Bedrock
+  role) will run on two AWS hosts made by one stack, joined by one SSH tunnel
+  that carries the gateways' fetch of the public keys. Every listener stays on
+  loopback and no component code changes
+  ([decision 0007](workflow/decisions/0007-two-aws-hosts-joined-by-one-tunnel.md)).
+  Today one host still holds everything.
+
+### Fixed
+
+- **A refusal from Bedrock is logged under the right category.** The gateway's
+  line `bedrock event=sdk_error category=… code=…` said `UnexpectedError` for
+  every refusal the AWS library knows by name, such as a throttle or access
+  denied. It now says `ClientError`. The status the gateway answers did not
+  change. [When a request fails](docs/concepts/when-a-request-fails.md) says
+  what each category means.
+- **The two AWS host scripts refuse a word they do not know.**
+  `deploy/aws/host-setup.sh` ran the whole set-up for a misspelt word such as
+  `prepar`; it now accepts no word or `prepare` and nothing else.
+  `deploy/aws/use-bedrock.sh` took `prepare` for the model's name when its two
+  words were swapped; it now refuses either word out of place, and a word that
+  starts with `-`. A misspelt word where the model belongs can still be taken
+  for a model's name.
+
+### Looked into and closed
+
+- **The live Keycloak tests on a freshly started Keycloak.** Two runs had
+  failed in the 0.13.0 release checks. Ten fresh starts did not fail, also with
+  Keycloak held to a third of a CPU, so nothing was changed
+  ([record](workflow/releases/0.16.0/keycloak-live-tests-cold-start/outcome.md)).
+
 ## 0.15.0 — On Windows the session's key is held in the TPM
 
 On a Windows 11 laptop the broker can now keep the session's DPoP key in the
