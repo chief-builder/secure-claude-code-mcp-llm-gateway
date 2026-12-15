@@ -1,0 +1,52 @@
+name: Claude Code
+
+# The newest released Claude Code, run through the broker and both gateways by the
+# three offline checks. Not a required check: a Claude Code release can turn it red
+# on a pull request that did not cause it. No account and no secret.
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  claude-code:
+    # Linux only: the checks start the gateway, and no server component runs on Windows.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - name: Install the newest Claude Code
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          claude --version
+          echo "Claude Code version: $(claude --version)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Text-only check
+        id: text
+        if: always()
+        working-directory: components/gateway
+        run: uv run --locked python manual_claude_check.py
+      - name: MCP check
+        id: mcp
+        if: always()
+        working-directory: components/gateway
+        run: uv run --locked python manual_claude_check.py --mcp
+      - name: MCP check with the Bedrock adapter
+        id: bedrock
+        if: always()
+        working-directory: components/gateway
+        run: uv run --locked python manual_claude_check.py --bedrock-mcp
+      - name: Write the results to the summary page
+        if: always()
+        run: |
+          {
+            echo "- Text-only check: ${{ steps.text.outcome }}"
+            echo "- MCP check: ${{ steps.mcp.outcome }}"
+            echo "- MCP check with the Bedrock adapter: ${{ steps.bedrock.outcome }}"
+          } >> "$GITHUB_STEP_SUMMARY"
