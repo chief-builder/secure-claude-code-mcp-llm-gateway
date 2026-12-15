@@ -483,6 +483,11 @@ def test_a_bad_mcp_token_or_a_gateway_that_is_down_stops_the_session(monkeypatch
         start(monkeypatch, lambda proof: (signed(proof, gateway.TARGET, gateway.SCOPE), mcp_token(proof)), health=health)
 
 
+def test_a_model_token_bound_to_another_key_stops_the_session(monkeypatch):
+    with pytest.raises(ValueError, match="Gateway token has wrong key binding"):
+        start(monkeypatch, lambda proof: (signed(broker.ProofClient(), gateway.TARGET, gateway.SCOPE), None))
+
+
 def test_one_sign_in_is_exchanged_for_both_tokens(monkeypatch, tmp_path):
     exchanges = []
 

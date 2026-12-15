@@ -496,6 +496,89 @@ def test_lab_client_assertion_follows_rfc_10070(monkeypatch):
     assert claims["aud"] == gateway.ISSUER and claims["iss"] == claims["sub"] == gateway.CLIENT
 
 
+
+def exchanged(monkeypatch, lab, proof, token, keys=None, token_type="DPoP", mcp=False):
+    """`exchange_token` with a session key, against a stand-in authorization server that issues `token`."""
+    import lab_invoke
+    from types import SimpleNamespace
+
+    def authority(request):
+        document = ({"keys": keys or [lab.jwk]} if str(request.url) == gateway.ISSUER + "/jwks"
+                    else {"access_token": token, "token_type": token_type})
+        return httpx.Response(200, stream=httpx.ByteStream(json.dumps(document).encode()),
+                              headers={"content-type": "application/json"})
+
+    monkeypatch.setattr(lab_invoke, "tls_client",
+                        lambda _: httpx.Client(transport=httpx.MockTransport(authority)))
+    return lab_invoke.exchange_token(SimpleNamespace(as_ca=None), "subject-token", proof,
+                                     signing_key=lab.key, mcp=mcp)
+
+
+def test_the_exchange_returns_a_dpop_token_bound_to_the_session_key(lab, monkeypatch):
+    proof = ProofClient()
+    token = lab.token(cnf={"jkt": proof.jkt})
+    assert exchanged(monkeypatch, lab, proof, token) == token
+    token = lab.token(aud=MCP_RESOURCE, scope=MCP_SCOPE, cnf={"jkt": proof.jkt})
+    assert exchanged(monkeypatch, lab, proof, token, mcp=True) == token
+
+
+def test_the_exchange_refuses_a_token_that_is_not_dpop(lab, monkeypatch):
+    proof = ProofClient()
+    with pytest.raises(ValueError, match="Expected a DPoP access token"):
+        exchanged(monkeypatch, lab, proof, lab.token(cnf={"jkt": proof.jkt}), token_type="Bearer")
+
+
+def test_the_exchange_refuses_a_token_whose_key_id_names_two_keys(lab, monkeypatch):
+    proof = ProofClient()
+    token, first = lab.token(cnf={"jkt": proof.jkt}), lab.jwk
+    lab.rotate()
+    with pytest.raises(ValueError, match="too many values to unpack"):
+        exchanged(monkeypatch, lab, proof, token, keys=[first, {**lab.jwk, "kid": first["kid"]}])
+
+
+def test_the_exchange_refuses_a_token_with_a_bad_signature(lab, monkeypatch):
+    proof = ProofClient()
+    token, kid = lab.token(cnf={"jkt": proof.jkt}), lab.jwk["kid"]
+    lab.rotate()
+    with pytest.raises(jwt.InvalidSignatureError):
+        exchanged(monkeypatch, lab, proof, token, keys=[{**lab.jwk, "kid": kid}])
+
+
+def test_the_exchange_refuses_a_token_for_another_audience(lab, monkeypatch):
+    proof = ProofClient()
+    with pytest.raises(jwt.InvalidAudienceError):
+        exchanged(monkeypatch, lab, proof, lab.token(aud=MCP_RESOURCE, cnf={"jkt": proof.jkt}))
+
+
+def test_the_exchange_refuses_a_token_from_another_issuer(lab, monkeypatch):
+    proof = ProofClient()
+    with pytest.raises(jwt.InvalidIssuerError):
+        exchanged(monkeypatch, lab, proof, lab.token(iss=FOREIGN["authorization_server"], cnf={"jkt": proof.jkt}))
+
+
+def test_the_exchange_refuses_an_expired_token(lab, monkeypatch):
+    proof = ProofClient()
+    with pytest.raises(jwt.ExpiredSignatureError):
+        exchanged(monkeypatch, lab, proof, lab.token(exp=int(time.time()) - 60, cnf={"jkt": proof.jkt}))
+
+
+def test_the_exchange_refuses_a_token_whose_audience_is_not_alone(lab, monkeypatch):
+    proof = ProofClient()
+    with pytest.raises(ValueError, match="Unexpected access token audience, binding or scope"):
+        exchanged(monkeypatch, lab, proof, lab.token(aud=[gateway.TARGET, MCP_RESOURCE], cnf={"jkt": proof.jkt}))
+
+
+def test_the_exchange_refuses_a_token_bound_to_another_key(lab, monkeypatch):
+    proof = ProofClient()
+    with pytest.raises(ValueError, match="Unexpected access token audience, binding or scope"):
+        exchanged(monkeypatch, lab, proof, lab.token(cnf={"jkt": ProofClient().jkt}))
+
+
+def test_the_exchange_refuses_a_token_with_another_scope(lab, monkeypatch):
+    proof = ProofClient()
+    with pytest.raises(ValueError, match="Unexpected access token audience, binding or scope"):
+        exchanged(monkeypatch, lab, proof, lab.token(scope=MCP_SCOPE, cnf={"jkt": proof.jkt}))
+
 def test_model_gateway_refuses_a_token_issued_for_the_mcp_gateway(lab):
     async def check(client):
         for claims in ({"aud": MCP_RESOURCE, "scope": MCP_SCOPE}, {"aud": MCP_RESOURCE},
