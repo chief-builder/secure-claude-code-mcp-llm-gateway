@@ -124,22 +124,22 @@ filed: a line on the roadmap's backlog with what was seen. None is fixed here.
 
 ## Acceptance criteria
 
-- [ ] The failure-point page exists, every row names a function that exists in
+- [x] The failure-point page exists, every row names a function that exists in
   the code, and `uv run python tools/check_docs.py` passes.
-- [ ] Every protecting check in the page has a test named beside it, or the
+- [x] Every protecting check in the page has a test named beside it, or the
   word "none" with a reason the owner accepted.
-- [ ] Each new test fails when its check is removed: its entry in the list of
+- [x] Each new test fails when its check is removed: its entry in the list of
   deliberate mistakes is reported "caught".
-- [ ] The whole list of deliberate mistakes runs with no entry uncaught that
+- [x] The whole list of deliberate mistakes runs with no entry uncaught that
   was caught before this task.
-- [ ] The broker's suite passes on this Mac and in CI on Linux and Windows,
+- [x] The broker's suite passes on this Mac and in CI on Linux and Windows,
   and in a `python:3.12-slim` container if a new test starts a process.
-- [ ] `docs/limitations.md` and the root README name what only the broker
+- [x] `docs/limitations.md` and the root README name what only the broker
   enforces, and their counts of limitations agree.
-- [ ] Each of the seven faults is either shown by a run, with its output in
+- [x] Each of the seven faults is either shown by a run, with its output in
   the task's record, or marked "read only, not shown", and has a backlog line.
-- [ ] The concept page's diagrams are seen to draw on GitHub.
-- [ ] An independent verifier's findings are answered in the task's record.
+- [x] The concept page's diagrams are seen to draw on GitHub.
+- [x] An independent verifier's findings are answered in the task's record.
 
 ## Open questions
 

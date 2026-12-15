@@ -25,9 +25,9 @@ them out; the owner had asked for all 36, so they were built in unit 5b.
 | 5 | Renewal and the end: entries for 10.1, 10.3, 10.5, 10.6, 11.4; the failure branch of 12.2 only if it can run on GitHub's Windows machine | same | **done**: 12 entries (M-FMAP-10a to 10k, 11a), all caught |
 | 5b | The sign-in's checks (4.2, 4.3, 4.7) and the failure branches of `Job.add` on Windows (12.2) | same; the Windows entries in CI | **done**: 14 entries (M-FMAP-4j to 4w), all caught; W-BROKER-9 and 10 run in CI |
 | 6 | The seven faults: each run where safe, output kept in `notes.md`, a backlog line each | Seven backlog lines, each "shown" or "read only" | **done**: six shown, one shown only by injection; filed |
-| 7 | The pages: `docs/broker-failure-points.md`, `docs/concepts/broker-failure-map.md` with diagrams, the limitation "what only the broker enforces" in `docs/limitations.md` and the root README, the docs index, `workflow/PRODUCT.md` | Docs check passes; diagrams seen on GitHub | written; diagrams to be seen on GitHub |
-| 8 | Whole list of deliberate mistakes, all suites, lint, a `python:3.12-slim` run if a new test starts a process | Nothing uncaught that was caught before; all green | todo |
-| 9 | Independent verifier; findings answered in `outcome.md`; roadmap row; pull request | Every check line read | todo |
+| 7 | The pages: `docs/broker-failure-points.md`, `docs/concepts/broker-failure-map.md` with diagrams, the limitation "what only the broker enforces" in `docs/limitations.md` and the root README, the docs index, `workflow/PRODUCT.md` | Docs check passes; diagrams seen on GitHub | **done**; diagrams seen on GitHub |
+| 8 | Whole list of deliberate mistakes, all suites, lint, a `python:3.12-slim` run if a new test starts a process | Nothing uncaught that was caught before; all green | **done**: 350 of 350 caught, all suites pass |
+| 9 | Independent verifier; findings answered in `outcome.md`; roadmap row; pull request | Every check line read | **done** up to the merge, which is the owner's |
 
 **Risks.** A new test may show a check that does not hold: stop and ask.
 Adding constants changes which examples the property tests try (a known

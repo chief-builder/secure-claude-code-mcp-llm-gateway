@@ -1,6 +1,6 @@
 # Outcome: broker-failure-map
 
-Status: built, not merged.
+Status: built and verified; its pull request waits for the owner's word.
 
 ## What was built
 
@@ -39,10 +39,12 @@ authorization server and the gateways. Nothing was fixed.
 | What | Result |
 |---|---|
 | Whole main list of deliberate mistakes, before the verifier's findings | 341 of 341 caught |
-| The nine entries added after them | @@NINE@@ |
+| The nine entries added after them | 9 of 9 caught |
 | Broker, sign-in and gateway suites in a `python:3.12-slim` container, before the findings | 318, 154 and 669 passed; 66, 23 and 1 skipped |
 | CI run 49666482239: all eight jobs, with the new Windows test and its two entries | passed, both caught |
-| Suites on the owner's Mac, after the findings | @@SUITES@@ |
+| Whole main list again, on the final code | 350 of 350 caught |
+| All suites on the owner's Mac, on the final code | passed: mock-llm 27, mock-mcp 33, oauth-lab 155 (23 skipped), oauth-as 275 (16 skipped), gateway 670, broker 320 (66 skipped), tools 185 |
+| CI run 49669650682, on the final code | passed |
 | The three diagrams on GitHub | drawn |
 
 The hardware tests and the live Keycloak tests were skipped: no check or

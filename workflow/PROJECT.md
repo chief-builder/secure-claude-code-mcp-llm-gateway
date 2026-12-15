@@ -389,3 +389,7 @@ joined by dashes and share one name; decision records are
   a script that did the wrong thing and then failed passes too. For "this call is
   refused at its words", use `usage_only`, and keep a check after it that nothing
   was made. Both faults of `aws-script-arguments` would have passed `refuse`.
+- A list of a program's checks made by reading its refusals leaves out what a
+  library refuses for it. Checking a server's certificate was missing from the
+  broker's list, and every offline test replaced the client that does it, so
+  none noticed it turned off. Found by the verifier of `broker-failure-map`.

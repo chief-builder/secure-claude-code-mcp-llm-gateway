@@ -30,5 +30,4 @@
 
 ## Next action
 
-Unit 8: read the result of the whole list of deliberate mistakes, run all suites
-and the Linux container, then the verifier (unit 9).
+None, once the pull request is merged on the owner's word.
