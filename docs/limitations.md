@@ -89,6 +89,15 @@ page before borrowing any part of it.
   run live on 2026-12-07 and again on 2026-12-08, with one model. The MCP gateway offers tools only,
   from one mock tool server. An ordinary MCP client cannot use the gateway directly, having no
   DPoP key.
+- **The daily check with the newest Claude Code covers fixed prompts on Linux only.**
+  Every day, and on every push, a job installs the newest Claude Code and runs it
+  through the broker and both gateways with three fixed prompts
+  ([the checks](../components/gateway/README.md#the-real-claude-code-cli-offline)). A session a
+  person types in is not part of it, and neither is Claude Code on Windows: the
+  checks start the gateway, which does not run there. Both are tried by hand. The
+  job is not required for a merge, so a pull request can merge while it is red.
+  GitHub stops the daily run after 60 days in which nothing changes in the
+  repository.
 - **On AWS, one host holds everything.** With [`deploy/aws`](../deploy/aws/README.md)
   the token signing key, the sign-in service and the AWS role share one host. In
   the first live Bedrock run the signing key stayed on the Mac and only the

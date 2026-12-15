@@ -135,6 +135,14 @@ This has three modes. The second, `--mcp`, is described in the
 in place of the mock model; expect `BEDROCK_TOOL_OK`, followed by
 `Offline Claude Code MCP check passed with the Bedrock adapter`.
 
+All three also run without anyone starting them: the workflow
+[`claude-code.yml`](../../.github/workflows/claude-code.yml) installs the newest
+Claude Code and runs them every day and on every push, on Linux, with no
+account. Its summary page names the version it ran. It is not required for a
+merge, because a new Claude Code release can turn it red on a pull request that
+did not cause it. A session a person types in, and Claude Code on Windows, are
+not part of it.
+
 With the lab services stopped, this runs the installed Claude Code CLI through the
 broker's local listener, the DPoP gateway and the Bedrock adapter, using synthetic
 SDK responses. It needs no other servers, no browser and no AWS credentials:

@@ -278,7 +278,8 @@ So is a body with such a message and a number too large for a float, such as
 - In MCP mode with a fixed prompt, the broker reads Claude Code's machine-readable session report to
   print the tool list. That format is not a contract and may change with a Claude
   Code update; `manual_claude_check.py --mcp` in the gateway folder checks it in
-  seconds.
+  seconds, and a job runs it every day with the newest Claude Code
+  ([what it covers](../gateway/README.md#the-real-claude-code-cli-offline)).
 - Code running as the same macOS user can read the child's session secret or drive
   the broker. Hardware custody stops the key being copied; it does not decide who
   may use it.

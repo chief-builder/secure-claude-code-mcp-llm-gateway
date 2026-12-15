@@ -227,7 +227,7 @@ CI does not run the installed Claude Code, live Keycloak or real hardware checks
 
 ## Known limitations
 
-[Details and evidence](docs/limitations.md) cover all 22 limits.
+[Details and evidence](docs/limitations.md) cover all 23 limits.
 
 - **Lab use only.** Nothing here is production-ready.
 - **The broker's client key sits on the laptop** as an RSA key file, even with hardware signing.
@@ -243,6 +243,7 @@ CI does not run the installed Claude Code, live Keycloak or real hardware checks
 - **One sign-in can be exchanged for tokens for one hour per DPoP key.** A new broker run on the same browser sign-in gets a new hour. The server remembers a sign-in for a day, so a sign-in service whose sessions last longer could get a second hour. Bearer-mode tokens have no such limit.
 - **The broker recognises a tool call only by its `Mcp-Method` header.** Without it the gateway refuses the call but the broker can still report success.
 - **The mock model follows a script** and asks for `lab_echo` if offered. A real model can choose. There is one mock tool server. Ordinary MCP clients cannot use the gateway directly.
+- **The daily check with the newest Claude Code covers fixed prompts on Linux only.** A typed session and Windows are tried by hand.
 - **One AWS host holds the token signing key, sign-in service and AWS role.** Whoever controls that host controls all three.
 - **On AWS, tunnel and client keys belong to a laptop.** Either synthetic user can sign in with either laptop's keys.
 - **No mutual TLS.** HTTPS verifies the server's certificate only (on AWS, inside the SSH tunnel).
