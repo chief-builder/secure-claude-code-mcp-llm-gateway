@@ -19,22 +19,27 @@ gateway, and it will not handle real identities or data.
 
 ## Current release: 0.17.0
 
-Planned on 2026-12-14 · Theme: longer sessions with real models, and a tool server the lab did not write
+Planned on 2026-12-14 · Theme: longer sessions with real models, a tool server the lab did not write, and the broker's own tests looked at again
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
 | shape-outside-tool-server | MCP gateway | backlog | |
 | outside-tool-server | MCP gateway | backlog | |
 | real-model-long-session | Gateway and inference | backlog | |
+| claude-code-release-check | Local credential broker | backlog | |
+| broker-failure-map | Local credential broker | backlog | |
 
 What each task is. The owner chose the theme on 2026-12-14, from the two backlog
 lines raised that day, ahead of building separate hosts, which stays next. The
 first task decides and the second builds what it decided; the third does not
-depend on either.
+depend on either. The owner added the last two the same day, from questions about
+how the broker is tested; neither depends on the others.
 
 - **shape-outside-tool-server** — Decide how a tool server that someone else wrote sits behind the MCP gateway beside the lab's mock one; it builds nothing and ends in a decision record and a settled description of the next task. To settle: which server (it must work with synthetic data and need no real account or secret); how two servers are offered, either one merged tool list, which needs tool names made unique, a record of which server owns each tool, and an answer for when one server is down, or one address per server, each with its own token audience, which is simpler and gives tighter tokens but means one client entry per server (`server/discover` is unaffected either way); what the per-tool rules say for tools the lab did not name; and how `workflow/PRODUCT.md`'s line "Not a front for real tool servers with real credentials: mock tools only" is reworded, since a real server with no credentials is neither. Raised by the owner on 2026-11-27 and 2026-12-14 (MCP gateway, filed: 0.3.0 and 0.16.0)
 - **outside-tool-server** — Build what `shape-outside-tool-server` decided: the chosen server behind the MCP gateway beside the mock one, in the local lab, with the real Claude Code calling a tool on each. A change to which tokens and tools the gateway accepts, so its plan needs approval, and it ends with a live lab run (MCP gateway, filed: 0.16.0)
 - **real-model-long-session** — Longer live sessions with real models on Amazon Bedrock. So far a real model has answered fixed prompts and made one tool call, with one model (Claude Haiku 4.5). To show: a typed session that lasts long enough to be renewed, replies arriving as a stream, and more than one model. It is a live run and its record, with code changed only if the run finds a fault. Each run needs an AWS host, costs money, and the owner runs the AWS commands. Raised by the owner on 2026-12-14 (Gateway and inference, filed: 0.16.0)
+- **claude-code-release-check** — Learn of a Claude Code release that breaks the broker without anyone having to remember to look. Today the three offline checks in `components/gateway/manual_claude_check.py` (no option, `--mcp`, `--bedrock-mcp`) are run by hand, because continuous integration has no Claude Code; two of them once failed for a week unnoticed. To build: a scheduled job that installs the newest Claude Code, runs the three checks and prints the version it ran. To find out first, on a throwaway branch: whether Claude Code installs and runs there with no Anthropic account, since the checks use the mock model. To decide: whether an interactive session, which the three checks may not cover, gets a check of its own. What a release can break: the options the broker passes, the variables it sets, the `stream-json` report, the keys it seeds in `.claude.json`, the `Mcp-Method` header, and the request body the text-only profile must accept. Raised by the owner on 2026-12-14 (Local credential broker, filed: 0.17.0)
+- **broker-failure-map** — A table of every point where the broker can fail, by stage (start, sign-in and exchange, the local listener, starting Claude Code, each request, renewal, the end), with the test that covers each and, for each security check among them, the proof that the test fails when the check is removed. Points with no test get one or are named as accepted. It also settles two things the same questions raised: the broker ends almost every failure with the one line `session_failed` and no reason, which makes a failure hard to diagnose and to test for; and a person can replace the broker or change every option it takes, so for each restriction the broker applies the table says which server also refuses it, or that none does. A new test of a boundary check changes no behavior; a change to the broker's local boundary would need plan approval. Raised by the owner on 2026-12-14 (Local credential broker, filed: 0.17.0)
 
 Tentative for the release after that:
 
