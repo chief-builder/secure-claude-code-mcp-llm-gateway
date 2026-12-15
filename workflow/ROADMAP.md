@@ -23,7 +23,7 @@ Planned on 2026-12-14 · Theme: the broker's own tests and its cost in time, loo
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| claude-code-release-check | Local credential broker | backlog | |
+| claude-code-release-check | Local credential broker | in-progress | [spec](releases/0.17.0/claude-code-release-check/spec.md) |
 | broker-failure-map | Local credential broker | backlog | |
 | broker-timing | Local credential broker | backlog | |
 
