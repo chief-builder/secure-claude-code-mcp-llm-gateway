@@ -1,7 +1,7 @@
 # Outcome: claude-code-release-check
 
-Status: built; in its pull request. The two checks that need the workflow on
-`main` (a run started by hand, the first scheduled run) are not yet done.
+Status: merged on 2026-12-14 (pull request 130). A run started by hand on `main`
+passed, and so did the first scheduled run, on 2026-12-15.
 
 ## What was built
 
@@ -93,11 +93,19 @@ on purpose and have their own backlog lines.
 
 - The job uses no package cache, at the cost of a few seconds a run.
 - npm runs Claude Code's install script in the job.
-- No diagram was added under `docs/concepts/`: the task adds a job that runs
-  existing checks, not a concept of the lab.
+- No diagram was added under `docs/concepts/` at first, on the reasoning that a
+  job running existing checks is not a concept of the lab. The owner disagreed
+  on 2026-12-15: checking the lab against software it does not control is a
+  step in showing the system is resilient, and deserves its explanation. Added:
+  [A new Claude Code release, checked every day](../../../../docs/concepts/claude-code-release-check.md).
 - No plan approval was asked for: no check of a token, a proof or a key changed.
 
-## Still to do after the merge
+## After the merge
 
-- Start the workflow by hand once and read the run.
-- Read the first scheduled run (07:17 UTC) and record both here.
+- Run 49467184137, started by hand on `main` (`gh workflow run claude-code.yml`),
+  passed all three checks with Claude Code 2.1.347. So did run 49467182205,
+  which the merge's own push started.
+- The first scheduled run, 49488121399, started at 07:27 UTC on 2026-12-15, ten
+  minutes after the time set (07:17), and passed all three checks with Claude
+  Code 2.1.347. Later ones are on the Actions page, workflow "Claude Code",
+  with the event `schedule`.

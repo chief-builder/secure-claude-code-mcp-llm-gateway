@@ -196,7 +196,7 @@ CI checks Python with Ruff (`uv run ruff check`), checks documentation
 on AWS scripts. It rehearses setup in a container without calling AWS.
 A separate job runs the newest Claude Code through the broker and the gateways
 every day and on every push, with fixed prompts, on Linux
-([what it covers](components/gateway/README.md#the-real-claude-code-cli-offline)).
+([how it works and what it covers](docs/concepts/claude-code-release-check.md)).
 CI does not run live Keycloak or real hardware checks.
 
 ## Threat model

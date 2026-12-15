@@ -379,6 +379,12 @@ joined by dashes and share one name; decision records are
   without the secret it was made with. A statement about what a key store allows
   is tried on the store in question: the software store allows and refuses
   different things.
+- GitHub's jobs share one package cache for each Python version (`setup-uv`
+  saves it by default), and the first job to finish writes it. A job that runs a
+  program downloaded at run time turns the cache off (`enable-cache: false`), or
+  the required tests install from what it left. `npm install` also skips a
+  package's install script unless it is allowed by name, with only a warning.
+  Both found by the verifier of `claude-code-release-check`.
 - In the host rehearsal, `refuse` passes when a command fails for any reason, so
   a script that did the wrong thing and then failed passes too. For "this call is
   refused at its words", use `usage_only`, and keep a check after it that nothing
