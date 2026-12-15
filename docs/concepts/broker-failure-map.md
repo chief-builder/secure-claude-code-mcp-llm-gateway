@@ -31,12 +31,13 @@ flowchart TD
     X["The broker exits.<br/>Exit code 1 and the line session_failed,<br/>today with no reason"]
     R["Claude Code gets a refusal<br/>with a status and an event name.<br/>The session goes on"]
     E["The session ends<br/>with a closing line that says why"]
+    H["The session ends as if<br/>the person had stopped it, exit code 130"]
     S7 --> S8
     S8 --> S10 --> S8
     S8 --> S11
     before -.->|"any of these fails"| X
     S8 -.->|"one request refused"| R
-    S8 -.->|"the signer failed"| E
+    S8 & S10 -.->|"the signing helper failed"| H
     S10 -.->|"refused, or the hour is up"| E
     classDef stage fill:#1e3a8a,stroke:#60a5fa,color:#fff
     classDef bad fill:#7c2d12,stroke:#fb923c,color:#fff
@@ -44,6 +45,7 @@ flowchart TD
     class S1,S2,S3,S4,S5,S6,S7,S8,S10,S11 stage
     class X bad
     class R,E mid
+    class H bad
 ```
 
 Three things in this picture matter.
@@ -56,8 +58,9 @@ Three things in this picture matter.
   a reason is the task `broker-failure-reasons`.
 - **Once a session runs, a failure is one request's.** A refused request gets a
   status and an event name, and the next request is served. Apart from the
-  person stopping it, two things end the whole session: the signing helper
-  failing, and the tokens ending.
+  person stopping it, three things end the whole session: the signing helper
+  failing, the tokens ending, and the local listener stopping. The first is
+  reported badly today, as if the person had stopped the broker.
 - **A failure is one of two kinds.** A *protecting check* refuses something to
   keep a token, a key or the local boundary safe: a key file others can read, a
   request without the session's secret, a token tied to another key. A
@@ -138,8 +141,8 @@ flowchart LR
 | A token is for one gateway and tied to this session's key | Yes. Each gateway checks the audience, the scope and the proof on every request. |
 | Which tools a user may list and call | Yes. The MCP gateway decides, for each user. |
 | A limit on output, no thinking, no prompt caching, one model | Yes, on a Bedrock route. The mock model accepts more. |
-| Body size and form | Yes. The gateways read a request with the same reader. |
-| Claude Code's built-in tools are off | No. The mock model, and a Bedrock route with tool use, accept any tools. |
+| Body size and form | Yes. The model gateway uses the same reader; the MCP gateway has its own, with the same limit. |
+| Claude Code's built-in tools are off | No. The mock model accepts any tools, and a Bedrock route with tool use up to sixteen of any name. |
 | Claude Code gets a fixed list of variables, so no AWS credential | No. A server cannot see what a laptop's program was given. |
 | Claude Code's telemetry, updates and error reports are off | No. That traffic never passes a lab server. |
 | One request at a time, no retries | No. Only the Bedrock adapter serves one request at a time, for all users together. |

@@ -22,7 +22,7 @@ Written from the code on 2026-12-15 for the task
   (`workflow/verification/properties/`) that remove the check and were caught by
   the test. A breakdown mostly has none, and needs none: no one gains by it.
 
-There are 148 rows: 69 protecting checks and 79 breakdowns. Every
+There are 151 rows: 71 protecting checks and 80 breakdowns. Every
 protecting check has a test. 37 breakdowns have none.
 
 "`session_failed`, exit 1" is the broker's one line for most failures before and
@@ -41,7 +41,7 @@ Nothing has been signed in yet.
 | An option is missing or unknown | `main` | the usage text, exit 2 | breakdown | none |  |
 | `--interactive` without a terminal | `main` | `--interactive needs a terminal`, exit 2 | breakdown | `test_interactive_without_a_terminal_is_refused_before_any_sign_in` |  |
 | Claude Code is not found | `main` | `session_failed`, exit 1 | breakdown | none |  |
-| Ctrl-C, or a request to stop | `main` | `session_cancelled`, exit 130 | breakdown | none for `main` itself |  |
+| Ctrl-C, or a request to stop | `main` | `session_cancelled`, exit 130. A request to stop (SIGTERM) during the sign-in ends the broker at once, with nothing printed | breakdown | none for `main` itself |  |
 | An error of a kind `main` does not name | `main` | a Python traceback, exit 1 (fault 4) | breakdown | none |  |
 
 ### 2. The client key file
@@ -93,15 +93,16 @@ Every row but one ends in `session_failed`, exit 1, with no reason.
 | What goes wrong | Where | What is seen | Kind | Test | Proof |
 |---|---|---|---|---|---|
 | A certificate authority file is missing or invalid | `tls_client` in `oidc.py` and `lab_invoke.py` | `session_failed`, exit 1 | breakdown | none |  |
+| A server's certificate is from another authority, for another name, or has expired | `tls_client`, `https_client` | at the start `session_failed`, exit 1; later, as a server that cannot be reached | protects | `test_a_server_is_asked_only_with_a_certificate_that_holds` | M-FMAP-1a to M-FMAP-1d |
 | Keycloak cannot be reached | `Keycloak.request` | `session_failed`, exit 1 | breakdown | none at start |  |
-| Keycloak describes itself otherwise than the lab expects | `discover` | `session_failed`, exit 1 | protects | `test_discovery_pins` | M-FMAP-4j, M-FMAP-4k, M-FMAP-4l |
+| Keycloak describes itself otherwise than the lab expects | `discover` | `session_failed`, exit 1 | protects | `test_discovery_pins` | M-FMAP-4j, M-FMAP-4k, M-FMAP-4l, M-FMAP-4x, M-FMAP-4y |
 | Keycloak's keys are malformed, private, short, share an id, or none fits | `load_keys` | `session_failed`, exit 1 | protects | `test_issuer_keys_that_do_not_fit_are_refused`; `test_a_short_issuer_key_is_refused` | M-FMAP-4m to M-FMAP-4q |
 | The port for the sign-in's answer is taken | `login` | `session_failed`, exit 1 | breakdown | `test_port_conflict_never_opens_browser` |  |
 | The browser does not open | `login` | `session_failed`, exit 1 | breakdown | none |  |
 | The sign-in is not finished in time | `login` | `session_failed`, exit 1 | breakdown | none |  |
-| The browser's answer has another host, issuer, state or path, a field twice, or comes too late | `callback_code` | the browser gets 400 and the broker goes on waiting | protects | `test_invalid_callback`; `test_callback_path_host_duplicates_and_deadline` | M-FMAP-4r to M-FMAP-4v |
-| A second answer arrives for one sign-in | `do_GET` in `login.py` | the browser gets 400 | protects | `test_a_listener_that_has_its_answer_redeems_no_second_one` | M-FMAP-4w |
-| Keycloak refuses the code, or its reply or ID token is not valid | `redeem`, `validate_id_token` | `session_failed`, exit 1; the browser says "Login failed" | protects | `test_a_reply_that_is_not_bound_is_refused`; `test_invalid_identity`; `test_bad_signature_and_algorithm`; `test_duplicate_claim_and_missing_nonce` | the JSON reader only: M-JSON-1b (see below) |
+| The browser's answer has another host, issuer, state or path, a field twice, or comes too late | `callback_code` | the browser gets 400 and the broker goes on waiting, until its own time is up | protects | `test_invalid_callback`; `test_callback_path_host_duplicates_and_deadline` | M-FMAP-4r to M-FMAP-4v |
+| A second answer arrives for one sign-in | `do_GET` in `login.py` | the browser gets 400, or finds that the listener has gone | protects | `test_a_listener_that_has_its_answer_redeems_no_second_one` | M-FMAP-4w |
+| Keycloak refuses the code, or its reply or ID token is not valid | `redeem`, `validate_id_token` | `session_failed`, exit 1; the browser says "Login failed" | protects | `test_a_reply_that_is_not_bound_is_refused`; `test_invalid_identity`; `test_bad_signature_and_algorithm`; `test_duplicate_claim_and_missing_nonce` | the token's type: M-FMAP-4z; the JSON reader: M-JSON-1b (see below) |
 | An interactive session gets no refresh token | `acquire` | a line that says to run `docker compose down`, then `session_failed`, exit 1 | breakdown | `test_an_interactive_start_without_a_refresh_token_stops_before_claude_code_and_names_the_fix` |  |
 | The authorization server cannot be reached or refuses the exchange | `exchange_token` | `session_failed`, exit 1 | breakdown | `test_a_start_that_fails_at_the_exchange_closes_the_connection_to_keycloak` (the clean-up only) |  |
 | The token is not a DPoP token | `exchange_token` | `session_failed`, exit 1 | protects | `test_the_exchange_refuses_a_token_that_is_not_dpop` | M-FMAP-4a |
@@ -111,13 +112,13 @@ Every row but one ends in `session_failed`, exit 1, with no reason.
 
 ### 5. Checking the tokens
 
-The gateways' own checks, made by the broker before it uses a token. At start every row ends in `session_failed`, exit 1; during a renewal it counts as a refusal.
+The gateways' own checks, made by the broker before it uses a token. At start every row ends in `session_failed`, exit 1; during a renewal it counts as a refusal, unless the row says otherwise.
 
 | What goes wrong | Where | What is seen | Kind | Test | Proof |
 |---|---|---|---|---|---|
 | A certificate authority file is missing or invalid | `https_client` | `session_failed`, exit 1 | breakdown | none |  |
 | The token is not valid: type, key, signature, issuer, audience, times | `validate_access_token` | `session_failed`, exit 1 | protects | `test_a_bad_mcp_token_or_a_gateway_that_is_down_stops_the_session`; `test_renewed_tokens_that_fail_a_check_are_a_refusal` | M-AT-1a to 1l (gateway suite) |
-| The authorization server's keys cannot be fetched | `Trust.key` | `session_failed`, exit 1 | breakdown | none in the broker's suite |  |
+| The authorization server's keys cannot be fetched | `Trust.key` | `session_failed`, exit 1; in a renewal, tried again | breakdown | none in the broker's suite |  |
 | The token is for another client or scope | `enforce_policy` | `session_failed`, exit 1 | protects | the same two | M-POLICY-1a, M-POLICY-1b (gateway suite) |
 | The model token is tied to another key | `verified` | `session_failed`, exit 1 | protects | `test_a_model_token_bound_to_another_key_stops_the_session` | M-FMAP-5a |
 | The MCP token is tied to another key | `verified` | `session_failed`, exit 1 | protects | `test_a_bad_mcp_token_or_a_gateway_that_is_down_stops_the_session` | M-FMAP-5b |
@@ -157,6 +158,7 @@ The status is what Claude Code gets; the word after it is the event in the broke
 
 | What goes wrong | Where | What is seen | Kind | Test | Proof |
 |---|---|---|---|---|---|
+| The path or the method is another one | `create_app` | 404 or 405, with no line in the broker's log | breakdown | `test_rejects_local_requests_and_expiry_before_forwarding` (404); `test_refuses_other_local_requests_and_sends_nothing` (404 and 405, for `/mcp`) |  |
 | The `Host` header is not the listener's | `check_local_request` | 400 `local_boundary_rejected` | protects | `test_rejects_local_requests_and_expiry_before_forwarding` | M-LOCAL-1e |
 | There is an `Origin` or `Forwarded` header | `check_local_request` | 400 `local_boundary_rejected` | protects | `test_p_local_1_pinned_secrets_and_empty_boundary_headers` | M-FMAP-8a, M-FMAP-8b |
 | There is a `DPoP` header | `check_local_request` | 400 `local_boundary_rejected` | protects | `test_rejects_local_requests_and_expiry_before_forwarding` | M-LOCAL-1a |
@@ -186,7 +188,7 @@ The status is what Claude Code gets; the word after it is the event in the broke
 | The gateway's nonce is malformed | `open_upstream` | 502 `invalid_gateway_nonce` | protects | `test_only_retries_explicit_well_formed_nonce_challenge` | M-FMAP-8i |
 | The gateway answers anything but 200, or in another form | `Invocation.forward` | 502 `invalid_gateway_response`, whatever the gateway's own status (fault 2) | breakdown | `test_only_retries_explicit_well_formed_nonce_challenge` (401 only) |  |
 | A whole reply is not JSON | `Invocation.forward` | 502 `invalid_gateway_response` | breakdown | none |  |
-| A reply is over 1 MB | `bounded_bytes` | 502 `mock_response_too_large` (fault 6) | breakdown | none |  |
+| A reply is over 1 MB | `bounded_bytes` | 502 `mock_response_too_large` (fault 6); for a streamed reply, status 200 and then an error event | breakdown | none |  |
 | A request and its reply take more than 60 seconds, its wait for a turn included | `Invocation.__call__` | 504 `gateway_timeout`, or an error event once the reply has begun | breakdown | none in the broker's suite |  |
 | The caller leaves while the request is served | `Invocation.__call__` | `client_disconnected`; the gateway's reply is dropped | breakdown | `test_a_request_whose_caller_leaves_during_the_wait_for_a_proof_is_not_sent` |  |
 | The reply cannot be written to the caller | `Invocation.__call__` | `client_disconnected` | breakdown | none |  |
@@ -209,7 +211,7 @@ The local boundary is the same as for a model request, with the same tests run o
 | The session ends while the proof is made | `sign` | 401 `session_expired` | protects | `test_a_session_that_ends_during_the_wait_sends_nothing` | V-RELAY-b2 |
 | The gateway's nonce is malformed | `forward_mcp` | 502 `invalid_mcp_gateway_nonce` | protects | `test_gateway_replies` | M-FMAP-9g |
 | The gateway refuses the broker's credential | `forward_mcp` | 502 `mcp_gateway_refused_credential` | protects | `test_gateway_replies` | M-RELAY-2b, V-RELAY-c |
-| A reply is over 1 MB, or not JSON | `forward_mcp` | 502 `invalid_mcp_gateway_response` | breakdown | `test_gateway_replies` |  |
+| A reply is over 1 MB, or not marked as JSON (what it holds is not read) | `forward_mcp` | 502 `invalid_mcp_gateway_response` | breakdown | `test_gateway_replies` |  |
 | No reply within 35 seconds, the wait for a turn included | `create_app` | 504 `mcp_gateway_timeout` | breakdown | `test_the_deadline_bounds_a_slow_gateway` |  |
 | The gateway cannot be reached | `create_app` | 502 `mcp_gateway_failed` | breakdown | `test_a_broken_connection_to_a_gateway_is_a_named_refusal` |  |
 | The caller leaves | `create_app` | `client_disconnected`; the call is not sent, or is given up | breakdown | `test_a_tool_call_whose_caller_leaves_after_it_was_sent_is_given_up_at_once` | V-LEFT-a to V-LEFT-e |
@@ -218,18 +220,19 @@ The local boundary is the same as for a model request, with the same tests run o
 
 ### 10. Renewal and the session's end
 
-Only with `--interactive`. Each end but Ctrl-C prints a line that says why, and the exit code is 0.
+Only with `--interactive`. An end that the tokens bring prints a line that says why, with exit code 0. A signing helper that fails ends it otherwise: see fault 1.
 
 | What goes wrong | Where | What is seen | Kind | Test | Proof |
 |---|---|---|---|---|---|
-| The signer fails during a renewal | `keep_alive`, `Signing` | "the signing helper failed"; the session ends at once | protects | `test_a_signer_that_fails_ends_the_session_at_once`; `test_a_signer_that_fails_during_a_renewal_is_named_wherever_it_fails` | M-FMAP-10a, M-FMAP-10b, M-FMAP-10c |
+| The signer fails during a renewal | `keep_alive`, `Signing` | the session ends at once; with the real helper as in fault 1, whether or not the line "the signing helper failed" is printed | protects | `test_a_signer_that_fails_ends_the_session_at_once`; `test_a_signer_that_fails_during_a_renewal_is_named_wherever_it_fails` | M-FMAP-10a, M-FMAP-10b, M-FMAP-10c |
 | A service cannot be reached | `renewal_failure` | tried again every 15 seconds until the tokens end | breakdown | `test_a_service_that_cannot_be_reached_is_tried_again_every_15_seconds` |  |
 | The renewal is refused, or the new tokens fail a check | `renewal_failure`, `keep_alive` | not tried again; the session ends with its tokens | protects | `test_a_refusal_is_not_tried_again_and_the_tokens_are_used_to_their_end` | M-FMAP-10d to M-FMAP-10g |
+| Keycloak's fresh ID token is for another person or another sign-in | `continues` in `oidc.py` | a refused renewal | protects | `test_a_refresh_reply_that_fails_a_check_is_refused_and_nothing_is_kept` | M-FMAP-10l, M-FMAP-10m |
 | A renewal outlasts the tokens | `keep_alive` | given up, as a service that cannot be reached | breakdown | `test_a_renewal_that_outlasts_the_tokens_is_given_up` |  |
 | New tokens arrive after the old ones ended | `keep_alive` | not used; the session ends | protects | `test_tokens_that_arrive_after_the_old_ones_expired_are_not_put_in_place` | M-FMAP-10h |
 | The hour is up | `keep_alive` | "its sign-in has lasted one hour" | protects | `test_tokens_that_would_outlast_the_hour_are_cut_to_it`; `test_tokens_are_renewed_with_two_minutes_left_until_the_hour_is_up` | M-FMAP-10i, M-FMAP-10j, M-FMAP-10k |
 | The tokens end | `keep_alive` | "its token has expired" | breakdown | `test_the_session_ends_when_the_token_does_and_the_terminal_is_put_back` |  |
-| A request found that the signer failed | `keep_alive` | "the signing helper failed" | breakdown | `test_a_signer_that_fails_on_a_request_ends_the_session_with_that_reason` |  |
+| A request found that the signer failed | `keep_alive` | the session ends; with the real helper as in fault 1 | breakdown | `test_a_signer_that_fails_on_a_request_ends_the_session_with_that_reason` |  |
 
 ### 11. Stopping Claude Code and cleaning up
 
@@ -259,13 +262,15 @@ Only with `--interactive`. Each end but Ctrl-C prints a line that says why, and 
 
 ## Protecting checks without a proof of their own
 
-Three rules are checked twice, so removing one of the two changes nothing that a
+Four rules are checked twice, so removing one of the two changes nothing that a
 test could see. Each has a test of the rule, and no entry for the second check.
 
 - **The session ends while a request waits its turn.** `BrokerInvocation.forward`
   and `open_upstream` ask the same question, one directly after the other.
 - **A configuration file that is a link.** Refusing a file that exists
   (`O_EXCL`) refuses a link as well; `O_NOFOLLOW` adds nothing on a Mac or Linux.
+- **The path of the browser's answer.** `callback_code` looks at it before and
+  after taking the address apart.
 - **More than one nonce in a reply**, from either gateway. The function that
   remembers a nonce refuses it too.
 
@@ -283,7 +288,8 @@ Each was tried on 2026-12-15 with stand-ins for the servers
 None lets anyone past a check. They are on the roadmap's backlog, not fixed.
 
 1. A signing helper that ends during a session is reported as if the person had
-   stopped the broker: `session_cancelled`, exit code 130.
+   stopped the broker: `session_cancelled`, exit code 130. In an interactive
+   session too, where the line that says why is sometimes lost.
 2. Claude Code gets 502 for every refusal of the model gateway, so it cannot
    tell a busy model (429) from a gateway that is broken.
 3. A client key that is refused, Keycloak being down and a gateway being down

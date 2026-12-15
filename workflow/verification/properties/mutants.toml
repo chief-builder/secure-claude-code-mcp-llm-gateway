@@ -3342,3 +3342,95 @@ find = '''if len(hosts) != 1 or self.server.consumed:'''
 replace = '''if len(hosts) != 1:'''
 tests = 'components/oauth-lab/tests/test_login.py'
 select = 'test_a_listener_that_has_its_answer_redeems_no_second_one'
+
+# A Keycloak that names its code challenge methods in another form is accepted.
+[[mutant]]
+id = 'M-FMAP-4x'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''or not isinstance(metadata.get("code_challenge_methods_supported"), list)'''
+replace = '''or False'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_discovery_pins'
+
+# A Keycloak that does not support S256 is accepted.
+[[mutant]]
+id = 'M-FMAP-4y'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''or "S256" not in metadata["code_challenge_methods_supported"]'''
+replace = '''or False'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_discovery_pins'
+
+# A sign-in reply that is not a DPoP token is accepted.
+[[mutant]]
+id = 'M-FMAP-4z'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''or not isinstance(token_type, str) or token_type.lower() != "dpop"'''
+replace = '''or False'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_a_reply_that_is_not_bound_is_refused'
+
+# The sign-in and the exchange take any server certificate.
+[[mutant]]
+id = 'M-FMAP-1a'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''context.load_verify_locations(cafile=ca_file)'''
+replace = '''context.check_hostname, context.verify_mode = False, ssl.CERT_NONE'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_server_is_asked_only_with_a_certificate_that_holds'
+
+# The sign-in and the exchange take a certificate for another name.
+[[mutant]]
+id = 'M-FMAP-1b'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''context.load_verify_locations(cafile=ca_file)'''
+replace = '''context.load_verify_locations(cafile=ca_file)
+    context.check_hostname = False'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_server_is_asked_only_with_a_certificate_that_holds'
+
+# A session takes any server certificate.
+[[mutant]]
+id = 'M-FMAP-1c'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''tls.load_verify_locations(cafile=ca)'''
+replace = '''tls.check_hostname, tls.verify_mode = False, ssl.CERT_NONE'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_server_is_asked_only_with_a_certificate_that_holds'
+
+# A session takes a certificate for another name.
+[[mutant]]
+id = 'M-FMAP-1d'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''tls.load_verify_locations(cafile=ca)'''
+replace = '''tls.load_verify_locations(cafile=ca)
+    tls.check_hostname = False'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_server_is_asked_only_with_a_certificate_that_holds'
+
+# A renewal goes on with another sign-in.
+[[mutant]]
+id = 'M-FMAP-10l'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''and hmac.compare_digest(claims["sid"].encode(), self.session.encode())'''
+replace = ''''''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_a_refresh_reply_that_fails_a_check_is_refused_and_nothing_is_kept'
+
+# A renewal goes on as another person.
+[[mutant]]
+id = 'M-FMAP-10m'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''and hmac.compare_digest(claims["sub"].encode(), self.subject.encode())'''
+replace = ''''''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_a_refresh_reply_that_fails_a_check_is_refused_and_nothing_is_kept'

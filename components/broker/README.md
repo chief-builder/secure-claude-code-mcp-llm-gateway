@@ -99,8 +99,12 @@ with code 0:
 | its sign-in has lasted one hour | The limit. Start the broker again for a new session |
 | it could not be renewed, because the request was refused | Keycloak or the authorization server said no, for example because the person was disabled or the sign-in ended at Keycloak. The session ran on until the tokens it had expired, five minutes at most |
 | it could not be renewed, because a service could not be reached | Keycloak or the authorization server gave no answer. The broker tried every 15 seconds until the tokens expired |
-| the signing helper failed | The signing helper stopped or answered wrongly. The session ends at once |
 | its token has expired | The computer slept past the tokens' end |
+
+If the signing helper stops or answers wrongly, the session ends at once too, but
+as if you had stopped the broker: the log says `session_cancelled`, the exit code
+is 130, and the line "the signing helper failed" may or may not appear. This is a
+[known fault](../../docs/broker-failure-points.md#faults-found-while-making-this-list).
 
 The log has an event for each renewal (`session_renewed`), for each try that
 failed (`session_renewal_unavailable`, `session_renewal_refused`,

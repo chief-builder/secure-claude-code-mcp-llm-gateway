@@ -75,6 +75,7 @@ def test_callback_path_host_duplicates_and_deadline():
     {"token_endpoint": "https://untrusted.example/token"},
     {"authorization_response_iss_parameter_supported": False},
     {"code_challenge_methods_supported": "S256"},
+    {"code_challenge_methods_supported": ["plain"]},
 ])
 def test_discovery_pins(overrides):
     def respond(request):

@@ -81,8 +81,8 @@ page before borrowing any part of it.
 - **Some rules are the broker's alone.** A person who runs a changed broker, or
   another program with the same client key and their own sign-in, is still held
   by every server: to their own tools, to tokens of five minutes tied to one
-  key, and to the hour. No server holds them to the rest. The mock model and a
-  Bedrock route with tool use accept any tools, so Claude Code's built-in ones
+  key, and to the hour. No server holds them to the rest. The mock model
+  accepts any tools and a Bedrock route with tool use up to sixteen of any name, so Claude Code's built-in ones
   are off only because the broker turns them off. That Claude Code gets no AWS
   credential or other variable of the person's, sends no telemetry, and loads no
   settings, hooks or tool servers of the person's own is the broker's doing too.

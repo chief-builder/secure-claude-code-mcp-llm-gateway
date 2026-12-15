@@ -1,13 +1,18 @@
 import asyncio
+import datetime
+import ipaddress
 import logging
 import socket
+import ssl
 import sys
+import threading
 import time
 
 import httpx
 import jwt
 import pytest
-from cryptography.hazmat.primitives import serialization
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 
 import broker
@@ -189,6 +194,68 @@ def test_a_session_that_ends_between_the_challenge_and_the_retry_asks_for_no_sec
 
     run_app(check, upstream)
     assert len(sent) == len(asked) == 1
+
+
+def certificate(folder, name, *, address="127.0.0.1", days=1):
+    """A certificate that vouches for itself, so it is its own authority. Returns its file, which holds its key too."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    now = datetime.datetime.now(datetime.timezone.utc)
+    subject = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, name)])
+    made = (x509.CertificateBuilder().subject_name(subject).issuer_name(subject).public_key(key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - datetime.timedelta(days=10)).not_valid_after(now + datetime.timedelta(days=days))
+            .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address(address))]), False)
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), True)
+            .sign(key, hashes.SHA256()))
+    path = folder / f"{name}.pem"
+    path.write_bytes(made.public_bytes(serialization.Encoding.PEM) + key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    return path
+
+
+def asked_over_tls(make_client, server_certificate, trusted):
+    """Ask a server on loopback that shows `server_certificate`, with the broker's own client. Returns the status."""
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.load_cert_chain(server_certificate)
+
+    def serve():
+        try:
+            connection, _ = listener.accept()
+            connection.settimeout(5)
+            with connection, tls.wrap_socket(connection, server_side=True) as secured:
+                secured.recv(65536)
+                secured.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        except OSError:
+            pass  # The client refused the certificate.
+
+    async def ask(client, url):
+        async with client:
+            return (await client.get(url)).status_code
+
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        listener.settimeout(5)
+        thread = threading.Thread(target=serve)
+        thread.start()
+        try:
+            url, client = f"https://127.0.0.1:{listener.getsockname()[1]}/", make_client(trusted)
+            if isinstance(client, httpx.AsyncClient):
+                return asyncio.run(ask(client, url))
+            with client:
+                return client.get(url).status_code
+        finally:
+            thread.join()
+
+
+@pytest.mark.parametrize("make_client", [broker.tls_client, broker.https_client], ids=["sign-in", "session"])
+def test_a_server_is_asked_only_with_a_certificate_that_holds(tmp_path, make_client):
+    good, other = certificate(tmp_path, "good"), certificate(tmp_path, "other")
+    elsewhere = certificate(tmp_path, "elsewhere", address="127.0.0.2")
+    expired = certificate(tmp_path, "expired", days=-1)
+    assert asked_over_tls(make_client, good, good) == 200
+    for shown, trusted, reason in [(good, other, "self.signed certificate"), (elsewhere, elsewhere, "IP address mismatch"),
+                                   (expired, expired, "certificate has expired")]:
+        with pytest.raises(httpx.ConnectError, match=reason):
+            asked_over_tls(make_client, shown, trusted)
 
 
 def test_child_environment_has_only_local_credential(tmp_path, monkeypatch):
