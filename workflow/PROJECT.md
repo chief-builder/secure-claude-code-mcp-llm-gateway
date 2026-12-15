@@ -273,11 +273,14 @@ joined by dashes and share one name; decision records are
   not what was sent. For "the request carries X from key K", run the real class
   against a stand-in server and read the request. The verifier found this gap in
   `signer-keycloak-endpoint`.
-- The three offline checks with the installed Claude Code (`manual_claude_check.py`
-  with no option, with `--mcp` and with `--bedrock-mcp`) are not in CI, which has no
-  Claude Code. A change to what the broker asks of Claude Code, or to what a route
-  allows, reruns all three before its pull request. Two of them failed from
-  2026-12-08, when the output limit was raised, until the 0.10.0 release checks.
+- The three offline checks with Claude Code (`manual_claude_check.py` with no
+  option, with `--mcp` and with `--bedrock-mcp`) run in their own workflow,
+  `.github/workflows/claude-code.yml`, with the newest Claude Code: every day and
+  on every push, on Linux. It is not a required check, so read its line as well
+  before a merge; a red one may be a new Claude Code release and not the change.
+  An interactive session and Windows are not in it. Two of the checks failed
+  unnoticed from 2026-12-08 until the 0.10.0 release checks, when they were run
+  only by hand.
 - The property-test library (Hypothesis) picks some of its examples from constants
   it finds in the project's own code, so adding a constant anywhere changes which
   examples every test tries, in CI as well. A deliberate mistake that was caught
