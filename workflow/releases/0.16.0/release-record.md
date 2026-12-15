@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: waiting for ship approval
+Status: shipped 2026-12-14
 
 **Scope.** The six tasks the release was planned with on 2026-12-14 are all
 closed, and nothing slipped. The owner asked for the release on 2026-12-14, with
@@ -90,11 +90,34 @@ whose set-up stops at the usage line when started by the template, or a secret
 or a local detail found in the tagged history. For a defect, the normal course
 is a fix and a new release.
 
-**Ship.** Not yet approved.
+**Ship.** The owner approved the ship on 2026-12-14, without a run on AWS. The
+release pull request (127) was merged after its sixteen checks passed; its head
+was `2657a18`. The merge commit `2d6409e` on `main`, whose files are exactly
+that head's, was tagged `v0.16.0` after continuous integration passed on it
+(all eight jobs), and the GitHub release was published with the 0.16.0
+changelog section, its links pointed at the tag. Nothing is deployed.
+
+**Hygiene pass, after the ship.** The roadmap's six rows for this release read
+shipped, or closed as not reproduced for the one task that changed no code. The
+seven accepted decisions were listed; the two this release's area touches still
+describe what is there: 0001 (one AWS host first, then split) carries a dated
+pointer to 0007, and 0007 (two hosts joined by one tunnel) is decided and not
+yet built, as the capability map says with the word planned.
+`workflow/PROJECT.md` gained one pitfall in this pass, on the rehearsal's
+`refuse` helper, and had another reworded in the release, on a freshly started
+Keycloak; none was dropped. The backlog gained three lines in the release (the
+category and the status of an AWS library error being chosen by different
+rules; a misspelt word to `use-bedrock.sh`, an accepted risk; and the three
+tasks that build separate hosts, under the next release) and lost the two lines
+on separate hosts that the decision replaced or untied; this pass dropped none.
+No task folder had working notes left: each record is an outcome page, and all
+three status lines are true. The branches of the four tasks and of the release
+are deleted.
+
+Not done by this pass: the roadmap still shows 0.16.0 as the current release.
+Choosing the next release's tasks is release planning; the tentative lines
+there start with the three tasks that build separate hosts.
 
 ## Next action
 
-The owner approves the ship. Then: merge the release pull request after its
-checks pass, wait for continuous integration on the merge commit, tag it
-`v0.16.0`, publish the GitHub release with the 0.16.0 changelog section, and run
-the hygiene pass.
+None. The release is shipped. Next is planning the release after it.
