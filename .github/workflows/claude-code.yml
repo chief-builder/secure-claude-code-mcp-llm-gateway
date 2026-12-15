@@ -21,10 +21,14 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           python-version: "3.12"
+          # This job runs a program downloaded at run time. It must not write the
+          # package cache that the required test jobs read.
+          enable-cache: false
       - run: uv sync --locked
       - name: Install the newest Claude Code
         run: |
-          npm install -g @anthropic-ai/claude-code
+          # With its install script, as on a person's machine; npm skips the script unless told.
+          npm install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code
           claude --version
           echo "Claude Code version: $(claude --version)" >> "$GITHUB_STEP_SUMMARY"
       - name: Text-only check

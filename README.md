@@ -194,7 +194,10 @@ CI also checks that tests catch deliberate mistakes in the Windows code and help
 CI checks Python with Ruff (`uv run ruff check`), checks documentation
 (`uv run python tools/check_docs.py`), scans for secrets and runs `shellcheck`
 on AWS scripts. It rehearses setup in a container without calling AWS.
-CI does not run the installed Claude Code, live Keycloak or real hardware checks.
+A separate job runs the newest Claude Code through the broker and the gateways
+every day and on every push, with fixed prompts, on Linux
+([what it covers](components/gateway/README.md#the-real-claude-code-cli-offline)).
+CI does not run live Keycloak or real hardware checks.
 
 ## Threat model
 

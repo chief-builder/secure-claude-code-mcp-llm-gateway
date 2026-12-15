@@ -3,7 +3,7 @@
 Consumes: [intent.md](intent.md)
 Status: **approved** — by the owner on 2026-12-14, with the three choices as drafted: daily and on every push, GitHub's own email, and the interactive session and Windows left out and filed
 
-**What was tried first.** On 2026-12-15 a throwaway branch ran one job on
+**What was tried first.** On 2026-12-14 a throwaway branch ran one job on
 GitHub's Linux and Windows machines: install the newest Claude Code with
 `npm install -g @anthropic-ai/claude-code`, then run the three checks.
 

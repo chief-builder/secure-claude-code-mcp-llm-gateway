@@ -91,13 +91,13 @@ page before borrowing any part of it.
   DPoP key.
 - **The daily check with the newest Claude Code covers fixed prompts on Linux only.**
   Every day, and on every push, a job installs the newest Claude Code and runs it
-  through the broker and both gateways with three fixed prompts
+  through the broker and the gateways in three checks with two fixed prompts
   ([the checks](../components/gateway/README.md#the-real-claude-code-cli-offline)). A session a
   person types in is not part of it, and neither is Claude Code on Windows: the
   checks start the gateway, which does not run there. Both are tried by hand. The
   job is not required for a merge, so a pull request can merge while it is red.
-  GitHub stops the daily run after 60 days in which nothing changes in the
-  repository.
+  GitHub can delay or skip a daily run, and stops them after 60 days in which
+  nothing changes in the repository; nothing turns red when it does.
 - **On AWS, one host holds everything.** With [`deploy/aws`](../deploy/aws/README.md)
   the token signing key, the sign-in service and the AWS role share one host. In
   the first live Bedrock run the signing key stayed on the Mac and only the
