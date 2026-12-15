@@ -25,4 +25,4 @@
 
 ## Next action
 
-Unit 1 of the plan: tests and entries for the client key file on Mac and Linux.
+Unit 2 of the plan: tests and entries for the signing helper's client. Unit 1 is committed; its tests in `components/broker/tests/test_broker.py` (from `key_folder` down) and its entries at the end of `mutants.toml` are the pattern for the rest: one test per condition, `match=` on the refusal's own words so that a different refusal does not pass for it, and one entry per part of a condition.

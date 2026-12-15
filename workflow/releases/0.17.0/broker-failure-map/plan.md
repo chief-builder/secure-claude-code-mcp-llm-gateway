@@ -19,7 +19,7 @@ backlog. The other 33 are built here.
 
 | # | Unit | Check | Status |
 |---|------|-------|--------|
-| 1 | Client key file on Mac and Linux: tests for rows 2.1 (folder is a link), 2.4, 2.5, 2.6, 2.9, 2.11; entries for those and for 2.3 and 2.7 | The new tests pass; each entry is "caught" | todo |
+| 1 | Client key file on Mac and Linux: tests for rows 2.1 (folder is a link), 2.4, 2.5, 2.6, 2.9, 2.11; entries for those and for 2.3 and 2.7 | The new tests pass; each entry is "caught" | **done**: 8 tests, 13 entries (M-FMAP-2a to 2m), all caught |
 | 2 | The signing helper's client: tests for 3.4, 3.9 (another id, an extra member), 3.10; entries for those, and for the Mac paths of 3.8 and 7.1 | same | todo |
 | 3 | Tokens the broker was issued: tests for 4.12, 4.13 (`exchange_token` in `components/gateway/lab_invoke.py`), 5.5 at start; entries for those and for 5.6, 5.9 | same; gateway suite passes too | todo |
 | 4 | Each request: tests for 6.4, 8.15, 8.24 and 8.25 apart; entries for those and for 8.2, 8.12, 8.26, 8.29, 9.3, 9.4, 9.8, 9.10 | same | todo |

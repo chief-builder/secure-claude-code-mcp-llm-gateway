@@ -2529,3 +2529,137 @@ find = '''who not in (user, SYSTEM, ADMINISTRATORS):'''
 replace = '''who not in (user,):'''
 tests = 'components/oauth-as/tests/test_windows_private.py'
 select = 'test_a_file_as_the_lab_makes_it'
+
+# Entries of the task broker-failure-map (0.17.0): one for each check that protects a
+# token, a key or the broker's local boundary and had no proof that its test can fail.
+# The letters after M-FMAP are the stage of the failure-point page.
+
+# The client key: a folder that is a link is followed.
+[[mutant]]
+id = 'M-FMAP-2a'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if directory.is_symlink() or directory.is_junction():'''
+replace = '''if directory.is_junction():'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_folder_that_is_a_link_is_refused'
+
+# The reader follows a link to a folder.
+[[mutant]]
+id = 'M-FMAP-2b'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)'''
+replace = '''os.O_RDONLY | os.O_DIRECTORY)'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_folder_that_is_a_link_is_refused'
+
+# A folder inside the repository is accepted.
+[[mutant]]
+id = 'M-FMAP-2c'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if directory.is_relative_to(REPO):'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_inside_the_repository_is_refused'
+
+# The folder's mode is not looked at.
+[[mutant]]
+id = 'M-FMAP-2d'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:'''
+replace = '''if info.st_uid != os.getuid():'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_folder_that_others_can_enter_is_refused'
+
+# The folder's owner is not looked at.
+[[mutant]]
+id = 'M-FMAP-2e'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:'''
+replace = '''if stat.S_IMODE(info.st_mode) != 0o700:'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_folder_or_file_of_another_owner_is_refused'
+
+# A key file that is a link is followed.
+[[mutant]]
+id = 'M-FMAP-2f'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK'''
+replace = '''os.O_RDONLY | os.O_NONBLOCK'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_file_that_is_a_link_is_refused'
+
+# Something that is not a file is read as the key.
+[[mutant]]
+id = 'M-FMAP-2g'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()'''
+replace = '''if (info.st_uid != os.getuid()'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_that_is_not_a_file_is_refused'
+
+# The key file's owner is not looked at.
+[[mutant]]
+id = 'M-FMAP-2h'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()'''
+replace = '''if (not stat.S_ISREG(info.st_mode)'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_folder_or_file_of_another_owner_is_refused'
+
+# The key file's mode is not looked at.
+[[mutant]]
+id = 'M-FMAP-2i'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''or stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1):'''
+replace = '''or info.st_nlink != 1):'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_lab_exchange_key_requires_safe_path_and_permissions'
+
+# A key file with a second name is accepted.
+[[mutant]]
+id = 'M-FMAP-2j'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = ''' or info.st_nlink != 1'''
+replace = ''''''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_file_with_a_second_name_is_refused'
+
+# A key file of any length is accepted.
+[[mutant]]
+id = 'M-FMAP-2k'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if len(pem) > 65536:'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_file_that_is_too_long_is_refused'
+
+# A short RSA key is accepted.
+[[mutant]]
+id = 'M-FMAP-2l'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if not isinstance(key, rsa.RSAPrivateKey) or key.key_size < 2048:'''
+replace = '''if not isinstance(key, rsa.RSAPrivateKey):'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_that_is_short_or_not_rsa_is_refused'
+
+# A key that is not RSA is accepted.
+[[mutant]]
+id = 'M-FMAP-2m'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if not isinstance(key, rsa.RSAPrivateKey) or key.key_size < 2048:'''
+replace = '''if key.key_size < 2048:'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_that_is_short_or_not_rsa_is_refused'

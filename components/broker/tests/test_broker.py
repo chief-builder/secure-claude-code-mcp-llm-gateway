@@ -187,6 +187,113 @@ def test_lab_exchange_key_requires_safe_path_and_permissions(tmp_path):
         broker.read_exchange_key(tmp_path)
 
 
+NOT_WINDOWS = pytest.mark.skipif(sys.platform == "win32", reason="an owner, a mode and links; Windows has tests of its own")
+
+
+def key_folder(tmp_path, key=None):
+    """A folder and a client key as the lab makes them: the user's alone."""
+    folder = tmp_path / "exchanger"
+    folder.mkdir(mode=0o700)
+    key = key or rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    path = folder / "assertion.key"
+    path.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                       serialization.NoEncryption()))
+    path.chmod(0o600)
+    return folder, path
+
+
+@NOT_WINDOWS
+def test_a_client_key_folder_that_is_a_link_is_refused(tmp_path):
+    folder, _ = key_folder(tmp_path)
+    assert broker.read_exchange_key(folder).key_size == 2048
+    link = tmp_path / "link"
+    link.symlink_to(folder, target_is_directory=True)
+    with pytest.raises(ValueError, match="owner-only lab key directory"):
+        broker.read_exchange_key(link)
+    # The reader itself does not follow a link either, whoever calls it.
+    with pytest.raises(OSError):
+        broker.read_owner_only(link)
+
+
+@NOT_WINDOWS
+def test_a_client_key_folder_that_others_can_enter_is_refused(tmp_path):
+    folder, _ = key_folder(tmp_path)
+    folder.chmod(0o750)
+    with pytest.raises(ValueError, match="owner-only lab key directory"):
+        broker.read_exchange_key(folder)
+
+
+@NOT_WINDOWS
+@pytest.mark.parametrize("asked, message", [(1, "owner-only lab key directory"), (2, "owner-only lab assertion key")])
+def test_a_client_key_folder_or_file_of_another_owner_is_refused(tmp_path, monkeypatch, asked, message):
+    # Nobody but root can give a file away, so the user is changed and not the file:
+    # the folder's owner is compared first and the file's second.
+    folder, _ = key_folder(tmp_path)
+    real, calls = broker.os.getuid(), []
+
+    def getuid():
+        calls.append(None)
+        return real + 1 if len(calls) == asked else real
+
+    monkeypatch.setattr(broker.os, "getuid", getuid)
+    with pytest.raises(ValueError, match=message):
+        broker.read_exchange_key(folder)
+
+
+@NOT_WINDOWS
+def test_a_client_key_file_that_is_a_link_is_refused(tmp_path):
+    folder, path = key_folder(tmp_path)
+    real = tmp_path / "real.key"
+    path.rename(real)
+    path.symlink_to(real)
+    with pytest.raises(OSError) as refused:
+        broker.read_exchange_key(folder)
+    assert not isinstance(refused.value, ValueError)
+
+
+@NOT_WINDOWS
+def test_a_client_key_file_with_a_second_name_is_refused(tmp_path):
+    import os
+    folder, path = key_folder(tmp_path)
+    os.link(path, tmp_path / "second-name")
+    with pytest.raises(ValueError, match="owner-only lab assertion key"):
+        broker.read_exchange_key(folder)
+
+
+@NOT_WINDOWS
+def test_a_client_key_that_is_not_a_file_is_refused(tmp_path):
+    import os
+    folder, path = key_folder(tmp_path)
+    path.unlink()
+    os.mkfifo(path, 0o600)
+    with pytest.raises(ValueError, match="owner-only lab assertion key"):
+        broker.read_exchange_key(folder)
+
+
+@NOT_WINDOWS
+def test_a_client_key_file_that_is_too_long_is_refused(tmp_path):
+    folder, path = key_folder(tmp_path)
+    path.write_bytes(path.read_bytes() + b"\n" * 65536)
+    with pytest.raises(ValueError, match="Oversized assertion key"):
+        broker.read_exchange_key(folder)
+
+
+@NOT_WINDOWS
+def test_a_client_key_that_is_short_or_not_rsa_is_refused(tmp_path):
+    from cryptography.hazmat.primitives.asymmetric import dsa
+    short = tmp_path / "short"
+    short.mkdir()
+    folder, _ = key_folder(short, rsa.generate_private_key(public_exponent=65537, key_size=1024))
+    with pytest.raises(ValueError, match="Expected RSA lab assertion key"):
+        broker.read_exchange_key(folder)
+    # Long enough, and not RSA.
+    other = tmp_path / "other"
+    other.mkdir()
+    folder, _ = key_folder(other, dsa.generate_private_key(key_size=2048))
+    with pytest.raises(ValueError, match="Expected RSA lab assertion key"):
+        broker.read_exchange_key(folder)
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="asks Windows about real files")
 def test_on_windows_the_client_key_is_read_only_from_a_folder_private_to_the_user(tmp_path):
     import subprocess
