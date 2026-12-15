@@ -80,7 +80,7 @@ their merge: the pull request did not cause it.
 - [x] The required checks of `main` are unchanged: the eight they were.
 - [x] `uv run python tools/check_docs.py` passes, and no page still says the
   three checks are run only by hand.
-- [ ] (Not met when the task closed: the run was not yet due; the outcome says so.) After the merge, the first scheduled run on `main` is read and its result
+- [x] After the merge, the first scheduled run on `main` is read and its result
   recorded. If it has not run by the time the task closes, the record says so.
 
 **Open questions.** None.

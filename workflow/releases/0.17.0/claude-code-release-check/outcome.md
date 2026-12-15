@@ -1,7 +1,7 @@
 # Outcome: claude-code-release-check
 
 Status: merged on 2026-12-14 (pull request 130). A run started by hand on `main`
-passed. The first scheduled run had not happened when the task closed.
+passed, and so did the first scheduled run, on 2026-12-15.
 
 ## What was built
 
@@ -102,7 +102,7 @@ on purpose and have their own backlog lines.
 - Run 49467184137, started by hand on `main` (`gh workflow run claude-code.yml`),
   passed all three checks with Claude Code 2.1.347. So did run 49467182205,
   which the merge's own push started.
-- The first scheduled run is due at 07:17 UTC, about two hours after the merge.
-  It had not happened when this page was written, so the schedule itself is
-  not yet seen to work. To see it: the Actions page, workflow "Claude Code",
-  a run whose event is `schedule`.
+- The first scheduled run, 49488121399, started at 07:27 UTC on 2026-12-15, ten
+  minutes after the time set (07:17), and passed all three checks with Claude
+  Code 2.1.347. Later ones are on the Actions page, workflow "Claude Code",
+  with the event `schedule`.
