@@ -3201,3 +3201,144 @@ find = '''elif process.returncode is None:'''
 replace = '''else:'''
 tests = 'components/broker/tests/test_broker_interactive.py'
 select = 'test_a_claude_code_that_has_left_is_not_signalled'
+
+# Keycloak's own name is not compared.
+[[mutant]]
+id = 'M-FMAP-4j'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''metadata.get("issuer") != ISSUER'''
+replace = '''False'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_discovery_pins'
+
+# Keycloak's addresses are not compared.
+[[mutant]]
+id = 'M-FMAP-4k'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''or any(metadata.get(name) != url for name, url in ENDPOINTS.items())'''
+replace = '''or False'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_discovery_pins'
+
+# A Keycloak that does not name itself in the sign-in's answer is accepted.
+[[mutant]]
+id = 'M-FMAP-4l'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''or metadata.get("authorization_response_iss_parameter_supported") is not True'''
+replace = '''or False'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_discovery_pins'
+
+# Two of Keycloak's keys may share an id.
+[[mutant]]
+id = 'M-FMAP-4m'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''or not kid or kid in seen:'''
+replace = '''or not kid:'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_issuer_keys_that_do_not_fit_are_refused'
+
+# A Keycloak key without an id is accepted.
+[[mutant]]
+id = 'M-FMAP-4n'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''or not kid or kid in seen:'''
+replace = '''or kid in seen:'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_issuer_keys_that_do_not_fit_are_refused'
+
+# A Keycloak key that carries its private half is accepted.
+[[mutant]]
+id = 'M-FMAP-4o'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''if {"d", "p", "q", "dp", "dq", "qi", "oth"} & key.keys():'''
+replace = '''if False:'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_issuer_keys_that_do_not_fit_are_refused'
+
+# A short Keycloak key is accepted.
+[[mutant]]
+id = 'M-FMAP-4p'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''if public_key.key_size < 2048:'''
+replace = '''if False:'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_a_short_issuer_key_is_refused'
+
+# A Keycloak key for another use is kept.
+[[mutant]]
+id = 'M-FMAP-4q'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''if (key.get("kty"), key.get("use"), key.get("alg")) != ("RSA", "sig", "RS256"):'''
+replace = '''if False:'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_issuer_keys_that_do_not_fit_are_refused'
+
+# The sign-in's answer is taken for another host name.
+[[mutant]]
+id = 'M-FMAP-4r'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/login.py'
+find = '''host != HOST or len(target)'''
+replace = '''len(target)'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_invalid_callback or test_callback_path_host_duplicates_and_deadline'
+
+# A field sent twice, or a token sent by the browser, is accepted.
+[[mutant]]
+id = 'M-FMAP-4s'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/login.py'
+find = '''if len(fields) != len(pairs) or {"access_token", "id_token", "refresh_token"} & fields.keys():'''
+replace = '''if False:'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_invalid_callback or test_callback_path_host_duplicates_and_deadline'
+
+# The sign-in's answer is taken after its time is up.
+[[mutant]]
+id = 'M-FMAP-4t'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/login.py'
+find = '''time.monotonic() >= transaction.expires
+        or '''
+replace = ''''''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_invalid_callback or test_callback_path_host_duplicates_and_deadline'
+
+# The sign-in's answer may come from another issuer.
+[[mutant]]
+id = 'M-FMAP-4u'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/login.py'
+find = '''or fields.get("iss") != ISSUER'''
+replace = '''or False'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_invalid_callback or test_callback_path_host_duplicates_and_deadline'
+
+# The sign-in's answer is taken for another sign-in.
+[[mutant]]
+id = 'M-FMAP-4v'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/login.py'
+find = '''or not hmac.compare_digest(state, transaction.state)'''
+replace = '''or False'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_invalid_callback or test_callback_path_host_duplicates_and_deadline'
+
+# A second answer to one sign-in is redeemed.
+[[mutant]]
+id = 'M-FMAP-4w'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/login.py'
+find = '''if len(hosts) != 1 or self.server.consumed:'''
+replace = '''if len(hosts) != 1:'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_a_listener_that_has_its_answer_redeems_no_second_one'

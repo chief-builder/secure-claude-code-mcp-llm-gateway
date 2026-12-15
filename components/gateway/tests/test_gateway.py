@@ -496,7 +496,6 @@ def test_lab_client_assertion_follows_rfc_10070(monkeypatch):
     assert claims["aud"] == gateway.ISSUER and claims["iss"] == claims["sub"] == gateway.CLIENT
 
 
-
 def exchanged(monkeypatch, lab, proof, token, keys=None, token_type="DPoP", mcp=False):
     """`exchange_token` with a session key, against a stand-in authorization server that issues `token`."""
     import lab_invoke
@@ -578,6 +577,7 @@ def test_the_exchange_refuses_a_token_with_another_scope(lab, monkeypatch):
     proof = ProofClient()
     with pytest.raises(ValueError, match="Unexpected access token audience, binding or scope"):
         exchanged(monkeypatch, lab, proof, lab.token(scope=MCP_SCOPE, cnf={"jkt": proof.jkt}))
+
 
 def test_model_gateway_refuses_a_token_issued_for_the_mcp_gateway(lab):
     async def check(client):
