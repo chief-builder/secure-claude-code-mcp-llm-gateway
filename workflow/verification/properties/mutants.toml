@@ -2663,3 +2663,123 @@ find = '''if not isinstance(key, rsa.RSAPrivateKey) or key.key_size < 2048:'''
 replace = '''if key.key_size < 2048:'''
 tests = 'components/broker/tests/test_broker.py'
 select = 'test_a_client_key_that_is_short_or_not_rsa_is_refused'
+
+# A helper key with a member more, such as a private one, is accepted.
+[[mutant]]
+id = 'M-FMAP-3a'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if set(self.jwk) != {"kty", "crv", "x", "y"} or self.jwk["kty"] != "EC" or self.jwk["crv"] != "P-256":'''
+replace = '''if self.jwk["kty"] != "EC" or self.jwk["crv"] != "P-256":'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_helper_key_with_other_members_is_refused_before_it_is_asked_anything_else'
+
+# A helper key of another type is accepted.
+[[mutant]]
+id = 'M-FMAP-3b'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if set(self.jwk) != {"kty", "crv", "x", "y"} or self.jwk["kty"] != "EC" or self.jwk["crv"] != "P-256":'''
+replace = '''if set(self.jwk) != {"kty", "crv", "x", "y"} or self.jwk["crv"] != "P-256":'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_helper_key_with_other_members_is_refused_before_it_is_asked_anything_else'
+
+# A helper key that names another curve is accepted.
+[[mutant]]
+id = 'M-FMAP-3c'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if set(self.jwk) != {"kty", "crv", "x", "y"} or self.jwk["kty"] != "EC" or self.jwk["crv"] != "P-256":'''
+replace = '''if set(self.jwk) != {"kty", "crv", "x", "y"} or self.jwk["kty"] != "EC":'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_helper_key_with_other_members_is_refused_before_it_is_asked_anything_else'
+
+# A helper key whose x is not 32 bytes is accepted.
+[[mutant]]
+id = 'M-FMAP-3d'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if len(x) != 32 or len(y) != 32:'''
+replace = '''if len(y) != 32:'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_helper_key_of_the_wrong_length_is_refused_before_it_is_asked_anything_else'
+
+# A helper key whose y is not 32 bytes is accepted.
+[[mutant]]
+id = 'M-FMAP-3e'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if len(x) != 32 or len(y) != 32:'''
+replace = '''if len(x) != 32:'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_helper_key_of_the_wrong_length_is_refused_before_it_is_asked_anything_else'
+
+# A helper key that is not a point on the curve is accepted.
+[[mutant]]
+id = 'M-FMAP-3f'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''ec.SECP256R1()).public_key()'''
+replace = '''ec.SECP256R1())'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_helper_key_that_is_not_on_the_curve_is_refused_before_it_is_asked_anything_else'
+
+# An answer with a member more is accepted.
+[[mutant]]
+id = 'M-FMAP-3g'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if set(result) != {"id", answer} or result["id"] != identity:'''
+replace = '''if result["id"] != identity:'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_an_answer_with_a_member_more_closes_the_helper'
+
+# An answer to another request is accepted.
+[[mutant]]
+id = 'M-FMAP-3h'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if set(result) != {"id", answer} or result["id"] != identity:'''
+replace = '''if set(result) != {"id", answer}:'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_an_answer_to_another_request_closes_the_helper'
+
+# A proof that is not a string is handed on.
+[[mutant]]
+id = 'M-FMAP-3i'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if not isinstance(proof, str) or len(proof) > 8192:'''
+replace = '''if len(proof) > 8192:'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_proof_that_is_not_a_string_or_is_too_long_closes_the_helper'
+
+# A proof of any length is handed on.
+[[mutant]]
+id = 'M-FMAP-3j'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if not isinstance(proof, str) or len(proof) > 8192:'''
+replace = '''if not isinstance(proof, str):'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_proof_that_is_not_a_string_or_is_too_long_closes_the_helper'
+
+# On a Mac or Linux, the client reads a helper's answer of any length.
+[[mutant]]
+id = 'M-FMAP-3k'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''                            if not chunk or len(self.buffer) + len(chunk) > 16384:'''
+replace = '''                            if not chunk:'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_an_answer_longer_than_the_client_reads_closes_the_helper'
+
+# On a Mac or Linux, Claude Code's configuration is written over a file already there.
+[[mutant]]
+id = 'M-FMAP-7a'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600'''
+replace = '''os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_the_configuration_file_is_never_written_over_an_existing_one'
