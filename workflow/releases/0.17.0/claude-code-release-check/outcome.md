@@ -93,8 +93,11 @@ on purpose and have their own backlog lines.
 
 - The job uses no package cache, at the cost of a few seconds a run.
 - npm runs Claude Code's install script in the job.
-- No diagram was added under `docs/concepts/`: the task adds a job that runs
-  existing checks, not a concept of the lab.
+- No diagram was added under `docs/concepts/` at first, on the reasoning that a
+  job running existing checks is not a concept of the lab. The owner disagreed
+  on 2026-12-15: checking the lab against software it does not control is a
+  step in showing the system is resilient, and deserves its explanation. Added:
+  [A new Claude Code release, checked every day](../../../../docs/concepts/claude-code-release-check.md).
 - No plan approval was asked for: no check of a token, a proof or a key changed.
 
 ## After the merge

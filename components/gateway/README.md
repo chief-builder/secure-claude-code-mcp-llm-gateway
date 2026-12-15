@@ -142,7 +142,8 @@ repository, on Linux, with no account. A pull request from a fork gets no such
 run. Its summary page names the version it ran. It is not required for a
 merge, because a new Claude Code release can turn it red on a pull request that
 did not cause it. A session a person types in, and Claude Code on Windows, are
-not part of it.
+not part of it
+([the whole picture](../../docs/concepts/claude-code-release-check.md)).
 
 With the lab services stopped, this runs the installed Claude Code CLI through the
 broker's local listener, the DPoP gateway and the Bedrock adapter, using synthetic
