@@ -6,9 +6,8 @@
   proof for all 36 protecting checks; each fault shown and filed, none fixed;
   a reason printed with `session_failed` as its own task in 0.17.0
   (`broker-failure-reasons`, added to the roadmap).
-- Decided on the owner's behalf: three of the 36 (rows 4.2, 4.3, 4.7) are in
-  `components/oauth-lab`, which the spec keeps out. They are named and filed,
-  not built. To be said in the final report.
+- Corrected: the plan first left three of the 36 (rows 4.2, 4.3, 4.7, in
+  `components/oauth-lab`) out. The owner's answer was all 36, so they were built.
 - Decided on the owner's behalf: no plan approval asked, because no check
   changes.
 
@@ -23,6 +22,13 @@
 - The main list of deliberate mistakes is not run in CI on Linux, only the two
   Windows lists are. A new entry is proven only by running it here.
 
+- The test of "only one answer per sign-in" did not notice the check's removal:
+  the listener had already closed. A direct test was added.
+- On a Mac and Linux, `O_NOFOLLOW` in `write_private` adds nothing to `O_EXCL`.
+- The probes of the seven faults and what they printed are in
+  [outcome.md](outcome.md#the-seven-faults).
+
 ## Next action
 
-Unit 2 of the plan: tests and entries for the signing helper's client. Unit 1 is committed; its tests in `components/broker/tests/test_broker.py` (from `key_folder` down) and its entries at the end of `mutants.toml` are the pattern for the rest: one test per condition, `match=` on the refusal's own words so that a different refusal does not pass for it, and one entry per part of a condition.
+Unit 8: read the result of the whole list of deliberate mistakes, run all suites
+and the Linux container, then the verifier (unit 9).

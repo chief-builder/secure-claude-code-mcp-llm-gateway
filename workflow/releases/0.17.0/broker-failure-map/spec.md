@@ -109,8 +109,10 @@ filed: a line on the roadmap's backlog with what was seen. None is fixed here.
   likely are listed for the owner to choose from.
 - Any server-side enforcement of what only the broker enforces today. The page
   says what is open; closing it is a design question for a later release.
-- The sign-in code in `components/oauth-lab` and the gateway's shared checks,
-  beyond naming which of their tests cover the broker's use of them.
+- Changes to the sign-in code in `components/oauth-lab` or to the gateway's
+  shared checks. Changed on 2026-12-15 while building: three of the 36 checks are
+  in the sign-in code, and the owner had asked for all 36, so tests and proofs
+  for them are in scope after all.
 
 ## Other requirements
 

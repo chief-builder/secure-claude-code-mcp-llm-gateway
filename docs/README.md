@@ -35,6 +35,8 @@ Explanations of the system as it is now.
 | [When a request fails](concepts/when-a-request-fails.md) | How every service reports a refusal or a breakdown: a vague reply, an exact log line, and how to match them, in diagrams |
 | [Rules checked on generated inputs](concepts/property-tests.md) | How a rule in plain words becomes a test on thousands of generated inputs, how that test is itself tested, and what a pass means, in diagrams |
 | [A new Claude Code release, checked every day](concepts/claude-code-release-check.md) | What the broker depends on in Claude Code, how a daily job tries the newest release against it, how that job was tested, and what a green run does not tell you, in diagrams |
+| [Where the broker can fail, and what stands behind it](concepts/broker-failure-map.md) | The stages of a session and how each can end, how the tests of the broker's checks are themselves tested, and which of its rules a server enforces again, in diagrams |
+| [The broker's failure points](broker-failure-points.md) | Every place the broker refuses, gives up or ends: what a person sees, the test that covers it, and the proof that the test can fail |
 | [Every order of events, tried on a model](concepts/model-checking.md) | How timing-dependent code is described as a small model, how a tool tries every order of events in it, and how a result is tied back to the real code, in diagrams |
 | [Authorization server walkthrough](concepts/authorization-server-walkthrough.md) | How a DPoP-bound token is issued, step by step through the code |
 | [Gateway walkthrough](concepts/gateway-walkthrough.md) | How a DPoP request is verified, step by step through the code |

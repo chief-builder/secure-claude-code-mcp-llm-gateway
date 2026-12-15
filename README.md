@@ -230,7 +230,7 @@ CI does not run live Keycloak or real hardware checks.
 
 ## Known limitations
 
-[Details and evidence](docs/limitations.md) cover all 23 limits.
+[Details and evidence](docs/limitations.md) cover all 24 limits.
 
 - **Lab use only.** Nothing here is production-ready.
 - **The broker's client key sits on the laptop** as an RSA key file, even with hardware signing.
@@ -244,6 +244,7 @@ CI does not run live Keycloak or real hardware checks.
 - **Keycloak requires a DPoP proof at sign-in, but neither the sign-in code nor the ID token is tied to that key.** For one minute, a copied ID token, together with the broker's client key, can be exchanged once per kind of token. A Keycloak container started before version 0.11.0 does not demand the proof and says nothing about it: delete and recreate it.
 - **A streamed Bedrock reply cannot identify which stop sequence matched** if you supplied several ways to end the reply.
 - **One sign-in can be exchanged for tokens for one hour per DPoP key.** A new broker run on the same browser sign-in gets a new hour. The server remembers a sign-in for a day, so a sign-in service whose sessions last longer could get a second hour. Bearer-mode tokens have no such limit.
+- **Some rules are the broker's alone.** A changed broker still meets the servers' limits on tools, tokens and time. But no server keeps Claude Code's built-in tools off or AWS credentials out of its environment, limits how often you ask, or can tell a hardware key from a software one.
 - **The broker recognises a tool call only by its `Mcp-Method` header.** Without it the gateway refuses the call but the broker can still report success.
 - **The mock model follows a script** and asks for `lab_echo` if offered. A real model can choose. There is one mock tool server. Ordinary MCP clients cannot use the gateway directly.
 - **The daily check with the newest Claude Code covers fixed prompts on Linux only.** A typed session and Windows are tried by hand.
