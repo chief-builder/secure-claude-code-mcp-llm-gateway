@@ -1,7 +1,7 @@
 # Spec: broker-failure-map
 
 Consumes: [intent.md](intent.md)
-Status: draft
+Status: **approved** — by the owner on 2026-12-15: tests and proof for all 36, faults shown and filed, and a printed reason as its own task in this release
 
 ## What was found first
 
@@ -141,10 +141,4 @@ filed: a line on the roadmap's backlog with what was seen. None is fixed here.
 
 ## Open questions
 
-For the owner, at approval:
-
-1. How far the new tests go: every protecting check (recommended), or only the
-   14 with no test at all.
-2. Whether the faults are filed (recommended) or the small ones fixed here.
-3. Whether a reason printed with `session_failed` joins this release as its
-   own task (recommended), or waits on the backlog.
+None. The three put to the owner at approval are answered in the status line.
