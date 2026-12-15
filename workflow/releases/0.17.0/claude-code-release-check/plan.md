@@ -12,11 +12,11 @@ and a workflow file is undone by deleting it.
 
 | # | Unit | Check | Status |
 |---|------|-------|--------|
-| 1 | The workflow file | Its run on the task branch's push passes all three checks and shows the version in the log and on the summary page | todo |
-| 2 | Proof that it can fail | On a trial branch with the `stream-json` option the broker passes changed, the two MCP steps fail and the text-only step passes; branch deleted | todo |
-| 3 | The pages: gateway and broker READMEs, `workflow/PROJECT.md`, `workflow/PRODUCT.md`, `docs/limitations.md`, root `README.md`, two backlog lines | `uv run python tools/check_docs.py` passes | todo |
-| 4 | Independent verifier pass, findings answered in `outcome.md` | Each finding has an answer | todo |
-| 5 | Pull request; after the merge, a run started by hand and the first scheduled run are read | All check lines read; both runs recorded | todo |
+| 1 | The workflow file | Its run on the task branch's push passes all three checks and shows the version in the log and on the summary page | **done** |
+| 2 | Proof that it can fail | On a trial branch with the `stream-json` option the broker passes changed, the two MCP steps fail and the text-only step passes; branch deleted | **done** |
+| 3 | The pages: gateway and broker READMEs, `workflow/PROJECT.md`, `workflow/PRODUCT.md`, `docs/limitations.md`, root `README.md`, two backlog lines | `uv run python tools/check_docs.py` passes | **done** |
+| 4 | Independent verifier pass, findings answered in `outcome.md` | Each finding has an answer | **done** |
+| 5 | Pull request; after the merge, a run started by hand and the first scheduled run are read | All check lines read; both runs recorded | in-progress: pull request open; the two runs on `main` wait for the merge |
 
 **Risks.** A run started by hand needs the workflow file on `main`, so that
 criterion can only be met after the merge; the spec says so. GitHub may delay

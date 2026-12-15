@@ -70,15 +70,15 @@ their merge: the pull request did not cause it.
 
 **Acceptance criteria.**
 
-- [ ] A run of the new workflow on the task branch installs Claude Code, prints
+- [x] A run of the new workflow on the task branch installs Claude Code, prints
   its version in the log and on the summary page, and passes all three checks.
 - [ ] The workflow has the three triggers above. After the merge, a run started
   by hand passes; GitHub starts a workflow by hand only once its file is on `main`.
-- [ ] On a trial branch with one option the broker passes to Claude Code
+- [x] On a trial branch with one option the broker passes to Claude Code
   changed, the job fails, and the step that fails is the check that uses that
   option. The trial branch is deleted afterwards.
-- [ ] The required checks of `main` are unchanged: the eight they were.
-- [ ] `uv run python tools/check_docs.py` passes, and no page still says the
+- [x] The required checks of `main` are unchanged: the eight they were.
+- [x] `uv run python tools/check_docs.py` passes, and no page still says the
   three checks are run only by hand.
 - [ ] After the merge, the first scheduled run on `main` is read and its result
   recorded. If it has not run by the time the task closes, the record says so.
