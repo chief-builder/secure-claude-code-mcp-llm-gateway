@@ -21,7 +21,13 @@ LAB=/opt/lab
 REPO="$LAB/repo"
 PUBLIC="$LAB/public"
 PYTHON="$REPO/.venv/bin/python"
-MODE="${1:-all}"
+# No word, or the one word this script knows. Anything else is a mistake, and a
+# mistaken word must not run the whole set-up.
+case "$#:${1:-}" in
+  0:) MODE=all ;;
+  1:prepare) MODE=prepare ;;
+  *) echo "Usage, as root: bash host-setup.sh [prepare]" >&2; exit 1 ;;
+esac
 
 # Pinned downloads, each checked against the checksum its publisher lists.
 UV_VERSION=0.12.5

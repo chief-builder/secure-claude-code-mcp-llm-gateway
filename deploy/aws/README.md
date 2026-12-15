@@ -729,8 +729,8 @@ Never run: a failed creation kept for reading, and the 3-hour power-off.
 
 The rules the host keeps are checked without AWS by a rehearsal. It runs
 `host-setup.sh` and `use-bedrock.sh` in an Amazon Linux 2023 container, as root, up
-to the point where a real host is needed, and then makes about 310 checks. It does this twice, once as one Mac and once
-with a second Mac's keys, where it makes about 350. It needs
+to the point where a real host is needed, and then makes about 325 checks. It does this twice, once as one Mac and once
+with a second Mac's keys, where it makes about 365. It needs
 Docker and takes a few minutes:
 
 ```sh
