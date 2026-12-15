@@ -36,10 +36,21 @@ fi
 
 say() { echo "use-bedrock: $*"; }
 
-if [ "$(id -u)" != 0 ] || [ "$#" -lt 3 ]; then
+usage() {
   echo "Usage, as root: bash use-bedrock.sh [tool-use] MODEL_ID FOUNDATION_MODEL REGION [REGION...]" >&2
   exit 1
+}
+if [ "$(id -u)" != 0 ] || [ "$#" -lt 3 ]; then
+  usage
 fi
+# The two words come first and in that order. One found further on is a word out
+# of place or given twice, and must not be taken for a model or a Region; nor must
+# a word written as an option. A misspelt word cannot be told from a model's name.
+for value in "$@"; do
+  case "$value" in
+    prepare|tool-use|-*) usage ;;
+  esac
+done
 MODEL_ID="$1"
 FOUNDATION_MODEL="$2"
 shift 2

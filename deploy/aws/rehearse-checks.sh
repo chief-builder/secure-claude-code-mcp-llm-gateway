@@ -22,6 +22,13 @@ refuse() {
   shift
   if "$@" > /dev/null 2>&1; then bad "$what"; else ok "$what"; fi
 }
+# The command must fail and print nothing but its usage line: it stopped at its words.
+# That it made nothing first is shown by the "none of those" check that follows each group.
+usage_only() {
+  local out
+  if out="$("$@" 2>&1)"; then return 1; fi
+  case "$out" in Usage*) [ "$(printf '%s\n' "$out" | wc -l)" = 1 ] ;; *) return 1 ;; esac
+}
 
 work="$(mktemp -d)"
 dnf install -y -q openssl shadow-utils util-linux findutils iproute procps-ng iptables-nft diffutils \
@@ -89,6 +96,11 @@ fi
 export TUNNEL_PUBLIC_KEY_2 CLIENT_PUBLIC_KEY_2
 
 cd "$REPO" || exit 1
+echo "--- a word the set-up does not know is refused, before anything is made"
+check "a misspelt word" usage_only env CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/aws/host-setup.sh prepar
+check "the word written as an option" usage_only env CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/aws/host-setup.sh --prepare
+check "a second word" usage_only env CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/aws/host-setup.sh prepare prepare
+check "an empty word" usage_only env CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/aws/host-setup.sh ""
 echo "--- a private key given as the client key is refused, before anything is made"
 for field in d p q dp dq qi; do
   private="$(printf '{"keys":[{"kty":"RSA","n":"AQAB","e":"AQAB", "%s" : "AQAB"}]}' "$field" | base64 -w0)"
@@ -569,6 +581,15 @@ dropin=/etc/systemd/system/lab-gateway.service.d
     bash deploy/aws/use-bedrock.sh prepare $model us-east-1
   refuse "a made-up Region is refused" env LAB_ACCOUNT=000000000000 LAB_REGION=us-east-1 \
     bash deploy/aws/use-bedrock.sh prepare $model not-a-region
+  # A model called directly, so that the two words in the wrong order would read as a model and its one Region.
+  check "the two words in the wrong order are refused" usage_only env LAB_ACCOUNT=000000000000 LAB_REGION=us-east-1 \
+    bash deploy/aws/use-bedrock.sh tool-use prepare anthropic.claude-lab us-east-1
+  check "a word given twice is refused" usage_only env LAB_ACCOUNT=000000000000 LAB_REGION=us-east-1 \
+    bash deploy/aws/use-bedrock.sh prepare tool-use tool-use anthropic.claude-lab us-east-1
+  check "a word written as an option is refused" usage_only env LAB_ACCOUNT=000000000000 LAB_REGION=us-east-1 \
+    bash deploy/aws/use-bedrock.sh prepare --tool-use anthropic.claude-lab us-east-1
+  check "a word where a Region belongs is refused" usage_only env LAB_ACCOUNT=000000000000 LAB_REGION=us-east-1 \
+    bash deploy/aws/use-bedrock.sh prepare $model prepare
   refuse "none of those left a routes file or changed the unit" sh -c "test -e '$routes' || test -e '$dropin'"
   check "the documented case is accepted" env LAB_ACCOUNT=000000000000 LAB_REGION=us-east-1 \
     bash deploy/aws/use-bedrock.sh prepare $model us-east-1 us-east-2 us-west-2
