@@ -1,13 +1,18 @@
 import asyncio
+import datetime
+import ipaddress
 import logging
 import socket
+import ssl
 import sys
+import threading
 import time
 
 import httpx
 import jwt
 import pytest
-from cryptography.hazmat.primitives import serialization
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 
 import broker
@@ -119,6 +124,26 @@ def test_rejects_local_requests_and_expiry_before_forwarding():
     run_app(check, unexpected)
 
 
+@pytest.mark.parametrize("body", [{**PAYLOAD, "access_token": "synthetic"}, {**PAYLOAD, "api_key": "synthetic"},
+                                  {**PAYLOAD, "stream": "true"}],
+                         ids=["access_token", "api_key", "stream that is not a boolean"])
+def test_a_credential_in_the_body_or_a_stream_that_is_not_a_boolean_is_refused_and_nothing_is_sent(caplog, body):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    sent = []
+
+    def upstream(request):
+        sent.append(request)
+        return httpx.Response(200, stream=Chunks(b"{}"), headers={"content-type": "application/json"})
+
+    async def check(client, session):
+        response = await client.post("/v1/messages", json=body, headers={"authorization": f"Bearer {session.secret}"})
+        assert response.status_code == 400
+        assert [line.split()[1] for line in caplog.messages if line.startswith("broker event=")] == ["event=invalid_body"]
+
+    run_app(check, upstream)
+    assert not sent
+
+
 @pytest.mark.parametrize("event", ["transport", "bad_nonce", "repeated_nonce"])
 def test_only_retries_explicit_well_formed_nonce_challenge(event):
     calls = []
@@ -141,6 +166,96 @@ def test_only_retries_explicit_well_formed_nonce_challenge(event):
         assert nonce not in response.text and "unsafe upstream text" not in response.text
 
     run_app(check, upstream)
+
+
+def test_a_session_that_ends_between_the_challenge_and_the_retry_asks_for_no_second_proof(caplog):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    sent, asked, sessions = [], [], []
+
+    def upstream(request):
+        sent.append(request)
+        sessions[0].active = False
+        return httpx.Response(401, stream=Chunks(), headers={
+            "www-authenticate": 'DPoP error="use_dpop_nonce"', "dpop-nonce": "a" * 75})
+
+    async def check(client, session):
+        sessions.append(session)
+        real = session.proof.sign
+
+        def sign(endpoint, token=None):
+            asked.append(endpoint)
+            return real(endpoint, token)
+        session.proof.sign = sign
+        response = await client.post("/v1/messages", json=PAYLOAD,
+                                     headers={"authorization": f"Bearer {session.secret}"})
+        assert response.status_code == 401
+        events = [line.split()[1] for line in caplog.messages if line.startswith("broker event=")]
+        assert events == ["event=gateway_nonce_required", "event=session_expired"]
+
+    run_app(check, upstream)
+    assert len(sent) == len(asked) == 1
+
+
+def certificate(folder, name, *, address="127.0.0.1", days=1):
+    """A certificate that vouches for itself, so it is its own authority. Returns its file, which holds its key too."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    now = datetime.datetime.now(datetime.timezone.utc)
+    subject = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, name)])
+    made = (x509.CertificateBuilder().subject_name(subject).issuer_name(subject).public_key(key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - datetime.timedelta(days=10)).not_valid_after(now + datetime.timedelta(days=days))
+            .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address(address))]), False)
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), True)
+            .sign(key, hashes.SHA256()))
+    path = folder / f"{name}.pem"
+    path.write_bytes(made.public_bytes(serialization.Encoding.PEM) + key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    return path
+
+
+def asked_over_tls(make_client, server_certificate, trusted):
+    """Ask a server on loopback that shows `server_certificate`, with the broker's own client. Returns the status."""
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.load_cert_chain(server_certificate)
+
+    def serve():
+        try:
+            connection, _ = listener.accept()
+            connection.settimeout(5)
+            with connection, tls.wrap_socket(connection, server_side=True) as secured:
+                secured.recv(65536)
+                secured.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        except OSError:
+            pass  # The client refused the certificate.
+
+    async def ask(client, url):
+        async with client:
+            return (await client.get(url)).status_code
+
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        listener.settimeout(5)
+        thread = threading.Thread(target=serve)
+        thread.start()
+        try:
+            url, client = f"https://127.0.0.1:{listener.getsockname()[1]}/", make_client(trusted)
+            if isinstance(client, httpx.AsyncClient):
+                return asyncio.run(ask(client, url))
+            with client:
+                return client.get(url).status_code
+        finally:
+            thread.join()
+
+
+@pytest.mark.parametrize("make_client", [broker.tls_client, broker.https_client], ids=["sign-in", "session"])
+def test_a_server_is_asked_only_with_a_certificate_that_holds(tmp_path, make_client):
+    good, other = certificate(tmp_path, "good"), certificate(tmp_path, "other")
+    elsewhere = certificate(tmp_path, "elsewhere", address="127.0.0.2")
+    expired = certificate(tmp_path, "expired", days=-1)
+    assert asked_over_tls(make_client, good, good) == 200
+    for shown, trusted, reason in [(good, other, "self.signed certificate"), (elsewhere, elsewhere, "IP address mismatch"),
+                                   (expired, expired, "certificate has expired")]:
+        with pytest.raises(httpx.ConnectError, match=reason):
+            asked_over_tls(make_client, shown, trusted)
 
 
 def test_child_environment_has_only_local_credential(tmp_path, monkeypatch):
@@ -185,6 +300,113 @@ def test_lab_exchange_key_requires_safe_path_and_permissions(tmp_path):
     key_path.chmod(0o644)
     with pytest.raises(ValueError):
         broker.read_exchange_key(tmp_path)
+
+
+NOT_WINDOWS = pytest.mark.skipif(sys.platform == "win32", reason="an owner, a mode and links; Windows has tests of its own")
+
+
+def key_folder(tmp_path, key=None):
+    """A folder and a client key as the lab makes them: the user's alone."""
+    folder = tmp_path / "exchanger"
+    folder.mkdir(mode=0o700)
+    key = key or rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    path = folder / "assertion.key"
+    path.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                       serialization.NoEncryption()))
+    path.chmod(0o600)
+    return folder, path
+
+
+@NOT_WINDOWS
+def test_a_client_key_folder_that_is_a_link_is_refused(tmp_path):
+    folder, _ = key_folder(tmp_path)
+    assert broker.read_exchange_key(folder).key_size == 2048
+    link = tmp_path / "link"
+    link.symlink_to(folder, target_is_directory=True)
+    with pytest.raises(ValueError, match="owner-only lab key directory"):
+        broker.read_exchange_key(link)
+    # The reader itself does not follow a link either, whoever calls it.
+    with pytest.raises(OSError):
+        broker.read_owner_only(link)
+
+
+@NOT_WINDOWS
+def test_a_client_key_folder_that_others_can_enter_is_refused(tmp_path):
+    folder, _ = key_folder(tmp_path)
+    folder.chmod(0o750)
+    with pytest.raises(ValueError, match="owner-only lab key directory"):
+        broker.read_exchange_key(folder)
+
+
+@NOT_WINDOWS
+@pytest.mark.parametrize("asked, message", [(1, "owner-only lab key directory"), (2, "owner-only lab assertion key")])
+def test_a_client_key_folder_or_file_of_another_owner_is_refused(tmp_path, monkeypatch, asked, message):
+    # Nobody but root can give a file away, so the user is changed and not the file:
+    # the folder's owner is compared first and the file's second.
+    folder, _ = key_folder(tmp_path)
+    real, calls = broker.os.getuid(), []
+
+    def getuid():
+        calls.append(None)
+        return real + 1 if len(calls) == asked else real
+
+    monkeypatch.setattr(broker.os, "getuid", getuid)
+    with pytest.raises(ValueError, match=message):
+        broker.read_exchange_key(folder)
+
+
+@NOT_WINDOWS
+def test_a_client_key_file_that_is_a_link_is_refused(tmp_path):
+    folder, path = key_folder(tmp_path)
+    real = tmp_path / "real.key"
+    path.rename(real)
+    path.symlink_to(real)
+    with pytest.raises(OSError) as refused:
+        broker.read_exchange_key(folder)
+    assert not isinstance(refused.value, ValueError)
+
+
+@NOT_WINDOWS
+def test_a_client_key_file_with_a_second_name_is_refused(tmp_path):
+    import os
+    folder, path = key_folder(tmp_path)
+    os.link(path, tmp_path / "second-name")
+    with pytest.raises(ValueError, match="owner-only lab assertion key"):
+        broker.read_exchange_key(folder)
+
+
+@NOT_WINDOWS
+def test_a_client_key_that_is_not_a_file_is_refused(tmp_path):
+    import os
+    folder, path = key_folder(tmp_path)
+    path.unlink()
+    os.mkfifo(path, 0o600)
+    with pytest.raises(ValueError, match="owner-only lab assertion key"):
+        broker.read_exchange_key(folder)
+
+
+@NOT_WINDOWS
+def test_a_client_key_file_that_is_too_long_is_refused(tmp_path):
+    folder, path = key_folder(tmp_path)
+    path.write_bytes(path.read_bytes() + b"\n" * 65536)
+    with pytest.raises(ValueError, match="Oversized assertion key"):
+        broker.read_exchange_key(folder)
+
+
+@NOT_WINDOWS
+def test_a_client_key_that_is_short_or_not_rsa_is_refused(tmp_path):
+    from cryptography.hazmat.primitives.asymmetric import dsa
+    short = tmp_path / "short"
+    short.mkdir()
+    folder, _ = key_folder(short, rsa.generate_private_key(public_exponent=65537, key_size=1024))
+    with pytest.raises(ValueError, match="Expected RSA lab assertion key"):
+        broker.read_exchange_key(folder)
+    # Long enough, and not RSA.
+    other = tmp_path / "other"
+    other.mkdir()
+    folder, _ = key_folder(other, dsa.generate_private_key(key_size=2048))
+    with pytest.raises(ValueError, match="Expected RSA lab assertion key"):
+        broker.read_exchange_key(folder)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="asks Windows about real files")

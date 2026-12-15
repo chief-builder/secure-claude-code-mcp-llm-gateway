@@ -97,7 +97,7 @@ shaped on 2026-12-12. Decision:
 What was checked, by which method, and how strong the result is, so that a reader
 can judge what the lab's tests do and do not show.
 
-- Example tests, with every security check shown able to fail by breaking it on purpose — done
+- Example tests, with security checks shown able to fail by breaking them on purpose; for the broker, [every check and its proof is listed](../docs/broker-failure-points.md), with the few that have none — done
 - Property-based tests of 37 rules that judge one request at a time, each shown able to fail by a deliberate mistake — done
 - A model check of what depends on the order of events, with every result shown on the real code: the shared replay store, the Bedrock worker, a client that disconnects and the broker's relay — done
 - A machine-checked proof of the replay store's accept-once rule — not planned (decided 2026-12-06: the model check reproduced the one finding it had)

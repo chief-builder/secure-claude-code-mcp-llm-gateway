@@ -245,3 +245,25 @@ def test_a_request_the_handler_does_not_know_is_left_to_windows():
         assert requests.handler(2) == 1 and heard == ["stop"]
     finally:
         requests.finished()
+
+
+@pytest.mark.parametrize("what", ["cannot be put in the job", "cannot be let run"])
+def test_a_claude_code_that_cannot_be_put_in_the_job_or_let_run_is_ended(monkeypatch, what):
+    import broker_windows
+    job = broker_windows.Job()
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"],
+                             creationflags=broker_windows.START_SUSPENDED)
+    try:
+        if what == "cannot be put in the job":
+            job.close()
+            with pytest.raises(OSError):
+                job.add(child.pid)
+        else:
+            monkeypatch.setattr(broker_windows._kernel(), "resume", lambda process: -1)
+            with pytest.raises(OSError, match="could not be let run"):
+                job.add(child.pid)
+        # Ended by `add`: the job, which would end it too, is closed or still open.
+        assert child.wait(timeout=5) == 1
+    finally:
+        child.kill()
+        job.close()

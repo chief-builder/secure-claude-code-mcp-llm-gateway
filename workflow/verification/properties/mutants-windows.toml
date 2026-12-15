@@ -196,3 +196,25 @@ find = '''        if sys.platform == "win32" and self.process.poll() is None:'''
 replace = '''        if False:'''
 tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
 select = 'test_closing_lets_the_helper_end_by_itself'
+
+# A Claude Code that cannot be put in the job is left, stopped, for whoever lets it run.
+[[mutant]]
+id = 'W-BROKER-9'
+rule = 'broker-failure-map'
+file = 'components/broker/broker_windows.py'
+find = '''error = _failed()
+                kernel.TerminateProcess(process, 1)'''
+replace = '''error = _failed()'''
+tests = 'components/broker/tests/test_broker_on_windows.py'
+select = 'test_a_claude_code_that_cannot_be_put_in_the_job'
+
+# A Claude Code that cannot be let run is left behind.
+[[mutant]]
+id = 'W-BROKER-10'
+rule = 'broker-failure-map'
+file = 'components/broker/broker_windows.py'
+find = '''kernel.TerminateProcess(process, 1)
+                raise OSError("Claude'''
+replace = '''raise OSError("Claude'''
+tests = 'components/broker/tests/test_broker_on_windows.py'
+select = 'test_a_claude_code_that_cannot_be_put_in_the_job'

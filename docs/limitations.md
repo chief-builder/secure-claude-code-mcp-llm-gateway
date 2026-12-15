@@ -78,6 +78,20 @@ page before borrowing any part of it.
   broker makes its own key. So the server does not tie a sign-in to one key: what
   ends a browser's sign-in is Keycloak, after one hour (`ssoSessionMaxLifespan`
   in the realm file). Tokens without a key (Bearer mode) have no such hour.
+- **Some rules are the broker's alone.** A person who runs a changed broker, or
+  another program with the same client key and their own sign-in, is still held
+  by every server: to their own tools, to tokens of five minutes tied to one
+  key, and to the hour. No server holds them to the rest. The mock model
+  accepts any tools and a Bedrock route with tool use up to sixteen of any name, so Claude Code's built-in ones
+  are off only because the broker turns them off. That Claude Code gets no AWS
+  credential or other variable of the person's, sends no telemetry, and loads no
+  settings, hooks or tool servers of the person's own is the broker's doing too.
+  No server limits how often one person may ask or how many requests they send at
+  once (the Bedrock adapter serves one at a time for everyone, so one person can
+  keep it busy), stops a body that arrives slowly before about 30 seconds, sets
+  the pace of renewal, or can tell whether a key is held in hardware. Read from
+  the code on 2026-12-15, not tried with a changed broker
+  ([what stands behind the broker](concepts/broker-failure-map.md#what-stands-behind-the-broker)).
 - **The broker knows a tool call by its header.** It goes by the `Mcp-Method`
   header alone. A tool call sent without it is refused by the MCP gateway, and
   the broker's exit code can still be 0. Claude Code sends the header.

@@ -15,6 +15,7 @@ import pytest
 import broker
 import oidc
 from broker import GATEWAY
+from dpop import decode, encode
 from hardware_signer import SIGNS, HardwareProofClient, OtherAddresses
 from lab_address_sets import FOREIGN, MINE
 from oidc import SignInKey
@@ -53,23 +54,23 @@ open(record + ".ended", "w").close()
 BAD_ANSWERS = ["not json", '["ID"]', '{"id":"ID","proof":"a","proof":"b"}', "[" * 5000 + "]" * 5000]
 
 
-def stand_in(folder, answer, delay=0, addresses=SIGNS):
+def stand_in(folder, answer, delay=0, addresses=SIGNS, jwk=None):
     """A client whose helper is the stand-in. Returns the client and the file of requests it received.
 
     `delay` is how many seconds the stand-in takes to answer a request for a proof.
     `addresses` is what it says it signs for; "refuses" makes it stop when asked, as a
-    helper built before 0.12.0 does."""
-    script, arguments, record = written(folder, answer, delay, addresses)
+    helper built before 0.12.0 does. `jwk` is the public key it gives."""
+    script, arguments, record = written(folder, answer, delay, addresses, jwk)
     with started_as(script, arguments):
         return HardwareProofClient(Path(script)), record
 
 
-def written(folder, answer, delay=0, addresses=SIGNS):
+def written(folder, answer, delay=0, addresses=SIGNS, jwk=None):
     """Writes the stand-in. Returns its script, the command the script stands for, and the file of requests."""
     program, record = folder / "helper.py", folder / "requests"
     program.write_text(HELPER)
     # The public half of a key made here, in memory. The stand-in never signs.
-    arguments = [sys.executable, str(program), json.dumps(SignInKey().jwk), answer, str(record), str(delay),
+    arguments = [sys.executable, str(program), json.dumps(jwk or SignInKey().jwk), answer, str(record), str(delay),
                  json.dumps(addresses)]
     script = folder / "helper"
     script.write_text("#!/bin/sh\nexec " + " ".join(shlex.quote(part) for part in arguments) + "\n")
@@ -134,6 +135,37 @@ def test_an_answer_longer_than_the_client_reads_closes_the_helper(tmp_path):
     signer, _ = stand_in(tmp_path, '{"id":"ID","proof":"' + "a" * 20000 + '"}')
     try:
         with pytest.raises(ValueError, match="Hardware signer unavailable"):
+            signer.sign(GATEWAY, "synthetic-token")
+        assert closed(signer)
+    finally:
+        signer.close()
+
+
+def test_an_answer_to_another_request_closes_the_helper(tmp_path):
+    signer, _ = stand_in(tmp_path, '{"id":"00000000-0000-4000-8000-000000000000","proof":"a.b.c"}')
+    try:
+        with pytest.raises(ValueError, match="Hardware signer unavailable"):
+            signer.sign(GATEWAY, "synthetic-token")
+        assert closed(signer)
+    finally:
+        signer.close()
+
+
+def test_an_answer_with_a_member_more_closes_the_helper(tmp_path):
+    signer, _ = stand_in(tmp_path, '{"id":"ID","proof":"a.b.c","nonce":"a"}')
+    try:
+        with pytest.raises(ValueError, match="Hardware signer unavailable"):
+            signer.sign(GATEWAY, "synthetic-token")
+        assert closed(signer)
+    finally:
+        signer.close()
+
+
+@pytest.mark.parametrize("proof", [["a.b.c"], "a" * 8193], ids=["not a string", "too long"])
+def test_a_proof_that_is_not_a_string_or_is_too_long_closes_the_helper(tmp_path, proof):
+    signer, _ = stand_in(tmp_path, json.dumps({"id": "ID", "proof": proof}))
+    try:
+        with pytest.raises(ValueError, match="Invalid hardware proof"):
             signer.sign(GATEWAY, "synthetic-token")
         assert closed(signer)
     finally:
@@ -245,6 +277,30 @@ def test_a_helper_built_for_other_addresses_is_refused_before_it_signs(tmp_path,
     with pytest.raises(OtherAddresses):
         stand_in(tmp_path, "unused", addresses=addresses)
     assert requests(tmp_path / "requests") == ["public", "addresses"]
+
+
+@pytest.mark.parametrize("change", [{"d": "synthetic"}, {"kty": "RSA"}, {"crv": "P-384"}],
+                         ids=["a private member", "another type", "another curve"])
+def test_a_helper_key_with_other_members_is_refused_before_it_is_asked_anything_else(tmp_path, change):
+    with pytest.raises(ValueError, match="Invalid signer key"):
+        stand_in(tmp_path, "unused", jwk={**SignInKey().jwk, **change})
+    assert requests(tmp_path / "requests") == ["public"]
+
+
+@pytest.mark.parametrize("member", ["x", "y"])
+def test_a_helper_key_of_the_wrong_length_is_refused_before_it_is_asked_anything_else(tmp_path, member):
+    jwk = SignInKey().jwk
+    # The same number with a zero in front: the same point, so only the length is wrong.
+    with pytest.raises(ValueError, match="Invalid signer key"):
+        stand_in(tmp_path, "unused", jwk={**jwk, member: encode(b"\0" + decode(jwk[member]))})
+    assert requests(tmp_path / "requests") == ["public"]
+
+
+def test_a_helper_key_that_is_not_on_the_curve_is_refused_before_it_is_asked_anything_else(tmp_path):
+    one = encode((1).to_bytes(32, "big"))
+    with pytest.raises(ValueError, match="not on the curve"):
+        stand_in(tmp_path, "unused", jwk={**SignInKey().jwk, "x": one, "y": one})
+    assert requests(tmp_path / "requests") == ["public"]
 
 
 def test_the_broker_ends_with_a_line_that_says_to_build_the_helper_again(tmp_path, capsys, monkeypatch):

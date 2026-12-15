@@ -1,4 +1,5 @@
 import hashlib
+import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -74,6 +75,7 @@ def test_callback_path_host_duplicates_and_deadline():
     {"token_endpoint": "https://untrusted.example/token"},
     {"authorization_response_iss_parameter_supported": False},
     {"code_challenge_methods_supported": "S256"},
+    {"code_challenge_methods_supported": ["plain"]},
 ])
 def test_discovery_pins(overrides):
     def respond(request):
@@ -86,6 +88,54 @@ def test_discovery_pins(overrides):
     with httpx.Client(transport=httpx.MockTransport(respond)) as client:
         with pytest.raises(LoginError, match="metadata"):
             Keycloak(client).discover()
+
+
+def issuer_key(key, **changes):
+    public = key.public_key().public_numbers()
+
+    def number(value):
+        return b64url(value.to_bytes((value.bit_length() + 7) // 8, "big"))
+
+    return {"kid": "test", "kty": "RSA", "use": "sig", "alg": "RS256",
+            "n": number(public.n), "e": number(public.e), **changes}
+
+
+def load_issuer_keys(document):
+    def respond(request):
+        assert str(request.url) == ENDPOINTS["jwks_uri"]
+        return httpx.Response(200, stream=httpx.ByteStream(json.dumps(document).encode()))
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        keycloak = Keycloak(client)
+        keycloak.load_keys()
+        return keycloak.keys
+
+
+def test_issuer_keys_that_are_usable_are_kept_and_others_passed_over(signing_key):
+    keys = load_issuer_keys({"keys": [issuer_key(signing_key), issuer_key(signing_key, kid="other", use="enc")]})
+    assert {kid: key.public_numbers() for kid, key in keys.items()} == {"test": signing_key.public_key().public_numbers()}
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda key: {"keys": "none"}, "Malformed issuer keys"),
+    (lambda key: {"keys": [key, "text"]}, "Malformed issuer keys"),
+    (lambda key: {"keys": [{**key, "kid": ""}]}, "Missing or ambiguous key ID"),
+    (lambda key: {"keys": [{**key, "kid": 1}]}, "Missing or ambiguous key ID"),
+    (lambda key: {"keys": [key, key]}, "Missing or ambiguous key ID"),
+    (lambda key: {"keys": [{**key, "d": "AQAB"}]}, "Private issuer key parameters"),
+    (lambda key: {"keys": [{**key, "use": "enc"}]}, "No usable issuer keys"),
+    (lambda key: {"keys": []}, "No usable issuer keys"),
+], ids=["not a list", "not an object", "no id", "an id that is not text", "one id twice", "a private member",
+        "for encryption", "none"])
+def test_issuer_keys_that_do_not_fit_are_refused(signing_key, change, message):
+    with pytest.raises(LoginError, match=message):
+        load_issuer_keys(change(issuer_key(signing_key)))
+
+
+def test_a_short_issuer_key_is_refused():
+    short = rsa.generate_private_key(public_exponent=65537, key_size=1024)
+    with pytest.raises(LoginError, match="Issuer key too small"):
+        load_issuer_keys({"keys": [issuer_key(short)]})
 
 
 def token_reply(signing_key, tx, **overrides):
@@ -460,6 +510,17 @@ def test_listener_rejects_then_redeems_at_most_once(capsys):
         assert sum(response is not None and response.status_code == 200 for response in responses) == 1
     assert keycloak.redemptions == ["test-code-do-not-log"]
     assert capsys.readouterr() == ("", "")
+
+
+def test_a_listener_that_has_its_answer_redeems_no_second_one():
+    keycloak, transaction = FakeKeycloak(), Transaction()
+    with ThreadPoolExecutor(max_workers=1) as pool, CallbackServer(keycloak, transaction) as server:
+        server.consumed = True
+        server.timeout = 5
+        answer = pool.submit(httpx.get, f"http://{HOST}{callback(transaction)}", trust_env=False)
+        server.handle_request()
+        assert answer.result().status_code == 400
+    assert keycloak.redemptions == []
 
 
 def test_duplicate_claim_and_missing_nonce(signing_key):

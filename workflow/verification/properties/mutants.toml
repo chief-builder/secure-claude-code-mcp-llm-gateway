@@ -2529,3 +2529,908 @@ find = '''who not in (user, SYSTEM, ADMINISTRATORS):'''
 replace = '''who not in (user,):'''
 tests = 'components/oauth-as/tests/test_windows_private.py'
 select = 'test_a_file_as_the_lab_makes_it'
+
+# Entries of the task broker-failure-map (0.17.0): one for each check that protects a
+# token, a key or the broker's local boundary and had no proof that its test can fail.
+# The letters after M-FMAP are the stage of the failure-point page.
+
+# The client key: a folder that is a link is followed.
+[[mutant]]
+id = 'M-FMAP-2a'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if directory.is_symlink() or directory.is_junction():'''
+replace = '''if directory.is_junction():'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_folder_that_is_a_link_is_refused'
+
+# The reader follows a link to a folder.
+[[mutant]]
+id = 'M-FMAP-2b'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)'''
+replace = '''os.O_RDONLY | os.O_DIRECTORY)'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_folder_that_is_a_link_is_refused'
+
+# A folder inside the repository is accepted.
+[[mutant]]
+id = 'M-FMAP-2c'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if directory.is_relative_to(REPO):'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_inside_the_repository_is_refused'
+
+# The folder's mode is not looked at.
+[[mutant]]
+id = 'M-FMAP-2d'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:'''
+replace = '''if info.st_uid != os.getuid():'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_folder_that_others_can_enter_is_refused'
+
+# The folder's owner is not looked at.
+[[mutant]]
+id = 'M-FMAP-2e'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:'''
+replace = '''if stat.S_IMODE(info.st_mode) != 0o700:'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_folder_or_file_of_another_owner_is_refused'
+
+# A key file that is a link is followed.
+[[mutant]]
+id = 'M-FMAP-2f'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK'''
+replace = '''os.O_RDONLY | os.O_NONBLOCK'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_file_that_is_a_link_is_refused'
+
+# Something that is not a file is read as the key.
+[[mutant]]
+id = 'M-FMAP-2g'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()'''
+replace = '''if (info.st_uid != os.getuid()'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_that_is_not_a_file_is_refused'
+
+# The key file's owner is not looked at.
+[[mutant]]
+id = 'M-FMAP-2h'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()'''
+replace = '''if (not stat.S_ISREG(info.st_mode)'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_folder_or_file_of_another_owner_is_refused'
+
+# The key file's mode is not looked at.
+[[mutant]]
+id = 'M-FMAP-2i'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''or stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1):'''
+replace = '''or info.st_nlink != 1):'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_lab_exchange_key_requires_safe_path_and_permissions'
+
+# A key file with a second name is accepted.
+[[mutant]]
+id = 'M-FMAP-2j'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = ''' or info.st_nlink != 1'''
+replace = ''''''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_file_with_a_second_name_is_refused'
+
+# A key file of any length is accepted.
+[[mutant]]
+id = 'M-FMAP-2k'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if len(pem) > 65536:'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_file_that_is_too_long_is_refused'
+
+# A short RSA key is accepted.
+[[mutant]]
+id = 'M-FMAP-2l'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if not isinstance(key, rsa.RSAPrivateKey) or key.key_size < 2048:'''
+replace = '''if not isinstance(key, rsa.RSAPrivateKey):'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_that_is_short_or_not_rsa_is_refused'
+
+# A key that is not RSA is accepted.
+[[mutant]]
+id = 'M-FMAP-2m'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if not isinstance(key, rsa.RSAPrivateKey) or key.key_size < 2048:'''
+replace = '''if key.key_size < 2048:'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_client_key_that_is_short_or_not_rsa_is_refused'
+
+# A helper key with a member more, such as a private one, is accepted.
+[[mutant]]
+id = 'M-FMAP-3a'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if set(self.jwk) != {"kty", "crv", "x", "y"} or self.jwk["kty"] != "EC" or self.jwk["crv"] != "P-256":'''
+replace = '''if self.jwk["kty"] != "EC" or self.jwk["crv"] != "P-256":'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_helper_key_with_other_members_is_refused_before_it_is_asked_anything_else'
+
+# A helper key of another type is accepted.
+[[mutant]]
+id = 'M-FMAP-3b'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if set(self.jwk) != {"kty", "crv", "x", "y"} or self.jwk["kty"] != "EC" or self.jwk["crv"] != "P-256":'''
+replace = '''if set(self.jwk) != {"kty", "crv", "x", "y"} or self.jwk["crv"] != "P-256":'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_helper_key_with_other_members_is_refused_before_it_is_asked_anything_else'
+
+# A helper key that names another curve is accepted.
+[[mutant]]
+id = 'M-FMAP-3c'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if set(self.jwk) != {"kty", "crv", "x", "y"} or self.jwk["kty"] != "EC" or self.jwk["crv"] != "P-256":'''
+replace = '''if set(self.jwk) != {"kty", "crv", "x", "y"} or self.jwk["kty"] != "EC":'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_helper_key_with_other_members_is_refused_before_it_is_asked_anything_else'
+
+# A helper key whose x is not 32 bytes is accepted.
+[[mutant]]
+id = 'M-FMAP-3d'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if len(x) != 32 or len(y) != 32:'''
+replace = '''if len(y) != 32:'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_helper_key_of_the_wrong_length_is_refused_before_it_is_asked_anything_else'
+
+# A helper key whose y is not 32 bytes is accepted.
+[[mutant]]
+id = 'M-FMAP-3e'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if len(x) != 32 or len(y) != 32:'''
+replace = '''if len(x) != 32:'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_helper_key_of_the_wrong_length_is_refused_before_it_is_asked_anything_else'
+
+# A helper key that is not a point on the curve is accepted.
+[[mutant]]
+id = 'M-FMAP-3f'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''ec.SECP256R1()).public_key()'''
+replace = '''ec.SECP256R1())'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_helper_key_that_is_not_on_the_curve_is_refused_before_it_is_asked_anything_else'
+
+# An answer with a member more is accepted.
+[[mutant]]
+id = 'M-FMAP-3g'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if set(result) != {"id", answer} or result["id"] != identity:'''
+replace = '''if result["id"] != identity:'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_an_answer_with_a_member_more_closes_the_helper'
+
+# An answer to another request is accepted.
+[[mutant]]
+id = 'M-FMAP-3h'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if set(result) != {"id", answer} or result["id"] != identity:'''
+replace = '''if set(result) != {"id", answer}:'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_an_answer_to_another_request_closes_the_helper'
+
+# A proof that is not a string is handed on.
+[[mutant]]
+id = 'M-FMAP-3i'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if not isinstance(proof, str) or len(proof) > 8192:'''
+replace = '''if len(proof) > 8192:'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_proof_that_is_not_a_string_or_is_too_long_closes_the_helper'
+
+# A proof of any length is handed on.
+[[mutant]]
+id = 'M-FMAP-3j'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''if not isinstance(proof, str) or len(proof) > 8192:'''
+replace = '''if not isinstance(proof, str):'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_a_proof_that_is_not_a_string_or_is_too_long_closes_the_helper'
+
+# On a Mac or Linux, the client reads a helper's answer of any length.
+[[mutant]]
+id = 'M-FMAP-3k'
+rule = 'broker-failure-map'
+file = 'components/broker/hardware_signer.py'
+find = '''                            if not chunk or len(self.buffer) + len(chunk) > 16384:'''
+replace = '''                            if not chunk:'''
+tests = 'components/broker/tests/test_hardware_signer_stand_in.py'
+select = 'test_an_answer_longer_than_the_client_reads_closes_the_helper'
+
+# On a Mac or Linux, Claude Code's configuration is written over a file already there.
+[[mutant]]
+id = 'M-FMAP-7a'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600'''
+replace = '''os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_the_configuration_file_is_never_written_over_an_existing_one'
+
+# The exchange takes a token that is not DPoP for one.
+[[mutant]]
+id = 'M-FMAP-4a'
+rule = 'broker-failure-map'
+file = 'components/gateway/lab_invoke.py'
+find = '''if result.get("token_type") != "DPoP":'''
+replace = '''if False:'''
+tests = 'components/gateway/tests/test_gateway.py'
+select = 'test_the_exchange_refuses_a_token_that_is_not_dpop'
+
+# The exchange checks a token with the first of two keys that share its key id.
+[[mutant]]
+id = 'M-FMAP-4b'
+rule = 'broker-failure-map'
+file = 'components/gateway/lab_invoke.py'
+find = '''jwk, = [entry for entry in keys if entry["kid"] == header["kid"]]'''
+replace = '''jwk = [entry for entry in keys if entry["kid"] == header["kid"]][0]'''
+tests = 'components/gateway/tests/test_gateway.py'
+select = 'test_the_exchange_refuses_a_token_whose_key_id_names_two_keys'
+
+# The exchange does not check the issued token's signature.
+[[mutant]]
+id = 'M-FMAP-4c'
+rule = 'broker-failure-map'
+file = 'components/gateway/lab_invoke.py'
+find = '''algorithms=["RS256"],'''
+replace = '''algorithms=["RS256"], options={"verify_signature": False},'''
+tests = 'components/gateway/tests/test_gateway.py'
+select = 'test_the_exchange_refuses_a_token_with_a_bad_signature'
+
+# The library does not check the issued token's audience; only the comparison after it does.
+[[mutant]]
+id = 'M-FMAP-4d'
+rule = 'broker-failure-map'
+file = 'components/gateway/lab_invoke.py'
+find = '''audience=audience, issuer=ISSUER)'''
+replace = '''issuer=ISSUER, options={"verify_aud": False})'''
+tests = 'components/gateway/tests/test_gateway.py'
+select = 'test_the_exchange_refuses_a_token_for_another_audience'
+
+# The exchange takes a token from another issuer.
+[[mutant]]
+id = 'M-FMAP-4e'
+rule = 'broker-failure-map'
+file = 'components/gateway/lab_invoke.py'
+find = '''audience=audience, issuer=ISSUER)'''
+replace = '''audience=audience)'''
+tests = 'components/gateway/tests/test_gateway.py'
+select = 'test_the_exchange_refuses_a_token_from_another_issuer'
+
+# The exchange takes an expired token.
+[[mutant]]
+id = 'M-FMAP-4f'
+rule = 'broker-failure-map'
+file = 'components/gateway/lab_invoke.py'
+find = '''audience=audience, issuer=ISSUER)'''
+replace = '''audience=audience, issuer=ISSUER, options={"verify_exp": False})'''
+tests = 'components/gateway/tests/test_gateway.py'
+select = 'test_the_exchange_refuses_an_expired_token'
+
+# The exchange takes a token whose audience is a list that holds the right one.
+[[mutant]]
+id = 'M-FMAP-4g'
+rule = 'broker-failure-map'
+file = 'components/gateway/lab_invoke.py'
+find = '''claims["aud"] != audience or claims.get("cnf") != {"jkt": proof.jkt}'''
+replace = '''claims.get("cnf") != {"jkt": proof.jkt}'''
+tests = 'components/gateway/tests/test_gateway.py'
+select = 'test_the_exchange_refuses_a_token_whose_audience_is_not_alone'
+
+# The exchange takes a token bound to another key.
+[[mutant]]
+id = 'M-FMAP-4h'
+rule = 'broker-failure-map'
+file = 'components/gateway/lab_invoke.py'
+find = '''claims["aud"] != audience or claims.get("cnf") != {"jkt": proof.jkt}'''
+replace = '''claims["aud"] != audience'''
+tests = 'components/gateway/tests/test_gateway.py'
+select = 'test_the_exchange_refuses_a_token_bound_to_another_key'
+
+# The exchange takes a token with another scope.
+[[mutant]]
+id = 'M-FMAP-4i'
+rule = 'broker-failure-map'
+file = 'components/gateway/lab_invoke.py'
+find = '''or claims.get("scope") != scope):'''
+replace = '''or False):'''
+tests = 'components/gateway/tests/test_gateway.py'
+select = 'test_the_exchange_refuses_a_token_with_another_scope'
+
+# At start, a model token bound to another key is accepted.
+[[mutant]]
+id = 'M-FMAP-5a'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if not hmac.compare_digest(claims["cnf"]["jkt"], proof.jkt):'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_a_model_token_bound_to_another_key_stops_the_session'
+
+# An MCP token bound to another key is accepted.
+[[mutant]]
+id = 'M-FMAP-5b'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if not hmac.compare_digest(mcp_claims["cnf"]["jkt"], proof.jkt):'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_a_bad_mcp_token_or_a_gateway_that_is_down_stops_the_session'
+
+# A renewal in MCP mode that brings no MCP token is accepted.
+[[mutant]]
+id = 'M-FMAP-5c'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if (renewed_mcp is None) != (mcp_token is None):'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_renewed_tokens_that_fail_a_check_are_a_refusal'
+
+# Claude Code is started for a session that ended before the listener was up.
+[[mutant]]
+id = 'M-FMAP-6a'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''            session.check_active()
+            mcp_options, output = [], {}'''
+replace = '''            mcp_options, output = [], {}'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_a_session_that_has_ended_before_claude_code_starts_does_not_start_it'
+
+# A local request with an Origin header is passed on.
+[[mutant]]
+id = 'M-FMAP-8a'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''name in request.headers for name in ("origin", "forwarded", "dpop")'''
+replace = '''name in request.headers for name in ("forwarded", "dpop")'''
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_local_1_pinned_secrets_and_empty_boundary_headers'
+
+# A local request with a Forwarded header is passed on.
+[[mutant]]
+id = 'M-FMAP-8b'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''name in request.headers for name in ("origin", "forwarded", "dpop")'''
+replace = '''name in request.headers for name in ("origin", "dpop")'''
+tests = 'components/broker/tests/test_broker_properties.py'
+select = 'test_p_local_1_pinned_secrets_and_empty_boundary_headers'
+
+# A model request with any query is passed on.
+[[mutant]]
+id = 'M-FMAP-8c'
+rule = 'broker-failure-map'
+file = 'components/gateway/gateway.py'
+find = '''if request.url.query not in ("", "beta=true"):'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_rejects_local_requests_and_expiry_before_forwarding'
+
+# A model request whose body carries an access token is passed on.
+[[mutant]]
+id = 'M-FMAP-8d'
+rule = 'broker-failure-map'
+file = 'components/gateway/gateway.py'
+find = '''"access_token" in data or "api_key" in data'''
+replace = '''"api_key" in data'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_credential_in_the_body_or_a_stream_that_is_not_a_boolean_is_refused_and_nothing_is_sent'
+
+# A model request whose body carries an API key is passed on.
+[[mutant]]
+id = 'M-FMAP-8e'
+rule = 'broker-failure-map'
+file = 'components/gateway/gateway.py'
+find = '''"access_token" in data or "api_key" in data'''
+replace = '''"access_token" in data'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_credential_in_the_body_or_a_stream_that_is_not_a_boolean_is_refused_and_nothing_is_sent'
+
+# A model request whose stream member is not a boolean is passed on.
+[[mutant]]
+id = 'M-FMAP-8f'
+rule = 'broker-failure-map'
+file = 'components/gateway/gateway.py'
+find = '''or type(data.get("stream", False)) is not bool):'''
+replace = '''or False):'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_credential_in_the_body_or_a_stream_that_is_not_a_boolean_is_refused_and_nothing_is_sent'
+
+# After a nonce challenge, a model request asks the signer for a proof for a session that has ended.
+[[mutant]]
+id = 'M-FMAP-8g'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''        for attempt in range(2):
+            self.session.check_active()'''
+replace = '''        for attempt in range(2):'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_session_that_ends_between_the_challenge_and_the_retry_asks_for_no_second_proof'
+
+# A signer that failed is asked again on the next request.
+[[mutant]]
+id = 'M-FMAP-8h'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''session.active = False
+            raise Failure(503, "signer_unavailable") from None'''
+replace = '''raise Failure(503, "signer_unavailable") from None'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_a_failed_signer_is_reported_as_a_failed_request'
+
+# A model nonce of any length is remembered and the request sent again.
+[[mutant]]
+id = 'M-FMAP-8i'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''nonce, = response.headers.get_list("dpop-nonce")
+                if not re.fullmatch(r"[A-Za-z0-9_-]{75}", nonce):'''
+replace = '''nonce, = response.headers.get_list("dpop-nonce")
+                if not re.fullmatch(r"[A-Za-z0-9_-]+", nonce):'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_only_retries_explicit_well_formed_nonce_challenge'
+
+# An MCP request with a query is passed on.
+[[mutant]]
+id = 'M-FMAP-9a'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if request.url.query:'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_refuses_other_local_requests_and_sends_nothing'
+
+# An MCP header sent twice is passed on.
+[[mutant]]
+id = 'M-FMAP-9b'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''len(values) > 1 or (values'''
+replace = '''(values'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_refuses_other_local_requests_and_sends_nothing'
+
+# An empty MCP header is passed on.
+[[mutant]]
+id = 'M-FMAP-9c'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''{1,1024}'''
+replace = '''{0,1024}'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_refuses_locally_and_sends_nothing'
+
+# An MCP header longer than 1024 characters is passed on.
+[[mutant]]
+id = 'M-FMAP-9d'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''{1,1024}'''
+replace = '''{1,}'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_refuses_locally_and_sends_nothing'
+
+# An MCP header with a character that does not print is passed on.
+[[mutant]]
+id = 'M-FMAP-9e'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''[\x20-\x7e]'''
+replace = '''[\x20-\x7f]'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_refuses_locally_and_sends_nothing'
+
+# A signer that raises on an MCP request is not reported as an unavailable signer.
+[[mutant]]
+id = 'M-FMAP-9f'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''raise Failure(503, "signer_unavailable") from None'''
+replace = '''raise'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_a_failed_signer_is_reported_as_a_failed_request and mcp_gateway_nonce_required'
+
+# An MCP nonce of any length is remembered and the request sent again.
+[[mutant]]
+id = 'M-FMAP-9g'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''nonce, = response.headers.get_list("dpop-nonce")
+                        if not re.fullmatch(r"[A-Za-z0-9_-]{75}", nonce):'''
+replace = '''nonce, = response.headers.get_list("dpop-nonce")
+                        if not re.fullmatch(r"[A-Za-z0-9_-]+", nonce):'''
+tests = 'components/broker/tests/test_broker_mcp.py'
+select = 'test_gateway_replies'
+
+# A signer that fails during a renewal is taken for a refusal, and the session goes on.
+[[mutant]]
+id = 'M-FMAP-10a'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if reason == "signer":'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_signer_that_fails_ends_the_session_at_once'
+
+# A signer that fails during a renewal leaves the session open to requests.
+[[mutant]]
+id = 'M-FMAP-10b'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''session.active = False
+                    audit("session_renewal_signer_failed"'''
+replace = '''audit("session_renewal_signer_failed"'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_signer_that_fails_ends_the_session_at_once'
+
+# A renewal's failure to sign is not named as one.
+[[mutant]]
+id = 'M-FMAP-10c'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''raise SignerFailed("Could not sign") from None'''
+replace = '''raise'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_signer_that_fails_during_a_renewal_is_named_wherever_it_fails'
+
+# A refused renewal is tried again.
+[[mutant]]
+id = 'M-FMAP-10d'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''renewing, retry_at = reason == "unreachable", time.time() + RETRY_AFTER'''
+replace = '''renewing, retry_at = True, time.time() + RETRY_AFTER'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_refusal_is_not_tried_again_and_the_tokens_are_used_to_their_end'
+
+# An HTTP refusal from a service is taken for a service that cannot be reached.
+[[mutant]]
+id = 'M-FMAP-10e'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''return "unreachable" if error.response.status_code >= 500 else "refused"'''
+replace = '''return "unreachable"'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_refusal_is_not_tried_again_and_the_tokens_are_used_to_their_end'
+
+# Renewed tokens that a check refuses are taken for a service that cannot be reached.
+[[mutant]]
+id = 'M-FMAP-10f'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if isinstance(error, Failure) and error.status >= 500:'''
+replace = '''if isinstance(error, Failure):'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_refusal_is_not_tried_again_and_the_tokens_are_used_to_their_end'
+
+# A renewal that fails in a way nobody foresaw is tried again.
+[[mutant]]
+id = 'M-FMAP-10g'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''    return "refused"'''
+replace = '''    return "unreachable"'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_refusal_is_not_tried_again_and_the_tokens_are_used_to_their_end'
+
+# Tokens that arrive after the old ones expired are put in place.
+[[mutant]]
+id = 'M-FMAP-10h'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if time.time() >= session.expiry:'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_that_arrive_after_the_old_ones_expired_are_not_put_in_place'
+
+# Renewed tokens are not cut to the hour.
+[[mutant]]
+id = 'M-FMAP-10i'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''expiry = min(expiry, ends)'''
+replace = '''expiry = expiry'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_that_would_outlast_the_hour_are_cut_to_it'
+
+# Tokens are renewed when fewer than two minutes of the hour are left.
+[[mutant]]
+id = 'M-FMAP-10j'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if renewing and session.expiry >= ends - LAST_SECONDS:'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_are_renewed_with_two_minutes_left_until_the_hour_is_up'
+
+# Tokens that end no later than those in place are put in place, and renewal goes on.
+[[mutant]]
+id = 'M-FMAP-10k'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''if expiry <= session.expiry:'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_tokens_are_renewed_with_two_minutes_left_until_the_hour_is_up'
+
+# An interactive Claude Code that has already left is signalled; its number may be another program's.
+[[mutant]]
+id = 'M-FMAP-11a'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''elif process.returncode is None:'''
+replace = '''else:'''
+tests = 'components/broker/tests/test_broker_interactive.py'
+select = 'test_a_claude_code_that_has_left_is_not_signalled'
+
+# Keycloak's own name is not compared.
+[[mutant]]
+id = 'M-FMAP-4j'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''metadata.get("issuer") != ISSUER'''
+replace = '''False'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_discovery_pins'
+
+# Keycloak's addresses are not compared.
+[[mutant]]
+id = 'M-FMAP-4k'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''or any(metadata.get(name) != url for name, url in ENDPOINTS.items())'''
+replace = '''or False'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_discovery_pins'
+
+# A Keycloak that does not name itself in the sign-in's answer is accepted.
+[[mutant]]
+id = 'M-FMAP-4l'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''or metadata.get("authorization_response_iss_parameter_supported") is not True'''
+replace = '''or False'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_discovery_pins'
+
+# Two of Keycloak's keys may share an id.
+[[mutant]]
+id = 'M-FMAP-4m'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''or not kid or kid in seen:'''
+replace = '''or not kid:'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_issuer_keys_that_do_not_fit_are_refused'
+
+# A Keycloak key without an id is accepted.
+[[mutant]]
+id = 'M-FMAP-4n'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''or not kid or kid in seen:'''
+replace = '''or kid in seen:'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_issuer_keys_that_do_not_fit_are_refused'
+
+# A Keycloak key that carries its private half is accepted.
+[[mutant]]
+id = 'M-FMAP-4o'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''if {"d", "p", "q", "dp", "dq", "qi", "oth"} & key.keys():'''
+replace = '''if False:'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_issuer_keys_that_do_not_fit_are_refused'
+
+# A short Keycloak key is accepted.
+[[mutant]]
+id = 'M-FMAP-4p'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''if public_key.key_size < 2048:'''
+replace = '''if False:'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_a_short_issuer_key_is_refused'
+
+# A Keycloak key for another use is kept.
+[[mutant]]
+id = 'M-FMAP-4q'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''if (key.get("kty"), key.get("use"), key.get("alg")) != ("RSA", "sig", "RS256"):'''
+replace = '''if False:'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_issuer_keys_that_do_not_fit_are_refused'
+
+# The sign-in's answer is taken for another host name.
+[[mutant]]
+id = 'M-FMAP-4r'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/login.py'
+find = '''host != HOST or len(target)'''
+replace = '''len(target)'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_invalid_callback or test_callback_path_host_duplicates_and_deadline'
+
+# A field sent twice, or a token sent by the browser, is accepted.
+[[mutant]]
+id = 'M-FMAP-4s'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/login.py'
+find = '''if len(fields) != len(pairs) or {"access_token", "id_token", "refresh_token"} & fields.keys():'''
+replace = '''if False:'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_invalid_callback or test_callback_path_host_duplicates_and_deadline'
+
+# The sign-in's answer is taken after its time is up.
+[[mutant]]
+id = 'M-FMAP-4t'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/login.py'
+find = '''time.monotonic() >= transaction.expires
+        or '''
+replace = ''''''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_invalid_callback or test_callback_path_host_duplicates_and_deadline'
+
+# The sign-in's answer may come from another issuer.
+[[mutant]]
+id = 'M-FMAP-4u'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/login.py'
+find = '''or fields.get("iss") != ISSUER'''
+replace = '''or False'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_invalid_callback or test_callback_path_host_duplicates_and_deadline'
+
+# The sign-in's answer is taken for another sign-in.
+[[mutant]]
+id = 'M-FMAP-4v'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/login.py'
+find = '''or not hmac.compare_digest(state, transaction.state)'''
+replace = '''or False'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_invalid_callback or test_callback_path_host_duplicates_and_deadline'
+
+# A second answer to one sign-in is redeemed.
+[[mutant]]
+id = 'M-FMAP-4w'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/login.py'
+find = '''if len(hosts) != 1 or self.server.consumed:'''
+replace = '''if len(hosts) != 1:'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_a_listener_that_has_its_answer_redeems_no_second_one'
+
+# A Keycloak that names its code challenge methods in another form is accepted.
+[[mutant]]
+id = 'M-FMAP-4x'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''or not isinstance(metadata.get("code_challenge_methods_supported"), list)'''
+replace = '''or False'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_discovery_pins'
+
+# A Keycloak that does not support S256 is accepted.
+[[mutant]]
+id = 'M-FMAP-4y'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''or "S256" not in metadata["code_challenge_methods_supported"]'''
+replace = '''or False'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_discovery_pins'
+
+# A sign-in reply that is not a DPoP token is accepted.
+[[mutant]]
+id = 'M-FMAP-4z'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''or not isinstance(token_type, str) or token_type.lower() != "dpop"'''
+replace = '''or False'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_a_reply_that_is_not_bound_is_refused'
+
+# The sign-in and the exchange take any server certificate.
+[[mutant]]
+id = 'M-FMAP-1a'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''context.load_verify_locations(cafile=ca_file)'''
+replace = '''context.check_hostname, context.verify_mode = False, ssl.CERT_NONE'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_server_is_asked_only_with_a_certificate_that_holds'
+
+# The sign-in and the exchange take a certificate for another name.
+[[mutant]]
+id = 'M-FMAP-1b'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''context.load_verify_locations(cafile=ca_file)'''
+replace = '''context.load_verify_locations(cafile=ca_file)
+    context.check_hostname = False'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_server_is_asked_only_with_a_certificate_that_holds'
+
+# A session takes any server certificate.
+[[mutant]]
+id = 'M-FMAP-1c'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''tls.load_verify_locations(cafile=ca)'''
+replace = '''tls.check_hostname, tls.verify_mode = False, ssl.CERT_NONE'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_server_is_asked_only_with_a_certificate_that_holds'
+
+# A session takes a certificate for another name.
+[[mutant]]
+id = 'M-FMAP-1d'
+rule = 'broker-failure-map'
+file = 'components/broker/broker.py'
+find = '''tls.load_verify_locations(cafile=ca)'''
+replace = '''tls.load_verify_locations(cafile=ca)
+    tls.check_hostname = False'''
+tests = 'components/broker/tests/test_broker.py'
+select = 'test_a_server_is_asked_only_with_a_certificate_that_holds'
+
+# A renewal goes on with another sign-in.
+[[mutant]]
+id = 'M-FMAP-10l'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''and hmac.compare_digest(claims["sid"].encode(), self.session.encode())'''
+replace = ''''''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_a_refresh_reply_that_fails_a_check_is_refused_and_nothing_is_kept'
+
+# A renewal goes on as another person.
+[[mutant]]
+id = 'M-FMAP-10m'
+rule = 'broker-failure-map'
+file = 'components/oauth-lab/oidc.py'
+find = '''and hmac.compare_digest(claims["sub"].encode(), self.subject.encode())'''
+replace = ''''''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_a_refresh_reply_that_fails_a_check_is_refused_and_nothing_is_kept'

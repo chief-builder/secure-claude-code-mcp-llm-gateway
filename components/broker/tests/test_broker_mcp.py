@@ -483,6 +483,11 @@ def test_a_bad_mcp_token_or_a_gateway_that_is_down_stops_the_session(monkeypatch
         start(monkeypatch, lambda proof: (signed(proof, gateway.TARGET, gateway.SCOPE), mcp_token(proof)), health=health)
 
 
+def test_a_model_token_bound_to_another_key_stops_the_session(monkeypatch):
+    with pytest.raises(ValueError, match="Gateway token has wrong key binding"):
+        start(monkeypatch, lambda proof: (signed(broker.ProofClient(), gateway.TARGET, gateway.SCOPE), None))
+
+
 def test_one_sign_in_is_exchanged_for_both_tokens(monkeypatch, tmp_path):
     exchanges = []
 
@@ -766,6 +771,21 @@ def test_without_mcp_mode_claude_code_is_started_as_before(tmp_path):
         "--print", "--no-session-persistence", "--tools", "", "--setting-sources", "", "--strict-mcp-config",
         "--disable-slash-commands", "--settings", '{"disableAllHooks":true}', "--model", "sonnet", "--", broker.PROMPT]
     assert stat.S_IMODE(os.stat(tmp_path).st_mode) & 0o700
+
+
+def test_a_session_that_has_ended_before_claude_code_starts_does_not_start_it(tmp_path):
+    record = tmp_path / "started"
+    claude = stand_in(tmp_path, f"open({str(record)!r}, 'w').close()")
+
+    async def check():
+        session = broker.Session(MODEL_TOKEN, broker.ProofClient(), int(time.time()) - 1)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: json_reply({}))) as llm:
+            with pytest.raises(broker.Failure) as failure:
+                await broker.launch(claude, "sonnet", session, llm)
+        assert (failure.value.status, failure.value.event) == (401, "session_expired")
+
+    asyncio.run(check())
+    assert not record.exists()
 
 
 # --- what offering tools does to the model call ---
