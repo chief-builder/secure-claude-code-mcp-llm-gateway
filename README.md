@@ -184,7 +184,7 @@ component directory or in `tools`. **A passing run can include skipped tests.**
 On every push and pull request, [continuous integration (CI)](.github/workflows/ci.yml)
 runs the offline suites on Linux with Python 3.12 and 3.14. The `test-windows`
 job uses both versions for the broker and the tests of files private to the user.
-The Windows broker run skips the hardware tests and 22 others. The runner has no TPM.
+The Windows broker run skips the hardware tests and 44 others. The runner has no TPM.
 A separate step tests a helper built to use the Windows software key store.
 CI also checks that tests catch deliberate mistakes in the Windows code and helper.
 

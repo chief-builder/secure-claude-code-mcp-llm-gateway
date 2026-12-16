@@ -2,6 +2,65 @@
 
 What changed in each release, for someone using the lab. Newest first.
 
+## 0.17.0 — The broker says why it stopped
+
+A broker that stops now prints the reason in one line. Around that, the broker's
+failures were mapped and its checks proven, its cost in time was measured, and a
+daily check runs it with the newest Claude Code. Nothing in this release was run
+on AWS ([record](workflow/releases/0.17.0/release-record.md)).
+
+### For someone running the lab
+
+- **Nothing has to be done.** Apart from pointing at the new line, the
+  quickstart, the MCP guide, the AWS guide and the Windows guide are as they
+  were. No command, dependency or signing helper changed. A lab folder and a
+  helper made under 0.16.0 keep working.
+
+### What is new
+
+- **One line that says why the broker stopped**, just before `session_failed`,
+  such as `The broker stopped: Keycloak gave no answer. Is it running?`. It tells
+  apart a refused client key, each of the four servers being down, answering with
+  an error or showing a certificate that has expired, a sign-in that was not
+  finished, a missing Claude Code and more. The words are fixed and never come
+  from an error, a file or a server, so nothing secret can be in them
+  ([every reason](docs/broker-failure-points.md#what-the-broker-says-when-it-stops)).
+  The exit code and the log's events did not change.
+- **A daily check with the newest Claude Code.** A job on GitHub installs it every
+  day and on every push, and runs the three offline checks with fixed prompts, on
+  Linux, without an account
+  ([how it works](docs/concepts/claude-code-release-check.md)). It is not required
+  for a merge. Interactive sessions and Windows are not in it.
+- **A map of where the broker can fail.** [Every point](docs/broker-failure-points.md),
+  with what is seen and the test that covers it, and
+  [the idea in diagrams](docs/concepts/broker-failure-map.md), which also says what
+  a server still refuses when someone replaces the broker. Each check that
+  protects a key, a token or the local boundary has a test; the few without a
+  proof that the test can fail are listed with the reason.
+- **What the broker costs in time.** About 1 millisecond for a small request with
+  the software key and about 8 with the Secure Enclave key, on one Mac with the
+  mock model. Its one real cost is that it takes one request at a time: a second
+  one waits for the whole of the first reply
+  ([figures](workflow/releases/0.17.0/broker-timing/outcome.md)).
+
+### Fixed
+
+- **An error the broker did not expect ended in a Python traceback**, for example
+  a client key on a curve the library does not know. It now ends like any other
+  failure, with a line that says what the broker was doing.
+- **The sign-in forgot why it failed.** The stand-alone sign-in now names the check
+  that failed in place of "Login denied or token validation failed", and the
+  browser gets an answer when the connection to Keycloak is lost.
+
+### Known and not fixed
+
+- A signing helper that ends during a session is still reported as if you had
+  stopped the broker (exit code 130).
+- Claude Code still sees 502 for every refusal of the model gateway, a busy model
+  among them. With Bedrock, a request sent just after one you interrupted can fail
+  this way. The [list of faults](docs/broker-failure-points.md#faults-found-while-making-this-list)
+  and the [roadmap](workflow/ROADMAP.md#backlog) have the rest.
+
 ## 0.16.0 — Plainer documentation, separate hosts decided, two small fixes
 
 No new feature. The two main pages were rewritten to be easier to read, the
