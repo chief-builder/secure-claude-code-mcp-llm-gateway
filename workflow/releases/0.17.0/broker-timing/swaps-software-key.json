@@ -1,0 +1,12 @@
+{
+ "four at once without the lock, tokens replaced after a proof": {
+  "sent": 40,
+  "accepted": 40,
+  "tokens replaced": 30
+ },
+ "gateway events": {
+  "dpop_nonce_required": 42,
+  "invocation_succeeded": 21,
+  "tools_listed": 21
+ }
+}

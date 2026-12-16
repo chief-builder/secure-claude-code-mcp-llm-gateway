@@ -127,10 +127,12 @@ sequenceDiagram
 | A proof used twice | No. Each proof has its own random identifier |
 | A nonce mixed up between two requests | No. The gateway accepts any nonce it gave this key in the last minute, as often as it is used |
 | An old token with a proof for a new one, during a renewal | No. Each request reads its token once and makes its proof for that one |
-| Two model requests meeting at the Bedrock adapter | Yes. The adapter serves one at a time and refuses a second |
+| Two model requests meeting at the Bedrock adapter | Yes, for requests sent at once: the adapter serves one at a time and refuses a second. Not after an interrupted one: the adapter stays busy until Bedrock answers it, and the next request can be refused |
+| A signer that has just failed being asked again | Yes. A request that waited looks at the session again first |
 
-The first three were tried with the rule taken out: 80 requests, four at a time, with no
-nonce and during a renewal, were all accepted
+The first three were tried with the rule taken out: 80 requests, four at a time and none
+with a nonce, were all accepted, and so were 80 more with the tokens replaced between a
+proof and its request
 ([record](../../workflow/releases/0.17.0/broker-timing/outcome.md#is-the-lock-needed)).
 What the rule costs in time is in
 [the broker's README](../../components/broker/README.md#what-it-costs-in-time).

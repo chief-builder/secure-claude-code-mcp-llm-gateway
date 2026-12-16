@@ -128,6 +128,16 @@ async def broker_process(work, signer):
                 await asyncio.sleep(0.01)
             print(json.dumps({"host": host, "secret": session.secret}), flush=True)
             one_at_a_time = session.lock
+            # Tokens got in advance, each put in place between a proof and the request it is for.
+            ready, made = [], broker.sign
+
+            async def sign_then_swap(session, endpoint, token):
+                proof = await made(session, endpoint, token)
+                if ready:
+                    session.token, session.mcp_token, session.expiry = ready.pop()
+                return proof
+
+            broker.sign = sign_then_swap
 
             async def told(order):
                 if order["do"] == "sign":
@@ -143,6 +153,12 @@ async def broker_process(work, signer):
                     began = time.perf_counter()
                     (await gateway.post(GATEWAY, headers=headers, content=content)).raise_for_status()
                     return time.perf_counter() - began
+                if order["do"] == "get ready":
+                    for _ in range(3):
+                        new, new_mcp = await asyncio.to_thread(renewal.renew)
+                        ready.append((new, new_mcp, await broker.verified(trust, proof, new, new_mcp)))
+                if order["do"] == "left over":
+                    return len(ready)
                 if order["do"] == "forget":
                     proof.nonces.pop(GATEWAY, None)
                     proof.nonces.pop(MCP_RESOURCE, None)
@@ -208,6 +224,24 @@ class Broker:
 
 
 # --- the measuring ---
+
+async def swaps(work, signer, mock_token):
+    """With the lock taken out, replace the tokens between a request's proof and its sending.
+
+    `measure` starts a renewal beside four requests, but the new tokens arrive after every
+    proof has been asked for. This puts them in place at the worst moment.
+    """
+    sent = accepted = swapped = 0
+    async with Broker(work, signer) as b:
+        await b.ask(), await b.tools(), await b.tell("lock", on=False)
+        for _ in range(10):
+            await b.tell("forget"), await b.tell("get ready")
+            answers = await asyncio.gather(b.ask(), b.ask(STREAM), b.tools(), b.tools(), return_exceptions=True)
+            sent, accepted = sent + len(answers), accepted + sum(isinstance(answer, float) for answer in answers)
+            swapped += 3 - await b.tell("left over")
+    return {"four at once without the lock, tokens replaced after a proof": {
+        "sent": sent, "accepted": accepted, "tokens replaced": swapped}}
+
 
 async def measure(work, signer, mock_token):
     found = {}
@@ -279,8 +313,8 @@ async def measure(work, signer, mock_token):
                     await asyncio.sleep(0.03)  # The first is on its way.
                     note(f"{name} during a stream, {how}", await second())
                     note(f"that stream, with {name}, {how}", await first)
-        # Without the lock, is every request still accepted? The worst case for nonces and
-        # tokens: neither request has a nonce, and the tokens are replaced meanwhile.
+        # Without the lock, is every request still accepted? The worst case for nonces: none
+        # has one. A renewal runs beside them; for its worst case see `swaps`.
         sent = accepted = 0
         for _ in range(10):
             await b.tell("forget")
@@ -370,6 +404,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0], allow_abbrev=False)
     parser.add_argument("results", type=Path)
     parser.add_argument("--secure-signer", type=Path)
+    parser.add_argument("--swaps", action="store_true", help="only replace tokens between a proof and its request")
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     os.umask(0o077)
@@ -379,7 +414,7 @@ def main():
         mock_token = secrets.token_urlsafe(32)
         with services(work, mock_token):
             try:
-                found = asyncio.run(measure(work, args.secure_signer, mock_token))
+                found = asyncio.run((swaps if args.swaps else measure)(work, args.secure_signer, mock_token))
             except BaseException:
                 for log in sorted(work.glob("*.log")):
                     print(f"--- {log.name}\n" + log.read_text()[-1500:], file=sys.stderr)

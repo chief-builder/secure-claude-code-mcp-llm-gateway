@@ -8,17 +8,18 @@ order of proofs, nonces and renewed tokens?
 
 ## The answer
 
-1. **The broker adds about 1 millisecond to a request with the software key and
+1. **The broker adds about 1 millisecond to a small request with the software key and
    about 8 with the Secure Enclave key.** Nearly all of the 8 is the signature
-   (6.8). Beside a model's reply, which takes seconds, neither is noticeable.
+   (6.8). For a request of 100 KB it is about 3 and 8. Beside a model's reply, which takes seconds, neither is noticeable.
 2. **A request after a pause costs more, up to about 60 milliseconds**, because the
    connection has closed and, after a minute, the nonce is too old.
 3. **Renewing the tokens does not hold up requests.**
 4. **The lock is the one real cost.** A request that arrives during another waits
    for the whole of that reply, and the wait counts against its own time limit.
 5. **The lock is not needed for a correct order of proofs, nonces and tokens.** It
-   does something else that is needed today: it keeps one person's model requests
-   from meeting at the Bedrock adapter, which refuses a second one.
+   does two other things: model requests sent at once take turns in place of meeting
+   at the Bedrock adapter, which refuses a second one; and a request that waited
+   does not ask a signer that failed meanwhile.
 
 No component code changed.
 
@@ -61,6 +62,7 @@ the mock model pauses on purpose; the second is sent 30 milliseconds after it.
 - The comparison that isolates the broker is "through the broker" with "no broker", in
   the same column. Columns come from two runs; the rows without the broker differ
   between them by about a millisecond, which is how far a difference can be trusted.
+  The software key's 1 millisecond is no larger than that: read it as "very little".
 - The proof for a "no broker" request was made before the clock started.
 - The broker's HTTP client closes a connection after 5 idle seconds (the library's
   default, as is the web server's). Every request after such a pause makes a new TLS
@@ -82,9 +84,17 @@ the mock model pauses on purpose; the second is sent 30 milliseconds after it.
 [first design](../../../../docs/component-06/design-spec.md) said to "start with"
 one at a time so that nonces and streams are predictable.
 
-**Not for the order of things.** Shown by a run: with the lock taken out, four requests
-at once (two model, two MCP), all without a nonce, while the tokens were being replaced.
-Ten rounds with each key: 80 of 80 accepted. Why, from the code:
+**Not for the order of things.** Shown by two runs with the lock taken out, each of four
+requests at once (two model, two MCP), none with a nonce, ten rounds with each key:
+
+- The requests alone: 80 of 80 accepted. A renewal was started beside them, but its
+  tokens arrived after every proof had been asked for, so this run says nothing about
+  renewed tokens.
+- The session's tokens replaced on purpose between a request's proof and its sending, 60
+  times: 80 of 80 accepted ([software key](swaps-software-key.json),
+  [Secure Enclave key](swaps-secure-enclave-key.json)).
+
+Why, from the code:
 
 - A proof is used once and has its own random identifier; two requests never share one.
 - The gateway keeps no list of nonces. Any nonce it issued to this key in the last minute
@@ -97,9 +107,23 @@ Ten rounds with each key: 80 of 80 accepted. Why, from the code:
 Ten rounds are evidence, not proof of every order. A task that loosens the lock should
 model it, as [the other timing rules](../../../verification/tlaplus/rules.md) are.
 
-**For the Bedrock adapter, yes, today.** `BedrockTransport` serves one request at a time
-and answers another with 429, which the gateway's reply turns into 502 at Claude Code
-(`broker-gateway-status-lost` on the backlog). Read in the code, not run here.
+**For the Bedrock adapter, yes, but it does not cover everything.** `BedrockTransport`
+serves one request at a time and answers another with 429, which reaches Claude Code as
+502 (`broker-gateway-status-lost` on the backlog). [A probe](probe_busy.py) with a
+stand-in for Bedrock that takes two seconds: two requests sent at once both got 200,
+because of the lock. But when a caller leaves before Bedrock has answered, the broker
+frees its lock at once and the adapter stays taken until Bedrock answers, so the next
+request got 502. A person who interrupts a reply early and types again would see that.
+Filed as `broker-busy-after-interrupt`.
+
+**For a signer that fails, yes, a little.** A request that waited its turn looks at the
+session again and does not ask a signer that failed meanwhile. Without the lock it asks
+once more and its caller gets 503 in place of 401; nothing is sent to a gateway either
+way. One lock for each gateway would lose this between a model and an MCP request.
+
+**What the tests say.** With the lock taken out, 11 of the broker's tests fail: 6 assert
+the waiting itself or rely on it, 4 the rule about the failed signer, and one runs the
+same suite again.
 
 **What the lock costs.** The time spent waiting counts against a request's own limit:
 60 seconds for a model request, 35 for an MCP request. Shown by [a probe](probe_lock.py)
@@ -125,6 +149,7 @@ session. Filed on the backlog as `broker-lock-per-gateway`.
 model and the mock tool server, each in its own process and over TLS, and the broker's own
 listener in one more. It replaces Keycloak, and it does not start Claude Code: a Python
 client sends the requests. One request at a time, at most four at once; no load test.
+With `--swaps` it only replaces tokens between a proof and its request, in seconds.
 
 A first run was thrown away. It timed the cases in a fixed order, and the first call after
 each pause was slower whatever it was, so a small request without the broker looked
@@ -137,3 +162,17 @@ uv run python workflow/releases/0.17.0/broker-timing/measure.py results.json
 Add `--secure-signer PATH` for the Secure Enclave key, with the screen unlocked. The lab's
 usual ports must be free. A run takes about eight minutes.
 
+## The verifier's findings and their answers
+
+1. **The renewal beside four requests never replaced a token while one was in flight**,
+   so it was no evidence for renewed tokens. Correct. `--swaps` was added and run with
+   both keys; the conclusion holds.
+2. **The lock does not fully keep model requests from meeting at the Bedrock adapter.**
+   Correct, and run again here. The pages say so now, and the fault is on the backlog.
+3. **The record left out what the lock does for a signer that failed.** Added, also to the
+   backlog line.
+4. **"About 1 millisecond" is for a small request.** The 100 KB figures are named now.
+
+It recomputed every figure from the result files and found them right, and confirmed the
+test count in the broker's README, which this task corrected (it said 267 and 20; it is
+320 passed and 66 skipped).
