@@ -26,7 +26,7 @@ Planned on 2026-12-14 · Theme: the broker's own tests and its cost in time, loo
 | claude-code-release-check | Local credential broker | shipped | [outcome](releases/0.17.0/claude-code-release-check/outcome.md) |
 | broker-failure-map | Local credential broker | shipped | [outcome](releases/0.17.0/broker-failure-map/outcome.md) |
 | broker-timing | Local credential broker | shipped | [outcome](releases/0.17.0/broker-timing/outcome.md) |
-| broker-failure-reasons | Local credential broker | backlog | |
+| broker-failure-reasons | Local credential broker | in-progress | [spec](releases/0.17.0/broker-failure-reasons/spec.md) |
 
 What each task is. The owner set this release on 2026-12-14, from questions about
 how the broker is tested and what it costs in time. The theme chosen first that
