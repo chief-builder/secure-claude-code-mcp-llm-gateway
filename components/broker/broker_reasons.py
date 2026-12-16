@@ -137,7 +137,8 @@ def server_reason(error):
     certificate = beneath(error, ssl.SSLCertVerificationError)
     if certificate is not None:
         return {EXPIRED: "expired", NOT_YET_VALID: "early"}.get(certificate.verify_code, "untrusted")
-    if beneath(error, ssl.SSLError) is not None or beneath(error, httpx.RemoteProtocolError) is not None:
+    if beneath(error, httpx.ConnectError) is not None and beneath(error, ssl.SSLError) is not None:
+        # Something is there and speaks no TLS. Later on, the same error is a connection that was lost.
         return "not_https"
     return "silent"
 

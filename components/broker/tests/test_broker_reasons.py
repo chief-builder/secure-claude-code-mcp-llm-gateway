@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import logging
 import os
+import re
 import shutil
 import signal
 import socket
@@ -120,7 +121,8 @@ def started(monkeypatch, tmp_path, capfd, caplog):
 def https_server(shown, status=200, body=b"{}"):
     """A real HTTPS server on loopback that gives every request the same answer. Yields its address.
 
-    With None as the certificate it speaks plain HTTP."""
+    With None as the certificate it speaks plain HTTP, and with None as the status it
+    leaves without an answer."""
     tls = None
     if shown is not None:
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -137,8 +139,13 @@ def https_server(shown, status=200, body=b"{}"):
             connection.settimeout(5)
             try:
                 with connection, (tls.wrap_socket(connection, server_side=True) if tls else connection) as secured:
-                    secured.recv(65536)
-                    secured.sendall(reply)
+                    # Read the whole request: Linux throws the answer away if the rest arrives after the close.
+                    head, _, rest = secured.recv(65536).partition(b"\r\n\r\n")
+                    length = re.search(rb"content-length: (\d+)", head.lower())
+                    while length and len(rest) < int(length[1]) and (more := secured.recv(65536)):
+                        rest += more
+                    if status is not None:
+                        secured.sendall(reply)
             except OSError:
                 pass  # The client refused the certificate.
 
@@ -241,6 +248,21 @@ def test_an_authority_file_that_cannot_be_used_is_named(started, tmp_path, which
         point_at(started, which, other, other)
         assert started.stops() == (f"the certificate authority file given for {NAMES[which]} is missing or "
                                    "is not a certificate.")
+
+
+@pytest.mark.parametrize("which", SERVER_STAGES)
+def test_a_server_that_leaves_without_an_answer_gave_none(started, which):
+    with https_server(started.good) as other, https_server(started.good, None) as address:
+        point_at(started, which, address, other)
+        assert started.stops() == f"{NAMES[which]} gave no answer. Is it running?"
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_connection_lost_on_the_way_is_not_called_a_server_without_https(name):
+    with pytest.raises(httpx.ReadError) as caught:
+        with broker_reasons.stage("sign_in" if name == "keycloak" else name):
+            raise httpx.ReadError(CANARY) from ssl.SSLEOFError(8, CANARY)
+    assert broker_reasons.reason(caught.value) == f"{NAMES[name]} gave no answer. Is it running?"
 
 
 # --- Before the sign-in ---
