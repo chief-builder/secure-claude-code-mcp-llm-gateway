@@ -1,6 +1,6 @@
 # Outcome: broker-timing
 
-Status: measured; its pull request waits for the owner's word.
+Status: measured; merged on 2026-12-15 (pull request 133) and released in 0.17.0.
 
 The question, from the owner on 2026-12-14: what does the broker add to a request,
 and is the lock that makes it handle one request at a time needed for a correct
