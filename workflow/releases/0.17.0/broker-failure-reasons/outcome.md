@@ -1,6 +1,6 @@
 # Outcome: broker-failure-reasons
 
-Status: built and verified; its pull request waits for the owner's word.
+Status: built and verified; merged on 2026-12-15 (pull request 134) and released in 0.17.0.
 
 ## What was built
 

@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: waiting for ship approval
+Status: shipped 2026-12-15
 
 **Scope.** The four tasks the release was planned with on 2026-12-14 are all
 shipped, and nothing slipped. The owner asked for the release on 2026-12-15, with
@@ -72,6 +72,29 @@ direction was not exercised. The signal would be a broker that stops where 0.16.
 did not, a reason that names the wrong cause, or a secret or local detail found in
 the tagged history. For a defect, the normal course is a fix and a new release.
 
+**Ship.** The owner approved the ship on 2026-12-15, with the list of what was not
+verified in front of them. The release pull request (135) was merged after its
+seventeen checks passed; its head was `32c9aaf`. The merge commit `11a8934` on
+`main`, whose files are exactly that head's, was tagged `v0.17.0` after continuous
+integration passed on it (all eight jobs, and the job with the newest Claude
+Code), and the GitHub release was published with the 0.17.0 changelog section, its
+links pointed at the tag and each opened. Nothing is deployed.
+
+**Hygiene pass, after the ship.** The roadmap's four rows read shipped. The seven
+accepted decisions were listed; the three that touch the broker (0003, 0005, 0006)
+were searched for the words this release changed, and none speaks of them.
+`workflow/PROJECT.md` gained one pitfall in the release (an error raised while
+another is cleared up), had one replaced (the broker now says why it stopped) and
+two test counts corrected; this pass added that CI runs only the two Windows lists
+of deliberate mistakes. None was dropped. The capability map gained one line. The
+backlog lost `broker-unnamed-errors`, which is fixed; this pass dropped none. One
+working-notes file was deleted, its content being in the outcome page and the
+pitfalls, and three status lines were made true. The branches of the four tasks
+and of the release are deleted.
+
+Not done by this pass: the roadmap still shows 0.17.0 as the current release.
+The tasks for 0.18.0 are already named there; confirming them is release planning.
+
 ## Next action
 
-The owner's approval to merge the release pull request, tag `v0.17.0` and publish.
+None. The release is shipped. Next is planning 0.18.0.

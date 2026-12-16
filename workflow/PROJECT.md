@@ -291,7 +291,8 @@ joined by dashes and share one name; decision records are
 - An entry in the list of deliberate mistakes quotes the code it changes. A task
   that edits a quoted line makes the entry impossible to apply, and a check added
   next to an old one can leave the old one's entry uncaught. A task that changes
-  a file the list names reruns the whole list before its pull request. The 0.11.0
+  a file the list names reruns the whole list before its pull request: CI runs
+  only the two Windows lists. The 0.11.0
   release checks found one such entry, left by `hardware-proof-nonblocking`.
 - Keycloak gives every sign-in from one browser the same session name (`sid`),
   also when asked to make the person sign in again; only signing out, or the
