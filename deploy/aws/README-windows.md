@@ -194,9 +194,9 @@ Remove-Item "$HOME\secure-claude-lab\aws-repo.txt", "$HOME\secure-claude-lab\aws
 ## If something fails
 
 - *The broker ends at once with `event=session_failed`*, before any browser
-  opens: it prints no reason, as on a Mac. The likely one is that the client
-  key's folder or file is not private as `init-client` made it, or is not the
-  one `init-client` made. Make a new one with step 1; do not repair the old.
+  opens: the line before it, `The broker stopped: …`, says why. If it is the
+  client key, its folder or file is not private as `init-client` made it, or is
+  not the one `init-client` made. Make a new one with step 1; do not repair the old.
 - *With `--secure-signer`, the broker ends at once with `event=session_failed`*
   and no `hardware_signer_selected` line: the helper did not start. Run it by
   itself, `.env.native\secure-signer.exe`. A helper that can work waits and

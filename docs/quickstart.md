@@ -251,7 +251,7 @@ The certificates last seven days. After that, clean up and start again from step
 | Keycloak's log says the realm file "Is a directory" | Docker cannot share the folder the repository is in. Move the clone under your home folder, or add its location to Docker's shared folders |
 | The authorization server exits with "pinned upstream trust unavailable" | Keycloak is not ready or not running. Repeat step 3 |
 | Keycloak was started before you updated the clone | It still has the old realm. A fixed prompt works, but that Keycloak may not enforce what the updated lab describes, such as requiring a DPoP proof, and an interactive session stops at its start with "Keycloak issued no refresh token" at sign-in. In `components/oauth-lab` run `docker compose down`, then repeat step 3 |
-| The broker ends with `session_failed` | Sign-in timed out or was cancelled, a service is down, or `claude` is not on your `PATH`. Check step 5, then run the broker again |
+| The broker ends with `session_failed` | The line before it, `The broker stopped: …`, says why: for example a service that gave no answer, or a sign-in that was not finished. Put that right, check step 5, then run the broker again |
 | Everything worked last week and now fails on trust | The seven-day certificates expired. Clean up and start from step 2 |
 
 ## Where to go next

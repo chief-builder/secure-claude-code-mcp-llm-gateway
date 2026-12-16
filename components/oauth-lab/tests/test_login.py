@@ -9,7 +9,7 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from login import CallbackServer, HOST, callback_code, login
+from login import CallbackServer, HOST, IssuerMismatch, callback_code, login
 from lab_address_sets import FOREIGN
 from oidc import (CLIENT_ID, ENDPOINTS, ISSUER, REDIRECT_URI, Keycloak, LoginError, LoginUnavailable,
                   SignerFailed, SignInKey, Transaction, b64url)
@@ -555,6 +555,61 @@ def test_correlated_error_consumes_without_redemption():
             login(keycloak, open_browser)
         assert result.result().status_code == 400
     assert not keycloak.redemptions
+
+
+@pytest.mark.parametrize("failure", [SignerFailed("no proof"), LoginUnavailable("no answer"), LoginError("bad reply")])
+def test_what_went_wrong_while_the_code_was_redeemed_is_what_the_sign_in_raises(failure):
+    """The browser is told only that the sign-in failed."""
+    class Failing(FakeKeycloak):
+        def redeem(self, code, transaction):
+            raise failure
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        def open_browser(url):
+            state = parse_qs(urlsplit(url).query)["state"][0]
+            answers.append(pool.submit(httpx.get, REDIRECT_URI + "?" + urlencode({
+                "state": state, "iss": ISSUER, "code": "test-code"}), trust_env=False))
+            return True
+
+        answers = []
+        with pytest.raises(LoginError) as caught:
+            login(Failing(), open_browser)
+        assert caught.value is failure
+        answer = answers[0].result()
+        assert (answer.status_code, answer.text) == (400, "Login failed. You can close this tab.")
+
+
+def test_a_connection_lost_while_the_code_is_redeemed_is_no_refusal():
+    """The HTTP library lets some connection errors through as they are."""
+    class Lost(FakeKeycloak):
+        def redeem(self, code, transaction):
+            raise ConnectionResetError
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        def open_browser(url):
+            state = parse_qs(urlsplit(url).query)["state"][0]
+            answers.append(pool.submit(httpx.get, REDIRECT_URI + "?" + urlencode({
+                "state": state, "iss": ISSUER, "code": "test-code"}), trust_env=False))
+            return True
+
+        answers = []
+        with pytest.raises(LoginUnavailable):
+            login(Lost(), open_browser)
+        assert answers[0].result().status_code == 400
+
+
+def test_a_keycloak_that_is_not_as_expected_is_told_from_one_that_does_not_answer():
+    class Described(FakeKeycloak):
+        def discover(self):
+            raise self.failure
+
+    keycloak = Described()
+    keycloak.failure = LoginError("Issuer metadata does not match the lab profile")
+    with pytest.raises(IssuerMismatch, match="does not match the lab profile"):
+        login(keycloak)
+    keycloak.failure = LoginUnavailable("no answer")
+    with pytest.raises(LoginUnavailable):
+        login(keycloak)
 
 
 def test_the_realm_makes_keycloak_require_a_proof_and_issue_one_use_refresh_tokens_for_an_hour():

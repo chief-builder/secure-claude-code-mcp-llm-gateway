@@ -28,7 +28,7 @@ flowchart TD
     S8["8 and 9 · Each request<br/>the local boundary, the body,<br/>a fresh proof, the gateway's answer"]
     S10["10 · Renewal<br/>every five minutes,<br/>for one hour at most"]
     S11["11 · The end<br/>Claude Code is stopped,<br/>the folder is removed"]
-    X["The broker exits.<br/>Exit code 1 and the line session_failed,<br/>today with no reason"]
+    X["The broker exits with code 1.<br/>One line says why, in fixed words;<br/>the log says session_failed"]
     R["Claude Code gets a refusal<br/>with a status and an event name.<br/>The session goes on"]
     E["The session ends<br/>with a closing line that says why"]
     H["The session ends as if<br/>the person had stopped it, exit code 130"]
@@ -50,12 +50,11 @@ flowchart TD
 
 Three things in this picture matter.
 
-- **Before Claude Code starts, nearly every failure looks the same.** Apart from
-  a mistyped option and three cases that print a line of advice, stages 1 to 7
-  end in the line `session_failed` and exit code 1. A client key the broker
-  refuses, Keycloak being down and a gateway being down cannot be told apart
-  from what is printed; the last log line before it is the only clue. Printing
-  a reason is the task `broker-failure-reasons`.
+- **Before Claude Code starts, a failure ends the broker, and one line says why.**
+  Apart from a mistyped option or addresses file, stages 1 to 7 end in
+  `session_failed` and exit code 1, after a line such as "The broker stopped:
+  Keycloak gave no answer. Is it running?". How the words are chosen is
+  [below](#how-the-broker-says-why-it-stopped).
 - **Once a session runs, a failure is one request's.** A refused request gets a
   status and an event name, and the next request is served. Apart from the
   person stopping it, three things end the whole session: the signing helper
@@ -66,6 +65,37 @@ Three things in this picture matter.
   request without the session's secret, a token tied to another key. A
   *breakdown* is something not working: a server that is down, a browser that
   does not open. The two are treated differently below.
+
+## How the broker says why it stopped
+
+An error's own text can hold a path, a part of a server's reply or worse. So the
+broker never prints it. It looks at two things only, where it was and what type of
+error it met, and picks one of a fixed list of phrases.
+
+```mermaid
+%%{init: {'flowchart': {'wrappingWidth': 300}}}%%
+flowchart LR
+    E["An error ends the broker"]
+    W["Where was it?<br/>the stage nearest to the error,<br/>such as 'asking the model gateway'"]
+    K["What type of error?<br/>no connection, an expired certificate,<br/>an answer with an error"]
+    P["One fixed phrase<br/>'the model gateway gave no answer.<br/>Is it running?'"]
+    U["No type it knows:<br/>a phrase that names<br/>only the stage"]
+    T["The error's text"]
+    N["never printed"]
+    E --> W --> K --> P
+    K --> U
+    E --> T --> N
+    classDef tool fill:#3f3f46,stroke:#a1a1aa,color:#fff
+    classDef good fill:#14532d,stroke:#4ade80,color:#fff
+    classDef bad fill:#7c2d12,stroke:#fb923c,color:#fff
+    class E,W,K tool
+    class P,U good
+    class T,N bad
+```
+
+A phrase says no more than these two things can show. All the rules a client key
+can break share one phrase, for example, because the broker cannot tell them apart
+without reading the error's text, and the cure is the same: make a new key.
 
 ## How a protecting check is known to work
 
