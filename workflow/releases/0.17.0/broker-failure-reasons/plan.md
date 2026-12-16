@@ -21,8 +21,8 @@ changes. If one has to, the work stops and the owner is asked.
 | 2 | `broker_reasons.py`, the marks in `broker.py`, `main` prints the line, unexpected errors included | A test for each row of the spec's table; the marker test; the fixed-list test | **done** |
 | 3 | Deliberate mistakes M-REASON-1 and on; entries that quote changed lines corrected | Each caught; the whole list rerun | **done** |
 | 4 | The pages named in the spec | Docs check; no page says "no reason" | **done** |
-| 5 | All suites; Linux with Python 3.12; the real broker on this Mac with a refused key, Keycloak down and a missing authority file | All pass; three different lines | todo |
-| 6 | Independent verifier; findings answered in `outcome.md`; roadmap; pull request | Every check line read | todo |
+| 5 | All suites; Linux with Python 3.12; the real broker on this Mac with a refused key, Keycloak down and a missing authority file | All pass; three different lines | **done** |
+| 6 | Independent verifier; findings answered in `outcome.md`; roadmap; pull request | Every check line read | **done** up to the merge, which is the owner's |
 
 **Risks.** A phrase that names the wrong cause is worse than none. Early sign: a
 cause that can only be told by an error's text. Then the phrase says less. An

@@ -21,11 +21,11 @@ asked for. No accepted protocol behavior changed, so there was no live lab run.
 | What | Result |
 |---|---|
 | The real broker on the owner's Mac: Keycloak down, an authority file missing, a key folder others can enter, no Claude Code, a helper that is none | five different lines, each right |
-| All suites on the owner's Mac | SUITES |
+| All suites on the owner's Mac | passed: mock-llm 27, mock-mcp 33, oauth-lab 160 (23 skipped), oauth-as 275 (16 skipped), gateway 670, broker 419 (66 skipped), tools 185 |
 | Sign-in and broker suites on Linux, Python 3.12, in a container | 160 and 415 passed; 23 and 70 skipped |
 | The three offline checks with the real Claude Code | passed |
-| The whole main list of deliberate mistakes, on the final code | MUTANTS |
-| CI, with the Windows job | CIRUN |
+| The whole main list of deliberate mistakes, on the final code | 364 of 364 caught |
+| CI run 49698953998: all eight jobs; the broker suite on Windows with 392 passed and 93 skipped, and the two Windows lists | passed; 19 of 19 and 15 of 15 caught |
 
 The hardware tests and the live Keycloak tests were skipped. Nothing was run by
 hand on Windows.

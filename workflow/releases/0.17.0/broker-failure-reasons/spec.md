@@ -88,21 +88,21 @@ denied or token validation failed"; those messages are fixed words too.
 
 **Acceptance criteria.**
 
-- [ ] Each row of the table is caused in a test through `main`, or through the
+- [x] Each row of the table is caused in a test through `main`, or through the
       function that raises it where `main` cannot reach it; the test expects its
       exact phrase, `session_failed` and exit 1.
-- [ ] A test puts a marker text into the errors, the paths, the options and the
+- [x] A test puts a marker text into the errors, the paths, the options and the
       servers' replies, and the marker appears nowhere in the output.
-- [ ] A test shows every reason the broker can print is in the fixed list.
-- [ ] The certificate rows are tested with real HTTPS servers on loopback.
-- [ ] Every existing test of a refusal passes unchanged, except where it expects
+- [x] A test shows every reason the broker can print is in the fixed list.
+- [x] The certificate rows are tested with real HTTPS servers on loopback.
+- [x] Every existing test of a refusal passes unchanged, except where it expects
       a message this spec changes.
-- [ ] Deliberate mistakes are added (the error's text printed; an unexpected error
+- [x] Deliberate mistakes are added (the error's text printed; an unexpected error
       let through; one server named as another) and each is caught; the whole list
       is rerun.
-- [ ] On the owner's Mac the real broker is run with a refused key, with Keycloak
+- [x] On the owner's Mac the real broker is run with a refused key, with Keycloak
       down and with a certificate authority file missing: three different lines.
-- [ ] No page says any longer that the broker gives no reason.
+- [x] No page says any longer that the broker gives no reason.
 
 **Tried before writing this.** Whether the causes can be told apart by type alone:
 yes. With real HTTPS servers on loopback, an expired certificate, one from another
