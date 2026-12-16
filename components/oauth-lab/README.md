@@ -50,8 +50,8 @@ uv run python -m pytest -q
 The 23 live protocol tests run whenever `LAB_TLS_DIR` is set, so the result depends
 on your terminal:
 
-- lab paths loaded and Keycloak up: 166 passed;
-- `LAB_TLS_DIR` unset: 143 passed and 23 skipped;
+- lab paths loaded and Keycloak up: 183 passed;
+- `LAB_TLS_DIR` unset: 160 passed and 23 skipped;
 - lab paths loaded but Keycloak stopped: the 23 fail. Run `unset LAB_TLS_DIR` first.
  Do not run
 the tests during an interactive sign-in, because both use callback port 8766.
