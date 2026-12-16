@@ -2910,8 +2910,8 @@ id = 'M-FMAP-6a'
 rule = 'broker-failure-map'
 file = 'components/broker/broker.py'
 find = '''            session.check_active()
-            mcp_options, output = [], {}'''
-replace = '''            mcp_options, output = [], {}'''
+            at.enter("claude_start")'''
+replace = '''            at.enter("claude_start")'''
 tests = 'components/broker/tests/test_broker_mcp.py'
 select = 'test_a_session_that_has_ended_before_claude_code_starts_does_not_start_it'
 
@@ -3434,3 +3434,107 @@ find = '''and hmac.compare_digest(claims["sub"].encode(), self.subject.encode())
 replace = ''''''
 tests = 'components/oauth-lab/tests/test_login.py'
 select = 'test_a_refresh_reply_that_fails_a_check_is_refused_and_nothing_is_kept'
+
+# Why the broker stopped (broker-failure-reasons).
+
+# The error's own text is printed.
+[[mutant]]
+id = 'M-REASON-1a'
+rule = 'broker-failure-reasons'
+file = 'components/broker/broker.py'
+find = '''print("The broker stopped:", why, file=sys.stderr)'''
+replace = '''print("The broker stopped:", why, error, file=sys.stderr)'''
+tests = 'components/broker/tests/test_broker_reasons.py'
+select = 'test_a_server_that_answers_with_an_error'
+
+# An error the broker does not expect is given its own text.
+[[mutant]]
+id = 'M-REASON-1b'
+rule = 'broker-failure-reasons'
+file = 'components/broker/broker_reasons.py'
+find = '''return UNEXPECTED.format(DOING.get(at, DOING[None]))'''
+replace = '''return str(error)'''
+tests = 'components/broker/tests/test_broker_reasons.py'
+select = 'test_an_unexpected_error_says_where'
+
+# An error of another kind ends in a traceback again.
+[[mutant]]
+id = 'M-REASON-1c'
+rule = 'broker-failure-reasons'
+file = 'components/broker/broker.py'
+find = '''    except Exception as error:
+        why ='''
+replace = '''    except broker_reasons.EXPECTED as error:
+        why ='''
+tests = 'components/broker/tests/test_broker_reasons.py'
+select = 'test_an_unexpected_error_says_where'
+
+# One server is named as another.
+[[mutant]]
+id = 'M-REASON-1d'
+rule = 'broker-failure-reasons'
+file = 'components/broker/broker_reasons.py'
+find = '''"mcp_gateway": "the MCP gateway",'''
+replace = '''"mcp_gateway": "the model gateway",'''
+tests = 'components/broker/tests/test_broker_reasons.py'
+select = 'test_a_server_that_is_silent'
+
+# An expired certificate is called untrusted.
+[[mutant]]
+id = 'M-REASON-1e'
+rule = 'broker-failure-reasons'
+file = 'components/broker/broker_reasons.py'
+find = '''certificate.verify_code == 10'''
+replace = '''False'''
+tests = 'components/broker/tests/test_broker_reasons.py'
+select = 'test_a_server_that_is_silent'
+
+# The outermost stage is kept, not the innermost.
+[[mutant]]
+id = 'M-REASON-1f'
+rule = 'broker-failure-reasons'
+file = 'components/broker/broker_reasons.py'
+find = '''if not hasattr(error, "broker_stage"):'''
+replace = '''if True:'''
+tests = 'components/broker/tests/test_broker_reasons.py'
+select = 'test_the_innermost_stage_stays'
+
+# An error in the session is put down to the clearing-up.
+[[mutant]]
+id = 'M-REASON-1g'
+rule = 'broker-failure-reasons'
+file = 'components/broker/broker.py'
+find = '''at.enter("clear_up", sys.exception())'''
+replace = '''at.enter("clear_up")'''
+tests = 'components/broker/tests/test_broker_reasons.py'
+select = 'test_an_error_in_the_session_keeps_its_stage'
+
+# A helper that died is put down to the server.
+[[mutant]]
+id = 'M-REASON-1h'
+rule = 'broker-failure-reasons'
+file = 'components/broker/broker.py'
+find = '''error.broker_stage = "signer"'''
+replace = '''pass'''
+tests = 'components/broker/tests/test_broker_reasons.py'
+select = 'test_a_helper_that_ends_before_the_exchange'
+
+# Advice already printed is followed by a second reason.
+[[mutant]]
+id = 'M-REASON-1i'
+rule = 'broker-failure-reasons'
+file = 'components/broker/broker_reasons.py'
+find = '''if at == ADVISED:'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_reasons.py'
+select = 'test_advice_that_was_printed'
+
+# The sign-in drops why the code was not redeemed.
+[[mutant]]
+id = 'M-REASON-1j'
+rule = 'broker-failure-reasons'
+file = 'components/oauth-lab/login.py'
+find = '''self.server.failure = error'''
+replace = '''pass'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_what_went_wrong_while_the_code'

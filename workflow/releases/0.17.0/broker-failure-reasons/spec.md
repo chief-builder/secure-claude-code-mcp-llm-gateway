@@ -1,7 +1,7 @@
 # Spec: broker-failure-reasons
 
 Consumes: [intent.md](intent.md)
-Status: draft
+Status: **approved** (by the owner, 2026-12-15)
 
 **Behavior.** Whenever the broker ends with `session_failed`, it first prints one
 line on standard error:
@@ -30,14 +30,20 @@ a phrase from an error, a file, an option or a server.
 | Sign-in | the browser could not be opened |
 | Sign-in | it was not finished within five minutes |
 | Sign-in | it was refused, or Keycloak's reply failed a check |
-| Sign-in | the signing helper did not sign |
+| Sign-in or token exchange | the signing helper did not sign |
 | Sign-in, no refresh token | the advice printed today, to start Keycloak again |
 | Token exchange | the authorization server refused it, or the token it gave failed a check |
+| Checking the tokens | the authorization server's keys could not be fetched, or are not what the lab expects |
+| Before Claude Code | the session's private folder could not be made |
+| Before Claude Code | the tokens had expired already |
 | Local listener | it did not start, or stopped during the session |
 | Claude Code | it could not be started |
 | Claude Code | it did not finish a fixed prompt in time |
 | End of the session | clearing up after the session did not finish |
 | Anything else | an error the broker does not expect, and the stage it happened in |
+
+Three rows were added while building, because no other phrase would have been true:
+the authorization server's keys, the private folder, and tokens that had expired.
 
 The four servers are Keycloak, the authorization server, the model gateway and
 the MCP gateway; each is named. The two cases that print advice today keep it and

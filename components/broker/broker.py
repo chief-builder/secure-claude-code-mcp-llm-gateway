@@ -22,7 +22,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import httpx
-import jwt
 import uvicorn
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -30,9 +29,11 @@ from fastapi import FastAPI, Request
 from starlette.requests import ClientDisconnect
 from starlette.responses import Response
 
+import broker_reasons
 import broker_windows
 import lab_addresses
 import windows_private
+from broker_reasons import stage
 from gateway import (
     BODY_LIMIT, Failure, Invocation, Trust, access_credential, enforce_policy, error_response,
     read_messages, strict_json, until_finished_or_disconnected, validate_access_token,
@@ -181,11 +182,12 @@ def forget(identity):
 
 
 def tokens_for(args, identity, proof, signing):
-    token = exchange_token(args, identity.subject_token, proof, signing_key=signing)
-    mcp_token = None
-    if getattr(args, "mcp_gateway_ca", None) is not None:
-        # One ID token yields one token per target, and only while it is fresh.
-        mcp_token = exchange_token(args, identity.subject_token, proof, signing_key=signing, mcp=True)
+    with stage("authority"):
+        token = exchange_token(args, identity.subject_token, proof, signing_key=signing)
+        mcp_token = None
+        if getattr(args, "mcp_gateway_ca", None) is not None:
+            # One ID token yields one token per target, and only while it is fresh.
+            mcp_token = exchange_token(args, identity.subject_token, proof, signing_key=signing, mcp=True)
     return token, mcp_token
 
 
@@ -195,14 +197,17 @@ def acquire(args, proof=None):
     Returns them with the proof maker and, for an interactive session, what it needs
     to renew them. Any other session gets None there and its refresh token is dropped.
     """
-    signing = read_exchange_key(args.client_dir)
+    with stage("key"):
+        signing = read_exchange_key(args.client_dir)
     # The session's key signs the sign-in at Keycloak too, so it exists before the sign-in.
     proof = proof if proof is not None else ProofClient()
-    client = tls_client(args.keycloak_ca)
+    with stage("keycloak_ca"):
+        client = tls_client(args.keycloak_ca)
     renewal = None
     try:
         identity = ExchangeLogin(client, proof)
-        login(identity)
+        with stage("sign_in"):
+            login(identity)
         audit("login_succeeded", uuid.uuid4().hex)
         if getattr(args, "interactive", False):
             if identity.refresh_token is None or identity.session is None:
@@ -210,14 +215,17 @@ def acquire(args, proof=None):
                       "Keycloak that is running was made from an older realm file: in "
                       "components/oauth-lab run `docker compose down`, start Keycloak again, "
                       "then start the broker again.", file=sys.stderr)
-                raise LoginError("No refresh token for this sign-in")
+                raise broker_reasons.mark(LoginError("No refresh token for this sign-in"), broker_reasons.ADVISED)
             renewal = Renewal(args, client, identity, signing, proof)
         try:
             token, mcp_token = tokens_for(args, identity, proof, signing)
         finally:
             forget(identity)
-    except BaseException:
+    except BaseException as error:
         client.close()
+        if hasattr(proof, "process") and proof.process.poll() is not None:
+            # The helper has ended, as it does after any failure to sign.
+            error.broker_stage = "signer"
         raise
     if renewal is None:
         client.close()
@@ -725,12 +733,12 @@ async def launch(claude, model, session, gateway, *, text_only=False, mcp_gatewa
     the session's tokens are renewed until `ends`.
     """
     # The log goes to standard error. Sent to a file, it is written as it happens.
-    with held_log(terminal is not None and os.isatty(2)):
-        return await serve_claude(claude, model, session, gateway, text_only, mcp_gateway, terminal,
+    with held_log(terminal is not None and os.isatty(2)), stage("set_up") as at:
+        return await serve_claude(at, claude, model, session, gateway, text_only, mcp_gateway, terminal,
                                   renew, ends)
 
 
-async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, terminal, renew=None, ends=None):
+async def serve_claude(at, claude, model, session, gateway, text_only, mcp_gateway, terminal, renew=None, ends=None):
     interactive = terminal is not None
     # A Claude Code that is stopped from outside can leave the terminal unusable.
     windows = sys.platform == "win32"
@@ -747,6 +755,7 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
         else:
             config = work / "config"
             config.mkdir(mode=0o700)
+        at.enter("listener")
         listener.bind((lab_addresses.LOOPBACK, 0))
         host = f"{lab_addresses.LOOPBACK}:{listener.getsockname()[1]}"
         server = BrokerServer(uvicorn.Config(create_app(session, gateway, host, mcp_gateway),
@@ -761,7 +770,9 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                         await server_task
                         raise OSError("Local listener failed to start")
                     await asyncio.sleep(0.01)
+            at.enter("ended")
             session.check_active()
+            at.enter("claude_start")
             mcp_options, output = [], {}
             if interactive:
                 seed_config(config, work)
@@ -822,6 +833,7 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
             if windows:
                 # Claude Code has not run yet. Whatever it starts is in the job with it.
                 job.add(process.pid)
+            at.enter("session")
             report, report_task = {}, None
             if output:
                 report_task = asyncio.create_task(read_report(reader, report))
@@ -842,6 +854,7 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                         done, _ = await asyncio.wait({child_task, server_task},
                                                      return_when=asyncio.FIRST_COMPLETED)
                 if child_task not in done:
+                    at.enter("listener")
                     raise OSError("Local listener stopped unexpectedly")
                 if report_task is None:
                     return child_task.result()
@@ -862,6 +875,7 @@ async def serve_claude(claude, model, session, gateway, text_only, mcp_gateway, 
                         task.cancel()
                         await asyncio.gather(task, return_exceptions=True)
         finally:
+            at.enter("clear_up", sys.exception())
             session.active = False
             server.should_exit = True
             if report_pipe is not None:
@@ -943,13 +957,21 @@ async def run(args, claude, token, proof, mcp_token=None, renewal=None):
     if hasattr(proof, "process"):
         monitor = asyncio.create_task(supervise_signer(proof, task))
     try:
-        async with (https_client(args.as_ca) as authority, https_client(args.gateway_ca) as gateway,
-                    (https_client(args.mcp_gateway_ca) if mcp_token is not None else nullcontext()) as mcp_gateway):
+        with stage("authority"):
+            authority_client = https_client(args.as_ca)
+        with stage("gateway"):
+            gateway_client = https_client(args.gateway_ca)
+        with stage("mcp_gateway"):
+            mcp_client = https_client(args.mcp_gateway_ca) if mcp_token is not None else nullcontext()
+        async with authority_client as authority, gateway_client as gateway, mcp_client as mcp_gateway:
             trust = Trust(authority, dpop=True)
-            expiry = await verified(trust, proof, token, mcp_token)
-            (await gateway.get(GATEWAY.removesuffix("/v1/messages") + "/health")).raise_for_status()
+            with stage("tokens"):
+                expiry = await verified(trust, proof, token, mcp_token)
+            with stage("gateway"):
+                (await gateway.get(GATEWAY.removesuffix("/v1/messages") + "/health")).raise_for_status()
             if mcp_token is not None:
-                (await mcp_gateway.get(MCP_RESOURCE.removesuffix("/mcp") + "/health")).raise_for_status()
+                with stage("mcp_gateway"):
+                    (await mcp_gateway.get(MCP_RESOURCE.removesuffix("/mcp") + "/health")).raise_for_status()
             audit("exchange_verified", uuid.uuid4().hex)
 
             async def renew():
@@ -1004,25 +1026,29 @@ def main():
         if args.secure_signer is not None:
             from hardware_signer import HardwareProofClient, OtherAddresses
             try:
-                proof = HardwareProofClient(args.secure_signer.resolve(strict=True))
-            except OtherAddresses:
+                with stage("helper"):
+                    proof = HardwareProofClient(args.secure_signer.resolve(strict=True))
+            except OtherAddresses as error:
                 built = ".env.native/secure-signer" + (".exe" if sys.platform == "win32" else "")
                 print("The signing helper was not built for the addresses this broker was started "
                       "with. Build it again: in components/broker run `uv run python native/build_signer.py "
                       f"-o {built}`, with the same `--addresses FILE` as the broker if it "
                       "has one, then start the broker again.", file=sys.stderr)
+                error.broker_stage = broker_reasons.ADVISED
                 raise
         audit("hardware_signer_selected" if proof is not None else "software_signer_selected", uuid.uuid4().hex)
         claude = shutil.which(args.claude)
         if claude is None:
-            raise OSError("Claude Code executable unavailable")
+            raise broker_reasons.mark(OSError("Claude Code executable unavailable"), "claude_missing")
         token, mcp_token, proof, renewal = acquire(args, proof)
         return asyncio.run(run(args, str(Path(claude).absolute()), token, proof, mcp_token, renewal))
     except (KeyboardInterrupt, asyncio.CancelledError):
         audit("session_cancelled", uuid.uuid4().hex)
         return 130
-    except (httpx.HTTPError, jwt.PyJWTError, Failure, LoginError, OSError,
-            ValueError, TypeError, KeyError, AttributeError, TimeoutError):
+    except Exception as error:
+        why = broker_reasons.reason(error)
+        if why is not None:
+            print("The broker stopped:", why, file=sys.stderr)
         audit("session_failed", uuid.uuid4().hex)
         return 1
     finally:

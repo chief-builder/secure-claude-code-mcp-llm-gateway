@@ -10,12 +10,24 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qsl, urlsplit
 
 import lab_addresses
-from oidc import CALLBACK_PORT, ISSUER, Keycloak, LoginError, Transaction, tls_client
+from oidc import CALLBACK_PORT, ISSUER, Keycloak, LoginError, LoginUnavailable, Transaction, tls_client
 
 LOOPBACK = lab_addresses.LOOPBACK
 HOST = f"{LOOPBACK}:{CALLBACK_PORT}"
 MAX_CALLBACK_LENGTH = 8192
 INVALID_ESCAPE = re.compile(r"%(?![0-9a-fA-F]{2})")
+
+
+class BrowserUnavailable(LoginError):
+    """The system browser could not be opened."""
+
+
+class LoginTimedOut(LoginError):
+    """Nobody finished the sign-in in time."""
+
+
+class IssuerMismatch(LoginError):
+    """Keycloak answered, and not as the lab expects."""
 
 
 def callback_code(target, host, transaction):
@@ -88,8 +100,8 @@ class CallbackHandler(BaseHTTPRequestHandler):
         if code is not None:
             try:
                 self.server.identity = self.server.keycloak.redeem(code, self.server.transaction)
-            except LoginError:
-                pass
+            except LoginError as error:
+                self.server.failure = error
         if self.server.identity is None:
             self.reply(400, b"Login failed. You can close this tab.")
         else:
@@ -104,7 +116,7 @@ class CallbackServer(HTTPServer):
         self.keycloak = keycloak
         self.transaction = transaction
         self.consumed = False
-        self.identity = None
+        self.identity = self.failure = None
         super().__init__((LOOPBACK, CALLBACK_PORT), CallbackHandler)
 
     def handle_error(self, *_):
@@ -113,19 +125,24 @@ class CallbackServer(HTTPServer):
 
 
 def login(keycloak, open_browser=webbrowser.open):
-    keycloak.discover()
+    try:
+        keycloak.discover()
+    except LoginUnavailable:
+        raise
+    except LoginError as error:
+        raise IssuerMismatch(str(error)) from error
     transaction = Transaction()
     with CallbackServer(keycloak, transaction) as server:
         if not open_browser(transaction.authorization_url()):
-            raise LoginError("Could not open the system browser")
+            raise BrowserUnavailable("Could not open the system browser")
         while not server.consumed:
             remaining = transaction.expires - time.monotonic()
             if remaining <= 0:
-                raise LoginError("Login timed out")
+                raise LoginTimedOut("Login timed out")
             server.timeout = remaining
             server.handle_request()
         if server.identity is None:
-            raise LoginError("Login denied or token validation failed")
+            raise server.failure or LoginError("Login denied or token validation failed")
         return server.identity
 
 
