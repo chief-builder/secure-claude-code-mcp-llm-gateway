@@ -118,9 +118,13 @@ def started(monkeypatch, tmp_path, capfd, caplog):
 
 @contextlib.contextmanager
 def https_server(shown, status=200, body=b"{}"):
-    """A real HTTPS server on loopback that gives every request the same answer. Yields its address."""
-    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    tls.load_cert_chain(shown)
+    """A real HTTPS server on loopback that gives every request the same answer. Yields its address.
+
+    With None as the certificate it speaks plain HTTP."""
+    tls = None
+    if shown is not None:
+        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.load_cert_chain(shown)
     reply = (f"HTTP/1.1 {status} {CANARY}\r\nContent-Length: {len(body)}\r\nX-Note: {CANARY}\r\n"
              "Connection: close\r\n\r\n").encode() + body
 
@@ -132,7 +136,7 @@ def https_server(shown, status=200, body=b"{}"):
                 return
             connection.settimeout(5)
             try:
-                with connection, tls.wrap_socket(connection, server_side=True) as secured:
+                with connection, (tls.wrap_socket(connection, server_side=True) if tls else connection) as secured:
                     secured.recv(65536)
                     secured.sendall(reply)
             except OSError:
@@ -189,21 +193,45 @@ def test_a_server_that_is_silent_or_shows_a_wrong_certificate_is_named(started, 
 
 
 @pytest.mark.parametrize("which", SERVER_STAGES)
-def test_a_server_that_answers_with_an_error_is_named(started, which):
+@pytest.mark.parametrize("status", [302, 404, 429, 503])
+def test_a_server_that_answers_with_an_error_is_named(started, which, status):
     with (https_server(started.good) as other,
-          https_server(started.good, 503, CANARY.encode()) as address):
+          https_server(started.good, status, CANARY.encode()) as address):
         point_at(started, which, address, other)
-        assert started.stops() == f"{NAMES[which]} answered with an error."
+        # Below 500 the authorization server has refused the exchange.
+        assert started.stops() == (broker_reasons.REASONS["tokens"] if which == "authority" and status < 500
+                                   else f"{NAMES[which]} answered with an error.")
 
 
 @pytest.mark.parametrize("which", SERVER_STAGES)
-@pytest.mark.parametrize("content", [None, "", CANARY, "a folder", "not readable"])
+def test_a_certificate_of_tomorrow_and_a_port_without_https_are_named(started, tmp_path, which):
+    tomorrow = certificate(tmp_path, "tomorrow", since=1, days=2)
+    with https_server(started.good) as other:
+        started.cas[which] = tomorrow
+        with https_server(tomorrow) as address:
+            point_at(started, which, address, other)
+            assert started.stops() == f"the certificate of {NAMES[which]} is not valid yet. Check this computer's clock."
+        started.cas[which] = started.good
+        with https_server(None) as address:
+            point_at(started, which, address, other)
+            assert started.stops() == f"{NAMES[which]} did not answer as an HTTPS server. Is another program on its port?"
+
+
+@pytest.mark.parametrize("which", SERVER_STAGES)
+@pytest.mark.parametrize("content", [None, "", CANARY, "a folder", "not readable", "under a file", "a loop"])
 def test_an_authority_file_that_cannot_be_used_is_named(started, tmp_path, which, content):
     if content == "not readable" and (sys.platform == "win32" or os.getuid() == 0):
         pytest.skip("this user can read every file, or the file has no mode")
     path = tmp_path / f"{CANARY}.pem"
     if content == "a folder":
         path.mkdir()
+    elif content == "under a file":
+        path.write_text("")
+        path = path / "ca.pem"
+    elif content == "a loop":
+        if sys.platform == "win32":
+            pytest.skip("making a link needs a right the user may not have")
+        path.symlink_to(path)
     elif content is not None:
         path.write_text(content)
         if content == "not readable":
@@ -358,6 +386,11 @@ def test_a_helper_that_ends_before_the_exchange_is_named_and_not_the_server(star
     started.patch.setattr(hardware_signer, "HardwareProofClient", lambda _: Helper())
     started.options = ["--secure-signer", sys.executable]
     assert started.stops() == broker_reasons.REASONS["signer"]
+    # A helper that has ended is not blamed for what a server did.
+    started.patch.setattr(Helper, "sign", lambda *_: "proof")
+    with https_server(started.good, 503) as address:
+        started.patch.setattr(lab_invoke, "ISSUER", address)
+        assert started.stops() == "the authorization server answered with an error."
 
 
 def test_tokens_that_fail_the_gateways_own_checks_are_named(started):
@@ -427,10 +460,15 @@ def test_a_listener_that_stops_or_does_not_end_is_named(started):
     async def stops_early(self, sockets=None):
         self.started = True
         await asyncio.sleep(0.5)
+
+    async def crashes(self, sockets=None):
+        await stops_early(self)
+        raise OSError(CANARY)
     claude(started, "sleep 60")
-    with started.patch.context() as patch:
-        patch.setattr(broker.BrokerServer, "serve", stops_early)
-        assert started.stops() == broker_reasons.REASONS["listener"]
+    for serve in (stops_early, crashes):
+        with started.patch.context() as patch:
+            patch.setattr(broker.BrokerServer, "serve", serve)
+            assert started.stops() == broker_reasons.REASONS["listener"]
 
     async def ends_badly(self, sockets=None):
         await real(self, sockets=sockets)
@@ -452,6 +490,15 @@ def test_an_error_in_the_session_keeps_its_stage_while_the_session_is_cleared_up
         raise RuntimeError(CANARY)
     with started.patch.context() as patch:
         patch.setattr(broker.asyncio, "wait", wait)
+        assert started.stops() == "the broker met an error it does not expect, during the session."
+
+        # Also when the clearing-up fails too.
+        real = broker.BrokerServer.serve
+
+        async def ends_badly(self, sockets=None):
+            await real(self, sockets=sockets)
+            raise OSError(CANARY)
+        patch.setattr(broker.BrokerServer, "serve", ends_badly)
         assert started.stops() == "the broker met an error it does not expect, during the session."
 
 
@@ -486,13 +533,12 @@ def test_the_innermost_stage_stays():
 
 @UNIX
 def test_a_broker_that_is_told_to_stop_prints_no_reason(started, capfd, caplog):
-    started.cas["mcp_gateway"] = None
+    started.patch.setattr(sys, "argv", ["broker.py", "dir", "--keycloak-ca", "a", "--as-ca", "b", "--gateway-ca", "c"])
 
     async def told_to_stop(*_, **__):
         os.kill(os.getpid(), signal.SIGTERM)
         await asyncio.sleep(5)
     started.in_session(told_to_stop)
-    with pytest.raises(AssertionError):
-        started.stops()  # It ends with 130, not 1.
+    assert broker.main() == 130
     assert "The broker stopped" not in capfd.readouterr().err
     assert "event=session_cancelled" in caplog.text

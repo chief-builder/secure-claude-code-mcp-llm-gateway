@@ -223,8 +223,8 @@ def acquire(args, proof=None):
             forget(identity)
     except BaseException as error:
         client.close()
-        if hasattr(proof, "process") and proof.process.poll() is not None:
-            # The helper has ended, as it does after any failure to sign.
+        if type(error) is ValueError and hasattr(proof, "process") and proof.process.poll() is not None:
+            # How a failure to sign arrives from the exchange; the helper has ended after one.
             error.broker_stage = "signer"
         raise
     if renewal is None:

@@ -27,8 +27,10 @@ SERVERS = {
 }
 SERVER_REASONS = {
     "ca_file": "the certificate authority file given for {} is missing or is not a certificate.",
+    "not_https": "{} did not answer as an HTTPS server. Is another program on its port?",
     "silent": "{} gave no answer. Is it running?",
     "expired": "the certificate of {} has expired. Lab certificates last seven days: make new ones.",
+    "early": "the certificate of {} is not valid yet. Check this computer's clock.",
     "untrusted": "the certificate of {} is not one the given authority file vouches for, or is for another address.",
     "error": "{} answered with an error.",
 }
@@ -72,6 +74,10 @@ UNEXPECTED = "the broker met an error it does not expect, {}."
 # The kinds of error the broker's own checks and calls raise.
 EXPECTED = (httpx.HTTPError, jwt.PyJWTError, Failure, LoginError, OSError, ValueError, TypeError, KeyError,
             AttributeError)
+# What reading an authority file can fail with. A connection fails with none of these.
+FILE_ERRORS = (errno.ENOENT, errno.EISDIR, errno.EACCES, errno.EPERM, errno.ENOTDIR, errno.ELOOP, errno.ENAMETOOLONG)
+# OpenSSL's numbers for a certificate that is not valid yet and for one that has expired.
+NOT_YET_VALID, EXPIRED = 9, 10
 # The person has already been told, in a line with advice of its own.
 ADVISED = "advised"
 
@@ -86,11 +92,15 @@ def mark(error, name):
 class Stage:
     def __init__(self, name):
         self.name = name
+        self.first = None
 
     def enter(self, name, error=None):
-        """Go on to the next stage. `error` is one already on its way out: it belongs to this one."""
-        if error is not None:
-            mark(error, self.name)
+        """Go on to the next stage. `error` is one already on its way out: it belongs to this one.
+
+        It stays the reason if the next stage, the clearing-up, fails as well.
+        """
+        if isinstance(error, Exception):
+            self.first = mark(error, self.name)
         self.name = name
 
 
@@ -101,6 +111,8 @@ def stage(name):
         yield here
     except Exception as error:
         mark(error, here.name)
+        if here.first is not None:
+            error.broker_first = here.first
         raise
 
 
@@ -113,18 +125,20 @@ def beneath(error, kind):
 
 def server_reason(error):
     """What went wrong between the broker and a server, or None if it was something else."""
-    if (isinstance(error, (FileNotFoundError, IsADirectoryError, PermissionError))
-            or (isinstance(error, ssl.SSLError) and getattr(error, "library", None) in ("X509", "PEM"))):
-        # Only reading the authority file raises these as they are.
+    if isinstance(error, ssl.SSLError):
+        if getattr(error, "library", None) in ("X509", "PEM"):
+            return "ca_file"
+    elif isinstance(error, OSError) and error.errno in FILE_ERRORS:
         return "ca_file"
-    if not isinstance(error, (httpx.HTTPError, LoginUnavailable, OSError)):
+    if not isinstance(error, (httpx.HTTPError, LoginUnavailable, IssuerMismatch, OSError)):
         return None
     if beneath(error, httpx.HTTPStatusError) is not None:
         return "error"
     certificate = beneath(error, ssl.SSLCertVerificationError)
     if certificate is not None:
-        # 10 is OpenSSL's number for a certificate that has expired.
-        return "expired" if certificate.verify_code == 10 else "untrusted"
+        return {EXPIRED: "expired", NOT_YET_VALID: "early"}.get(certificate.verify_code, "untrusted")
+    if beneath(error, ssl.SSLError) is not None or beneath(error, httpx.RemoteProtocolError) is not None:
+        return "not_https"
     return "silent"
 
 
@@ -146,6 +160,7 @@ def sign_in_reason(error):
 
 def reason(error):
     """The phrase for an error that stopped the broker, or None when advice was already printed."""
+    error = getattr(error, "broker_first", error)
     at = getattr(error, "broker_stage", None)
     if at == ADVISED:
         return None

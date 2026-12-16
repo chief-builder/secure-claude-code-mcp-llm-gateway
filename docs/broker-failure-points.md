@@ -41,7 +41,7 @@ phrases are in `components/broker/broker_reasons.py`.
 | Claude Code was not found | 1 |
 | the client key was refused, with all the rules it must meet | 2 |
 | the signing helper did not start, or gave no usable key; or: did not sign | 3 |
-| Keycloak, the authorization server, the model gateway or the MCP gateway gave no answer, answered with an error, has a certificate that expired, or has one its authority file does not vouch for; or that file cannot be used | 4, 5 |
+| Keycloak, the authorization server, the model gateway or the MCP gateway gave no answer, did not answer as an HTTPS server, answered with an error, or has a certificate that expired, is not valid yet, or is not one its authority file vouches for; or that file cannot be used | 4, 5 |
 | Keycloak's settings or keys are not what the lab expects | 4 |
 | the port for the browser's answer is in use; the browser could not be opened; the sign-in was not finished in five minutes; it was refused, or Keycloak's reply failed a check | 4 |
 | the authorization server refused the exchange, or its token failed a check; or its keys could not be fetched | 4, 5 |
@@ -54,7 +54,8 @@ In two cases a line of advice with its own words is printed instead: a helper bu
 for other addresses, and a Keycloak that issues no refresh token. Ctrl-C and a
 request to stop are no failure and get no reason.
 
-A refused exchange and a token that fails a check share one phrase, as do all the
+When the clearing-up after a failure fails as well, the line names the first
+failure. A refused exchange and a token that fails a check share one phrase, as do all the
 rules for the client key: what to do is the same.
 
 ## The tables

@@ -196,14 +196,14 @@ def test_a_session_that_ends_between_the_challenge_and_the_retry_asks_for_no_sec
     assert len(sent) == len(asked) == 1
 
 
-def certificate(folder, name, *, address="127.0.0.1", days=1):
+def certificate(folder, name, *, address="127.0.0.1", days=1, since=-10):
     """A certificate that vouches for itself, so it is its own authority. Returns its file, which holds its key too."""
     key = ec.generate_private_key(ec.SECP256R1())
     now = datetime.datetime.now(datetime.timezone.utc)
     subject = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, name)])
     made = (x509.CertificateBuilder().subject_name(subject).issuer_name(subject).public_key(key.public_key())
             .serial_number(x509.random_serial_number())
-            .not_valid_before(now - datetime.timedelta(days=10)).not_valid_after(now + datetime.timedelta(days=days))
+            .not_valid_before(now + datetime.timedelta(days=since)).not_valid_after(now + datetime.timedelta(days=days))
             .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address(address))]), False)
             .add_extension(x509.BasicConstraints(ca=True, path_length=None), True)
             .sign(key, hashes.SHA256()))

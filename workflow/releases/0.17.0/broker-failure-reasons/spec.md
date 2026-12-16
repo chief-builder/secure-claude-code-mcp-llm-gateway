@@ -24,6 +24,8 @@ a phrase from an error, a file, an option or a server.
 | One of the four servers | it gave no answer; is it running? |
 | One of the four servers | its certificate has expired; lab certificates last seven days |
 | One of the four servers | its certificate is not one the given authority file vouches for, or is for another address |
+| One of the four servers | its certificate is not valid yet; check the clock |
+| One of the four servers | it did not answer as an HTTPS server |
 | One of the four servers | it answered with an error |
 | Keycloak | its settings or keys are not what the lab expects |
 | Sign-in | the port for the browser's answer is in use |
@@ -42,8 +44,13 @@ a phrase from an error, a file, an option or a server.
 | End of the session | clearing up after the session did not finish |
 | Anything else | an error the broker does not expect, and the stage it happened in |
 
-Three rows were added while building, because no other phrase would have been true:
-the authorization server's keys, the private folder, and tokens that had expired.
+Five rows were added while building, because no other phrase would have been true:
+the authorization server's keys, the private folder, tokens that had expired, and,
+after the verifier's findings, a certificate that is not valid yet and a server
+that does not speak HTTPS.
+
+When the clearing-up after a failure fails as well, the line names the first
+failure.
 
 The four servers are Keycloak, the authorization server, the model gateway and
 the MCP gateway; each is named. The two cases that print advice today keep it and

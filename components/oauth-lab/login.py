@@ -102,6 +102,10 @@ class CallbackHandler(BaseHTTPRequestHandler):
                 self.server.identity = self.server.keycloak.redeem(code, self.server.transaction)
             except LoginError as error:
                 self.server.failure = error
+            except OSError as error:
+                # The HTTP library lets some connection errors through as they are.
+                self.server.failure = LoginUnavailable("Issuer request failed")
+                self.server.failure.__cause__ = error
         if self.server.identity is None:
             self.reply(400, b"Login failed. You can close this tab.")
         else:

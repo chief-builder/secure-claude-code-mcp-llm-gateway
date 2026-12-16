@@ -3484,8 +3484,8 @@ select = 'test_a_server_that_is_silent'
 id = 'M-REASON-1e'
 rule = 'broker-failure-reasons'
 file = 'components/broker/broker_reasons.py'
-find = '''certificate.verify_code == 10'''
-replace = '''False'''
+find = '''{EXPIRED: "expired", NOT_YET_VALID'''
+replace = '''{NOT_YET_VALID'''
 tests = 'components/broker/tests/test_broker_reasons.py'
 select = 'test_a_server_that_is_silent'
 
@@ -3538,3 +3538,43 @@ find = '''self.server.failure = error'''
 replace = '''pass'''
 tests = 'components/oauth-lab/tests/test_login.py'
 select = 'test_what_went_wrong_while_the_code'
+
+# A clearing-up that fails as well hides the first error.
+[[mutant]]
+id = 'M-REASON-1k'
+rule = 'broker-failure-reasons'
+file = 'components/broker/broker_reasons.py'
+find = '''if here.first is not None:'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_reasons.py'
+select = 'test_an_error_in_the_session_keeps_its_stage'
+
+# An authority file that cannot be reached is called a server that is down.
+[[mutant]]
+id = 'M-REASON-1l'
+rule = 'broker-failure-reasons'
+file = 'components/broker/broker_reasons.py'
+find = '''errno.ENOTDIR, errno.ELOOP, '''
+replace = ''''''
+tests = 'components/broker/tests/test_broker_reasons.py'
+select = 'test_an_authority_file_that_cannot_be_used'
+
+# Keycloak's refusal of the first question is not seen as an answer.
+[[mutant]]
+id = 'M-REASON-1m'
+rule = 'broker-failure-reasons'
+file = 'components/broker/broker_reasons.py'
+find = '''LoginUnavailable, IssuerMismatch, OSError'''
+replace = '''LoginUnavailable, OSError'''
+tests = 'components/broker/tests/test_broker_reasons.py'
+select = 'test_a_server_that_answers_with_an_error'
+
+# A connection lost while the code is redeemed is called a refusal.
+[[mutant]]
+id = 'M-REASON-1n'
+rule = 'broker-failure-reasons'
+file = 'components/oauth-lab/login.py'
+find = '''self.server.failure = LoginUnavailable("Issuer request failed")'''
+replace = '''self.server.failure = LoginError("Issuer request failed")'''
+tests = 'components/oauth-lab/tests/test_login.py'
+select = 'test_a_connection_lost_while'
