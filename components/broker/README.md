@@ -195,9 +195,10 @@ place of the two gateways. With no option it runs the text-only prompt, and with
 uv run python -m pytest -q
 ```
 
-Expect 267 passed and 20 skipped. The 20 are hardware tests that run only when
-`SECURE_SIGNER_TEST_BINARY` points at the built helper on a Mac with a Secure
-Enclave; the [signer README](native/README.md) gives the command. How the broker
+Expect 320 passed and 66 skipped on a Mac. Of the 66, 49 are hardware tests that run
+only when `SECURE_SIGNER_TEST_BINARY` points at the built helper, 41 of them on a Mac
+with a Secure Enclave; the [signer README](native/README.md) gives the command. The
+rest are for Windows. How the broker
 treats a helper that answers badly is tested everywhere, with a stand-in helper
 (`tests/test_hardware_signer_stand_in.py`).
 
@@ -223,6 +224,37 @@ one inline system message from the CLI into the request's top-level `system` fie
 at any point in the conversation; a second one, or one that is not text, is refused.
 So is a body with such a message and a number too large for a float, such as
 `1e999`: the broker cannot write that number back as JSON.
+
+## What it costs in time
+
+Measured on 2026-12-15 on one Mac (Apple M3 Max) with the mock model and every process
+on that machine. Medians, in milliseconds:
+
+| | Software key | Secure Enclave key |
+|---|---|---|
+| A request to the gateway without the broker | 4.1 | 3.2 |
+| The same request through the broker | 5.1 | 10.8 |
+| Of that, making the proof | 0.2 | 6.8 |
+| A request of 100 KB without the broker | 4.6 | 3.7 |
+| The same 100 KB through the broker | 7.4 | 11.9 |
+| When the gateway asks for a new nonce, so the broker sends twice | 7.0 | 19.6 |
+| After 7 quiet seconds, when the connection has closed | 27.8 | 40.9 |
+| After 62 quiet seconds, when the nonce is too old as well | 38.7 | 59.4 |
+| While the session's tokens are being renewed | 5.2 | 12.0 |
+
+So the broker adds about 1 millisecond to a small request with the software key, about 3
+to one of 100 KB, and about 8 to either with the Secure Enclave key. A Windows laptop's TPM takes about 35 for one signature; the rest was not
+measured there.
+
+The larger cost is waiting. The broker handles one request at a time, model and MCP
+together, and holds its turn until the reply is complete. A tool list asked for during a
+streamed reply of 315 milliseconds took 300 in place of about 10. That rule is not
+needed to keep proofs, nonces and renewed tokens in order. It makes one person's model
+requests take turns in place of meeting at the Bedrock adapter, which serves one at a
+time and refuses a second.
+[Two requests at once](../../docs/concepts/request-walkthrough.md#two-requests-at-once)
+shows it, and [the record](../../workflow/releases/0.17.0/broker-timing/outcome.md) has
+every figure, how it was measured and what was not.
 
 ## Limits
 
@@ -257,8 +289,13 @@ So is a body with such a message and a number too large for a float, such as
   checking. Of Claude Code's headers it passes on only `MCP-Protocol-Version`,
   `Mcp-Method` and `Mcp-Name`, so a tool that needs an `Mcp-Param` header is not
   supported.
-- While a model reply is streaming, an MCP request waits for it, up to 35 seconds:
-  the broker sends one request to a gateway at a time.
+- The broker handles one request at a time, model and MCP together, and a request's wait
+  for its turn counts against its own limit: 35 seconds for an MCP request, 60 for a
+  model request. One that waits too long gets 504
+  ([what it costs](#what-it-costs-in-time)).
+- With the Bedrock backend, a request sent just after another was interrupted can fail
+  with 502. The broker's turn is free as soon as the caller leaves, but the gateway's
+  Bedrock adapter stays busy until Bedrock answers the request that was given up.
 - The signing helper may take up to five seconds to make a proof. The broker
   waits on a separate thread and goes on with its other work: other requests are
   read, the session's tokens are renewed, and a caller who leaves a model request

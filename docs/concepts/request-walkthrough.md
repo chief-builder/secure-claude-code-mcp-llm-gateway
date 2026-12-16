@@ -99,6 +99,44 @@ broker relays it to Claude Code.
 Code: [`gateway/bedrock.py`](../../components/gateway/bedrock.py),
 [`mock-llm/app`](../../components/mock-llm/app)
 
+## Two requests at once
+
+The broker takes one request at a time. A second one, to either gateway, waits until the
+first reply is complete.
+
+```mermaid
+sequenceDiagram
+    participant CC as Claude Code
+    participant B as Broker
+    participant GW as Model gateway
+    participant MG as MCP gateway
+    CC->>B: Model request
+    B->>GW: Token + proof
+    CC->>B: MCP request
+    Note over B: Waits for its turn.<br/>Its 35 seconds are already running.
+    GW-->>B: Reply, piece by piece
+    B-->>CC: Reply, piece by piece
+    Note over B: Reply complete: the next may go
+    B->>MG: Token + proof
+    MG-->>B: Reply
+    B-->>CC: Reply
+```
+
+| What the rule might protect | Is it needed for that? |
+|---|---|
+| A proof used twice | No. Each proof has its own random identifier |
+| A nonce mixed up between two requests | No. The gateway accepts any nonce it gave this key in the last minute, as often as it is used |
+| An old token with a proof for a new one, during a renewal | No. Each request reads its token once and makes its proof for that one |
+| Two model requests meeting at the Bedrock adapter | Yes, for requests sent at once: the adapter serves one at a time and refuses a second. Not after an interrupted one: the adapter stays busy until Bedrock answers it, and the next request can be refused |
+| A signer that has just failed being asked again | Yes. A request that waited looks at the session again first |
+
+The first three were tried with the rule taken out: 80 requests, four at a time and none
+with a nonce, were all accepted, and so were 80 more with the tokens replaced between a
+proof and its request
+([record](../../workflow/releases/0.17.0/broker-timing/outcome.md#is-the-lock-needed)).
+What the rule costs in time is in
+[the broker's README](../../components/broker/README.md#what-it-costs-in-time).
+
 ## What a thief would need
 
 | Stolen item | Enough to call the model? |
