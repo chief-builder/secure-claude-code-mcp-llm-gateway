@@ -237,8 +237,8 @@ addresses: mock_tools: a mock must be on 127.0.0.1; only its port can change
 ```
 
 A program started without the option starts normally, on the quickstart's
-addresses. Here nothing else is there, so a broker without the option ends with
-`session_failed`, and a service without it is never reached. Next to a running
+addresses. Here nothing else is there, so a broker without the option stops and
+says that Keycloak gave no answer, and a service without it is never reached. Next to a running
 quickstart lab it would talk to that lab instead. Give every program the same file.
 
 ## Stop

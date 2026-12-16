@@ -23,11 +23,39 @@ Written from the code on 2026-12-15 for the task
   the test. A breakdown mostly has none, and needs none: no one gains by it.
 
 There are 151 rows: 71 protecting checks and 80 breakdowns. Every
-protecting check has a test. 37 breakdowns have none.
+protecting check has a test. 20 breakdowns have none.
 
 "`session_failed`, exit 1" is the broker's one line for most failures before and
-around a session. It names no reason; what was logged just before it is the only
-clue. The roadmap task `broker-failure-reasons` is to change that.
+around a session. Just before it, the broker prints the reason in one line on
+standard error, `The broker stopped: …`, always one of the
+[fixed phrases](#what-the-broker-says-when-it-stops).
+
+## What the broker says when it stops
+
+One line, chosen by the stage the broker was in and the type of the error, never
+by the error's text. So no token, path or word from a server can be in it. All the
+phrases are in `components/broker/broker_reasons.py`.
+
+| The line says | Tables below |
+|---|---|
+| Claude Code was not found | 1 |
+| the client key was refused, with all the rules it must meet | 2 |
+| the signing helper did not start, or gave no usable key; or: did not sign | 3 |
+| Keycloak, the authorization server, the model gateway or the MCP gateway gave no answer, answered with an error, has a certificate that expired, or has one its authority file does not vouch for; or that file cannot be used | 4, 5 |
+| Keycloak's settings or keys are not what the lab expects | 4 |
+| the port for the browser's answer is in use; the browser could not be opened; the sign-in was not finished in five minutes; it was refused, or Keycloak's reply failed a check | 4 |
+| the authorization server refused the exchange, or its token failed a check; or its keys could not be fetched | 4, 5 |
+| the session's private folder, the local listener, or tokens that had expired | 6 |
+| Claude Code could not be started, or did not finish its prompt in time | 7 |
+| clearing up after the session did not finish | 11, 12 |
+| an error it does not expect, and what it was doing | any |
+
+In two cases a line of advice with its own words is printed instead: a helper built
+for other addresses, and a Keycloak that issues no refresh token. Ctrl-C and a
+request to stop are no failure and get no reason.
+
+A refused exchange and a token that fails a check share one phrase, as do all the
+rules for the client key: what to do is the same.
 
 ## The tables
 
@@ -40,18 +68,18 @@ Nothing has been signed in yet.
 | The addresses file cannot be used | `lab_addresses.py` | `addresses:` and the reason, exit 1 | breakdown | none here; the file's own tests are in `components/oauth-lab/tests/test_lab_addresses.py` |  |
 | An option is missing or unknown | `main` | the usage text, exit 2 | breakdown | none |  |
 | `--interactive` without a terminal | `main` | `--interactive needs a terminal`, exit 2 | breakdown | `test_interactive_without_a_terminal_is_refused_before_any_sign_in` |  |
-| Claude Code is not found | `main` | `session_failed`, exit 1 | breakdown | none |  |
+| Claude Code is not found | `main` | `session_failed`, exit 1 | breakdown | `test_a_claude_code_that_is_not_there_is_named` |  |
 | Ctrl-C, or a request to stop | `main` | `session_cancelled`, exit 130. A request to stop (SIGTERM) during the sign-in ends the broker at once, with nothing printed | breakdown | none for `main` itself |  |
-| An error of a kind `main` does not name | `main` | a Python traceback, exit 1 (fault 4) | breakdown | none |  |
+| An error of a kind `main` does not name | `main` | `session_failed`, exit 1, and a line that says what the broker was doing | breakdown | `test_an_unexpected_error_says_where_and_prints_no_traceback` |  |
 
 ### 2. The client key file
 
-Every row ends in `session_failed`, exit 1, with nothing said about the key.
+Every row ends in `session_failed`, exit 1, and one line that names all these rules, not the one that was broken.
 
 | What goes wrong | Where | What is seen | Kind | Test | Proof |
 |---|---|---|---|---|---|
 | The folder is a link (on Windows, a junction) | `read_exchange_key`, `read_owner_only` | `session_failed`, exit 1 | protects | `test_a_client_key_folder_that_is_a_link_is_refused`; `test_on_windows_the_client_key_is_read_only_from_a_folder_private_to_the_user` | M-FMAP-2a, M-FMAP-2b, W-BROKER-1 |
-| The folder is missing | `read_exchange_key` | `session_failed`, exit 1 | breakdown | none |  |
+| The folder is missing | `read_exchange_key` | `session_failed`, exit 1 | breakdown | `test_every_way_a_client_key_is_refused_gives_the_same_reason` |  |
 | The folder is inside the repository | `read_exchange_key` | `session_failed`, exit 1 | protects | `test_a_client_key_inside_the_repository_is_refused` | M-FMAP-2c |
 | Others can enter the folder | `read_owner_only` | `session_failed`, exit 1 | protects | `test_a_client_key_folder_that_others_can_enter_is_refused` | M-FMAP-2d |
 | The folder has another owner | `read_owner_only` | `session_failed`, exit 1 | protects | `test_a_client_key_folder_or_file_of_another_owner_is_refused` | M-FMAP-2e |
@@ -62,16 +90,16 @@ Every row ends in `session_failed`, exit 1, with nothing said about the key.
 | The key file has a second name | `read_owner_only` | `session_failed`, exit 1 | protects | `test_a_client_key_file_with_a_second_name_is_refused` | M-FMAP-2j |
 | On Windows, the folder or file is not private, is a link or has two names | `read_private` | `session_failed`, exit 1 | protects | `test_an_entry_for_everyone_is_refused`; `test_another_owner_is_refused`; `test_a_key_file_with_a_second_name_is_refused`; `test_a_junction_to_a_private_folder_is_refused`; `test_a_key_file_that_is_a_link_is_refused` | W-FILE-1, W-FILE-2, W-FILE-4, W-FILE-5, M-WINKEY-1a to 1h |
 | The key file is longer than 64 KB | `read_exchange_key` | `session_failed`, exit 1 | protects | `test_a_client_key_file_that_is_too_long_is_refused` | M-FMAP-2k |
-| The key cannot be read as a key, or has a password | `read_exchange_key` | `session_failed`, exit 1; for a curve the library does not know, a traceback (fault 4) | breakdown | none |  |
+| The key cannot be read as a key, or has a password | `read_exchange_key` | `session_failed`, exit 1 | breakdown | `test_every_way_a_client_key_is_refused_gives_the_same_reason` |  |
 | The key is not RSA, or is shorter than 2048 bits | `read_exchange_key` | `session_failed`, exit 1 | protects | `test_a_client_key_that_is_short_or_not_rsa_is_refused` | M-FMAP-2l, M-FMAP-2m |
 
 ### 3. The signing helper
 
-Only with `--secure-signer`. What the helper itself prints is thrown away, so a locked screen and a missing TPM look the same.
+Only with `--secure-signer`. What the helper itself prints is thrown away, so a locked screen and a missing TPM look the same; the broker says to run the helper by itself.
 
 | What goes wrong | Where | What is seen | Kind | Test | Proof |
 |---|---|---|---|---|---|
-| The helper's path does not exist, or it cannot be started | `main`, `HardwareProofClient` | `session_failed`, exit 1 | breakdown | none |  |
+| The helper's path does not exist, or it cannot be started | `main`, `HardwareProofClient` | `session_failed`, exit 1 | breakdown | `test_a_signing_helper_that_is_missing_or_gives_no_key_is_named` |  |
 | The helper ends, is silent or answers badly when asked for its key | `HardwareProofClient` | `session_failed`, exit 1 | breakdown | `test_without_a_tpm_the_client_has_no_signer`; `test_without_a_tpm_the_broker_starts_no_session` (both on GitHub's Windows machine only) |  |
 | Its public key has other members, or another kind or curve | `HardwareProofClient` | `session_failed`, exit 1 | protects | `test_a_helper_key_with_other_members_is_refused_before_it_is_asked_anything_else` | M-FMAP-3a, M-FMAP-3b, M-FMAP-3c |
 | Its public key has the wrong length | `HardwareProofClient` | `session_failed`, exit 1 | protects | `test_a_helper_key_of_the_wrong_length_is_refused_before_it_is_asked_anything_else` | M-FMAP-3d, M-FMAP-3e |
@@ -88,18 +116,18 @@ Only with `--secure-signer`. What the helper itself prints is thrown away, so a 
 
 ### 4. Sign-in and token exchange
 
-Every row but one ends in `session_failed`, exit 1, with no reason.
+Most rows end in `session_failed`, exit 1, after the line with the reason.
 
 | What goes wrong | Where | What is seen | Kind | Test | Proof |
 |---|---|---|---|---|---|
-| A certificate authority file is missing or invalid | `tls_client` in `oidc.py` and `lab_invoke.py` | `session_failed`, exit 1 | breakdown | none |  |
+| A certificate authority file is missing or invalid | `tls_client` in `oidc.py` and `lab_invoke.py` | `session_failed`, exit 1 | breakdown | `test_an_authority_file_that_cannot_be_used_is_named` |  |
 | A server's certificate is from another authority, for another name, or has expired | `tls_client`, `https_client` | at the start `session_failed`, exit 1; later, as a server that cannot be reached | protects | `test_a_server_is_asked_only_with_a_certificate_that_holds` | M-FMAP-1a to M-FMAP-1d |
-| Keycloak cannot be reached | `Keycloak.request` | `session_failed`, exit 1 | breakdown | none at start |  |
+| Keycloak cannot be reached | `Keycloak.request` | `session_failed`, exit 1 | breakdown | `test_a_server_that_is_silent_or_shows_a_wrong_certificate_is_named` |  |
 | Keycloak describes itself otherwise than the lab expects | `discover` | `session_failed`, exit 1 | protects | `test_discovery_pins` | M-FMAP-4j, M-FMAP-4k, M-FMAP-4l, M-FMAP-4x, M-FMAP-4y |
 | Keycloak's keys are malformed, private, short, share an id, or none fits | `load_keys` | `session_failed`, exit 1 | protects | `test_issuer_keys_that_do_not_fit_are_refused`; `test_a_short_issuer_key_is_refused` | M-FMAP-4m to M-FMAP-4q |
 | The port for the sign-in's answer is taken | `login` | `session_failed`, exit 1 | breakdown | `test_port_conflict_never_opens_browser` |  |
-| The browser does not open | `login` | `session_failed`, exit 1 | breakdown | none |  |
-| The sign-in is not finished in time | `login` | `session_failed`, exit 1 | breakdown | none |  |
+| The browser does not open | `login` | `session_failed`, exit 1 | breakdown | `test_the_ways_a_browser_sign_in_fails_are_told_apart` |  |
+| The sign-in is not finished in time | `login` | `session_failed`, exit 1 | breakdown | `test_the_ways_a_browser_sign_in_fails_are_told_apart` |  |
 | The browser's answer has another host, issuer, state or path, a field twice, or comes too late | `callback_code` | the browser gets 400 and the broker goes on waiting, until its own time is up | protects | `test_invalid_callback`; `test_callback_path_host_duplicates_and_deadline` | M-FMAP-4r to M-FMAP-4v |
 | A second answer arrives for one sign-in | `do_GET` in `login.py` | the browser gets 400, or finds that the listener has gone | protects | `test_a_listener_that_has_its_answer_redeems_no_second_one` | M-FMAP-4w |
 | Keycloak refuses the code, or its reply or ID token is not valid | `redeem`, `validate_id_token` | `session_failed`, exit 1; the browser says "Login failed" | protects | `test_a_reply_that_is_not_bound_is_refused`; `test_invalid_identity`; `test_bad_signature_and_algorithm`; `test_duplicate_claim_and_missing_nonce` | the token's type: M-FMAP-4z; the JSON reader: M-JSON-1b (see below) |
@@ -116,13 +144,13 @@ The gateways' own checks, made by the broker before it uses a token. At start ev
 
 | What goes wrong | Where | What is seen | Kind | Test | Proof |
 |---|---|---|---|---|---|
-| A certificate authority file is missing or invalid | `https_client` | `session_failed`, exit 1 | breakdown | none |  |
+| A certificate authority file is missing or invalid | `https_client` | `session_failed`, exit 1 | breakdown | `test_an_authority_file_that_cannot_be_used_is_named` |  |
 | The token is not valid: type, key, signature, issuer, audience, times | `validate_access_token` | `session_failed`, exit 1 | protects | `test_a_bad_mcp_token_or_a_gateway_that_is_down_stops_the_session`; `test_renewed_tokens_that_fail_a_check_are_a_refusal` | M-AT-1a to 1l (gateway suite) |
-| The authorization server's keys cannot be fetched | `Trust.key` | `session_failed`, exit 1; in a renewal, tried again | breakdown | none in the broker's suite |  |
+| The authorization server's keys cannot be fetched | `Trust.key` | `session_failed`, exit 1; in a renewal, tried again | breakdown | `test_tokens_that_fail_the_gateways_own_checks_are_named` |  |
 | The token is for another client or scope | `enforce_policy` | `session_failed`, exit 1 | protects | the same two | M-POLICY-1a, M-POLICY-1b (gateway suite) |
 | The model token is tied to another key | `verified` | `session_failed`, exit 1 | protects | `test_a_model_token_bound_to_another_key_stops_the_session` | M-FMAP-5a |
 | The MCP token is tied to another key | `verified` | `session_failed`, exit 1 | protects | `test_a_bad_mcp_token_or_a_gateway_that_is_down_stops_the_session` | M-FMAP-5b |
-| The model gateway does not answer | `run` | `session_failed`, exit 1 | breakdown | none |  |
+| The model gateway does not answer | `run` | `session_failed`, exit 1 | breakdown | `test_a_server_that_is_silent_or_shows_a_wrong_certificate_is_named` |  |
 | The MCP gateway does not answer | `run` | `session_failed`, exit 1 | breakdown | `test_a_bad_mcp_token_or_a_gateway_that_is_down_stops_the_session` |  |
 | Renewed tokens are not for the same gateways | `run` | a refused renewal | protects | `test_renewed_tokens_that_fail_a_check_are_a_refusal` | M-FMAP-5c |
 
@@ -132,11 +160,11 @@ Every row ends in `session_failed`, exit 1.
 
 | What goes wrong | Where | What is seen | Kind | Test | Proof |
 |---|---|---|---|---|---|
-| The session's folder cannot be made | `serve_claude` | `session_failed`, exit 1 | breakdown | none |  |
+| The session's folder cannot be made | `serve_claude` | `session_failed`, exit 1 | breakdown | `test_the_stages_of_a_session_are_told_apart` |  |
 | No port can be had on loopback | `serve_claude` | `session_failed`, exit 1 | breakdown | none |  |
-| The listener does not start within five seconds | `serve_claude` | `session_failed`, exit 1 | breakdown | none |  |
+| The listener does not start within five seconds | `serve_claude` | `session_failed`, exit 1 | breakdown | `test_the_stages_of_a_session_are_told_apart` (one that fails, not one that is slow) |  |
 | The session has ended before Claude Code starts | `serve_claude` | `session_failed`, exit 1 | protects | `test_a_session_that_has_ended_before_claude_code_starts_does_not_start_it` | M-FMAP-6a |
-| The listener stops while Claude Code runs | `serve_claude` | `session_failed`, exit 1 | breakdown | none |  |
+| The listener stops while Claude Code runs | `serve_claude` | `session_failed`, exit 1 | breakdown | `test_a_listener_that_stops_or_does_not_end_is_named` |  |
 
 ### 7. Starting Claude Code
 
@@ -144,7 +172,7 @@ Every row ends in `session_failed`, exit 1.
 |---|---|---|---|---|---|
 | A configuration file is already there, or is a link | `write_private` | `session_failed`, exit 1 | protects | `test_the_configuration_file_is_never_written_over_an_existing_one` | M-FMAP-7a, W-BROKER-4 |
 | The pipe for its report cannot be made | `serve_claude` | `session_failed`, exit 1 | breakdown | none |  |
-| It cannot be started | `serve_claude` | `session_failed`, exit 1 | breakdown | none |  |
+| It cannot be started | `serve_claude` | `session_failed`, exit 1 | breakdown | `test_the_stages_of_a_session_are_told_apart` |  |
 | A fixed prompt is not done a minute after the token's end | `serve_claude` | `session_failed`, exit 1 | breakdown | `test_a_fixed_prompt_still_gets_its_minute_after_the_token_ends` (the length of the wait only) |  |
 | It ends with an error | `serve_claude` | its own exit code | breakdown | `test_an_unreadable_report_is_a_failure` (MCP mode) |  |
 | Its report lacks the tools or the reply | `serve_claude` | "Claude Code's session report could not be read", exit 1 or its own code | breakdown | `test_an_unreadable_report_is_a_failure` |  |
@@ -242,8 +270,8 @@ Only with `--interactive`. An end that the tokens bring prints a line that says 
 | Claude Code cannot be signalled | `serve_claude` | `session_failed`, exit 1 | breakdown | none |  |
 | Claude Code does not leave within two seconds | `serve_claude` | it is ended by force | breakdown | `test_a_second_stop_while_claude_code_is_slow_to_leave_still_cleans_up` |  |
 | An interactive Claude Code has already left | `serve_claude` | it is not signalled: its number may be another program's | protects | `test_a_claude_code_that_has_left_is_not_signalled` | M-FMAP-11a |
-| The terminal cannot be put back | `serve_claude` | a Python traceback | breakdown | none |  |
-| The listener does not stop within five seconds | `serve_claude` | `session_failed`, exit 1, even after a session that went well (fault 5) | breakdown | none |  |
+| The terminal cannot be put back | `serve_claude` | `session_failed`, exit 1 | breakdown | none |  |
+| The listener does not stop within five seconds | `serve_claude` | `session_failed`, exit 1, even after a session that went well (fault 5) | breakdown | `test_a_listener_that_stops_or_does_not_end_is_named` (one that fails, not one that is slow) |  |
 | The session's folder cannot be removed | `serve_claude` | `session_failed`, exit 1 | breakdown | none |  |
 
 ### 12. Windows only
@@ -285,17 +313,19 @@ only for the reading of its JSON. Rules on generated inputs for it are on the
 
 Each was tried on 2026-12-15 with stand-ins for the servers
 ([what was run](../workflow/releases/0.17.0/broker-failure-map/outcome.md#the-seven-faults)).
-None lets anyone past a check. They are on the roadmap's backlog, not fixed.
+None lets anyone past a check. Numbers 3 and 4 were fixed on 2026-12-15 by
+[`broker-failure-reasons`](../workflow/releases/0.17.0/broker-failure-reasons/spec.md);
+the others are on the roadmap's backlog.
 
 1. A signing helper that ends during a session is reported as if the person had
    stopped the broker: `session_cancelled`, exit code 130. In an interactive
    session too, where the line that says why is sometimes lost.
 2. Claude Code gets 502 for every refusal of the model gateway, so it cannot
    tell a busy model (429) from a gateway that is broken.
-3. A client key that is refused, Keycloak being down and a gateway being down
-   print exactly the same lines.
-4. An error of a kind `main` does not name ends in a Python traceback. A client
-   key on a curve the library does not know does this.
+3. Fixed. A client key that is refused, Keycloak being down and a gateway being
+   down printed exactly the same lines.
+4. Fixed. An error of a kind `main` did not name ended in a Python traceback. A
+   client key on a curve the library does not know did this.
 5. A listener that is slow to stop turns a session that went well into
    `session_failed`. Seen only with a delay put there on purpose.
 6. A reply over 1 MB is logged as `mock_response_too_large`, whatever the model.

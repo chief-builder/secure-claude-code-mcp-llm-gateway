@@ -228,6 +228,8 @@ def test_every_way_a_client_key_is_refused_gives_the_same_reason(started):
     phrase = broker_reasons.REASONS["key"]
     good = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     assert started.stops() == phrase  # There is no key file.
+    started.folder.rmdir()
+    assert started.stops() == phrase
     write_key(started.folder, good)
     started.folder.chmod(0o755)
     assert started.stops() == phrase

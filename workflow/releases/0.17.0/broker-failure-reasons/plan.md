@@ -20,7 +20,7 @@ changes. If one has to, the work stops and the owner is asked.
 | 1 | The sign-in keeps why it failed: errors of their own for a browser that does not open, a time that ran out, and a Keycloak that is not as expected; the failure met while redeeming the code is passed on | Sign-in suite passes, with tests for each | **done** |
 | 2 | `broker_reasons.py`, the marks in `broker.py`, `main` prints the line, unexpected errors included | A test for each row of the spec's table; the marker test; the fixed-list test | **done** |
 | 3 | Deliberate mistakes M-REASON-1 and on; entries that quote changed lines corrected | Each caught; the whole list rerun | **done** |
-| 4 | The pages named in the spec | Docs check; no page says "no reason" | todo |
+| 4 | The pages named in the spec | Docs check; no page says "no reason" | **done** |
 | 5 | All suites; Linux with Python 3.12; the real broker on this Mac with a refused key, Keycloak down and a missing authority file | All pass; three different lines | todo |
 | 6 | Independent verifier; findings answered in `outcome.md`; roadmap; pull request | Every check line read | todo |
 

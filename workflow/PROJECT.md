@@ -356,8 +356,9 @@ joined by dashes and share one name; decision records are
   curl (write `curl.exe`), scripts are blocked (give blocks to paste, and keep
   values in text files, not a script to load), and an empty argument (`-N ''`)
   is dropped.
-- The broker prints no reason when it refuses a client key, on any system. A
-  page must not quote the reason as something the person will see.
+- The broker says why it stopped in fixed words (`broker_reasons.py`) and never
+  prints an error's text. A new way to stop needs a phrase there; a page quotes
+  the phrase, not the error.
 - CI's Windows machine has the C# compiler that ships with Windows (`csc.exe`) and
   no TPM. The Windows signing helper is tested there through a variant the tests
   build from its source (`components/broker/tests/tpm_tools.py`); a change to a

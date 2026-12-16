@@ -113,8 +113,9 @@ failed (`session_renewal_unavailable`, `session_renewal_refused`,
 A Keycloak started from an older copy of the lab issues no refresh token. The
 broker then stops before starting Claude Code and says so: run
 `docker compose down` in `components/oauth-lab`, start Keycloak again, and start
-the broker again. If the broker returns to the shell at once instead, the
-sign-in or a check failed, and the reason is in the log file.
+the broker again. If the broker returns to the shell at once instead, look at
+the log file's line `The broker stopped: …`, which says why in
+[fixed words](../../docs/broker-failure-points.md#what-the-broker-says-when-it-stops).
 
 What is different from a fixed prompt, and why:
 
