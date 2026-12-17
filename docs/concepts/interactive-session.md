@@ -127,11 +127,10 @@ stateDiagram-v2
     LastTokens --> Typing: a service answers again<br/>and renews
     LastTokens --> Expired: the tokens it has expire,<br/>five minutes at most
     Typing --> Expired: the sign-in is one hour old,<br/>or the computer slept past the tokens' end
-    Typing --> Expired: the signer fails<br/>during a renewal
-    Typing --> Stopped: the broker is stopped,<br/>or its signer fails on a request
+    Typing --> Stopped: the broker is stopped (exit 130),<br/>or its signing helper stops or fails (exit 1)
     Left --> CleanUp: Claude Code's exit code
     Expired --> CleanUp: the broker stops Claude Code<br/>(asks it to quit, ends it after 2 seconds),<br/>one line says why (exit 0)
-    Stopped --> CleanUp: the broker stops Claude Code<br/>the same way
+    Stopped --> CleanUp: the broker stops Claude Code<br/>the same way; for a helper that failed,<br/>one line says so
     CleanUp --> [*]: terminal put back,<br/>held log lines written,<br/>folder deleted
 ```
 
@@ -143,8 +142,10 @@ its "Resume this session" line, which leads nowhere. Then the broker puts the
 terminal back and prints its own line.
 
 The one line names the reason: the hour, a refusal, a service that could not be
-reached, the signing helper, or an expired token
-([the lines](../../components/broker/README.md#with-a-person-typing)). A request
+reached, or an expired token
+([the lines](../../components/broker/README.md#with-a-person-typing)). A signing
+helper that stopped is not an ending but a failure: the broker says so in a line
+that starts `The broker stopped:`, and exits with 1. A request
 that arrives after the tokens' end is refused by the broker with
 `session_expired`, as before. The planned end has an event of its own in the
 broker's log, `session_ended`. After it, a new session is a new sign-in.

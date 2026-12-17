@@ -31,13 +31,12 @@ flowchart TD
     X["The broker exits with code 1.<br/>One line says why, in fixed words;<br/>the log says session_failed"]
     R["Claude Code gets a refusal<br/>with a status and an event name.<br/>The session goes on"]
     E["The session ends<br/>with a closing line that says why"]
-    H["The session ends as if<br/>the person had stopped it, exit code 130"]
     S7 --> S8
     S8 --> S10 --> S8
     S8 --> S11
     before -.->|"any of these fails"| X
     S8 -.->|"one request refused"| R
-    S8 & S10 -.->|"the signing helper failed"| H
+    S8 & S10 -.->|"the signing helper failed"| X
     S10 -.->|"refused, or the hour is up"| E
     classDef stage fill:#1e3a8a,stroke:#60a5fa,color:#fff
     classDef bad fill:#7c2d12,stroke:#fb923c,color:#fff
@@ -45,7 +44,6 @@ flowchart TD
     class S1,S2,S3,S4,S5,S6,S7,S8,S10,S11 stage
     class X bad
     class R,E mid
-    class H bad
 ```
 
 Three things in this picture matter.
@@ -58,8 +56,8 @@ Three things in this picture matter.
 - **Once a session runs, a failure is one request's.** A refused request gets a
   status and an event name, and the next request is served. Apart from the
   person stopping it, three things end the whole session: the signing helper
-  failing, the tokens ending, and the local listener stopping. The first is
-  reported badly today, as if the person had stopped the broker.
+  failing, the tokens ending, and the local listener stopping. The first
+  is a failure like those before the session: one line says so, and the exit code is 1.
 - **A failure is one of two kinds.** A *protecting check* refuses something to
   keep a token, a key or the local boundary safe: a key file others can read, a
   request without the session's secret, a token tied to another key. A

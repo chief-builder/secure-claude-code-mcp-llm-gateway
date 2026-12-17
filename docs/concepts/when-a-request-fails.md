@@ -117,7 +117,7 @@ sequenceDiagram
     C->>B: Another request
     B-->>C: 401
     Note over B: Log: session_expired
-    Note over B: The broker stops Claude Code and exits
+    Note over B: The broker stops Claude Code,<br/>says that the helper stopped, and exits with 1
 ```
 
 Before release 0.5.0 the broker treated signing as something that could not fail.

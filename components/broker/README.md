@@ -101,10 +101,11 @@ with code 0:
 | it could not be renewed, because a service could not be reached | Keycloak or the authorization server gave no answer. The broker tried every 15 seconds until the tokens expired |
 | its token has expired | The computer slept past the tokens' end |
 
-If the signing helper stops or answers wrongly, the session ends at once too, but
-as if you had stopped the broker: the log says `session_cancelled`, the exit code
-is 130, and the line "the signing helper failed" may or may not appear. This is a
-[known fault](../../docs/broker-failure-points.md#faults-found-while-making-this-list).
+If the signing helper stops, as it does when the screen locks, or answers wrongly,
+the session ends at once too. That is a failure and not an ending: the broker says
+`The broker stopped: the signing helper stopped, or gave an answer the broker cannot
+use.`, the log says `session_failed` and the exit code is 1. The same holds for a
+fixed prompt.
 
 The log has an event for each renewal (`session_renewed`), for each try that
 failed (`session_renewal_unavailable`, `session_renewal_refused`,
@@ -196,7 +197,7 @@ place of the two gateways. With no option it runs the text-only prompt, and with
 uv run python -m pytest -q
 ```
 
-Expect 419 passed and 66 skipped on a Mac. Of the 66, 49 are hardware tests that run
+Expect 427 passed and 66 skipped on a Mac. Of the 66, 49 are hardware tests that run
 only when `SECURE_SIGNER_TEST_BINARY` points at the built helper, 41 of them on a Mac
 with a Secure Enclave; the [signer README](native/README.md) gives the command. The
 rest are for Windows. How the broker

@@ -22,8 +22,8 @@ Written from the code on 2026-12-15 for the task
   (`workflow/verification/properties/`) that remove the check and were caught by
   the test. A breakdown mostly has none, and needs none: no one gains by it.
 
-There are 151 rows: 71 protecting checks and 80 breakdowns. Every
-protecting check has a test. 20 breakdowns have none.
+There are 153 rows: 71 protecting checks and 82 breakdowns. Every
+protecting check has a test. 19 breakdowns have none.
 
 "`session_failed`, exit 1" is the broker's one line for most failures before and
 around a session. Just before it, the broker prints the reason in one line on
@@ -40,7 +40,7 @@ phrases are in `components/broker/broker_reasons.py`.
 |---|---|
 | Claude Code was not found | 1 |
 | the client key was refused, with all the rules it must meet | 2 |
-| the signing helper did not start, or gave no usable key; or: did not sign | 3 |
+| the signing helper did not start, or gave no usable key; or: did not sign; or: stopped during the session, or gave an answer the broker cannot use | 3, 10 |
 | Keycloak, the authorization server, the model gateway or the MCP gateway gave no answer, did not answer as an HTTPS server, answered with an error, or has a certificate that expired, is not valid yet, or is not one its authority file vouches for; or that file cannot be used | 4, 5 |
 | Keycloak's settings or keys are not what the lab expects | 4 |
 | the port for the browser's answer is in use; the browser could not be opened; the sign-in was not finished in five minutes; it was refused, or Keycloak's reply failed a check | 4 |
@@ -70,7 +70,7 @@ Nothing has been signed in yet.
 | An option is missing or unknown | `main` | the usage text, exit 2 | breakdown | none |  |
 | `--interactive` without a terminal | `main` | `--interactive needs a terminal`, exit 2 | breakdown | `test_interactive_without_a_terminal_is_refused_before_any_sign_in` |  |
 | Claude Code is not found | `main` | `session_failed`, exit 1 | breakdown | `test_a_claude_code_that_is_not_there_is_named` |  |
-| Ctrl-C, or a request to stop | `main` | `session_cancelled`, exit 130. A request to stop (SIGTERM) during the sign-in ends the broker at once, with nothing printed | breakdown | none for `main` itself |  |
+| Ctrl-C, or a request to stop | `main` | `session_cancelled`, exit 130. A request to stop (SIGTERM) during the sign-in ends the broker at once, with nothing printed | breakdown | `test_a_helper_that_dies_of_the_same_ctrl_c_does_not_break_off_the_clearing_up`; `test_a_person_who_stops_the_broker_after_the_helper_stopped_is_believed` | M-HELPER-1b, M-HELPER-1c |
 | An error of a kind `main` does not name | `main` | `session_failed`, exit 1, and a line that says what the broker was doing | breakdown | `test_an_unexpected_error_says_where_and_prints_no_traceback` |  |
 
 ### 2. The client key file
@@ -112,7 +112,9 @@ Only with `--secure-signer`. What the helper itself prints is thrown away, so a 
 | An answer is not one JSON object | `request` | the helper is closed | protects | `test_an_answer_that_is_not_one_json_object_closes_the_helper` | shared reader: M-JSON-2a |
 | An answer has another member, or belongs to another request | `request` | the helper is closed | protects | `test_an_answer_with_a_member_more_closes_the_helper`; `test_an_answer_to_another_request_closes_the_helper` | M-FMAP-3g, M-FMAP-3h |
 | A proof is not text, or is too long | `sign` in `hardware_signer.py` | the helper is closed | protects | `test_a_proof_that_is_not_a_string_or_is_too_long_closes_the_helper` | M-FMAP-3i, M-FMAP-3j |
-| The helper ends during a session | `supervise_signer` | `session_cancelled`, exit 130, as if stopped by hand (fault 1) | breakdown | `test_such_an_answer_ends_the_brokers_run_as_any_helper_that_stops_does` (not the exit code) |  |
+| The helper ends during a session | `supervise_signer`, `run` | `session_failed`, exit 1, and "the signing helper stopped, or gave an answer the broker cannot use" | breakdown | `test_a_helper_that_stops_is_the_reason`; `test_an_interactive_session_ends_with_the_same_reason_and_the_terminal_put_back`; `test_a_helper_that_stops_stays_the_reason_when_clearing_up_fails` | M-HELPER-1a, M-HELPER-1d, M-HELPER-1h |
+| The helper ends while a session that is over is being cleared up | `serve_claude` | nothing: the session's own result stands | breakdown | `test_a_helper_that_stops_while_an_ended_session_is_cleared_up_changes_nothing` | M-HELPER-1e |
+| Claude Code leaves over a request the helper did not sign | `serve_claude` | the same line as when the helper ends | breakdown | `test_a_helper_that_answers_wrongly_is_the_reason_even_if_claude_code_leaves_first` | M-HELPER-1f |
 | Signing fails during the first sign-in | `token_request` | `session_failed`, exit 1; the browser says "Login failed" | breakdown | `test_a_sign_in_reports_such_an_answer_as_a_signer_failure` |  |
 
 ### 4. Sign-in and token exchange
@@ -249,11 +251,11 @@ The local boundary is the same as for a model request, with the same tests run o
 
 ### 10. Renewal and the session's end
 
-Only with `--interactive`. An end that the tokens bring prints a line that says why, with exit code 0. A signing helper that fails ends it otherwise: see fault 1.
+Only with `--interactive`. An end that the tokens bring prints a line that says why, with exit code 0. A signing helper that fails ends it as a failure, with exit code 1.
 
 | What goes wrong | Where | What is seen | Kind | Test | Proof |
 |---|---|---|---|---|---|
-| The signer fails during a renewal | `keep_alive`, `Signing` | the session ends at once; with the real helper as in fault 1, whether or not the line "the signing helper failed" is printed | protects | `test_a_signer_that_fails_ends_the_session_at_once`; `test_a_signer_that_fails_during_a_renewal_is_named_wherever_it_fails` | M-FMAP-10a, M-FMAP-10b, M-FMAP-10c |
+| The signer fails during a renewal | `keep_alive`, `Signing` | the session ends at once: `session_failed`, exit 1, and "the signing helper stopped, or gave an answer the broker cannot use" | protects | `test_a_signer_that_fails_ends_the_session_at_once`; `test_a_signer_that_fails_during_a_renewal_is_named_wherever_it_fails`; `test_a_signer_that_fails_during_a_renewal_is_a_failure_and_not_an_ending` | M-FMAP-10a, M-FMAP-10b, M-FMAP-10c, M-HELPER-1g |
 | A service cannot be reached | `renewal_failure` | tried again every 15 seconds until the tokens end | breakdown | `test_a_service_that_cannot_be_reached_is_tried_again_every_15_seconds` |  |
 | The renewal is refused, or the new tokens fail a check | `renewal_failure`, `keep_alive` | not tried again; the session ends with its tokens | protects | `test_a_refusal_is_not_tried_again_and_the_tokens_are_used_to_their_end` | M-FMAP-10d to M-FMAP-10g |
 | Keycloak's fresh ID token is for another person or another sign-in | `continues` in `oidc.py` | a refused renewal | protects | `test_a_refresh_reply_that_fails_a_check_is_refused_and_nothing_is_kept` | M-FMAP-10l, M-FMAP-10m |
@@ -261,7 +263,7 @@ Only with `--interactive`. An end that the tokens bring prints a line that says 
 | New tokens arrive after the old ones ended | `keep_alive` | not used; the session ends | protects | `test_tokens_that_arrive_after_the_old_ones_expired_are_not_put_in_place` | M-FMAP-10h |
 | The hour is up | `keep_alive` | "its sign-in has lasted one hour" | protects | `test_tokens_that_would_outlast_the_hour_are_cut_to_it`; `test_tokens_are_renewed_with_two_minutes_left_until_the_hour_is_up` | M-FMAP-10i, M-FMAP-10j, M-FMAP-10k |
 | The tokens end | `keep_alive` | "its token has expired" | breakdown | `test_the_session_ends_when_the_token_does_and_the_terminal_is_put_back` |  |
-| A request found that the signer failed | `keep_alive` | the session ends; with the real helper as in fault 1 | breakdown | `test_a_signer_that_fails_on_a_request_ends_the_session_with_that_reason` |  |
+| A request found that the signer failed | `keep_alive` | the session ends, with the same line | breakdown | `test_a_signer_that_fails_on_a_request_ends_the_session_with_that_reason` |  |
 
 ### 11. Stopping Claude Code and cleaning up
 
@@ -315,12 +317,13 @@ only for the reading of its JSON. Rules on generated inputs for it are on the
 Each was tried on 2026-12-15 with stand-ins for the servers
 ([what was run](../workflow/releases/0.17.0/broker-failure-map/outcome.md#the-seven-faults)).
 None lets anyone past a check. Numbers 3 and 4 were fixed on 2026-12-15 by
-[`broker-failure-reasons`](../workflow/releases/0.17.0/broker-failure-reasons/spec.md);
+[`broker-failure-reasons`](../workflow/releases/0.17.0/broker-failure-reasons/spec.md),
+and number 1 on 2026-12-16 by
+[`broker-helper-death-exit-code`](../workflow/releases/0.18.0/broker-helper-death-exit-code/spec.md);
 the others are on the roadmap's backlog.
 
-1. A signing helper that ends during a session is reported as if the person had
-   stopped the broker: `session_cancelled`, exit code 130. In an interactive
-   session too, where the line that says why is sometimes lost.
+1. Fixed. A signing helper that ended during a session was reported as if the person
+   had stopped the broker: `session_cancelled`, exit code 130, and no reason.
 2. Claude Code gets 502 for every refusal of the model gateway, so it cannot
    tell a busy model (429) from a gateway that is broken.
 3. Fixed. A client key that is refused, Keycloak being down and a gateway being
