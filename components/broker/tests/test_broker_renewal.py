@@ -12,6 +12,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 import broker
+import broker_reasons
 import gateway
 from dpop import token_hash
 from foundation import MCP_RESOURCE, MCP_SCOPE
@@ -529,9 +530,8 @@ async def once(session):
     (refused, "it could not be renewed, because the request was refused.", ["session_renewal_refused"], 3),
     (unreachable, "it could not be renewed, because a service could not be reached.",
      ["session_renewal_unavailable"], 3),
-    (signer, "the signing helper failed.", ["session_renewal_signer_failed"], 0),
     (once, "its sign-in has lasted one hour.", ["session_renewed"], 5),
-], ids=["refused", "unreachable", "signer", "the hour"])
+], ids=["refused", "unreachable", "the hour"])
 @UNIX_TERMINAL
 def test_the_closing_line_and_the_log_say_why_the_session_ended(
         tmp_path, capfd, caplog, monkeypatch, renew, line, logged, lasted):
@@ -554,6 +554,18 @@ def test_the_closing_line_and_the_log_say_why_the_session_ended(
     assert events(caplog) == logged + ["session_ended"]
     if renew is once:
         assert happened["session"].token == "model-renewed"
+
+
+@UNIX_TERMINAL
+def test_a_signer_that_fails_during_a_renewal_is_a_failure_and_not_an_ending(tmp_path, capfd, caplog, monkeypatch):
+    caplog.set_level(logging.INFO)
+    monkeypatch.setattr(broker, "RENEW_BEFORE", 5)
+    monkeypatch.setattr(broker, "LAST_SECONDS", 0)
+    happened = session_with(tmp_path, mcp=False, lifetime=3, sleep=60, renew=signer, ends=5)
+    assert broker_reasons.reason(happened["result"]) == broker_reasons.REASONS["signer_stopped"]
+    assert not happened["session"].active and happened["after"] == happened["before"]
+    assert "This session is over" not in capfd.readouterr().out
+    assert events(caplog) == ["session_renewal_signer_failed"]
 
 
 def test_an_interactive_start_without_a_refresh_token_stops_before_claude_code_and_names_the_fix(

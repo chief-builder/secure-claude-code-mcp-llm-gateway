@@ -83,7 +83,6 @@ ENDINGS = {
     "hour": "its sign-in has lasted one hour.",
     "refused": "it could not be renewed, because the request was refused.",
     "unreachable": "it could not be renewed, because a service could not be reached.",
-    "signer": "the signing helper failed.",
 }
 
 
@@ -725,20 +724,22 @@ async def keep_alive(session, renew=None, ends=None):
 
 
 async def launch(claude, model, session, gateway, *, text_only=False, mcp_gateway=None, terminal=None,
-                 renew=None, ends=None):
+                 renew=None, ends=None, watch=None):
     """Run Claude Code against this broker until it exits or the session's token expires.
 
     With `terminal`, the open terminal the broker was started in, a person types:
     Claude Code is given no prompt and shares that terminal. With `renew` as well,
-    the session's tokens are renewed until `ends`.
+    the session's tokens are renewed until `ends`. `watch` is the task that looks after
+    the signing helper; it is stopped when the session is over.
     """
     # The log goes to standard error. Sent to a file, it is written as it happens.
     with held_log(terminal is not None and os.isatty(2)), stage("set_up") as at:
         return await serve_claude(at, claude, model, session, gateway, text_only, mcp_gateway, terminal,
-                                  renew, ends)
+                                  renew, ends, watch)
 
 
-async def serve_claude(at, claude, model, session, gateway, text_only, mcp_gateway, terminal, renew=None, ends=None):
+async def serve_claude(at, claude, model, session, gateway, text_only, mcp_gateway, terminal, renew=None, ends=None,
+                       watch=None):
     interactive = terminal is not None
     # A Claude Code that is stopped from outside can leave the terminal unusable.
     windows = sys.platform == "win32"
@@ -846,6 +847,9 @@ async def serve_claude(at, claude, model, session, gateway, text_only, mcp_gatew
                                                  return_when=asyncio.FIRST_COMPLETED)
                     if alive_task in done and child_task not in done and server_task not in done:
                         ended = alive_task.result()
+                        if ended == "signer":
+                            ended = None
+                            raise signer_stopped()
                         audit("session_ended", uuid.uuid4().hex)
                         return 0
                 else:
@@ -856,6 +860,12 @@ async def serve_claude(at, claude, model, session, gateway, text_only, mcp_gatew
                 if child_task not in done:
                     at.enter("listener")
                     raise OSError("Local listener stopped unexpectedly")
+                if not session.active:
+                    # A request found that the signer had failed, and Claude Code left over it.
+                    raise signer_stopped()
+                if watch is not None:
+                    # Claude Code has left, so what it said stands whatever becomes of the helper.
+                    watch.cancel()
                 if report_task is None:
                     return child_task.result()
                 # Something the child started may still hold its output open; what
@@ -877,6 +887,9 @@ async def serve_claude(at, claude, model, session, gateway, text_only, mcp_gatew
         finally:
             at.enter("clear_up", sys.exception())
             session.active = False
+            if watch is not None:
+                # From here on a helper that stops, as it does of the same Ctrl-C, changes nothing.
+                watch.cancel()
             server.should_exit = True
             if report_pipe is not None:
                 report_pipe.close()
@@ -922,8 +935,18 @@ async def serve_claude(at, claude, model, session, gateway, text_only, mcp_gatew
             await asyncio.wait_for(server_task, timeout=5)
 
 
+def signer_stopped():
+    return broker_reasons.mark(OSError("Signing helper stopped"), "signer_stopped")
+
+
 async def supervise_signer(proof, owner):
+    """Stop the run when the signing helper has stopped. Done, and not cancelled, only if it did so."""
     while proof.process.poll() is None:
+        await asyncio.sleep(0.1)
+    # Ctrl-C reaches the helper as well, perhaps before the broker. A run that is being
+    # stopped already is not stopped again: that would break off its clearing-up.
+    await asyncio.sleep(0.1)
+    while owner.cancelling():
         await asyncio.sleep(0.1)
     owner.cancel()
 
@@ -985,7 +1008,12 @@ async def run(args, claude, token, proof, mcp_token=None, renewal=None):
                                 gateway, text_only=getattr(args, "text_only", False), mcp_gateway=mcp_gateway,
                                 terminal=sys.stdin.fileno() if getattr(args, "interactive", False) else None,
                                 renew=renew if renewal is not None else None,
-                                ends=renewal.ends if renewal is not None else None)
+                                ends=renewal.ends if renewal is not None else None, watch=monitor)
+    except (asyncio.CancelledError, Exception) as error:
+        # Stopped once, by the watcher, and not by a person as well.
+        if monitor is not None and monitor.done() and not monitor.cancelled() and task.cancelling() == 1:
+            raise signer_stopped() from error
+        raise
     finally:
         if monitor is not None:
             monitor.cancel()

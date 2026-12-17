@@ -3578,3 +3578,113 @@ find = '''self.server.failure = LoginUnavailable("Issuer request failed")'''
 replace = '''self.server.failure = LoginError("Issuer request failed")'''
 tests = 'components/oauth-lab/tests/test_login.py'
 select = 'test_a_connection_lost_while'
+
+# A helper that stopped is taken for the person stopping the broker.
+[[mutant]]
+id = 'M-HELPER-1a'
+rule = 'broker-helper-death-exit-code'
+file = 'components/broker/broker.py'
+find = '''task.cancelling() == 1:'''
+replace = '''False:'''
+tests = 'components/broker/tests/test_broker_signer_stops.py'
+select = 'test_a_helper_that_stops_is_the_reason'
+
+# A run that a person is stopping is stopped again, in the middle of its clearing-up.
+[[mutant]]
+id = 'M-HELPER-1b'
+rule = 'broker-helper-death-exit-code'
+file = 'components/broker/broker.py'
+find = '''while owner.cancelling():'''
+replace = '''while False:'''
+tests = 'components/broker/tests/test_broker_signer_stops.py'
+select = 'test_a_helper_that_dies_of_the_same_ctrl_c'
+
+# A person's stop after the helper's is called the helper's.
+[[mutant]]
+id = 'M-HELPER-1c'
+rule = 'broker-helper-death-exit-code'
+file = 'components/broker/broker.py'
+find = '''task.cancelling() == 1:'''
+replace = '''True:'''
+tests = 'components/broker/tests/test_broker_signer_stops.py'
+select = 'test_a_person_who_stops_the_broker_after'
+
+# A clearing-up that fails hides that the helper stopped.
+[[mutant]]
+id = 'M-HELPER-1d'
+rule = 'broker-helper-death-exit-code'
+file = 'components/broker/broker.py'
+find = '''except (asyncio.CancelledError, Exception) as error:
+        # Stopped once'''
+replace = '''except asyncio.CancelledError as error:
+        # Stopped once'''
+tests = 'components/broker/tests/test_broker_signer_stops.py'
+select = 'test_a_helper_that_stops_stays_the_reason'
+
+# The helper is still watched while an ended session is cleared up.
+[[mutant]]
+id = 'M-HELPER-1e'
+rule = 'broker-helper-death-exit-code'
+file = 'components/broker/broker.py'
+find = '''                watch.cancel()
+            server.should_exit'''
+replace = '''                pass
+            server.should_exit'''
+tests = 'components/broker/tests/test_broker_signer_stops.py'
+select = 'test_a_helper_that_stops_while_an_ended_session'
+
+# A signer that failed on a request is not the reason when Claude Code leaves over it.
+[[mutant]]
+id = 'M-HELPER-1f'
+rule = 'broker-helper-death-exit-code'
+file = 'components/broker/broker.py'
+find = '''                if not session.active:
+                    # A request found'''
+replace = '''                if False:
+                    # A request found'''
+tests = 'components/broker/tests/test_broker_signer_stops.py'
+select = 'test_a_helper_that_answers_wrongly_is_the_reason'
+
+# A signer that failed during a renewal ends the session as if all were well.
+[[mutant]]
+id = 'M-HELPER-1g'
+rule = 'broker-helper-death-exit-code'
+file = 'components/broker/broker.py'
+find = '''if ended == "signer":'''
+replace = '''if False:'''
+tests = 'components/broker/tests/test_broker_renewal.py'
+select = 'test_a_signer_that_fails_during_a_renewal_is_a_failure'
+
+# The watcher does not stop the run when the helper has stopped.
+[[mutant]]
+id = 'M-HELPER-1h'
+rule = 'broker-helper-death-exit-code'
+file = 'components/broker/broker.py'
+find = '''        await asyncio.sleep(0.1)
+    owner.cancel()'''
+replace = '''        await asyncio.sleep(0.1)'''
+tests = 'components/broker/tests/test_broker_signer_stops.py'
+select = 'test_a_helper_that_stops_is_the_reason'
+
+# The run is stopped as soon as the helper is gone, though the same Ctrl-C is on its way to the broker.
+[[mutant]]
+id = 'M-HELPER-1i'
+rule = 'broker-helper-death-exit-code'
+file = 'components/broker/broker.py'
+find = '''    await asyncio.sleep(0.1)
+    while owner.cancelling():'''
+replace = '''    while owner.cancelling():'''
+tests = 'components/broker/tests/test_broker_signer_stops.py'
+select = 'test_a_ctrl_c_that_reaches_the_helper_first'
+
+# The helper is still watched while the report of a Claude Code that has left is read.
+[[mutant]]
+id = 'M-HELPER-1j'
+rule = 'broker-helper-death-exit-code'
+file = 'components/broker/broker.py'
+find = '''                    watch.cancel()
+                if report_task is None:'''
+replace = '''                    pass
+                if report_task is None:'''
+tests = 'components/broker/tests/test_broker_signer_stops.py'
+select = 'test_a_helper_that_stops_after_claude_code_has_left'
