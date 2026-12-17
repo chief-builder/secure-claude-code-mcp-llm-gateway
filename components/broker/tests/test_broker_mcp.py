@@ -435,7 +435,7 @@ def start(monkeypatch, tokens, *, health=200, renewal=None, launch=None, **optio
         return trust(request)
 
     async def fake_launch(claude, model, session, llm, *, text_only=False, mcp_gateway=None, terminal=None,
-                          renew=None, ends=None):
+                          renew=None, ends=None, watch=None):
         launched.update(session=session, mcp_gateway=mcp_gateway, terminal=terminal, renew=renew, ends=ends)
         return 0
 

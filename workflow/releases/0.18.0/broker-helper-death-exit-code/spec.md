@@ -1,6 +1,6 @@
 # Say that the signing helper stopped, and end with the right exit code
 
-Status: draft, waiting for the owner's approval · Release 0.18.0 · Roadmap line: `broker-helper-death-exit-code`
+Status: approved by the owner on 2026-12-16 · Release 0.18.0 · Roadmap line: `broker-helper-death-exit-code`
 
 ## The problem
 

@@ -45,6 +45,8 @@ REASONS = {
     "late": "the sign-in was not finished within five minutes.",
     "denied": "the sign-in was refused, or Keycloak's reply failed a check.",
     "signer": "the signing helper did not sign.",
+    "signer_stopped": ("the signing helper stopped, or gave an answer the broker cannot use. It stops when the "
+                       "screen locks. Start the broker again for a new session."),
     "tokens": "the authorization server refused the token exchange, or the token it gave failed a check.",
     "trust": "the authorization server's keys could not be fetched, or are not what the lab expects.",
     "set_up": "the private folder for the session could not be made.",
