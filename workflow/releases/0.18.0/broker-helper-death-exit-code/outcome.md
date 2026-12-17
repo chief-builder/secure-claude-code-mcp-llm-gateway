@@ -1,6 +1,6 @@
 # Outcome: broker-helper-death-exit-code
 
-Status: built and verified offline; the live check with a locked screen is still to be done.
+Status: done; verified offline and, on 2026-12-17, live with a locked screen.
 
 ## What was built
 
@@ -28,8 +28,9 @@ No check of a key, a token or the local boundary changed.
 | Broker suite on Linux, Python 3.12, in a container | 425 passed, 70 skipped |
 | The whole main list of deliberate mistakes | 374 of 374 caught |
 | The three offline checks with the real Claude Code | passed |
+| The hardware tests, with a helper built from the branch | 41 passed, 8 skipped (Windows only) |
 
-Not run: the hardware tests, the live Keycloak tests, anything by hand on Windows.
+Not run: the live Keycloak tests, anything by hand on Windows.
 
 ## Which checks were weakened on purpose
 
@@ -53,5 +54,17 @@ helper had failed. Its pass was on the code before answers 1 and 2.
 
 ## Live check
 
-To be done with the owner at the Mac: an interactive session with the Secure Enclave key,
-ended by locking the screen.
+Run once on 2026-12-17, on the owner's Mac: a fresh clone of the branch at `f7de791`, the
+quickstart's lab, a freshly built Secure Enclave helper, the mock model and an
+interactive session. The owner signed in, sent one message and locked the screen.
+
+- The message was answered: the gateway logged `invocation_succeeded` under the request
+  ID the broker logged, and nothing after it.
+- After the lock the broker printed "The broker stopped: the signing helper stopped, or
+  gave an answer the broker cannot use. It stops when the screen locks. Start the broker
+  again for a new session.", logged `session_failed` and exited with 1. There was no
+  traceback.
+- No helper, broker or session folder was left.
+
+Not covered: a lock while a request is in flight, and a fixed prompt. Those were shown
+only with a helper that was killed or stood in for.

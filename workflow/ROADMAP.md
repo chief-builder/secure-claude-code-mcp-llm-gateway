@@ -23,7 +23,7 @@ Planned on 2026-12-16 · Theme: longer sessions with real models, and a tool ser
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| broker-helper-death-exit-code | Local credential broker | in-progress | [spec](releases/0.18.0/broker-helper-death-exit-code/spec.md) |
+| broker-helper-death-exit-code | Local credential broker | shipped | [outcome](releases/0.18.0/broker-helper-death-exit-code/outcome.md) |
 | shape-outside-tool-server | MCP gateway | backlog | — |
 | outside-tool-server | MCP gateway | backlog | — |
 | real-model-long-session | Gateway and inference | backlog | — |
