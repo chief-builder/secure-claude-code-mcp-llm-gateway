@@ -863,6 +863,9 @@ async def serve_claude(at, claude, model, session, gateway, text_only, mcp_gatew
                 if not session.active:
                     # A request found that the signer had failed, and Claude Code left over it.
                     raise signer_stopped()
+                if watch is not None:
+                    # Claude Code has left, so what it said stands whatever becomes of the helper.
+                    watch.cancel()
                 if report_task is None:
                     return child_task.result()
                 # Something the child started may still hold its output open; what

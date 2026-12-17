@@ -44,9 +44,10 @@ clearing-up, which is the traceback.
    > cannot use. It stops when the screen locks. Start the broker again for a new session.
 
 2. **The person stops the broker.** `session_cancelled` and exit 130, as today, also
-   when the helper dies of the same Ctrl-C. No traceback.
-3. **The helper stops while a session that has ended is being cleared up.** The
-   clearing-up goes on, and the session's own result stands.
+   when the helper dies of the same Ctrl-C. One stop gives no traceback. A second one,
+   during the clearing-up, still can, as before (narrowed after the verifier's pass).
+3. **The helper stops after Claude Code has left, or while a session that has ended is
+   being cleared up.** The clearing-up goes on, and the session's own result stands.
 
 The closing line "This session is over: the signing helper failed.", with exit code
 0, goes: the line above replaces it. The other four closing lines stay.

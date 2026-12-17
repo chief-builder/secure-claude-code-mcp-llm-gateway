@@ -5,6 +5,7 @@ first tests replace the session by a few lines, so they run on Windows too.
 """
 
 import asyncio
+import json
 import os
 import sys
 import threading
@@ -88,6 +89,30 @@ def test_a_helper_that_dies_of_the_same_ctrl_c_does_not_break_off_the_clearing_u
     assert cleared == [True]
 
 
+def test_a_ctrl_c_that_reaches_the_helper_first_stops_the_run_only_once():
+    async def check():
+        async def session():
+            try:
+                await asyncio.sleep(10)
+            finally:
+                await asyncio.sleep(0.5)
+                cleared.append(True)
+
+        def gone():
+            # The watcher sees the helper gone; the broker hears of the Ctrl-C a moment later.
+            asyncio.get_running_loop().call_later(0.03, run.cancel)
+            return 1
+        cleared = []
+        run = asyncio.create_task(session())
+        await asyncio.sleep(0)
+        helper = types.SimpleNamespace(process=types.SimpleNamespace(poll=gone))
+        watch = asyncio.create_task(broker.supervise_signer(helper, run))
+        await asyncio.wait({run})
+        assert run.cancelled() and run.cancelling() == 1 and cleared == [True]
+        watch.cancel()
+    asyncio.run(check())
+
+
 def test_a_person_who_stops_the_broker_after_the_helper_stopped_is_believed(started, helper):  # noqa: F811
     async def session(*_):
         helper.process.kill()
@@ -131,12 +156,17 @@ def test_a_helper_that_answers_wrongly_is_the_reason_even_if_claude_code_leaves_
     assert "event=signer_unavailable" in started.caplog.text
 
 
-@UNIX
+@UNIX_TERMINAL
 def test_a_helper_that_stops_while_an_ended_session_is_cleared_up_changes_nothing(
         started, helper, tmp_path):  # noqa: F811
-    claude = claude_stand_in(tmp_path, "")
+    """The broker ends the session because its token has expired; then the helper stops."""
+    claude = claude_stand_in(tmp_path, "import time\ntime.sleep(30)\n")
     in_session(started, helper, None)
     started.patch.setattr(broker.shutil, "which", lambda _: claude)
+
+    async def verified(*_):
+        return int(time.time()) + 2
+    started.patch.setattr(broker, "verified", verified)
     cleared = []
 
     class SlowToStop(broker.BrokerServer):
@@ -146,9 +176,43 @@ def test_a_helper_that_stops_while_an_ended_session_is_cleared_up_changes_nothin
             await super().shutdown(sockets)
             cleared.append(True)
     started.patch.setattr(broker, "BrokerServer", SlowToStop)
-    started.patch.setattr(sys, "argv", ["broker.py", "dir", "--keycloak-ca", "a", "--as-ca", "b", "--gateway-ca", "c"])
-    assert broker.main() == 0 and cleared == [True]
-    assert "session_cancelled" not in started.caplog.text and "Traceback" not in started.caplog.text
+    terminal, other_end = pty.openpty()
+    try:
+        started.patch.setattr(sys, "stdin", types.SimpleNamespace(isatty=lambda: True, fileno=lambda: terminal))
+        started.patch.setattr(sys.stdout, "isatty", lambda: True, raising=False)
+        started.patch.setattr(sys, "argv", ["broker.py", "dir", "--keycloak-ca", "a", "--as-ca", "b",
+                                            "--gateway-ca", "c", "--interactive"])
+        assert broker.main() == 0 and cleared == [True]
+    finally:
+        os.close(terminal)
+        os.close(other_end)
+    printed = started.capfd.readouterr()
+    assert "its token has expired." in printed.out and "The broker stopped" not in printed.err
+    assert "Traceback" not in started.caplog.text
+
+
+@UNIX
+def test_a_helper_that_stops_after_claude_code_has_left_does_not_cost_the_reply(
+        started, helper, tmp_path):  # noqa: F811
+    lines = [{"type": "system", "subtype": "init", "tools": []},
+             {"type": "result", "subtype": "success", "is_error": False, "result": "THE REPLY"}]
+    claude = claude_stand_in(tmp_path, f"for line in {[json.dumps(line) for line in lines]!r}:\n    print(line)\n")
+    in_session(started, helper, None)
+    started.patch.setattr(broker, "acquire", lambda args, proof: (CANARY, CANARY, helper, None))
+    started.patch.setattr(broker.shutil, "which", lambda _: claude)
+    read_report = broker.read_report
+
+    async def still_held_open(stream, report):
+        # Something Claude Code started holds its output open after it has left.
+        await read_report(stream, report)
+        await asyncio.sleep(0.3)
+        helper.process.kill()
+        await asyncio.sleep(0.8)
+    started.patch.setattr(broker, "read_report", still_held_open)
+    started.patch.setattr(sys, "argv", ["broker.py", "dir", "--keycloak-ca", "a", "--as-ca", "b", "--gateway-ca", "c",
+                                        "--mcp-gateway-ca", "d"])
+    assert broker.main() == 0
+    assert "THE REPLY" in started.capfd.readouterr().out
 
 
 @pytest.mark.parametrize("how", ["stops", "answers wrongly"])

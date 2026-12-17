@@ -197,7 +197,7 @@ place of the two gateways. With no option it runs the text-only prompt, and with
 uv run python -m pytest -q
 ```
 
-Expect 427 passed and 66 skipped on a Mac. Of the 66, 49 are hardware tests that run
+Expect 429 passed and 66 skipped on a Mac. Of the 66, 49 are hardware tests that run
 only when `SECURE_SIGNER_TEST_BINARY` points at the built helper, 41 of them on a Mac
 with a Secure Enclave; the [signer README](native/README.md) gives the command. The
 rest are for Windows. How the broker

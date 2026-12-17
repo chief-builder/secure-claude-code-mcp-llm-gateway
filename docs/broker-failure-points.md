@@ -70,7 +70,7 @@ Nothing has been signed in yet.
 | An option is missing or unknown | `main` | the usage text, exit 2 | breakdown | none |  |
 | `--interactive` without a terminal | `main` | `--interactive needs a terminal`, exit 2 | breakdown | `test_interactive_without_a_terminal_is_refused_before_any_sign_in` |  |
 | Claude Code is not found | `main` | `session_failed`, exit 1 | breakdown | `test_a_claude_code_that_is_not_there_is_named` |  |
-| Ctrl-C, or a request to stop | `main` | `session_cancelled`, exit 130. A request to stop (SIGTERM) during the sign-in ends the broker at once, with nothing printed | breakdown | `test_a_helper_that_dies_of_the_same_ctrl_c_does_not_break_off_the_clearing_up`; `test_a_person_who_stops_the_broker_after_the_helper_stopped_is_believed` | M-HELPER-1b, M-HELPER-1c |
+| Ctrl-C, or a request to stop | `main` | `session_cancelled`, exit 130. A request to stop (SIGTERM) during the sign-in ends the broker at once, with nothing printed | breakdown | `test_a_helper_that_dies_of_the_same_ctrl_c_does_not_break_off_the_clearing_up`; `test_a_ctrl_c_that_reaches_the_helper_first_stops_the_run_only_once`; `test_a_person_who_stops_the_broker_after_the_helper_stopped_is_believed` | M-HELPER-1b, M-HELPER-1c, M-HELPER-1i |
 | An error of a kind `main` does not name | `main` | `session_failed`, exit 1, and a line that says what the broker was doing | breakdown | `test_an_unexpected_error_says_where_and_prints_no_traceback` |  |
 
 ### 2. The client key file
@@ -113,7 +113,7 @@ Only with `--secure-signer`. What the helper itself prints is thrown away, so a 
 | An answer has another member, or belongs to another request | `request` | the helper is closed | protects | `test_an_answer_with_a_member_more_closes_the_helper`; `test_an_answer_to_another_request_closes_the_helper` | M-FMAP-3g, M-FMAP-3h |
 | A proof is not text, or is too long | `sign` in `hardware_signer.py` | the helper is closed | protects | `test_a_proof_that_is_not_a_string_or_is_too_long_closes_the_helper` | M-FMAP-3i, M-FMAP-3j |
 | The helper ends during a session | `supervise_signer`, `run` | `session_failed`, exit 1, and "the signing helper stopped, or gave an answer the broker cannot use" | breakdown | `test_a_helper_that_stops_is_the_reason`; `test_an_interactive_session_ends_with_the_same_reason_and_the_terminal_put_back`; `test_a_helper_that_stops_stays_the_reason_when_clearing_up_fails` | M-HELPER-1a, M-HELPER-1d, M-HELPER-1h |
-| The helper ends while a session that is over is being cleared up | `serve_claude` | nothing: the session's own result stands | breakdown | `test_a_helper_that_stops_while_an_ended_session_is_cleared_up_changes_nothing` | M-HELPER-1e |
+| The helper ends after Claude Code has left, or while a session that is over is being cleared up | `serve_claude` | nothing: the session's own result stands | breakdown | `test_a_helper_that_stops_after_claude_code_has_left_does_not_cost_the_reply`; `test_a_helper_that_stops_while_an_ended_session_is_cleared_up_changes_nothing` | M-HELPER-1e, M-HELPER-1j |
 | Claude Code leaves over a request the helper did not sign | `serve_claude` | the same line as when the helper ends | breakdown | `test_a_helper_that_answers_wrongly_is_the_reason_even_if_claude_code_leaves_first` | M-HELPER-1f |
 | Signing fails during the first sign-in | `token_request` | `session_failed`, exit 1; the browser says "Login failed" | breakdown | `test_a_sign_in_reports_such_an_answer_as_a_signer_failure` |  |
 
