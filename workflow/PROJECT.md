@@ -81,7 +81,14 @@ component directories that are importable.
 ## Conventions
 
 - Never use real patient data, production tokens or enterprise secrets. Synthetic
-  identities and disposable keys only.
+  identities and disposable keys only. One exception, agreed on 2026-12-18: the
+  MCP gateway may hold real secrets of one kind, GitHub fine-grained personal
+  access tokens that the owner makes, one for each lab user: public repositories
+  only, read-only, no account permissions, expiring within 7 days. Each lives in
+  a file private to the user under `~/secure-claude-lab`, is read only by the
+  gateway, is never in the repository, a log, a reply or CI, and is revoked after
+  the run. Claude never reads, prints or copies one; the owner runs anything else
+  that uses them.
 - Keys, certificates, tokens and replay databases live under `~/secure-claude-lab`,
   never inside the repository. Do not read, copy or create key material in the
   repository.

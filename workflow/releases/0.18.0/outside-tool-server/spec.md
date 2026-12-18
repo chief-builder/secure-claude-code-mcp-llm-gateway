@@ -1,6 +1,6 @@
 # GitHub's tool server behind the MCP gateway, beside the mock
 
-Status: draft, waiting for the owner's approval · Release 0.18.0 · Roadmap line:
+Status: approved by the owner on 2026-12-18 · Release 0.18.0 · Roadmap line:
 `outside-tool-server` · Capability: MCP gateway · Builds what
 [decision 0008](../../../decisions/0008-an-outside-tool-server-in-one-merged-list.md)
 decided. Intent and spec are one page.
@@ -128,9 +128,9 @@ been tried**, so what its reply looks like is not known.
 
 ## The exception to "synthetic identities and disposable keys only"
 
-Proposed wording for the Conventions in `workflow/PROJECT.md`, to be agreed here:
+The wording for the Conventions in `workflow/PROJECT.md`, agreed with the spec:
 
-> One exception, agreed on (date): the MCP gateway may hold real secrets of one
+> One exception, agreed on 2026-12-18: the MCP gateway may hold real secrets of one
 > kind, GitHub fine-grained personal access tokens that the owner makes, one for
 > each lab user: public repositories only, read-only, no account permissions,
 > expiring within 7 days. Each lives in a file private to the user under
@@ -232,6 +232,8 @@ And: an independent verifier pass with its findings answered, a concept page wit
 Mermaid diagrams, and a pull request with every check line read.
 
 ## Open questions for the owner
+
+All four were answered by the approval, as recommended.
 
 1. **The exception's wording**, above, now for a token per user. Is 7 days the
    right longest life?
