@@ -15,7 +15,8 @@ gateway and never by a laptop.
 
 Success: on the owner's Mac, the real Claude Code, started by the broker, is shown
 one tool list that holds the mock's tools and GitHub's, and calls a tool on each.
-The GitHub token is on the gateway's side only.
+Each lab user has a GitHub token of their own, and every token is on the gateway's
+side only: no laptop, broker or Claude Code ever holds one.
 
 ## What was seen before this spec
 
@@ -58,20 +59,35 @@ been tried**, so what its reply looks like is not known.
    today, with the same answer for a tool that does not exist and one the user may
    not use. An allowed call is sent to the one server the policy names for the tool.
 
-5. **One credential per server.** The mock's shared secret stays where it is (the
-   variable `MCP_GATEWAY_UPSTREAM_TOKEN`). GitHub's token is read at start from a
-   file named by a new option, `--github-token-file`. The gateway refuses to start
-   when the policy names `github` and the option is missing, when the file can be
-   read by anyone but its owner, or when its content is not a fine-grained token
-   (`github_pat_` and the characters such a token has). A classic token (`ghp_`) is
-   refused: it cannot be limited to public repositories. Each credential is sent to
-   its own server's address and nowhere else, and appears in no log line and no
-   reply.
+5. **A credential per server, and for GitHub a token per user.** The owner asked
+   for this on 2026-12-18; decision 0008 said one token for the gateway. The mock's
+   shared secret stays where it is (the variable `MCP_GATEWAY_UPSTREAM_TOKEN`), one
+   for all users, as today. GitHub's tokens are read at start from a folder named
+   by a new option, `--github-token-dir`: one file per user, named by the user's
+   mapped identity (for example `synthetic-gateway-subject-01`). The gateway reads
+   a file for each user the policy gives a GitHub tool, and no other file. It
+   refuses to start when such a user has no file, when the option is missing, when
+   the folder or a file can be read by anyone but its owner, when a file's content
+   is not a fine-grained token (`github_pat_` and the characters such a token has),
+   or when two users have the same token. A classic token (`ghp_`) is refused: it
+   cannot be limited to public repositories.
+
+   A request to GitHub carries the token of the user whose verified lab token
+   started it, and never another user's. A user with no GitHub tool causes no
+   request to GitHub at all. Each credential is sent to its own server's address
+   and nowhere else, and appears in no log line and no reply.
+
+   What this gives and what it does not: GitHub can now tell the two users'
+   requests apart, each token can be revoked alone, and a mistake in the gateway's
+   rules reaches only what that user's token reaches. Both tokens belong to the
+   owner's one GitHub account and are equally narrow, so GitHub still sees one
+   account; the pages say so.
 
 6. **One server failing does not take the other's tools away.** If a server gives
    no usable answer to a list request (no connection, too slow, a status other than
    200, a reply that fails a check, a token GitHub refuses), the caller gets the
-   tools of the server that answered, and the gateway's log has a line
+   tools of the server that answered. A user whose GitHub token is refused loses
+   GitHub's tools and the other user does not. In each case the gateway's log has a line
    `tool_server_failed` with the server's name. If no server answers, the request
    fails as today. A call to a tool of a server that fails is refused with the same
    502 or 504 as today. A refused GitHub token is never reported as the caller's
@@ -94,8 +110,10 @@ been tried**, so what its reply looks like is not known.
    (decision 0008 says "the system's"; the library's list is what the code can pin
    down, and the page will say so). No redirect is followed and no proxy setting of
    the environment is used. The request is built from named fields, as today: the
-   protocol revision, the tool's name and arguments, and GitHub's token. No user
-   name, no lab token, no request ID.
+   protocol revision, the tool's name and arguments, and the user's GitHub token.
+   No lab user name, no lab token, no request ID. GitHub learns which of the
+   owner's tokens was used, and so which lab user, only as far as the owner's
+   names for the tokens say.
 
 9. **The scripted mock model asks for a second tool.** Today it asks for `lab_echo`
    once. It will ask for `lab_echo`, and then, if a GitHub tool it knows by name is
@@ -112,13 +130,13 @@ been tried**, so what its reply looks like is not known.
 
 Proposed wording for the Conventions in `workflow/PROJECT.md`, to be agreed here:
 
-> One exception, agreed on (date): the MCP gateway may hold one real secret, a
-> GitHub fine-grained personal access token that the owner makes: public
-> repositories only, read-only, no account permissions, expiring within 7 days.
-> It lives in one file private to the user under `~/secure-claude-lab`, is read
-> only by the gateway, is never in the repository, a log, a reply or CI, and is
-> revoked after the run. Claude never reads, prints or copies it; the owner runs
-> anything else that uses it.
+> One exception, agreed on (date): the MCP gateway may hold real secrets of one
+> kind, GitHub fine-grained personal access tokens that the owner makes, one for
+> each lab user: public repositories only, read-only, no account permissions,
+> expiring within 7 days. Each lives in a file private to the user under
+> `~/secure-claude-lab`, is read only by the gateway, is never in the repository,
+> a log, a reply or CI, and is revoked after the run. Claude never reads, prints
+> or copies one; the owner runs anything else that uses them.
 
 The root `README.md` warning and `docs/limitations.md` get the same exception in
 one line each, and a limitation: the gateway cannot see what a token may do, so a
@@ -151,9 +169,11 @@ it can do itself.
   task; the mock's tools go on. Accepted risk.
 - Keeping a copy of GitHub's 147,000-character list. It is fetched for every list
   request, as the mock's is. Accepted: a lab with a few requests.
-- The broker, the signing helpers, the authorization server and the token: no
-  change. One lab token covers both servers; only the gateway's rules keep a user
-  from a tool.
+- The broker, the signing helpers, the authorization server and the lab's tokens:
+  no change. One lab token covers both servers; the gateway's rules keep a user
+  from a tool, and on GitHub's side both tokens can do the same.
+- A second GitHub account, or tokens that differ in what they may do.
+- A token per user for the mock, which keeps its one shared secret.
 - `get_me`, the GitHub tool that tells who owns the token, is in no policy the
   pages give.
 
@@ -163,8 +183,9 @@ Offline, in CI:
 
 - [ ] A policy in the new form loads; each of these stops the gateway at start: the
       old form, an unknown server name, a tool given to two servers, a user's tool
-      that no server owns, `github` named without a token file, a token file others
-      can read, a classic token.
+      that no server owns, a user with a GitHub tool and no token file, no token
+      folder, a folder or file others can read, a classic token, one token given
+      to two users.
 - [ ] With both servers answering, a list request returns exactly the caller's
       tools from both, and nothing a server offered beyond the policy or under the
       other server's tool name.
@@ -172,9 +193,13 @@ Offline, in CI:
       mock's tools, the log names `github`, and no reply is 401. The same with the
       mock failing and GitHub answering. With both failing, the request fails.
 - [ ] A call reaches only the owner of the tool. Across every test in the suite,
-      GitHub's token is seen only in requests to GitHub's address and the mock's
-      secret only in requests to the mock's, and neither is in any log line or
+      a GitHub token is seen only in requests to GitHub's address and the mock's
+      secret only in requests to the mock's, and none is in any log line or
       reply.
+- [ ] Every request to GitHub's stand-in carries the token of the user who made
+      the request, also when the two users' requests overlap in time. A user with
+      no GitHub tool causes no request to it. With one user's token refused, that
+      user's list holds the mock's tools and the other user's list is whole.
 - [ ] The recorded list reply and a recorded call reply from GitHub pass. Each
       refused stream of point 7 is refused with `invalid_upstream_response`, or
       `upstream_timeout` for the one that does not end.
@@ -190,21 +215,26 @@ Offline, in CI:
 
 Live, on the owner's Mac, recorded in the task folder:
 
-- [ ] The lab runs with both servers and the owner's narrow token. The broker
-      starts the real Claude Code, which lists tools of both servers and calls
-      `lab_echo` and one GitHub tool; the gateway's log shows `tool_called` for
-      each, and the token is in no terminal output or log.
-- [ ] With the token file's content replaced by a made-up token of the right
-      shape, the same run lists and calls the mock's tool, and the log names
-      `github` as failed.
-- [ ] The owner revokes the token after the run.
+- [ ] The lab runs with both servers and two narrow tokens the owner makes, one
+      per user. For each user in turn, the broker starts the real Claude Code,
+      which lists that user's tools of both servers and calls `lab_echo` and one
+      GitHub tool; the gateway's log shows `tool_called` for each, and no token
+      is in any terminal output or log.
+- [ ] GitHub's own page for each token shows it was used, which is the one sign
+      from outside that each user's requests carried that user's token. The owner
+      looks.
+- [ ] With the first user's token file replaced by a made-up token of the right
+      shape, that user's run lists and calls the mock's tool and the log names
+      `github` as failed; the second user's run still calls a GitHub tool.
+- [ ] The owner revokes both tokens after the run.
 
 And: an independent verifier pass with its findings answered, a concept page with
 Mermaid diagrams, and a pull request with every check line read.
 
 ## Open questions for the owner
 
-1. **The exception's wording**, above. Is 7 days the right longest life?
+1. **The exception's wording**, above, now for a token per user. Is 7 days the
+   right longest life?
 2. **How the live run makes Claude Code call a GitHub tool.** Recommended: the
    scripted mock model (point 9), free and repeatable, and the same step runs
    offline in CI. The other way is a real model on Bedrock, which costs money,
