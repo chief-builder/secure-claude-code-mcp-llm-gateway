@@ -21,6 +21,8 @@ and one described task on the roadmap.
   should not be able to take the lab's own tools away.
 - A tool is tied to its server in the policy file, and a name given to two servers
   stops the gateway at start.
+- The gateway reads a stream only if it holds one finished answer, and refuses any
+  other stream. The build task's plan, which needs approval, says how.
 
 ## What was tried
 
@@ -62,10 +64,30 @@ from each project's own repository on 2026-12-18.
 | Tavily, `mcp.tavily.com/mcp` | account key | no | the whole account |
 | Sentry, Linear, Notion, Kagi, Vercel, Atlassian, Supabase, Stripe, Cloudflare's bindings | not looked into further, or a browser sign-in only | | |
 
-[`probe_github.py`](probe_github.py) asks GitHub's server for its tool list through
-the gateway's own checks, with a token read from a file. With a made-up token it
-printed GitHub's refusal, status 400 and "Invalid token". It has not been run with a real token.
+[`probe_github.py`](probe_github.py) asks GitHub's server for its tool list as the
+gateway would, with a token read from a file. The owner ran it on 2026-12-18 with a
+fine-grained token limited to public repositories:
 
-Not tried: any request to GitHub's server with a real token; any server through a
-running gateway, since the gateway reaches one fixed address today; Claude Code with
-an outside server's tools.
+| Asked with | Answer |
+|---|---|
+| the gateway's usual request (`accept: application/json, text/event-stream`) | 200, `text/event-stream`, 147,068 bytes, one event of kind `message` |
+| the answer inside that event, through the gateway's `tool_page` | passes: 29 tools, no further page, every name one the policy file can hold |
+| `accept: application/json` only | 400 |
+| a made-up token | 400, "Invalid token" |
+
+So the gateway as it is refuses GitHub's reply (`invalid_upstream_response`), and
+would accept the answer inside it. The 29 tools: `get_commit`,
+`get_copilot_job_status`, `get_file_contents`, `get_label`, `get_latest_release`,
+`get_me`, `get_release_by_tag`, `get_tag`, `get_team_members`, `get_teams`,
+`issue_read`, `list_branches`, `list_commits`, `list_issue_fields`,
+`list_issue_types`, `list_issues`, `list_pull_requests`, `list_releases`,
+`list_repository_collaborators`, `list_tags`, `pull_request_read`,
+`run_secret_scanning`, `search_code`, `search_commits`, `search_issues`,
+`search_pull_requests`, `search_repositories`, `search_users`, `ui_get`.
+
+The stream reader in the probe was also tried on Microsoft Learn's reply: one event,
+and its answer passed.
+
+Not tried: a tool call on GitHub's server; any server through a running gateway,
+since the gateway reaches one fixed address today; Claude Code with an outside
+server's tools.

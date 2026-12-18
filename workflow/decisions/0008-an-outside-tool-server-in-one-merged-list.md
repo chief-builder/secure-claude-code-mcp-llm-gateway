@@ -46,6 +46,13 @@ other.
   server's certificate checked against the system's trusted authorities, no
   redirects followed. It sends the tool's name and arguments and nothing that
   names the lab's user.
+- GitHub's server answers only as an event stream that holds one finished answer;
+  it refuses a request for plain JSON. So the gateway learns to read exactly that
+  and no more: a reply of type `text/event-stream` with one event, whose data is
+  one complete result, within the size and time limits a JSON reply already has.
+  A second event, a request for the user's input, a stream that does not end in
+  time, or anything else is refused as an invalid reply, as today. The gateway
+  still answers its own callers with plain JSON.
 - Offline tests and CI use a stand-in that replays recorded replies. Only a live
   lab run calls the real server.
 
@@ -83,8 +90,12 @@ other.
 - The token's narrowness is the owner's doing when making it. The gateway cannot
   see a token's permissions, so a wide token would work just as well and reach
   much more. The pages must say how to make the narrow one.
-- GitHub's tool list is long. The policy names the few tools the lab uses and the
-  rest are never shown.
+- GitHub's read-only tool list has 29 tools and is about 147,000 characters, fetched
+  for every list request. The policy names the few tools the lab uses and the rest
+  are never shown; one of them, `get_me`, tells who owns the token.
+- The gateway's reader of tool-server replies, a part of a security component,
+  grows by a second accepted form. That needs its own tests and deliberate
+  mistakes, and the mock keeps answering in plain JSON so both forms stay tested.
 - One lab token covers both servers. Only the gateway's rules keep a user from a
   tool, and nothing in the token does.
 - GitHub can change its server. The recorded stand-in keeps the tests running; a
@@ -92,12 +103,12 @@ other.
 - The product file's limit changes from "mock tools only" to the mock and this one
   named server. A further outside server is a new decision.
 
-**Not yet tried.** GitHub's server answers nothing without a token, so on the day of
-this decision no reply of it had been put through the gateway's checks. That it
-speaks revision 2026-07-28 and takes a personal access token is read from its
-source and its documentation. The build task starts with
-[a probe](../releases/0.18.0/shape-outside-tool-server/probe_github.py) that the
-owner runs with a token. If the server answers in a form the gateway refuses, as
-Microsoft's does with an event stream, this decision is taken up again before
-anything is built. What was tried on the open servers is in the task's
-[record](../releases/0.18.0/shape-outside-tool-server/outcome.md).
+**What was tried, on 2026-12-18.** The owner ran
+[a probe](../releases/0.18.0/shape-outside-tool-server/probe_github.py) with a token
+limited to public repositories. GitHub's server accepted the token and the
+gateway's request in revision 2026-07-28, and answered with a stream of one event.
+The answer in it passed the gateway's own check of a tool list (`tool_page` in
+`components/gateway/mcp_gateway.py`): 29 tools, no further page, every name one the
+policy file can hold. Asked for plain JSON only, it answered 400. Not tried: a tool
+call, and anything through a running gateway. What was tried on the open servers is
+in the task's [record](../releases/0.18.0/shape-outside-tool-server/outcome.md).
