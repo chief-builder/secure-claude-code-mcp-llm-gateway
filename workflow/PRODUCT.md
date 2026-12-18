@@ -51,7 +51,8 @@ file says why it matters. Grown by the shape playbook; statuses kept true by hyg
 
 Claude Code calling tools on MCP servers under the user's identity, with tokens that
 cannot be replayed and tool-server credentials that never reach the laptop.
-Decision: [MCP through the broker, with its own tokens and per-tool rules](decisions/0003-mcp-through-the-broker-with-its-own-tokens.md).
+Decisions: [MCP through the broker, with its own tokens and per-tool rules](decisions/0003-mcp-through-the-broker-with-its-own-tokens.md);
+[one outside tool server, joined with the mock into one list](decisions/0008-an-outside-tool-server-in-one-merged-list.md).
 
 - Tokens for MCP with their own audience and scope, from the existing token exchange — done
 - A mock MCP server with harmless tools — done
@@ -59,6 +60,7 @@ Decision: [MCP through the broker, with its own tokens and per-tool rules](decis
 - Broker as the local MCP endpoint for Claude Code, so it lists only the tools a user is allowed — done
 - Claude Code really calling a tool, driven by a scripted mock model — done
 - A real model on Bedrock choosing to call a tool — done, run live on 2026-12-07 for both users
+- A tool server the lab did not write, GitHub's, beside the mock in one tool list, with the policy saying which server owns each tool and the gateway holding the token that server needs, so that no laptop does — planned for 0.18.0 (decision 0008)
 - Upstream servers asking the user for input mid-call, and change notifications — idea
 - MCP's Enterprise-Managed Authorization extension as an alternative token flow — idea
 
@@ -115,4 +117,7 @@ Documentation — done: a one-page quickstart, task-based component READMEs, a g
 - Not a supported product: no guaranteed fixes or response times.
 - Not a gateway for ordinary MCP clients that sign in on their own: those get bearer
   tokens, which is the weakness this project exists to remove.
-- Not a front for real tool servers with real credentials: mock tools only.
+- Not a front for real tool servers: the lab's mock and one named outside server,
+  GitHub's, reached with a token that reads public repositories only. Any other is a
+  new decision
+  ([decision 0008](decisions/0008-an-outside-tool-server-in-one-merged-list.md)).
