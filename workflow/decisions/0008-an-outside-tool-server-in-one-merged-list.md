@@ -1,14 +1,14 @@
-# ADR-0008: One outside tool server, Context7, joined with the mock into one tool list
+# ADR-0008: One outside tool server, GitHub's, joined with the mock into one tool list
 
-Date: 2026-12-17
+Date: 2026-12-18
 Status: **accepted**
 
 **Context.** The MCP gateway has only ever stood in front of the lab's own mock tool
 server, so its claims about a tool server's text, its tool names and its credential
 were shown against tools the lab wrote. The owner wants a tool server that someone
 else wrote and runs, and, because the lab is about security from end to end, one
-that does its own protecting: an account and a secret that the gateway holds and a
-laptop never sees.
+that does its own protecting: it needs a sign-in, and the secret for it is held by
+the gateway and never by a laptop.
 
 Two facts from the code shaped the choice. The gateway reaches exactly one tool
 server at one address. And the two signing helpers, on the Mac and on Windows, have
@@ -18,11 +18,16 @@ other.
 
 **Decision.**
 
-- The outside server is Context7, which Upstash runs at `https://mcp.context7.com/mcp`.
-  It serves public documentation of software libraries through two read-only tools,
-  `resolve-library-id` and `query-docs`.
-- It comes in two tasks. First with no account: the gateway sends it no credential
-  at all. Then with a free key made for the lab, which the gateway holds and sends.
+- The outside server is GitHub's own MCP server, at its read-only address
+  `https://api.githubcopilot.com/mcp/readonly`. It refuses every request without a
+  token.
+- The gateway holds a GitHub personal access token and sends it to that server
+  only. The token is a fine-grained one, limited to public repositories, read-only,
+  with no account permissions and a short life, so that it reaches nothing private.
+  The owner makes it. It is kept under `~/secure-claude-lab` and revoked after a run.
+- This is the project's first real secret. The convention "synthetic identities and
+  disposable keys only" gets one exception for it, to be agreed in the build task's
+  spec.
 - Claude Code sees one tool list. The gateway keeps its one address and its one
   token audience and joins the tools of both servers.
 - The tool policy names the servers and says which server owns each tool. A tool is
@@ -30,16 +35,17 @@ other.
   from the server the policy names for it. A name the policy gives to two servers
   stops the gateway at start. So a server that adds a tool, or offers a tool under
   another server's name, changes nothing until the policy is edited.
-- Each server has its own credential, or none. One server's credential is never
-  sent to another.
+- Each server has its own credential. One server's credential is never sent to
+  another, and none appears in a log or a reply.
 - If one server gives no usable answer to a list request, the user is shown the
   tools of the servers that did, and the gateway's log names the server that
   failed. A call to a tool of the failed server is refused as a failed tool server,
-  as today.
+  as today. A token GitHub refuses counts as a failed tool server, not as the
+  user's fault.
 - The gateway connects out to the internet for this one server: HTTPS only, the
   server's certificate checked against the system's trusted authorities, no
   redirects followed. It sends the tool's name and arguments and nothing that
-  names the user.
+  names the lab's user.
 - Offline tests and CI use a stand-in that replays recorded replies. Only a live
   lab run calls the real server.
 
@@ -49,52 +55,49 @@ other.
   useless at the other, which is tighter. It lost because every added server would
   change the authorization server, the broker and both signing helpers, and the
   helpers would be rebuilt and tested again on a Mac and on Windows.
+- *A server with no account first, and a key in a later task* (Context7, which
+  works both ways). Planned on 2026-12-17 and changed by the owner the next day:
+  a server that needs a sign-in from the start shows the point of the gateway at
+  once.
+- *Neon*, a database service. Takes an account key and its source names the
+  protocol revision. Its key covers the whole account, and reading only is set in
+  the address, so nothing but the gateway's own configuration would enforce it.
+- *Tavily*, a web search. Takes a key, but its source does not name the protocol
+  revision the gateway requires.
+- *Servers that take only a person's browser sign-in* (Sentry, Linear, Notion,
+  Kagi, Vercel, Atlassian and others). A gateway cannot do that sign-in.
+- *Open servers with no account* (DeepWiki, Cloudflare's documentation, Hugging
+  Face, Firecrawl). They work with the gateway unchanged and have nothing for the
+  gateway to hold, or, with a key, reach more than the lab wants.
 - *A reference server run on the Mac* (the MCP project's time, memory or filesystem
-  server). Nothing would leave the lab. The owner wanted a server by a third party,
-  and those servers have no account to hold a secret for.
-- *DeepWiki* (Cognition) and *Cloudflare's documentation server*. Both work with
-  the gateway unchanged. Neither offers an account, so the second task would have
-  needed a different server.
-- *Hugging Face.* Works unchanged with no account and takes a token. Its account
-  holds real things (private models, an email address), and a token made for it
-  reaches them unless it is narrowed with care.
-- *Firecrawl.* Works unchanged with no account and takes a key. Its tools fetch
-  any web address the model names, which is a far wider way out of the lab than a
-  documentation search.
-- *Microsoft Learn.* Answers as an event stream, which the gateway refuses. Reading
-  streams is a larger change to a security component than this task needs.
-- *Servers that need a sign-in before anything* (GitHub, Tavily, Sentry, Linear,
-  Notion, Kagi). No first step without a secret, most take only a person's browser
-  sign-in, and several reach a person's real data. Exa does not speak the
-  protocol revision the gateway requires.
+  server). Nothing would leave the lab, and there is no secret to hold.
 
 **Consequences.**
 
 - The gateway makes its first connection out of the lab. What a model writes into
-  a tool call, which can include words from the prompt, goes to Upstash, and what
-  comes back goes to the model. This is for the local lab and synthetic prompts.
-- Context7's tool descriptions give the model orders ("You MUST call this function
-  before…") and its results are text from the internet. The gateway relays both as
-  received, as its README already says of any tool server. With the mock this was
-  a remark; now it is real.
-- One token covers both servers. Only the gateway's rules keep a user from a tool,
-  and nothing in the token does.
-- Without an account Context7 limits how often it answers, by its own rules, which
-  it does not publish in its replies. A live run can fail for that reason.
-- The second task needs the project's first real secret. The convention "synthetic
-  identities and disposable keys only" gets one exception, to be agreed in that
-  task's spec: one free key, for an account the owner makes for the lab, kept under
-  `~/secure-claude-lab`, revoked after the run. The owner makes the account and
-  the key.
-- Context7 can change or go away. The recorded stand-in keeps the tests running;
-  a live run then says what changed.
+  a tool call, which can include words from the prompt, goes to GitHub, and what
+  comes back, text that anyone on GitHub may have written, goes to the model. This
+  is for the local lab and synthetic prompts.
+- The lab now touches a real account. GitHub sees which account the token belongs
+  to; the lab's users stay synthetic and are never named to it.
+- The token's narrowness is the owner's doing when making it. The gateway cannot
+  see a token's permissions, so a wide token would work just as well and reach
+  much more. The pages must say how to make the narrow one.
+- GitHub's tool list is long. The policy names the few tools the lab uses and the
+  rest are never shown.
+- One lab token covers both servers. Only the gateway's rules keep a user from a
+  tool, and nothing in the token does.
+- GitHub can change its server. The recorded stand-in keeps the tests running; a
+  live run then says what changed.
 - The product file's limit changes from "mock tools only" to the mock and this one
   named server. A further outside server is a new decision.
 
-**What was tried, on 2026-12-17.** Each server was asked for its tool list in
-revision 2026-07-28, and the reply was put through the gateway's own checks
-(`tool_page` in `components/gateway/mcp_gateway.py`). One tool call was then made
-through the gateway's own `forward`, with no credential, asking only about public
-documentation. Details are in the task's
-[record](../releases/0.18.0/shape-outside-tool-server/outcome.md). Not tried: a call
-with a Context7 key, which needs the account.
+**Not yet tried.** GitHub's server answers nothing without a token, so on the day of
+this decision no reply of it had been put through the gateway's checks. That it
+speaks revision 2026-07-28 and takes a personal access token is read from its
+source and its documentation. The build task starts with
+[a probe](../releases/0.18.0/shape-outside-tool-server/probe_github.py) that the
+owner runs with a token. If the server answers in a form the gateway refuses, as
+Microsoft's does with an event stream, this decision is taken up again before
+anything is built. What was tried on the open servers is in the task's
+[record](../releases/0.18.0/shape-outside-tool-server/outcome.md).

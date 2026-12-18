@@ -2,17 +2,17 @@
 
 Status: done. It built nothing. It ends in
 [decision 0008](../../../decisions/0008-an-outside-tool-server-in-one-merged-list.md)
-and two described tasks on the roadmap.
+and one described task on the roadmap.
 
-## What the owner decided, on 2026-12-17
+## What the owner decided, on 2026-12-17 and 2026-12-18
 
 - A server by a third party, run by its maker on the internet, and not one of the MCP
   project's reference servers run on the Mac.
 - The gateway may connect out to it, for the local lab and synthetic prompts.
 - One merged tool list at the gateway's one address.
-- The server should do its own protecting, with a secret the gateway holds. That
-  comes as a task of its own in this release, after the server is added with no account.
-- Context7, because it works without an account and also offers one.
+- The server should do its own protecting, with a secret the gateway holds.
+- First planned as Context7 with no account, and its key in a later task. Changed the
+  next day: a server that needs a sign-in from the start, GitHub's.
 - The product file names the one server.
 
 ## Decided on the owner's behalf
@@ -49,5 +49,23 @@ A stand-in built the way the MCP project's time server builds its HTTP side also
 passed, which is how the reference servers were judged before the owner chose a
 third party.
 
-Not tried: any call with a key; any server through a running gateway, since the
-gateway reaches one fixed address today; Claude Code with Context7's tools.
+## Servers that need a sign-in
+
+Fifteen were asked for their tool list with no token. All answered 401, so their
+replies say nothing about the protocol revision or the kind of key. That was read
+from each project's own repository on 2026-12-18.
+
+| Server | Key a machine can send | Its source names revision 2026-07-28 | How narrow the key can be |
+|---|---|---|---|
+| GitHub, `api.githubcopilot.com/mcp/readonly` | personal access token | yes | public repositories, read-only |
+| Neon, `mcp.neon.tech/mcp` | account key | yes | the whole account; reading only is set in the address |
+| Tavily, `mcp.tavily.com/mcp` | account key | no | the whole account |
+| Sentry, Linear, Notion, Kagi, Vercel, Atlassian, Supabase, Stripe, Cloudflare's bindings | not looked into further, or a browser sign-in only | | |
+
+[`probe_github.py`](probe_github.py) asks GitHub's server for its tool list through
+the gateway's own checks, with a token read from a file. With a made-up token it
+printed GitHub's refusal, status 400 and "Invalid token". It has not been run with a real token.
+
+Not tried: any request to GitHub's server with a real token; any server through a
+running gateway, since the gateway reaches one fixed address today; Claude Code with
+an outside server's tools.
