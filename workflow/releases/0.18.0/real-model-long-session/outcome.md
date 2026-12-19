@@ -30,9 +30,8 @@ session with a real model on Amazon Bedrock?
   inference profile, `us.anthropic.claude-sonnet-4-6`, and both probes passed,
   plain and streamed. The Mac's side was the same clone with new session keys in a
   second lab folder.
-- The first stack was deleted by the owner, and the check for anything left over
-  printed nothing. The second was still up when this record was written; it
-  powers itself off at about 16:04 Eastern time and is the owner's to delete.
+- Both stacks were deleted by the owner, and the check for anything left over
+  printed nothing each time.
 
 ## Session A: Claude Haiku 4.5, 53 minutes
 
