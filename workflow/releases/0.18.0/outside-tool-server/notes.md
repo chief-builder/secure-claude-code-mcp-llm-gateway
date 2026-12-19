@@ -1,7 +1,7 @@
 # Notes: outside-tool-server
 
-Status: built, verified and run live; the pull request waits for the owner's word to merge
-Next action: the owner reads the pull request. After the merge: delete the branch.
+Status: shipped; merged into `main` on 2026-12-18 on the owner's word (pull request 140, merge commit `323b03b`)
+Next action: none. The branch is deleted, and both runs on `main` after the merge passed.
 
 ## Where the work stands (2026-12-18)
 

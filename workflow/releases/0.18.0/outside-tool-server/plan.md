@@ -69,7 +69,7 @@ mistakes in `mutants.toml`.
 | 8 | **Everything again.** All suites, lint, the whole list of deliberate mistakes, the two Windows lists unchanged. | All pass; the list of mistakes tried goes into the task's record. | **done** on 2026-12-18, see [notes.md](notes.md); run again after units 1 and 9 if they change code |
 | 9 | **Live run, with the owner.** A fresh clone under the home folder, the lab built from the pages' blocks, two tokens the owner makes, a run per user, then the run with a made-up token for the first user. | The spec's three live criteria, recorded in `live-run.md`. The owner revokes both tokens. | **done** on 2026-12-18: [live-run.md](live-run.md) |
 | 10 | **Independent verifier**, asked to refute "it works": above all one user's token in another's request, a token in a log or reply, a stream that gets through, a failing server that hides the other's tools. Its brief carries the rule against load on this Mac. | Findings answered in the task's record; leftover processes looked for. | **done** on 2026-12-18, see [notes.md](notes.md); run again after units 1 and 9 if they change code |
-| 11 | **Pull request.** Roadmap row set to shipped, both CI runs and the Claude Code workflow read line by line. Merge only on the owner's word. | Every check line read and listed. | opened; waits for the owner's word to merge |
+| 11 | **Pull request.** Roadmap row set to shipped, both CI runs and the Claude Code workflow read line by line. Merge only on the owner's word. | Every check line read and listed. | done: merged on 2026-12-18 on the owner's word, all 17 check lines read |
 
 ## What the owner does
 
