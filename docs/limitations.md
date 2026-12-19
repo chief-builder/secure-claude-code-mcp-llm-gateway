@@ -38,13 +38,26 @@ page before borrowing any part of it.
   are rejected by the Bedrock backend, and so is tool use unless the route lists
   the capability `tool_use`. Tool use there is proven with the real Claude Code
   and a stand-in for Bedrock, and by live runs on 2026-12-07 and 2026-12-08 with
-  Claude Haiku 4.5 ([record of the first](../workflow/releases/0.9.0/real-model-tool-call/outcome.md));
+  Claude Haiku 4.5 ([record of the first](../workflow/releases/0.9.0/real-model-tool-call/outcome.md)),
+  and by two typed sessions on 2026-12-19, one with Claude Haiku 4.5 and one with
+  Claude Sonnet 4.6 ([record](../workflow/releases/0.18.0/real-model-long-session/outcome.md));
   no other model has been tried. A model
   cannot be made to call a tool (`tool_choice`), a tool's result must be text,
   and a tool call cut off by the output limit breaks the stream
   ([what is translated and refused](concepts/tool-call-on-bedrock.md)).
   With the mock model, requests that offer tools pass through, which MCP mode
   relies on. The Bedrock adapter supports one route and caps output at 10,000 tokens.
+- **A Bedrock reply that sends nothing for 15 seconds is ended.** The gateway
+  waits at most 15 seconds for the next piece of a reply (`read_timeout` in
+  [`bedrock.py`](../components/gateway/bedrock.py), function `workload_client`),
+  and the broker waits as long for the gateway
+  ([`broker.py`](../components/broker/broker.py), function `https_client`). When
+  none comes, the broker answers 504, Claude Code shows "API Error: 504"
+  and tries once more by itself. Seen live on 2026-12-19 with Claude Sonnet 4.6,
+  twice, on a request for a 1,500-word text; the cause of the silence is not
+  known, and Claude Haiku 4.5 answered the same request
+  ([record](../workflow/releases/0.18.0/real-model-long-session/outcome.md#findings)).
+  Asking for a shorter text worked.
 - **The software DPoP key can be extracted** by a debugger with macOS
   Developer Tools authorization
   ([evidence](component-06/debugger-extraction-verification.md)).
@@ -102,7 +115,7 @@ page before borrowing any part of it.
   is offered too. With the Bedrock backend on a route with tool
   use a real model can choose the tool
   ([the procedure](../deploy/aws/README.md#a-tool-call-by-a-real-model)); that was
-  run live on 2026-12-07 and again on 2026-12-08, with one model. The MCP gateway offers tools only,
+  run live on 2026-12-07 and again on 2026-12-08 with one model, and on 2026-12-19 with a second. The MCP gateway offers tools only,
   from the mock tool server and, if added, GitHub's. An ordinary MCP client cannot use the gateway directly, having no
   DPoP key.
 - **With GitHub's tool server added, the MCP gateway connects out and holds real
