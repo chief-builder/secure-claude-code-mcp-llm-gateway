@@ -117,7 +117,7 @@ a token, a secret or a tool to the wrong place. It found six things:
 
 ## Results
 
-The last run of everything, after the answers to the verifier:
+The last run of everything, on 2026-12-18, after both recordings were built in:
 
 | Check | Result |
 |---|---|
@@ -125,8 +125,13 @@ The last run of everything, after the answers to the verifier:
 | `mock-mcp` | 33 passed |
 | `oauth-lab` | 161 passed, 23 skipped (live Keycloak) |
 | `oauth-as` | 275 passed, 16 skipped (Windows-only) |
-| `gateway` | 810 passed, 248 of them the MCP gateway's |
+| `gateway` | 833 passed, 271 of them the MCP gateway's |
 | `broker` | 429 passed, 66 skipped (49 hardware, 17 Windows-only) |
 | `tools` | 185 passed |
 | Lint, docs check | pass |
-| Whole list of deliberate mistakes | 421 entries: 419 caught in the run, and the 2 others quoted lines the answers to the verifier had changed; repaired and run again, both caught |
+| The three offline checks with the real Claude Code | pass; `--mcp` replays GitHub's recorded list and file reply |
+| Whole list of deliberate mistakes | 430 entries, 430 caught |
+
+The verifier's pass was before the recordings. What came after it, the two headers
+and the list as a structured part, has tests and deliberate mistakes but no second
+independent pass.
