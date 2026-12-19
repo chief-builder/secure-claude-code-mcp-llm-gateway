@@ -136,3 +136,7 @@ mistakes in `mutants.toml`.
   Base64 form for a value that is not plain text. The recorder sends them too, and
   the owner runs it a second time for the two calls that were refused. A made-up
   token is answered 401 as plain text, not 400; the stand-ins now do the same.
+- A tool result's structured part may be a list as well as an object: the second
+  recording showed `list_commits` sending one, and the gateway refused it.
+- A second verifier looked at what the recordings changed. Its findings are in
+  [notes.md](notes.md).

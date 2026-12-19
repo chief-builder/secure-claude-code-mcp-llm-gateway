@@ -705,7 +705,8 @@ def test_the_recorded_refusals_are_a_failed_server_and_never_the_callers_fault(l
 HEADERS = [("octocat", "octocat"), ("Hello-World", "Hello-World"), ("a b", "a b"),
            ("", "=?base64??="), (" x", "=?base64?IHg=?="), ("x ", "=?base64?eCA=?="), ("x\ty", "=?base64?eAl5?="),
            ("Hello, 世界", "=?base64?SGVsbG8sIOS4lueVjA==?="), ("=?base64?eA==?=", "=?base64?PT9iYXNlNjQ/ZUE9PT89?="),
-           ("x\r\nauthorization: Bearer y", "=?base64?eA0KYXV0aG9yaXphdGlvbjogQmVhcmVyIHk=?=")]
+           ("x\r\nauthorization: Bearer y", "=?base64?eA0KYXV0aG9yaXphdGlvbjogQmVhcmVyIHk=?="),
+           ("\x7f", "=?base64?fw==?="), ("a\x7fb", "=?base64?YX9i?="), ("a\x00b", "=?base64?YQBi?="), ("~", "~")]
 
 
 @pytest.mark.parametrize("value,header", HEADERS)
@@ -730,7 +731,7 @@ def test_githubs_two_arguments_are_repeated_as_headers_and_nothing_else_is(lab, 
                                        {"owner": {"a": "b"}}])
 def test_an_argument_that_is_not_text_gets_no_header(lab, arguments):
     async def check(client):
-        await lab.post(client, *call("get_file_contents", arguments))
+        assert (await lab.post(client, *call("get_file_contents", arguments))).status_code == 200
         assert not [name for name in lab.outside[-1].headers if name.startswith("mcp-param-")]
 
     lab.run(check)
@@ -754,11 +755,16 @@ def test_the_recorded_file_and_commit_replies_pass_whole(lab):
                                                                   "path": "README"}))).json()["result"]
         assert [block["type"] for block in read["content"]] == ["text", "resource"]
         assert read["content"][1]["resource"]["text"] == "Hello World!\n" and read["isError"] is False
-        lab.github = lambda request: recorded("github-call-list-commits.body")
+        # The recorded reply of list_commits holds people's names and is not kept. This has its form:
+        # the structured part of the result is a list.
+        commits = [{"sha": "7fd1a60b01f91b314f59955a4e4d4e80d8edf11d", "commit": {"message": "made up"}}]
+        lab.github = lambda request: as_stream(event({"jsonrpc": "2.0", "id": 1, "result": {
+            "_meta": {}, "resultType": "complete", "structuredContent": commits,
+            "content": [{"type": "text", "text": json.dumps(commits)}]}}))
         listed = (await lab.post(client, *call("list_commits", {"owner": "octocat", "repo": "Hello-World", "perPage": 1}),
                                  token=lab.token(sub=SECOND))).json()["result"]
-        assert type(listed["structuredContent"]) is list and len(listed["structuredContent"]) == 1
-        assert listed["structuredContent"] == json.loads(listed["content"][0]["text"]) or listed["content"]
+        assert listed == {"resultType": "complete", "isError": False, "structuredContent": commits,
+                          "content": [{"type": "text", "text": json.dumps(commits)}]}
         lab.github = lambda request: recorded("github-call-argument-missing.body")
         failed = await lab.post(client, *call("get_file_contents", {"owner": "octocat"}))
         # The tool's own refusal is a result, and the caller gets it as one.

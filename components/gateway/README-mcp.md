@@ -299,7 +299,7 @@ the mock alone.
 uv run python -m pytest -q tests/test_mcp_gateway.py tests/test_mcp_gateway_properties.py tests/test_mcp_two_servers.py
 ```
 
-Expect 271 passed. All tests run offline, against the SDK-built
+Expect 275 passed. All tests run offline, against the SDK-built
 [mock tool server](../mock-mcp/README.md) in the same process, against a stand-in
 for GitHub's server, and against hand-made stand-ins for malformed replies. No
 test connects to the internet or needs a GitHub token.
@@ -380,7 +380,9 @@ are among the log lines before them.
   gateway does not read that rule from the list: the two names are written in its
   code (`REPEATED`), and a test compares them with a recorded list. A tool that
   asks for another argument as a header is refused by GitHub, and the caller gets
-  a 502.
+  a 502. Only plain names were ever sent to GitHub's real server: a name with
+  other characters goes in the protocol's Base64 form, which GitHub's server has
+  not been seen to read.
 - The certificate of GitHub's server is checked against the list of authorities
   that comes with the HTTP library, not the Mac's own list.
 - An ordinary MCP client cannot use it directly; Claude Code reaches it through the

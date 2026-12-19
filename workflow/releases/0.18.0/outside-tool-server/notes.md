@@ -7,7 +7,7 @@ Next action: the live run with the owner (plan, unit 9).
 
 - Units 2 to 7 are built and committed on the branch `outside-tool-server`. Nothing
   is pushed.
-- Not done: the recording (unit 1), the live run (unit 9), the pull request (unit 11).
+- Not done: the live run (unit 9) and the pull request (unit 11).
 - All three tools of the policy have been recorded answering on GitHub's real
   server, and the recorded replies pass through the gateway in tests. Claude Code
   has not yet reached the real server: that is the live run.
@@ -27,8 +27,10 @@ The owner ran `record_github.py` once. What it showed:
   `M-UPSTREAM-1p` to `1v` are caught, and a test compares the table with the
   recorded list.
 - A made-up token gets 401 as plain text.
-- Four of the replies are test fixtures in `components/gateway/tests/recorded/`.
-  The `recordings` folder here is not committed.
+- Six of the replies, from the two runs, are test fixtures in
+  `components/gateway/tests/recorded/`. The reply of `list_commits` is not one of
+  them, as the plan said: a commit list holds people's names. The `recordings`
+  folder here is not committed.
 
 The owner ran it a second time, with the headers. What that showed:
 
@@ -125,13 +127,29 @@ The last run of everything, on 2026-12-18, after both recordings were built in:
 | `mock-mcp` | 33 passed |
 | `oauth-lab` | 161 passed, 23 skipped (live Keycloak) |
 | `oauth-as` | 275 passed, 16 skipped (Windows-only) |
-| `gateway` | 833 passed, 271 of them the MCP gateway's |
+| `gateway` | 837 passed, 275 of them the MCP gateway's (run again after the second verifier's answers) |
 | `broker` | 429 passed, 66 skipped (49 hardware, 17 Windows-only) |
 | `tools` | 185 passed |
 | Lint, docs check | pass |
 | The three offline checks with the real Claude Code | pass; `--mcp` replays GitHub's recorded list and file reply |
-| Whole list of deliberate mistakes | 430 entries, 430 caught |
+| Whole list of deliberate mistakes | 430 entries, 430 caught; the one entry added since, `M-UPSTREAM-1w`, was run alone and caught |
 
-The verifier's pass was before the recordings. What came after it, the two headers
-and the list as a structured part, has tests and deliberate mistakes but no second
-independent pass.
+## The second verifier's findings and their answers
+
+A second independent verifier looked only at what came after the recordings: the
+two headers and the list as a structured part. It could not break either: 49
+hostile values of `owner`, among them line ends with a second header, went out as
+one header in the Base64 form, on the wire as well. It found:
+
+1. **No test noticed the character DEL sent as plain text.** Fixed: DEL and NUL are
+   among the tested values, and `M-UPSTREAM-1w` is caught.
+2. **Three things rest on the protocol's text and were never seen on GitHub's
+   server**: the Base64 form, an empty text (sent in the Base64 form), and a
+   Base64 mark written in capitals (sent as it is). Also, an `owner` that is a
+   number gets no header. Accepted, and listed as a limit: both recordings sent
+   plain names only, and the worst outcome of each is a 502 for an odd value.
+3. **Lines in these notes and in the plan were out of date**, and the recorded
+   commit list had been committed against the plan. Fixed: the lines are
+   corrected, and that file is removed; its test uses a made-up reply of the same
+   form.
+4. **Two assertions proved little.** Fixed.

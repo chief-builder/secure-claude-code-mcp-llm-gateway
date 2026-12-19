@@ -4213,3 +4213,12 @@ find = 'or not isinstance(structured, (dict, list, type(None)))):'
 replace = 'or not isinstance(structured, (dict, type(None)))):'
 tests = 'components/gateway/tests/test_mcp_two_servers.py'
 select = 'test_the_recorded_file_and_commit_replies_pass_whole'
+
+[[mutant]]
+id = 'M-UPSTREAM-1w'
+rule = 'P-UPSTREAM-1'
+file = 'components/gateway/mcp_gateway.py'
+find = """PLAIN_HEADER = re.compile(r"[!-~]([ -~]*[!-~])?", re.ASCII)"""
+replace = """PLAIN_HEADER = re.compile(r"[!-\\x7f]([ -\\x7f]*[!-\\x7f])?", re.ASCII)"""
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'repeated_as_headers or not_text_gets_no_header or stand_in_refuses_a_call'
