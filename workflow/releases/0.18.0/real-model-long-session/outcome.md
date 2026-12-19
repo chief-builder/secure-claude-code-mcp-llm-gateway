@@ -31,7 +31,7 @@ times only, and the three services' logs on the host.
 |---|---|
 | Length | 09:08:00 to 10:01:42 Eastern time, 53 minutes 42 seconds |
 | Renewals | 17 `session_renewed`, one every 180 or 181 seconds, the first at 09:11:01 and the last at 09:59:02 |
-| Model replies | 30 `invocation_succeeded`, the first at 09:11:17 and the last at 10:01:32, so before the first renewal's successor and after the last |
+| Model replies | 30 `invocation_succeeded`, the first at 09:11:17, sixteen seconds after the first renewal, and the last at 10:01:32, after the last one. None came before the first renewal: the owner typed the first line three minutes after signing in |
 | Tool use | 9 `mcp_request_relayed`; on the host 7 `tool_called`, each naming `synthetic-gateway-subject-01` and `lab_echo` |
 | Exchanges on the host | 39 `exchange_succeeded`: 36 for the session (2 at sign-in, 2 for each renewal) and 3 for the probes |
 | The end | The owner left with Ctrl-C twice: exit code 0, and no broker or helper process left |
