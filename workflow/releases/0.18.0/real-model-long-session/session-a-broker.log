@@ -1,0 +1,183 @@
+09:08:00.470 INFO broker event=hardware_signer_selected broker_request_id=30a201b49de34dc98987b0419c759208
+09:08:00.930 INFO broker event=login_succeeded broker_request_id=caec7811481c4e88ba4b96c846dbcb56
+09:08:01.423 INFO broker event=exchange_verified broker_request_id=29cb7c2b4e0d477d905af58c3db8090d
+09:08:01.431 INFO Started server process [14221]
+09:08:01.431 INFO Waiting for application startup.
+09:08:01.433 INFO Application startup complete.
+09:08:01.831 INFO broker event=turn_taken waited_ms=0 busy=no
+09:08:02.086 INFO broker event=mcp_gateway_nonce_required broker_request_id=90aa0ca1393c45d8a5ebe559e0e26b86 gateway_request_id=915ae98801c74b1fadeec6cd84c1305c
+09:08:02.169 INFO broker event=mcp_gateway_response broker_request_id=90aa0ca1393c45d8a5ebe559e0e26b86 gateway_request_id=57f9a84fe4074b809d960b5c23538e49
+09:08:02.183 INFO broker event=mcp_request_relayed broker_request_id=90aa0ca1393c45d8a5ebe559e0e26b86
+09:08:02.188 INFO broker event=turn_taken waited_ms=0 busy=no
+09:08:02.244 INFO broker event=mcp_gateway_response broker_request_id=447eeaf13f324bdc84ecc8d9afb8367e gateway_request_id=8c238fe96d1d4104af89252990554b9e
+09:08:02.256 INFO broker event=mcp_request_relayed broker_request_id=447eeaf13f324bdc84ecc8d9afb8367e
+09:11:01.141 INFO broker event=session_renewed broker_request_id=879796e27ee946aaa39f7f360770c3b8
+09:11:16.963 INFO broker event=turn_taken waited_ms=0 busy=no
+09:11:17.030 INFO broker event=gateway_nonce_required broker_request_id=9161b8fa5c8d4e99ae7d667bf3d859af gateway_request_id=e8f850c38aa143e3832eceebe54e4166
+09:11:17.540 INFO broker event=gateway_response broker_request_id=9161b8fa5c8d4e99ae7d667bf3d859af gateway_request_id=42e635b568a042aaa936409bcebcdf0e
+09:11:17.637 INFO broker event=turn_taken waited_ms=673 busy=yes
+09:11:17.638 INFO broker event=invocation_succeeded broker_request_id=9161b8fa5c8d4e99ae7d667bf3d859af
+09:11:18.247 INFO broker event=gateway_response broker_request_id=3355f3874ec04411a861b530aea77660 gateway_request_id=600c4abf03134f719e3e33e81f2dd3f9
+09:11:19.058 INFO broker event=invocation_succeeded broker_request_id=3355f3874ec04411a861b530aea77660
+09:11:19.106 INFO broker event=turn_taken waited_ms=0 busy=no
+09:11:19.167 INFO broker event=mcp_gateway_nonce_required broker_request_id=e4b4039d13064091929963bbc47186e9 gateway_request_id=676353a385054f929650d8566ba0783d
+09:11:19.241 INFO broker event=mcp_gateway_response broker_request_id=e4b4039d13064091929963bbc47186e9 gateway_request_id=a9e19180d3bc4bc38f4a99cafb557dc2
+09:11:19.242 INFO broker event=mcp_request_relayed broker_request_id=e4b4039d13064091929963bbc47186e9
+09:11:19.260 INFO broker event=turn_taken waited_ms=0 busy=no
+09:11:19.840 INFO broker event=gateway_response broker_request_id=c116e6c4452f45668fa9c9c4f6188c14 gateway_request_id=9d350d47f95a4c34aa9face6e516f17f
+09:11:19.842 INFO broker event=invalid_gateway_response broker_request_id=c116e6c4452f45668fa9c9c4f6188c14
+09:14:00.869 INFO broker event=session_renewed broker_request_id=3ff91ae64d8245d8bcd6d859b8074d41
+09:15:09.907 INFO broker event=turn_taken waited_ms=0 busy=no
+09:15:10.071 INFO broker event=gateway_nonce_required broker_request_id=d26d7c0883d648519a99942182fe5858 gateway_request_id=33903d064d2b414cb124dfcc62f1bbbe
+09:15:11.326 INFO broker event=gateway_response broker_request_id=d26d7c0883d648519a99942182fe5858 gateway_request_id=d254e816a0064558afbf39b69c13b3d5
+09:15:11.338 INFO broker event=invocation_succeeded broker_request_id=d26d7c0883d648519a99942182fe5858
+09:15:11.360 INFO broker event=turn_taken waited_ms=0 busy=no
+09:15:11.440 INFO broker event=mcp_gateway_nonce_required broker_request_id=3afb62cfddd14b73a657455cd9611a2c gateway_request_id=22c139b67f2846e6af3dbfdcc7b6838c
+09:15:11.506 INFO broker event=mcp_gateway_response broker_request_id=3afb62cfddd14b73a657455cd9611a2c gateway_request_id=1724e0037ef44aa3b5e9b2f3336c2fb5
+09:15:11.516 INFO broker event=mcp_request_relayed broker_request_id=3afb62cfddd14b73a657455cd9611a2c
+09:15:11.531 INFO broker event=turn_taken waited_ms=0 busy=no
+09:15:12.146 INFO broker event=gateway_response broker_request_id=5e56677b2bd54dc08eb42e51a83c894c gateway_request_id=9721a2600ed74fd3b56973b32fb07f32
+09:15:12.159 INFO broker event=invocation_succeeded broker_request_id=5e56677b2bd54dc08eb42e51a83c894c
+09:16:42.517 INFO broker event=turn_taken waited_ms=0 busy=no
+09:16:42.621 INFO broker event=gateway_nonce_required broker_request_id=d87f0aa7cf5e48e29600f375d47354f4 gateway_request_id=85b9db2791764f42945caa35e471383b
+09:16:43.221 INFO broker event=gateway_response broker_request_id=d87f0aa7cf5e48e29600f375d47354f4 gateway_request_id=c5ca143be4fe41c5b15bcea4865814e7
+09:16:53.324 INFO broker event=invocation_succeeded broker_request_id=d87f0aa7cf5e48e29600f375d47354f4
+09:17:00.556 INFO broker event=session_renewed broker_request_id=2978ca87132449ae85b30310a8b66a8d
+09:17:34.101 INFO broker event=turn_taken waited_ms=0 busy=no
+09:17:34.794 INFO broker event=gateway_response broker_request_id=290f7b2647e247ae845e22b5c0875df3 gateway_request_id=00b1cbdde0c24a7493d6a143277cbf2c
+09:17:35.565 INFO broker event=client_disconnected broker_request_id=290f7b2647e247ae845e22b5c0875df3
+09:17:38.248 INFO broker event=turn_taken waited_ms=0 busy=no
+09:17:38.883 INFO broker event=gateway_response broker_request_id=c8eb67ed4e0b403baf14df4666977ed8 gateway_request_id=42bdf1d345954f0384b7efa800dd4c31
+09:17:38.896 INFO broker event=invocation_succeeded broker_request_id=c8eb67ed4e0b403baf14df4666977ed8
+09:18:24.546 INFO broker event=turn_taken waited_ms=0 busy=no
+09:18:24.648 INFO broker event=gateway_nonce_required broker_request_id=b1e27f2d8e0b4169859318c934ab2da9 gateway_request_id=4235fb89c06e4019bf1e4d70c3acee2d
+09:18:24.864 INFO broker event=client_disconnected broker_request_id=b1e27f2d8e0b4169859318c934ab2da9
+09:18:31.420 INFO broker event=turn_taken waited_ms=0 busy=no
+09:18:32.021 INFO broker event=gateway_response broker_request_id=c37269fa65d04aa1a4148fba80000669 gateway_request_id=0fccd8e78ec44339a835dd42b39f949a
+09:18:34.143 INFO broker event=client_disconnected broker_request_id=c37269fa65d04aa1a4148fba80000669
+09:19:06.169 INFO broker event=turn_taken waited_ms=0 busy=no
+09:19:06.803 INFO broker event=gateway_response broker_request_id=f97cf0f133064ff7b8012d1250ae60d9 gateway_request_id=c01908e83fa74d27a1828c3cd6527715
+09:19:07.076 INFO broker event=invocation_succeeded broker_request_id=f97cf0f133064ff7b8012d1250ae60d9
+09:19:13.594 INFO broker event=turn_taken waited_ms=0 busy=no
+09:19:14.224 INFO broker event=gateway_response broker_request_id=e166baeacf7f45c8ac67c878265d425e gateway_request_id=7f7a046741a0410e9f2725b94097a254
+09:19:14.347 INFO broker event=invocation_succeeded broker_request_id=e166baeacf7f45c8ac67c878265d425e
+09:19:40.296 INFO broker event=turn_taken waited_ms=0 busy=no
+09:19:40.375 INFO broker event=client_disconnected broker_request_id=2c376d7f71034d4c92976601b7171346
+09:20:01.243 INFO broker event=session_renewed broker_request_id=438067a9083c4959bef031bbac252330
+09:20:11.419 INFO broker event=turn_taken waited_ms=0 busy=no
+09:20:11.486 INFO broker event=gateway_nonce_required broker_request_id=91489f6d30f1442eb068092080f48e43 gateway_request_id=1591937ad1794449817a5ba0a8b0540b
+09:20:11.607 INFO broker event=client_disconnected broker_request_id=91489f6d30f1442eb068092080f48e43
+09:20:17.254 INFO broker event=turn_taken waited_ms=0 busy=no
+09:20:17.919 INFO broker event=gateway_response broker_request_id=448413972c1049838bba97cf5b5464ad gateway_request_id=ae79e92935164a56888c0d8910f34286
+09:20:17.932 INFO broker event=invocation_succeeded broker_request_id=448413972c1049838bba97cf5b5464ad
+09:20:23.212 INFO broker event=turn_taken waited_ms=0 busy=no
+09:20:23.840 INFO broker event=gateway_response broker_request_id=f4d357eb85cd4ed0bba8e99c09b86ee3 gateway_request_id=9ba4c1a6aadb46b8808be91cc31a08f6
+09:20:23.881 INFO broker event=invocation_succeeded broker_request_id=f4d357eb85cd4ed0bba8e99c09b86ee3
+09:20:41.864 INFO broker event=turn_taken waited_ms=0 busy=no
+09:20:42.699 INFO broker event=gateway_response broker_request_id=8803ba27629143368932649c882943d1 gateway_request_id=0d862a4c028641b7b2105cdce889c8dc
+09:20:42.911 INFO broker event=turn_taken waited_ms=75 busy=yes
+09:20:42.911 INFO broker event=invocation_succeeded broker_request_id=8803ba27629143368932649c882943d1
+09:20:42.974 INFO broker event=mcp_gateway_nonce_required broker_request_id=9a02d974768f4c578b670483e5507f94 gateway_request_id=c69951031cfd46c99e29b5d3af151322
+09:20:43.040 INFO broker event=mcp_gateway_response broker_request_id=9a02d974768f4c578b670483e5507f94 gateway_request_id=5f27972b47a547d49e11e40993301557
+09:20:43.055 INFO broker event=mcp_request_relayed broker_request_id=9a02d974768f4c578b670483e5507f94
+09:20:43.063 INFO broker event=turn_taken waited_ms=0 busy=no
+09:20:43.100 INFO broker event=mcp_gateway_response broker_request_id=af1875ce441b40cbba39a513fb957f6d gateway_request_id=5d7410f46f484bdaa57ed0ff4fc070ca
+09:20:43.110 INFO broker event=mcp_request_relayed broker_request_id=af1875ce441b40cbba39a513fb957f6d
+09:20:43.114 INFO broker event=turn_taken waited_ms=0 busy=no
+09:20:43.153 INFO broker event=mcp_gateway_response broker_request_id=2b888aaed68d484e91001590f533d2d7 gateway_request_id=a48dadffb4874ca5b9b4d2e14483ca57
+09:20:43.166 INFO broker event=mcp_request_relayed broker_request_id=2b888aaed68d484e91001590f533d2d7
+09:20:43.175 INFO broker event=turn_taken waited_ms=0 busy=no
+09:20:43.851 INFO broker event=gateway_response broker_request_id=4aa70c041f6e4c33baf7f7c3a76a3efd gateway_request_id=a13c6f96299c4805b71a1b3b56fd04d8
+09:20:44.163 INFO broker event=invocation_succeeded broker_request_id=4aa70c041f6e4c33baf7f7c3a76a3efd
+09:23:00.958 INFO broker event=session_renewed broker_request_id=a54ffcdec2034de7b55905a1d4612505
+09:26:00.664 INFO broker event=session_renewed broker_request_id=715a3a9ed0dc4586b29423970c1f2862
+09:27:03.983 INFO broker event=turn_taken waited_ms=0 busy=no
+09:27:04.078 INFO broker event=gateway_nonce_required broker_request_id=4317278c80ef43ffb998b1fbe17988d2 gateway_request_id=7219c6dd2a8c49348a6891bbc9970784
+09:27:04.683 INFO broker event=gateway_response broker_request_id=4317278c80ef43ffb998b1fbe17988d2 gateway_request_id=8c080473f170407f8464a37f3a878f07
+09:27:04.843 INFO broker event=invocation_succeeded broker_request_id=4317278c80ef43ffb998b1fbe17988d2
+09:27:49.159 INFO broker event=turn_taken waited_ms=0 busy=no
+09:27:50.030 INFO broker event=gateway_response broker_request_id=cf3940a4d78b4e88af339a3e236d9a7b gateway_request_id=33d4388459fc40fa8a12d6843b1e8a31
+09:28:16.682 INFO broker event=invocation_succeeded broker_request_id=cf3940a4d78b4e88af339a3e236d9a7b
+09:28:31.084 INFO broker event=turn_taken waited_ms=0 busy=no
+09:28:31.205 INFO broker event=gateway_nonce_required broker_request_id=3d1ee274fb5d4ae4a1966b1d77dceb37 gateway_request_id=d61d6251231d4949b6ef7ffe93459902
+09:28:32.007 INFO broker event=gateway_response broker_request_id=3d1ee274fb5d4ae4a1966b1d77dceb37 gateway_request_id=6f9a1aecca604dfd8b9fc423c5ae1141
+09:28:32.448 INFO broker event=invocation_succeeded broker_request_id=3d1ee274fb5d4ae4a1966b1d77dceb37
+09:29:01.464 INFO broker event=session_renewed broker_request_id=585feb9ccaa94f22a0d1e4672d10193d
+09:30:07.760 INFO broker event=turn_taken waited_ms=0 busy=no
+09:30:07.869 INFO broker event=gateway_nonce_required broker_request_id=6320a76521214337a508f818192d6479 gateway_request_id=4aa2b94f7a604c6cae9acbf052d806fd
+09:30:08.586 INFO broker event=gateway_response broker_request_id=6320a76521214337a508f818192d6479 gateway_request_id=ef43f406278f42cc872ae93eb0f033eb
+09:30:09.612 INFO broker event=invocation_succeeded broker_request_id=6320a76521214337a508f818192d6479
+09:32:01.203 INFO broker event=session_renewed broker_request_id=de590a42d8a646b5904449fba43bc1cb
+09:34:20.479 INFO broker event=turn_taken waited_ms=0 busy=no
+09:34:20.572 INFO broker event=gateway_nonce_required broker_request_id=3368707be60b47a7b5095ba1443f156a gateway_request_id=f78f3de59b0942168bcad833e45fa210
+09:34:21.290 INFO broker event=gateway_response broker_request_id=3368707be60b47a7b5095ba1443f156a gateway_request_id=e23aaec94c9e4046b924fb754019bdc1
+09:34:22.988 INFO broker event=invocation_succeeded broker_request_id=3368707be60b47a7b5095ba1443f156a
+09:35:00.835 INFO broker event=session_renewed broker_request_id=501095d9ede84539b13bf7ae559985f1
+09:37:24.223 INFO broker event=turn_taken waited_ms=0 busy=no
+09:37:24.309 INFO broker event=gateway_nonce_required broker_request_id=8a293aa99bc64c0f8068e1b93cd68824 gateway_request_id=e0e246f893b244c9b010e10cbdaacf1e
+09:37:25.066 INFO broker event=gateway_response broker_request_id=8a293aa99bc64c0f8068e1b93cd68824 gateway_request_id=7101a84b9349425e93cc384ad569e02d
+09:37:27.225 INFO broker event=invocation_succeeded broker_request_id=8a293aa99bc64c0f8068e1b93cd68824
+09:38:00.623 INFO broker event=session_renewed broker_request_id=82f4acddec3949858f6c307932425f05
+09:41:01.346 INFO broker event=session_renewed broker_request_id=de776d01e1304fb6866c0e70c04c9b92
+09:42:11.717 INFO broker event=turn_taken waited_ms=0 busy=no
+09:42:11.810 INFO broker event=gateway_nonce_required broker_request_id=84dd04cd894f436f90d5ec0020163733 gateway_request_id=c66edcef78754f309685740c6122c759
+09:42:12.607 INFO broker event=gateway_response broker_request_id=84dd04cd894f436f90d5ec0020163733 gateway_request_id=5adc3480881f4d4a809bb535be5c6d06
+09:42:20.770 INFO broker event=invocation_succeeded broker_request_id=84dd04cd894f436f90d5ec0020163733
+09:44:01.143 INFO broker event=session_renewed broker_request_id=0019b069ac1d4b34998ff7cc33e0764a
+09:44:12.562 INFO broker event=turn_taken waited_ms=0 busy=no
+09:44:12.626 INFO broker event=gateway_nonce_required broker_request_id=0caa247f51054d95be458cea29b71294 gateway_request_id=b847de1cc4d54f88a3131e2d63b0103b
+09:44:13.360 INFO broker event=gateway_response broker_request_id=0caa247f51054d95be458cea29b71294 gateway_request_id=025ccf81476b49f1bfcacea16b3366b2
+09:44:14.586 INFO broker event=invocation_succeeded broker_request_id=0caa247f51054d95be458cea29b71294
+09:45:44.026 INFO broker event=turn_taken waited_ms=0 busy=no
+09:45:44.117 INFO broker event=gateway_nonce_required broker_request_id=4e45af9474a149f0bda3ccf17d3eb5ce gateway_request_id=417531e204a8483692638ca94c9e63fc
+09:45:44.961 INFO broker event=gateway_response broker_request_id=4e45af9474a149f0bda3ccf17d3eb5ce gateway_request_id=89b47e332e634558a515c4825b335df3
+09:45:45.017 INFO broker event=invocation_succeeded broker_request_id=4e45af9474a149f0bda3ccf17d3eb5ce
+09:45:45.030 INFO broker event=turn_taken waited_ms=0 busy=no
+09:45:45.101 INFO broker event=mcp_gateway_nonce_required broker_request_id=c513c7e5b06c46d4bbf9875eb0180fa3 gateway_request_id=7139b23272f54d7b9a32c28414ba389d
+09:45:45.172 INFO broker event=mcp_gateway_response broker_request_id=c513c7e5b06c46d4bbf9875eb0180fa3 gateway_request_id=e448157d450c4bde843856755f9ce992
+09:45:45.187 INFO broker event=mcp_request_relayed broker_request_id=c513c7e5b06c46d4bbf9875eb0180fa3
+09:45:45.206 INFO broker event=turn_taken waited_ms=0 busy=no
+09:45:46.007 INFO broker event=gateway_response broker_request_id=4e1db2c2bfbb4211aa9e5386f69a7935 gateway_request_id=11e05883fa1645c4a1bda818e558d0e2
+09:45:46.018 INFO broker event=invocation_succeeded broker_request_id=4e1db2c2bfbb4211aa9e5386f69a7935
+09:46:37.090 INFO broker event=turn_taken waited_ms=0 busy=no
+09:46:37.888 INFO broker event=gateway_response broker_request_id=ffb62a0a138f4e6985d34522f84d6efc gateway_request_id=ed9ef94a283844ac9b8ee432e0975d31
+09:46:37.962 INFO broker event=invocation_succeeded broker_request_id=ffb62a0a138f4e6985d34522f84d6efc
+09:46:37.972 INFO broker event=turn_taken waited_ms=0 busy=no
+09:46:38.046 INFO broker event=mcp_gateway_response broker_request_id=114fd385010d43f18dd988512de4f2b3 gateway_request_id=6fd0f0551b32444a9063ee2d486ca2e1
+09:46:38.057 INFO broker event=mcp_request_relayed broker_request_id=114fd385010d43f18dd988512de4f2b3
+09:46:38.074 INFO broker event=turn_taken waited_ms=0 busy=no
+09:46:38.846 INFO broker event=gateway_response broker_request_id=bca36a20ce534db899ab6f47e004268f gateway_request_id=19308efe23494387a1f1b0402ffbdd43
+09:46:38.871 INFO broker event=invocation_succeeded broker_request_id=bca36a20ce534db899ab6f47e004268f
+09:47:00.787 INFO broker event=session_renewed broker_request_id=f908d84878c24d2ba410c592ddae07ab
+09:49:46.892 INFO broker event=turn_taken waited_ms=0 busy=no
+09:49:46.992 INFO broker event=gateway_nonce_required broker_request_id=31fb52170de449979f95ca089288f262 gateway_request_id=e7c4e0ae3ddc4f1d9c72cb16aabe2be1
+09:49:47.876 INFO broker event=gateway_response broker_request_id=31fb52170de449979f95ca089288f262 gateway_request_id=18f630189ba44fcabcb7c15bd8dab5b6
+09:50:01.524 INFO broker event=session_renewed broker_request_id=72d62214024440e7ab9d0507685499df
+09:50:03.576 INFO broker event=invocation_succeeded broker_request_id=31fb52170de449979f95ca089288f262
+09:53:02.371 INFO broker event=session_renewed broker_request_id=8fcfe38a77984d3dbf7ae35e1daf687c
+09:53:46.010 INFO broker event=turn_taken waited_ms=0 busy=no
+09:53:46.087 INFO broker event=gateway_nonce_required broker_request_id=6846752a93b149afa6e75621adf24221 gateway_request_id=0c3835664d804f05ada4969048d312fb
+09:53:46.981 INFO broker event=gateway_response broker_request_id=6846752a93b149afa6e75621adf24221 gateway_request_id=090be072fbf4420a88dc951c803bbb86
+09:53:50.832 INFO broker event=invocation_succeeded broker_request_id=6846752a93b149afa6e75621adf24221
+09:56:02.409 INFO broker event=session_renewed broker_request_id=856c8eccba8144d4899e2b09d24a47ea
+09:56:25.950 INFO broker event=turn_taken waited_ms=0 busy=no
+09:56:26.014 INFO broker event=gateway_nonce_required broker_request_id=0ad8ffa4558340009582b3550faa9faf gateway_request_id=7245af8ef5064bd090e8143249334cf1
+09:56:26.834 INFO broker event=gateway_response broker_request_id=0ad8ffa4558340009582b3550faa9faf gateway_request_id=5886e1d2263645d49e1d6df7d157eaa2
+09:56:33.307 INFO broker event=invocation_succeeded broker_request_id=0ad8ffa4558340009582b3550faa9faf
+09:58:30.460 INFO broker event=turn_taken waited_ms=0 busy=no
+09:58:30.547 INFO broker event=gateway_nonce_required broker_request_id=28c47155fd7340649c20cb1fb2ebfa45 gateway_request_id=ce0cce9b8c9c4dc8bfd10599438e33b4
+09:58:31.451 INFO broker event=gateway_response broker_request_id=28c47155fd7340649c20cb1fb2ebfa45 gateway_request_id=19046c6a267d4f4784d5712bde4b58bd
+09:58:40.206 INFO broker event=invocation_succeeded broker_request_id=28c47155fd7340649c20cb1fb2ebfa45
+09:59:02.154 INFO broker event=session_renewed broker_request_id=78c016b42e13408f819dcbd551e6ee85
+10:00:13.184 INFO broker event=turn_taken waited_ms=0 busy=no
+10:00:13.272 INFO broker event=gateway_nonce_required broker_request_id=65370739efb44c5e8c35ba8ca3e926c4 gateway_request_id=7465818d43d64a72831e152eaaf01845
+10:00:14.157 INFO broker event=gateway_response broker_request_id=65370739efb44c5e8c35ba8ca3e926c4 gateway_request_id=be05ad514972402a89b0fecab54f8fb8
+10:00:17.691 INFO broker event=invocation_succeeded broker_request_id=65370739efb44c5e8c35ba8ca3e926c4
+10:01:31.179 INFO broker event=turn_taken waited_ms=0 busy=no
+10:01:31.270 INFO broker event=gateway_nonce_required broker_request_id=a81830e153ff4aa987a9f37f614d78bd gateway_request_id=90b2b323b2f94f55a2e1ec16c0dd33dc
+10:01:32.294 INFO broker event=gateway_response broker_request_id=a81830e153ff4aa987a9f37f614d78bd gateway_request_id=7764b0c6e3be423894168c01628c17a2
+10:01:32.296 INFO broker event=invocation_succeeded broker_request_id=a81830e153ff4aa987a9f37f614d78bd
+10:01:42.767 INFO Shutting down
+10:01:42.868 INFO Waiting for application shutdown.
+10:01:42.869 INFO Application shutdown complete.
+10:01:42.869 INFO Finished server process [14221]
