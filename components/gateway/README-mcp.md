@@ -398,17 +398,20 @@ are among the log lines before them.
   for every `tools/list` and replies with one list, so the reply does not show how
   many tools were hidden. It keeps no copy, so a longer list takes longer, and a
   caller who measures time can guess that a tool server has many tools, though not
-  which or how many. A list of more than 20 pages, or more than 1 MB in all, is
-  refused. A `tools/list` request that carries a page marker (`cursor`) is refused,
+  which or how many. A tool server whose list has more than 20 pages, or more
+  than 1 MB in all, is left out as a failed server; with the mock alone, the
+  request is then refused. A `tools/list` request that carries a page marker (`cursor`) is refused,
   because the gateway never hands one out.
-- A tool the policy names but the tool server does not have is forwarded, and the
-  caller sees the tool server's own error.
-- Tools that ask for an argument to be copied into an `Mcp-Param` header are not
-  supported; the gateway does not forward those headers.
+- A tool the policy names but the tool server does not have is forwarded. The
+  caller sees the tool server's own error when it comes as a result marked as an
+  error, as the mock's does, and a 502 when it comes as a protocol error.
+- The gateway passes on no `Mcp-Param` header from its caller. It writes two of
+  its own, for `owner` and `repo` on a call to GitHub's server. A tool that asks
+  for any other argument as a header is refused by its server.
 - The policy is read once at startup, and it has no rules about a tool's arguments.
 - A user the policy does not name is a valid caller with no tools.
-- The audit log is the only record of who called which tool, since the tool server
-  sees only the gateway's credential. It records the user's mapped identity and the
+- The audit log is the only record of who called which tool, since the mock
+  sees only the gateway's shared secret, and GitHub sees only a token the owner made. It records the user's mapped identity and the
   name of an allowed tool, never arguments or results.
 - The mock tool server is reached over plain HTTP on loopback with a shared
   secret, the same for every user.

@@ -91,8 +91,9 @@ and that is where a new input is found.
 
 ## What the rules cover
 
-The rules judge one request at a time, in five areas: DPoP proofs and nonces; the
+The rules judge one request at a time, in six areas: DPoP proofs and nonces; the
 token and time checks of the exchange, with its replay store in one process; the
-three strict JSON readers; the gateways' credential, token and tool rules; and
-the Bedrock request translation and the broker's local boundary. Two requests
+three strict JSON readers; the gateways' credential, token and tool rules;
+the Bedrock request translation and the broker's local boundary, with the
+Windows signing helper; and the lab's addresses file. Two requests
 racing each other are outside what this method can see.

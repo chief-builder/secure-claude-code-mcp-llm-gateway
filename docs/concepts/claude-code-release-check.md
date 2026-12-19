@@ -47,7 +47,7 @@ flowchart TD
     I --> A & M & X
     subgraph checks["Three checks, each the real Claude Code with a fixed prompt"]
         A["Text-only check<br/>broker → model gateway →<br/>Bedrock adapter → stand-in for Bedrock"]
-        M["MCP check<br/>broker → both gateways →<br/>mock model and mock tool server"]
+        M["MCP check<br/>broker → both gateways →<br/>mock model, mock tool server and<br/>a stand-in for GitHub's server"]
         X["MCP check with the Bedrock adapter<br/>broker → both gateways →<br/>stand-in for Bedrock and mock tool server"]
     end
     A & M & X --> V{"All three<br/>passed?"}
@@ -68,8 +68,8 @@ What each check proves when it passes:
 | Check | It passes only if |
 |---|---|
 | Text-only | Claude Code starts with the broker's options and variables, and sends a request that the gateway's strictest route accepts: no thinking, no tools, within the output limit. |
-| MCP | Claude Code lists exactly the one tool the user is allowed, calls it through the broker and the MCP gateway, and prints the tool's result. The broker reads all of that from Claude Code's report. |
-| MCP with the Bedrock adapter | The same, and the adapter was offered exactly that one tool and was sent the tool's result in a form it can translate for Bedrock. |
+| MCP | Claude Code lists exactly the two tools the user is allowed, one of the mock's and one of GitHub's, calls each through the broker and the MCP gateway, and prints both results. The stand-in for GitHub's server was sent that user's GitHub token and nothing else was asked of it. The broker reads all of that from Claude Code's report. |
+| MCP with the Bedrock adapter | Claude Code lists exactly one tool, the mock's `lab_echo`, calls it and prints its result; GitHub's server is not part of this check. The adapter was offered exactly that one tool and was sent the tool's result in a form it can translate for Bedrock. |
 
 The three are the same commands a person can run:
 [how](../../components/gateway/README.md#the-real-claude-code-cli-offline).

@@ -26,7 +26,7 @@ flowchart TD
         S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7
     end
     S8["8 and 9 · Each request<br/>the local boundary, the body,<br/>a fresh proof, the gateway's answer"]
-    S10["10 · Renewal<br/>every five minutes,<br/>for one hour at most"]
+    S10["10 · Renewal<br/>when two minutes are left,<br/>for one hour at most"]
     S11["11 · The end<br/>Claude Code is stopped,<br/>the folder is removed"]
     X["The broker exits with code 1.<br/>One line says why, in fixed words;<br/>the log says session_failed"]
     R["Claude Code gets a refusal<br/>with a status and an event name.<br/>The session goes on"]

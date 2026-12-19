@@ -61,7 +61,6 @@ Decisions: [MCP through the broker, with its own tokens and per-tool rules](deci
 - Claude Code really calling a tool, driven by a scripted mock model — done
 - A real model on Bedrock choosing to call a tool — done, run live on 2026-12-07 for both users
 - GitHub's own tool server beside the mock, in one tool list: a tool has one owner in the policy, each user has a GitHub token of their own that only the gateway holds, and a server that fails does not take the other's tools away — done, run live on 2026-12-18 for both users
-- A tool server the lab did not write, GitHub's, beside the mock in one tool list, with the policy saying which server owns each tool and the gateway holding the token that server needs, so that no laptop does — planned for 0.18.0 (decision 0008)
 - Upstream servers asking the user for input mid-call, and change notifications — idea
 - MCP's Enterprise-Managed Authorization extension as an alternative token flow — idea
 
@@ -102,8 +101,8 @@ What was checked, by which method, and how strong the result is, so that a reade
 can judge what the lab's tests do and do not show.
 
 - Example tests, with security checks shown able to fail by breaking them on purpose; for the broker, [every check and its proof is listed](../docs/broker-failure-points.md), with the few that have none — done
-- Property-based tests of 37 rules that judge one request at a time, each shown able to fail by a deliberate mistake — done
-- A model check of what depends on the order of events, with every result shown on the real code: the shared replay store, the Bedrock worker, a client that disconnects and the broker's relay — done
+- Property-based tests of 48 rules that judge one request at a time, each shown able to fail by a deliberate mistake — done
+- A model check of what depends on the order of events, with every result shown on the real code: the shared replay store, the Bedrock worker, a client that disconnects, the broker's relay, the record of a sign-in at the authorization server and an interactive session kept alive by renewal — done
 - A machine-checked proof of the replay store's accept-once rule — not planned (decided 2026-12-06: the model check reproduced the one finding it had)
 
 ### Documentation

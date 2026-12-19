@@ -5,7 +5,8 @@
 A stand-in for a model. It speaks enough of the Anthropic Messages API for Claude
 Code to talk to it and answers `MOCK_OK — Local inference working`, as JSON
 or as a server-sent event stream. Offered the lab's `lab_echo` tool, it follows a
-fixed script instead: it asks for that tool once, then reports what came back. It
+fixed script instead: it asks for that tool once, then for GitHub's `get_file_contents` if that is
+offered too, and reports what came back. It
 lets the whole security path be exercised without calling a real model. This is
 Component 1 of the build.
 
@@ -48,7 +49,7 @@ The mock keeps no memory. The request it is sent decides the reply:
 
 | The request | The reply |
 |---|---|
-| Its last message carries the result of `lab_echo`, and it also offers a tool named `get_file_contents` or ending in `__get_file_contents` | A call of that tool, which is one of GitHub's, with `owner` set to `octocat`, `repo` to `Hello-World` and `path` to `README`, stop reason `tool_use` |
+| Its last message carries the result of `lab_echo`, not marked as an error, and it also offers a tool named `get_file_contents` or ending in `__get_file_contents` | A call of that tool, which is one of GitHub's, with `owner` set to `octocat`, `repo` to `Hello-World` and `path` to `README`, stop reason `tool_use` |
 | Its last message carries any other tool result | The text `MOCK_TOOL_OK — lab_echo returned: ` and the result's text, stop reason `end_turn`. After the second call, a second line follows: `MOCK_TOOL_OK — get_file_contents returned: ` and that result's text. If the result is marked as an error, as when the call was refused, the text is `MOCK_TOOL_FAILED — `, the tool's name, ` did not run: ` and the error |
 | Otherwise, it offers a tool named `lab_echo` or ending in `__lab_echo` (Claude Code's name is `mcp__lab__lab_echo`) | A call of that tool with `text` set to `MOCK_TOOL_CALL`, stop reason `tool_use` |
 | Anything else | `MOCK_OK — Local inference working`, stop reason `end_turn` |

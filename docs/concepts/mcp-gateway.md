@@ -20,7 +20,9 @@ flowchart LR
 ```
 
 The caller's token and proof stop at the gateway. The tool server never sees them,
-and never learns who the user is. The gateway never sees the caller's private key.
+and never learns who the lab's user is. The drawing shows one tool server; the
+gateway can stand in front of two, and the second, GitHub's, is sent a GitHub
+token kept for that user ([two tool servers](two-tool-servers.md)). The gateway never sees the caller's private key.
 In the lab the caller is the broker, acting for Claude Code, or the lab's test
 client. [From Claude Code to a tool server](claude-code-to-tool-server.md) shows the
 broker's side. The gateway can stand in front of a second tool server, GitHub's:
@@ -125,7 +127,8 @@ A user with no tools gets the same empty list whether the tool server sent one
 page or twenty. The gateway never hands out a marker, so a request that carries
 one is refused. A tool server that sends more than 20 pages, or more than 1 MB in
 all, or takes longer than 30 seconds for all of them, is refused whole: the caller
-gets a complete list or none.
+gets that server's complete list or none of it. With two tool servers, the
+other one's tools are still listed.
 
 What still shows is time. Three requests take longer than one, so a caller who
 measures can guess that a list is long, though not what was removed from it.
@@ -141,8 +144,9 @@ measures can guess that a list is long, though not what was removed from it.
 | The protocol revision | The gateway always sends 2026-07-28, in the header and the body, so the tool server applies this revision's rules |
 
 And in the other direction, the gateway passes back only a complete result, with
-the tool server's own name and any extra fields removed. A reply that is a stream,
-asks for input, or hands back a task is refused.
+the tool server's own name and any extra fields removed. A reply that asks for
+input or hands back a task is refused, and so is a stream, unless it holds
+exactly one event with one complete result.
 
 ## Why the gateway answers discovery itself
 

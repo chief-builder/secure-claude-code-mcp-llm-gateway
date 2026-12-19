@@ -102,9 +102,9 @@ with code 0:
 | its token has expired | The computer slept past the tokens' end |
 
 If the signing helper stops, as it does when the screen locks, or answers wrongly,
-the session ends at once too. That is a failure and not an ending: the broker says
-`The broker stopped: the signing helper stopped, or gave an answer the broker cannot
-use.`, the log says `session_failed` and the exit code is 1. The same holds for a
+the session ends at once too. That is a failure and not an ending: the broker prints
+a line that begins `The broker stopped: the signing helper stopped, or gave an
+answer the broker cannot use.`, the log says `session_failed` and the exit code is 1. The same holds for a
 fixed prompt.
 
 The log has an event for each renewal (`session_renewed`), for each try that
@@ -189,6 +189,7 @@ place of the two gateways. With no option it runs the text-only prompt, and with
 | `--secure-signer PATH` | Use the signing helper at `PATH` for the DPoP key: the Secure Enclave helper on a Mac, the TPM helper on Windows |
 | `--text-only` | The restricted profile required by the Bedrock backend: at most 10,000 output tokens, no thinking, no retries, no prompt caching. Despite its name it can be combined with MCP mode, for a Bedrock route that carries tool calls |
 | `--interactive` | Start Claude Code on this terminal with no prompt, for a person to type, for up to an hour. Needs a terminal. Combines with every option above and below |
+| `--addresses FILE` | Use the lab addresses in `FILE` in place of the usual ones ([the lab on other addresses](../../docs/other-addresses.md)) |
 | `--mcp-gateway-ca PATH` | MCP mode: also relay Claude Code's MCP requests to the MCP gateway, trusting this certificate authority. The broker's prompt then asks for something a tool can do, naming no tool |
 
 ## Test it
@@ -213,7 +214,8 @@ treats a helper that answers badly is tested everywhere, with a stand-in helper
 - [`hardware_signer.py`](hardware_signer.py) — the pipe protocol to the signing
   helper, with size limits and a timeout.
 - [`native/SecureSigner.swift`](native/SecureSigner.swift) — the helper: it creates
-  the key, refuses to sign for any address but the three lab endpoints, and exits when
+  the key, refuses to sign for any address but the lab's four (Keycloak's token address, the authorization
+  server and the two gateways), and exits when
   the screen locks.
 - [One request, end to end](../../docs/concepts/request-walkthrough.md) shows where
   the broker sits in the whole flow.
@@ -283,14 +285,16 @@ every figure, how it was measured and what was not.
   tokens, 1 MB as the gateway writes it, or 60 seconds for one request, which
   the gateway and the broker each count.
 - In MCP mode with the mock model, Claude Code calls a tool only because the mock
-  is scripted to ask for `lab_echo`. With the Bedrock backend on a route with tool
+  is scripted to ask for `lab_echo`, and then for GitHub's `get_file_contents`
+  when that tool is offered. With the Bedrock backend on a route with tool
   use, the model chooses; that was run live on 2026-12-07
   ([record](../../workflow/releases/0.9.0/real-model-tool-call/outcome.md)). Any tool the MCP gateway
   shows the user may be called without a prompt. The
   broker relays MCP requests without reading them; the MCP gateway does the
   checking. Of Claude Code's headers it passes on only `MCP-Protocol-Version`,
-  `Mcp-Method` and `Mcp-Name`, so a tool that needs an `Mcp-Param` header is not
-  supported.
+  `Mcp-Method` and `Mcp-Name`, so a tool that needs an `Mcp-Param` header from
+  Claude Code is not supported. GitHub's tools need two, and the MCP gateway
+  writes those itself.
 - The broker handles one request at a time, model and MCP together, and a request's wait
   for its turn counts against its own limit: 35 seconds for an MCP request, 60 for a
   model request. One that waits too long gets 504

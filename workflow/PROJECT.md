@@ -26,7 +26,7 @@ line of reason, and the human says yes.
 - Build: none (the components run from source)
 - Test: `uv sync`, then `for c in mock-llm mock-mcp oauth-lab oauth-as gateway broker; do (cd components/$c && uv run python -m pytest -q); done` and `(cd tools && uv run python -m pytest -q)`
 - Lint: `uv run ruff check` (a small rule set; no formatter, no type checker)
-- Windows: nothing here runs Windows code. The `test-windows` job in CI runs the broker's suite, `components/oauth-as/tests/test_windows_private.py`, the signing helper's tests against its software-store variant, and the two Windows lists of deliberate mistakes (`mutants-windows.toml` and `mutants-tpm.toml` under `workflow/verification/properties/`) on every push; push the task branch and read that job. What needs a TPM runs only on the owner's Windows laptop, with `SECURE_SIGNER_TEST_BINARY` set
+- Windows: nothing here runs Windows code. The `test-windows` job in CI runs the broker's suite, `components/oauth-as/tests/test_windows_private.py`, the signing helper's tests against its software-store variant, and the two Windows lists of deliberate mistakes (`mutants-windows.toml` and `mutants-tpm.toml` under `workflow/verification/properties/`; every entry of the second but `W-TPM-9`, which needs a TPM) on every push; push the task branch and read that job. What needs a TPM runs only on the owner's Windows laptop, with `SECURE_SIGNER_TEST_BINARY` set
 - Docs check: `uv run python tools/check_docs.py` (links, heading anchors, shell blocks)
 - AWS host rehearsal: `bash deploy/aws/rehearse.sh` (needs Docker; about four minutes; run after any change under `deploy/aws` or to a service's command line), and `shellcheck deploy/aws/*.sh`
 - Run locally: follow the component READMEs in the order the root `README.md` lists
@@ -314,7 +314,7 @@ joined by dashes and share one name; decision records are
 - A test that starts a process and then waits for a time measured in whole
   seconds needs room for the process to start: a "one-second" token can have a
   few milliseconds left. Found in `broker-token-refresh`, 2 failures in 18 runs.
-- Four suites run a second time in a child process with a second addresses file
+- Five suites run a second time in a child process with a second addresses file
   (`tests/test_other_addresses.py`). A test that writes one of today's addresses
   or ports as a literal passes alone and fails there: take the value from
   `lab_address_sets.MINE`. A constant put back to a literal is noticed only by

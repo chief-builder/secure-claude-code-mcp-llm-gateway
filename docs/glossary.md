@@ -193,8 +193,8 @@ Enclave on a Mac.
 ### Mock LLM
 
 A stand-in for a model that speaks the Anthropic Messages API and
-answers `MOCK_OK`, or, when offered the lab's `lab_echo` tool, asks for it once and
-reports the result. It lets the whole security path be tested without calling a
+answers `MOCK_OK`, or, when offered the lab's `lab_echo` tool, asks for it once, then for
+GitHub's `get_file_contents` if that is offered too, and reports the results. It lets the whole security path be tested without calling a
 real model.
 
 ### MCP (Model Context Protocol)
@@ -210,8 +210,10 @@ calculation. The model decides when to call one; Claude Code sends the call.
 
 ### MCP gateway
 
-The service between a caller and a tool server. It accepts only a DPoP-bound MCP
-token, applies the tool policy, and forwards allowed calls with its own credential.
+The service between a caller and the tool servers: the lab's mock and, when the
+tool policy names it, GitHub's. It accepts only a DPoP-bound MCP token, applies
+the tool policy, and forwards allowed calls with a credential it holds for that
+server.
 [How it works](concepts/mcp-gateway.md)
 
 ### MCP mode (of the broker)
@@ -223,14 +225,14 @@ gateway with a DPoP-bound token.
 
 ### Tool policy
 
-A file the MCP gateway reads at startup that lists, for each user, the tools they
-may see and call. A tool not listed for a user is hidden from them and refused as
+A file the MCP gateway reads at startup. It says which tool server owns each
+tool, and lists, for each user, the tools they may see and call. A tool not listed for a user is hidden from them and refused as
 unknown.
 
 ### Mock MCP server
 
 A stand-in tool server with two harmless tools, `lab_echo` and `lab_add`, built with
-the official MCP software kit. It is what the MCP gateway sits in front of.
+the official MCP software kit. It is what the MCP gateway sits in front of, alone or beside GitHub's server.
 
 ### Anthropic Messages API
 

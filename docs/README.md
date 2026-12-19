@@ -1,7 +1,7 @@
 # Documentation
 
 To run the lab, start with the quickstart in the first table. For what the project
-is and what it does not protect against, read the [root README](../README.md). Every document under `docs/` is listed below exactly once.
+is and what it does not protect against, read the [root README](../README.md). Every page under `docs/` is listed below exactly once.
 
 ## How it works
 

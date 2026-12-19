@@ -38,6 +38,8 @@ counts until a test on the real code shows the same.
 | Bedrock worker | Requests, one lock, a worker thread, a queue of two places | One inference at a time; the lock is always freed; chunks in order |
 | Leaving client | A forwarding task, a watcher, the task that writes the audit event | One audit event; a failure or a half-delivered response is not a success |
 | Broker relay | Tool calls in flight, Claude Code ending, the exit code | Exit code 0 only if every answered tool call succeeded |
+| Sign-in record | Several processes, one database, ID tokens of one sign-in arriving with proofs from several keys, old rows removed | No exchange an hour or more after the first with the same key; each key's hour is its own; a refused exchange changes nothing |
+| Renewal | One task, a clock that can jump, a service that answers with new tokens, a refusal or nothing, a signer that can fail | A session that has ended stays ended; tokens never last beyond the hour; no renewal after a refusal or a failed signer; the reason given for the end is the true one |
 
 The rules in full are in
 [rules.md](../../workflow/verification/tlaplus/rules.md), and the models beside
@@ -105,7 +107,8 @@ web server has not yet seen, is logged as a success.
 ## What a pass does not say
 
 - Larger sizes were not tried: three keys, two processes, two requests, three
-  chunks, three tool calls.
+  chunks, three tool calls, and clocks of 12 and 10 steps in the sign-in record
+  and renewal models.
 - The model may leave out the thing that matters. Each model's header lists what
   it leaves out.
 - The checker is not part of continuous integration. The tests on the real code
