@@ -26,7 +26,7 @@ Planned on 2026-12-16 · Theme: longer sessions with real models, and a tool ser
 | broker-helper-death-exit-code | Local credential broker | shipped | [outcome](releases/0.18.0/broker-helper-death-exit-code/outcome.md) |
 | shape-outside-tool-server | MCP gateway | shipped | [outcome](releases/0.18.0/shape-outside-tool-server/outcome.md) |
 | outside-tool-server | MCP gateway | shipped | [spec](releases/0.18.0/outside-tool-server/spec.md), [plan](releases/0.18.0/outside-tool-server/plan.md), [notes](releases/0.18.0/outside-tool-server/notes.md), [live run](releases/0.18.0/outside-tool-server/live-run.md) |
-| real-model-long-session | Gateway and inference | backlog | — |
+| real-model-long-session | Gateway and inference | in-progress | [spec](releases/0.18.0/real-model-long-session/spec.md) |
 
 What each task is. The owner named the last three on 2026-12-14 and added the first
 on 2026-12-16. They are done in this order: the second decides and the third builds
