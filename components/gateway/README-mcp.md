@@ -23,8 +23,9 @@ and `lab.env` exists. Ports 8083 and 8767 must be free.
 
 In a terminal with the paths loaded, create what the MCP gateway needs. This makes
 a certificate, a nonce key, a credential shared with the mock tool server, and a
-tool policy that allows `synthetic-employee` the tool `lab_echo`, and
-`synthetic-analyst` both `lab_echo` and `lab_add`. It also adds both users to the
+tool policy. The policy says that the mock tool server owns the tools `lab_echo`
+and `lab_add`, and allows `synthetic-employee` the tool `lab_echo`, and
+`synthetic-analyst` both. It also adds both users to the
 authorization server's list of users who may have MCP tokens.
 [Two users, one set of services](../../docs/concepts/two-users.md) has the picture.
 
@@ -39,7 +40,7 @@ authorization server's list of users who may have MCP tokens.
   uv run python -c 'import secrets,sys; sys.stdout.buffer.write(secrets.token_bytes(32))' \
     > "$mcp_work/dpop/nonce.key"
   uv run python -c 'import secrets; print(secrets.token_urlsafe(32))' > "$mcp_work/upstream.token"
-  printf '{"tools": {"synthetic-gateway-subject-01": ["lab_echo"], "synthetic-gateway-subject-02": ["lab_echo", "lab_add"]}}' \
+  printf '{"servers": {"mock": ["lab_echo", "lab_add"]}, "tools": {"synthetic-gateway-subject-01": ["lab_echo"], "synthetic-gateway-subject-02": ["lab_echo", "lab_add"]}}' \
     > "$mcp_work/tool-policy.json"
   uv run python - "$as_work/exchange-policy.json" <<'PY'
 import json
@@ -201,8 +202,10 @@ among the log lines before them.
   runs, given a different audience and scope.
 - `upstream_request` builds the tool server's request from named fields only, and
   `complete_result` accepts back only a complete result.
-- The tool policy is a JSON file naming each user's tools by their mapped identity,
-  read once at startup by `load_tool_policy`.
+- The tool policy is a JSON file with two fields, read once at startup by
+  `load_tool_policy`: `servers` names the tools each tool server owns, and `tools`
+  names each user's tools by their mapped identity. A tool with two owners, or a
+  user's tool with none, stops the gateway at start.
 - [The MCP gateway, step by step](../../docs/concepts/mcp-gateway.md), with
   diagrams, and
   [the design decision](../../workflow/decisions/0003-mcp-through-the-broker-with-its-own-tokens.md).

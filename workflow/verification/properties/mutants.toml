@@ -689,8 +689,8 @@ select = 'test_p_policy_1'
 id = 'M-TOOLPOL-1a'
 rule = 'P-TOOLPOL-1'
 file = 'components/gateway/mcp_gateway.py'
-find = 'if set(data) != {"tools"} or'
-replace = 'if "tools" not in data or'
+find = 'if set(data) != {"servers", "tools"} or'
+replace = 'if not {"servers", "tools"} <= set(data) or'
 tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
 select = 'test_p_toolpol_1'
 
@@ -716,17 +716,401 @@ select = 'test_p_toolpol_1'
 id = 'M-TOOLPOL-1d'
 rule = 'P-TOOLPOL-1'
 file = 'components/gateway/mcp_gateway.py'
-find = 'policy[subject] = frozenset(names)'
-replace = 'policy[subject] = frozenset(names[:1])'
+find = '        return frozenset(names)'
+replace = '        return frozenset(names[:1])'
 tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
 select = 'test_p_toolpol_1'
+
+[[mutant]]
+id = 'M-TOOLPOL-1e'
+rule = 'P-TOOLPOL-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '        if server not in SERVERS:'
+replace = '        if False:'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toolpol_1'
+
+[[mutant]]
+id = 'M-TOOLPOL-1f'
+rule = 'P-TOOLPOL-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '            if name in owners:'
+replace = '            if False:'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toolpol_1'
+
+[[mutant]]
+id = 'M-TOOLPOL-1g'
+rule = 'P-TOOLPOL-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '        if not users[subject] <= owners.keys():'
+replace = '        if False:'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toolpol_1'
+
+[[mutant]]
+id = 'M-TOOLPOL-1h'
+rule = 'P-TOOLPOL-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '            owners[name] = server'
+replace = '            owners[name] = "mock"'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toolpol_1'
+
+[[mutant]]
+id = 'M-TOOLPOL-1i'
+rule = 'P-TOOLPOL-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'SERVERS = tuple(ADDRESSES)'
+replace = 'SERVERS = (*ADDRESSES, "another")'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_toolpol_1'
+
+[[mutant]]
+id = 'M-ONEEVENT-1a'
+rule = 'P-ONEEVENT-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'lines[-2:] != ["", ""]:'
+replace = 'lines[-1:] != [""]:'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_oneevent_1'
+
+[[mutant]]
+id = 'M-ONEEVENT-1b'
+rule = 'P-ONEEVENT-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'if not colon or field not in ("event", "data"):'
+replace = 'if not colon:'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_oneevent_1'
+
+[[mutant]]
+id = 'M-ONEEVENT-1c'
+rule = 'P-ONEEVENT-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'if not data or kinds not in ([], ["message"]):'
+replace = 'if not data:'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_oneevent_1'
+
+[[mutant]]
+id = 'M-ONEEVENT-1d'
+rule = 'P-ONEEVENT-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'if "\r" in "".join(lines) or'
+replace = 'if'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_oneevent_1'
+
+[[mutant]]
+id = 'M-ONEEVENT-1e'
+rule = 'P-ONEEVENT-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'if not data or kinds not in ([], ["message"]):'
+replace = 'if kinds not in ([], ["message"]):'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_oneevent_1'
+
+[[mutant]]
+id = 'M-ONEEVENT-1f'
+rule = 'P-ONEEVENT-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '''
+        if not colon or field not in ("event", "data"):
+            # Also a blank line: an event ended here, and something follows it.
+            raise ValueError
+'''
+replace = '''
+        if not line:
+            continue
+        if not colon or field not in ("event", "data"):
+            raise ValueError
+'''
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_oneevent_1'
+
+[[mutant]]
+id = 'M-ONEEVENT-1g'
+rule = 'P-ONEEVENT-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '(data if field == "data" else kinds).append(value.removeprefix(" "))'
+replace = '(data if field == "data" else kinds).append(value.strip())'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_oneevent_1'
+
+[[mutant]]
+id = 'M-ONEEVENT-1h'
+rule = 'P-ONEEVENT-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'or kind not in ("application/json", "text/event-stream")'
+replace = ''
+tests = 'components/gateway/tests/test_mcp_gateway.py'
+select = 'test_refuses_tool_server_replies_it_cannot_vouch_for'
+
+[[mutant]]
+id = 'M-ONEEVENT-1i'
+rule = 'P-ONEEVENT-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'sendable_json(body if kind == "application/json" else one_event(bytes(body)))'
+replace = 'sendable_json(body if kind == "application/json" else bytes(body).split(b"data: ", 1)[1])'
+tests = 'components/gateway/tests/test_mcp_gateway.py'
+select = 'test_refuses_every_stream'
+
+[[mutant]]
+id = 'M-ONEEVENT-1j'
+rule = 'P-ONEEVENT-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'lines = body.decode("utf-8").replace("\r\n", "\n").split("\n")'
+replace = 'lines = body.decode("utf-8").splitlines() + [""]'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_oneevent_1'
+
+[[mutant]]
+id = 'M-TWOSERVERS-1a'
+rule = 'P-TWOSERVERS-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'if tool["name"] in allowed and owners[tool["name"]] == server]'
+replace = 'if tool["name"] in allowed]'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_twoservers_1'
+
+[[mutant]]
+id = 'M-TWOSERVERS-1b'
+rule = 'P-TWOSERVERS-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'if tool["name"] in allowed and owners[tool["name"]] == server]'
+replace = 'if owners.get(tool["name"]) == server]'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_twoservers_1'
+
+[[mutant]]
+id = 'M-TWOSERVERS-1c'
+rule = 'P-TWOSERVERS-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '        server = owners[params["name"]]'
+replace = '        server = "mock"'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_twoservers_1'
+
+[[mutant]]
+id = 'M-TWOSERVERS-1d'
+rule = 'P-TWOSERVERS-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'return upstream_credential if server == "mock" else tokens[subject]'
+replace = 'return upstream_credential'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_twoservers_1'
+
+[[mutant]]
+id = 'M-TWOSERVERS-1e'
+rule = 'P-TWOSERVERS-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'return upstream_credential if server == "mock" else tokens[subject]'
+replace = 'return upstream_credential if server == "mock" else sorted(tokens.values())[0]'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_twoservers_1'
+
+[[mutant]]
+id = 'M-TWOSERVERS-1f'
+rule = 'P-TWOSERVERS-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'asked = [server for server in SERVERS if any(owners[name] == server for name in allowed)]'
+replace = 'asked = [server for server in SERVERS if allowed]'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_a_user_with_no_github_tool'
+
+[[mutant]]
+id = 'M-TWOSERVERS-1g'
+rule = 'P-TWOSERVERS-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '    if asked and len(failed) == len(asked):'
+replace = '    if failed:'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_twoservers_1'
+
+[[mutant]]
+id = 'M-TWOSERVERS-1h'
+rule = 'P-TWOSERVERS-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '    if asked and len(failed) == len(asked):'
+replace = '    if False:'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_twoservers_1'
+
+[[mutant]]
+id = 'M-TWOSERVERS-1i'
+rule = 'P-TWOSERVERS-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '''
+        elif isinstance(listed, BaseException):
+            raise listed'''
+replace = '''
+        elif isinstance(listed, BaseException):
+            failed.append((server, Failure(502, "upstream_failed")))'''
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_an_error_of_no_known_kind'
+
+[[mutant]]
+id = 'M-TWOSERVERS-1j'
+rule = 'P-TWOSERVERS-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'return httpx.Request("POST", ADDRESSES[server], headers=headers,'
+replace = 'return httpx.Request("POST", UPSTREAM, headers=headers,'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_upstream_1 or test_p_twoservers_1'
+
+[[mutant]]
+id = 'M-TWOSERVERS-1k'
+rule = 'P-TWOSERVERS-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'audit("tool_server_failed", request_id, subject, server=server, reason=failure.event)'
+replace = 'pass'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_a_server_that_fails'
+
+[[mutant]]
+id = 'M-TWOSERVERS-1l'
+rule = 'P-TWOSERVERS-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'httpx.AsyncClient(verify=True, trust_env=False, follow_redirects=False,'
+replace = 'httpx.AsyncClient(verify=False, trust_env=False, follow_redirects=False,'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_github_is_reached'
+
+[[mutant]]
+id = 'M-TWOSERVERS-1m'
+rule = 'P-TWOSERVERS-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'httpx.AsyncClient(verify=True, trust_env=False, follow_redirects=False,'
+replace = 'httpx.AsyncClient(verify=True, trust_env=False, follow_redirects=True,'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_github_is_reached'
+
+[[mutant]]
+id = 'M-TWOSERVERS-1n'
+rule = 'P-TWOSERVERS-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'httpx.AsyncClient(verify=True, trust_env=False, follow_redirects=False,'
+replace = 'httpx.AsyncClient(verify=True, trust_env=True, follow_redirects=False,'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_github_is_reached'
+
+[[mutant]]
+id = 'M-TWOSERVERS-1o'
+rule = 'P-TWOSERVERS-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'GITHUB = "https://api.githubcopilot.com/mcp/readonly"'
+replace = 'GITHUB = "https://api.githubcopilot.com/mcp/"'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_github_is_reached or test_a_call_goes_to_the_owner'
+
+[[mutant]]
+id = 'M-GHTOKEN-1a'
+rule = 'P-GHTOKEN-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'GITHUB_TOKEN.fullmatch(token) for token in tokens.values())'
+replace = 'GITHUB_TOKEN.match(token) for token in tokens.values())'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_will_not_start_unless'
+
+[[mutant]]
+id = 'M-GHTOKEN-1b'
+rule = 'P-GHTOKEN-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'GITHUB_TOKEN = re.compile(r"github_pat_[A-Za-z0-9_]{20,243}", re.ASCII)'
+replace = 'GITHUB_TOKEN = re.compile(r"(github_pat_|ghp_)[A-Za-z0-9_]{20,243}", re.ASCII)'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_will_not_start_unless'
+
+[[mutant]]
+id = 'M-GHTOKEN-1c'
+rule = 'P-GHTOKEN-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '            or len(set(tokens.values())) != len(tokens)):'
+replace = '            ):'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_will_not_start_unless'
+
+[[mutant]]
+id = 'M-GHTOKEN-1d'
+rule = 'P-GHTOKEN-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'if (not all(isinstance(token, str) and GITHUB_TOKEN.fullmatch(token) for token in tokens.values())'
+replace = 'if (not all(token is None or GITHUB_TOKEN.fullmatch(token) for token in tokens.values())'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_will_not_start_unless'
+
+[[mutant]]
+id = 'M-GHTOKEN-1e'
+rule = 'P-GHTOKEN-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '''
+    if (not set(policy.owners.values()) <= set(SERVERS)
+            or not all(names <= policy.owners.keys() for names in policy.users.values())):'''
+replace = '    if False:'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_will_not_start_with_a_policy'
+
+[[mutant]]
+id = 'M-GHTOKEN-1f'
+rule = 'P-GHTOKEN-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:'
+replace = 'if info.st_uid != os.getuid():'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_refuses_a_token_folder or test_a_user_name_cannot'
+
+[[mutant]]
+id = 'M-GHTOKEN-1g'
+rule = 'P-GHTOKEN-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'or stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1):'
+replace = 'or info.st_nlink != 1):'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_refuses_a_token_folder or test_a_user_name_cannot'
+
+[[mutant]]
+id = 'M-GHTOKEN-1h'
+rule = 'P-GHTOKEN-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'or stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1):'
+replace = 'or stat.S_IMODE(info.st_mode) != 0o600):'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_refuses_a_token_folder or test_a_user_name_cannot'
+
+[[mutant]]
+id = 'M-GHTOKEN-1i'
+rule = 'P-GHTOKEN-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'fd = os.open(subject, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)'
+replace = 'fd = os.open(subject, os.O_RDONLY | os.O_NONBLOCK, dir_fd=folder)'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_refuses_a_token_folder or test_a_user_name_cannot'
+
+[[mutant]]
+id = 'M-GHTOKEN-1j'
+rule = 'P-GHTOKEN-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'folder = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)'
+replace = 'folder = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_refuses_a_token_folder or test_a_user_name_cannot'
+
+[[mutant]]
+id = 'M-GHTOKEN-1k'
+rule = 'P-GHTOKEN-1'
+file = 'components/gateway/mcp_gateway.py'
+find = '            if not NAME.fullmatch(subject):'
+replace = '            if False:'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_refuses_a_token_folder or test_a_user_name_cannot'
 
 [[mutant]]
 id = 'M-TOOLLIST-1a'
 rule = 'P-TOOLLIST-1'
 file = 'components/gateway/mcp_gateway.py'
-find = '"tools": [tool for tool in tools if tool["name"] in allowed],'
-replace = '"tools": tools,'
+find = 'tools += [tool for tool in listed if tool["name"] in allowed and owners[tool["name"]] == server]'
+replace = 'tools += listed'
 tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
 select = 'test_p_toollist_1'
 
@@ -770,8 +1154,8 @@ select = 'test_p_toolcall_1'
 id = 'M-TOOLCALL-1b'
 rule = 'P-TOOLCALL-1'
 file = 'components/gateway/mcp_gateway.py'
-find = 'allowed = policy.get(subject, frozenset())'
-replace = 'allowed = frozenset().union(*policy.values())'
+find = 'allowed = policy.users.get(subject, frozenset())'
+replace = 'allowed = frozenset().union(*policy.users.values())'
 tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
 select = 'test_p_toolcall_1'
 
@@ -1247,10 +1631,10 @@ rule = 'P-TOOLLIST-1'
 file = 'components/gateway/mcp_gateway.py'
 find = '''
 if cursor is None:
-                    break'''
+            break'''
 replace = '''
 if not cursor:
-                    break'''
+            break'''
 tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
 select = 'test_p_toollist_1'
 
@@ -1390,10 +1774,10 @@ select = 'test_f_deep_routes_file'
 id = 'M-TOOLPOL-1y'
 rule = 'P-TOOLPOL-1'
 file = 'components/gateway/mcp_gateway.py'
-find = '''        if (not NAME.fullmatch(subject) or not isinstance(names, list)
+find = '''        if (not isinstance(names, list)
                 or not all(isinstance(name, str) and NAME.fullmatch(name) for name in names)
                 or len(set(names)) != len(names)):'''
-replace = '''        if (not NAME.fullmatch(subject) or not isinstance(names, list) or len(set(map(str, names))) != len(names)
+replace = '''        if (not isinstance(names, list) or len(set(map(str, names))) != len(names)
                 or not all(isinstance(name, str) and NAME.fullmatch(name) for name in names)):'''
 tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
 select = 'test_f_policy_nested'

@@ -1,8 +1,7 @@
 # Plan: outside-tool-server
 
-Consumes: [spec.md](spec.md) · Status: draft, waiting for the owner's approval
-(a change to which tools the gateway accepts, where it connects and what secrets
-it holds).
+Consumes: [spec.md](spec.md) · Status: approved by the owner on 2026-12-18 (a change to which tools the gateway
+accepts, where it connects and what secrets it holds).
 
 ## Design summary
 
@@ -60,11 +59,11 @@ mistakes in `mutants.toml`.
 
 | # | Unit | Check | Status |
 |---|------|-------|--------|
-| 1 | **Recording, by the owner.** [`record_github.py`](record_github.py) sends seven requests with one token: the tool list, four calls about the public repository `octocat/Hello-World`, and a list and a call with a made-up token. I read every recorded file; the list and the `get_file_contents` call become test fixtures, the others are read for their form only (a commit list holds people's names). | The call's reply is one event with one finished result. If not, the spec's point 7 changes and I stop for the owner. The tools' argument forms are known. | todo |
-| 2 | **Policy with owners.** The new form, its refusals, and every place that writes or builds a policy: tests, `manual_claude_check.py`, `tools/tests/test_lab_users.py`, the two pages' blocks, `deploy/aws/host-setup.sh` and its rehearsal checks. Behaviour is otherwise as today, mock only. | Gateway, broker and tools suites; property rule P-TOOLPOL-1 rewritten and its mistakes caught; the AWS host rehearsal; `shellcheck`. | todo |
-| 3 | **The stream reader.** `one_event` and `fetch`, still with one server. | The recorded list passes through a stand-in; each refused stream of the spec is refused; a property test that any change to a good stream (a second event, a cut, an added field) is refused or leaves the answer unchanged; mistakes caught. | todo |
-| 4 | **Two servers.** The table, the two clients, the credential function with a token table handed to `create_app`, the joined list, the failing server, the routed call. A stand-in for GitHub's server that replays the recordings and notes every request it gets. | The spec's offline criteria for the list, the failures, the routing and "which secret went where", the last one checked in a fixture that runs after every test of the suite. Two users' requests held open at the same time each carry their own token. Mistakes caught. | todo |
-| 5 | **The token folder.** `load_github_tokens`, the option `--github-token-dir`, the refusals at start. Test tokens are made-up text of the right form. | Each refusal of the spec's first criterion; property test of the token's form; mistakes caught. | todo |
+| 1 | **Recording, by the owner.** [`record_github.py`](record_github.py) sends seven requests with one token: the tool list, four calls about the public repository `octocat/Hello-World`, and a list and a call with a made-up token. I read every recorded file; the list and the `get_file_contents` call become test fixtures, the others are read for their form only (a commit list holds people's names). | The call's reply is one event with one finished result. If not, the spec's point 7 changes and I stop for the owner. The tools' argument forms are known. | todo: waiting for the owner's run |
+| 2 | **Policy with owners.** The new form, its refusals, and every place that writes or builds a policy: tests, `manual_claude_check.py`, `tools/tests/test_lab_users.py`, the two pages' blocks, `deploy/aws/host-setup.sh` and its rehearsal checks. Behaviour is otherwise as today, mock only. | Gateway, broker and tools suites; property rule P-TOOLPOL-1 rewritten and its mistakes caught; the AWS host rehearsal; `shellcheck`. | **done**, the rehearsal passed twice |
+| 3 | **The stream reader.** `one_event` and `fetch`, still with one server. | The recorded list passes through a stand-in; each refused stream of the spec is refused; a property test that any change to a good stream (a second event, a cut, an added field) is refused or leaves the answer unchanged; mistakes caught. | **done** against hand-made streams; the recorded replies are added after unit 1 |
+| 4 | **Two servers.** The table, the two clients, the credential function with a token table handed to `create_app`, the joined list, the failing server, the routed call. A stand-in for GitHub's server that replays the recordings and notes every request it gets. | The spec's offline criteria for the list, the failures, the routing and "which secret went where", the last one checked in a fixture that runs after every test of the suite. Two users' requests held open at the same time each carry their own token. Mistakes caught. | **done** against a hand-made stand-in; the recorded replies are added after unit 1 |
+| 5 | **The token folder.** `load_github_tokens`, the option `--github-token-dir`, the refusals at start. Test tokens are made-up text of the right form. | Each refusal of the spec's first criterion; property test of the token's form; mistakes caught. | **done** |
 | 6 | **The scripted model's second step** in `components/mock-llm`, and the offline Claude Code check with both servers (`manual_claude_check.py --mcp`), GitHub's as the stand-in. `lab_invoke.py --mcp` passes with either policy. | Mock model suite; `uv run python manual_claude_check.py --mcp` and `--bedrock-mcp` on this Mac with the real Claude Code; broker suite. | todo |
 | 7 | **Pages.** The new section in `README-mcp.md` (the two tokens step by step, the folder, the policy, the option, what leaves the lab, revoking), the limits there, in the root `README.md` and `docs/limitations.md`; a concept page with Mermaid diagrams; the product file's line; the exception and new pitfalls in `workflow/PROJECT.md`. | Docs check; every new shell block pasted into an interactive shell during unit 9. | todo |
 | 8 | **Everything again.** All suites, lint, the whole list of deliberate mistakes, the two Windows lists unchanged. | All pass; the list of mistakes tried goes into the task's record. | todo |
@@ -100,3 +99,18 @@ mistakes in `mutants.toml`.
 - **A request that holds two connections open** (the joined list) meets the
   existing rule for a caller who leaves. Cancelling stops both; a test leaves
   mid-list and checks that both stand-ins see their request ended.
+
+## Changes to this plan while building
+
+- Units 2 to 5 were built before unit 1, because the owner's recording had not been
+  run yet. They are tested against hand-made replies in GitHub's form. The recorded
+  replies are added, and the stream reader fitted to them, when the recording exists.
+- Units 2 to 5 are one commit: they change the same functions.
+- A server that owns none of the caller's tools is not asked for its list. Before, a
+  caller with no tools still caused one request to the mock.
+- A server left out of a list is named in the log (`tool_server_failed`, with the
+  server and the reason) only when the list was still answered. A list no server
+  answered is logged as the one failure it was before.
+- The token loader refuses a user name that is not a plain name. A test showed that
+  a name with `../` in it would have read a file outside the folder. A policy file
+  cannot hold such a name, so this is a second check, not a fault that was reachable.

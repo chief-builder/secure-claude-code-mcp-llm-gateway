@@ -19,8 +19,6 @@ from pathlib import Path
 
 import httpx
 
-import mcp_gateway
-
 ADDRESS = "https://api.githubcopilot.com/mcp/readonly"
 MADE_UP = "github_pat_" + "0" * 82
 REPOSITORY = {"owner": "octocat", "repo": "Hello-World"}
@@ -40,16 +38,29 @@ REQUESTS = [
 ]
 
 
+def request(token, method, params):
+    """The MCP gateway's request to a tool server, as `upstream_request` builds it on 2026-12-18."""
+    version = "2026-07-28"
+    sent = {"_meta": {"io.modelcontextprotocol/protocolVersion": version,
+                      "io.modelcontextprotocol/clientCapabilities": {}}, **params}
+    headers = {"authorization": f"Bearer {token}", "content-type": "application/json",
+               "accept": "application/json, text/event-stream", "accept-encoding": "identity",
+               "mcp-protocol-version": version, "mcp-method": method}
+    if method == "tools/call":
+        headers["mcp-name"] = params["name"]
+    return httpx.Request("POST", ADDRESS, headers=headers,
+                         json={"jsonrpc": "2.0", "id": 1, "method": method, "params": sent})
+
+
 async def main(token, out):
     out.mkdir(parents=True, exist_ok=True)
     print("token shape:", "fine-grained" if token.startswith("github_pat_") else "not fine-grained",
           "length", len(token), "only letters, digits and underscore:",
           bool(re.fullmatch(r"[A-Za-z0-9_]+", token)))
-    mcp_gateway.UPSTREAM = ADDRESS
     async with httpx.AsyncClient(trust_env=False, follow_redirects=False,
                                  timeout=httpx.Timeout(25, connect=5)) as client:
         for name, real, method, params in REQUESTS:
-            reply = await client.send(mcp_gateway.upstream_request(token if real else MADE_UP, method, params))
+            reply = await client.send(request(token if real else MADE_UP, method, params))
             kind = reply.headers.get("content-type", "")
             events = reply.content.replace(b"\r\n", b"\n").count(b"\n\n")
             print(f"{name}: status {reply.status_code}, {kind or 'no content type'}, "

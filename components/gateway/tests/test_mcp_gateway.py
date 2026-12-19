@@ -24,7 +24,13 @@ from starlette.testclient import TestClient
 from lab_address_sets import FOREIGN, MINE
 
 UPSTREAM_SECRET = "synthetic_tool_server_secret_canary"
-SUBJECT = "synthetic-gateway-subject-01"
+SUBJECT, SECOND = "synthetic-gateway-subject-01", "synthetic-gateway-subject-02"
+# Made-up tokens in the form of GitHub's fine-grained ones, one for each user.
+GITHUB_TOKENS = {SUBJECT: "github_pat_synthetic_canary_of_the_first_user_0001",
+                 SECOND: "github_pat_synthetic_canary_of_the_second_user_002"}
+SECRETS = (UPSTREAM_SECRET, *GITHUB_TOKENS.values())
+# Filled when a stand-in tool server is sent anything that was meant for the other one.
+MISPLACED = []
 VERSION = "2026-07-28"
 META = {mcp_gateway.PROTOCOL_VERSION: VERSION,
         mcp_gateway.CAPABILITIES: {"elicitation": {"form": {}, "url": {}}, "roots": {}}}
@@ -34,8 +40,12 @@ HINT = f'scope="mcp:invoke", resource_metadata="{mcp_gateway.METADATA}"'
 NONCE = f'DPoP error="use_dpop_nonce", {HINT}'
 
 
+def everything_in(request):
+    return str(request.url) + " " + str(request.headers.raw) + " " + request.content.decode("utf-8", "replace")
+
+
 class Upstream(httpx.AsyncBaseTransport):
-    """Records what the gateway sends, then answers with a fake or the real mock server."""
+    """The mock's side. Records what the gateway sends, then answers with a fake or the real mock server."""
 
     def __init__(self, lab):
         self.lab = lab
@@ -44,13 +54,76 @@ class Upstream(httpx.AsyncBaseTransport):
     async def handle_async_request(self, request):
         await request.aread()
         self.lab.sent.append(request)
+        if (str(request.url) != mcp_gateway.UPSTREAM or request.headers.get_list("authorization") != [
+                f"Bearer {UPSTREAM_SECRET}"] or any(token in everything_in(request) for token in GITHUB_TOKENS.values())):
+            MISPLACED.append(("to the mock", str(request.url)))
         if self.lab.fake is not None:
-            return self.lab.fake(request)
+            answer = self.lab.fake(request)
+            return await answer if asyncio.iscoroutine(answer) else answer
         return await self.real.handle_async_request(request)
 
 
+GITHUB_TOOLS = ["get_file_contents", "search_repositories", "list_commits"]
+
+
+def github_stand_in(request):
+    """GitHub's server as far as these tests need it: it knows the tokens, lists its tools and answers a call."""
+    if request.headers.get("authorization", "").removeprefix("Bearer ") not in GITHUB_TOKENS.values():
+        return httpx.Response(400, stream=Bytes(b"bad request: Invalid token\n"),
+                              headers={"content-type": "text/plain; charset=utf-8"})
+    sent = json.loads(request.content)
+    if sent["method"] == "tools/list":
+        # Its own tools, one the policy never names, and one under the name of a tool of the mock.
+        result = {"resultType": "complete", "tools": [
+            {"name": name, "description": "from GitHub"} for name in [*GITHUB_TOOLS, "get_me", "lab_add"]]}
+    else:
+        result = {"resultType": "complete", "isError": False,
+                  "content": [{"type": "text", "text": "GitHub ran " + sent["params"]["name"]}]}
+    return as_stream(event({"jsonrpc": "2.0", "id": 1, "result": result}))
+
+
+class Outside(httpx.AsyncBaseTransport):
+    """GitHub's side. Records what the gateway sends there, then answers as `lab.github` says."""
+
+    def __init__(self, lab):
+        self.lab = lab
+
+    async def handle_async_request(self, request):
+        await request.aread()
+        self.lab.outside.append(request)
+        token = request.headers.get("authorization", "").removeprefix("Bearer ")
+        if (str(request.url) != "https://api.githubcopilot.com/mcp/readonly" or UPSTREAM_SECRET in everything_in(request)
+                or token not in self.lab.tokens.values() or len(request.headers.get_list("authorization")) != 1):
+            MISPLACED.append(("to GitHub", str(request.url)))
+        answer = self.lab.github(request)
+        return await answer if asyncio.iscoroutine(answer) else answer
+
+
+@pytest.fixture(autouse=True)
+def no_secret_is_misplaced_or_logged(caplog):
+    """After every test here: each secret went only to its own server, and none is in the log."""
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    MISPLACED.clear()
+    yield
+    assert MISPLACED == []
+    assert not any(secret in caplog.text for secret in SECRETS)
+
+
+def mock_only(users):
+    """A policy in which the mock tool server owns every tool the users are given."""
+    return mcp_gateway.ToolPolicy({name: "mock" for names in users.values() for name in names}, users)
+
+
+def both(users):
+    """A policy in which the mock owns its two tools and GitHub three of its own."""
+    return mcp_gateway.ToolPolicy({"lab_echo": "mock", "lab_add": "mock", **dict.fromkeys(GITHUB_TOOLS, "github")}, users)
+
+
 class Lab:
-    def __init__(self, directory, policy):
+    def __init__(self, directory, policy, tokens=GITHUB_TOKENS):
+        if isinstance(policy, dict):
+            policy = mock_only(policy)
+        self.tokens, self.outside, self.github = tokens, [], github_stand_in
         directory.chmod(0o700)
         nonce = directory / "nonce.key"
         nonce.write_bytes(secrets.token_bytes(32))
@@ -60,7 +133,8 @@ class Lab:
         self.tool_server = mock_mcp.create_app(UPSTREAM_SECRET)
         self.app = mcp_gateway.create_app(
             certifi.where(), UPSTREAM_SECRET, policy, dpop_nonce_key=nonce, dpop_replay_dir=directory,
-            trust_transport=httpx.MockTransport(self.trust), upstream_transport=Upstream(self))
+            github_tokens=tokens, trust_transport=httpx.MockTransport(self.trust),
+            upstream_transport=Upstream(self), github_transport=Outside(self))
 
     def trust(self, request):
         if str(request.url) == gateway.DISCOVERY:
@@ -88,6 +162,7 @@ class Lab:
             else:
                 response = await client.post("/mcp", content=content,
                                              headers={"content-type": "application/json", **sent})
+            assert not any(secret in response.text + str(response.headers.raw) for secret in SECRETS)
             if response.headers.get("www-authenticate") != NONCE or proof is not None:
                 return response
             self.signer.remember_nonce(MCP_RESOURCE, response)
@@ -224,7 +299,8 @@ def test_a_user_the_policy_does_not_name_has_no_tools(tmp_path):
         assert (await lab.post(client, *rpc("tools/list"))).json()["result"]["tools"] == []
         assert error_of(await lab.post(client, *call("lab_echo", {"text": "x"}))) == (200, -32602)
         assert (await lab.post(client, *rpc("server/discover"))).status_code == 200
-        assert len(lab.sent) == 1
+        # No tool server owns a tool of this user, so none is asked for its list.
+        assert lab.sent == [] and lab.outside == []
 
     lab.run(check)
 
@@ -438,6 +514,137 @@ def stream(request):
                           headers={"content-type": "text/event-stream"})
 
 
+def as_stream(body, *, kind="text/event-stream", pieces=1):
+    """A reply that carries `body`, the bytes of an event stream, in this many pieces."""
+    size = max(1, -(-len(body) // pieces))
+    return httpx.Response(200, stream=Bytes(*[body[start:start + size] for start in range(0, len(body), size)]),
+                          headers={"content-type": kind})
+
+
+def event(data=GOOD, kind=b"event: message\n", end=b"\n\n"):
+    """One event as GitHub's server writes it, around this answer."""
+    return kind + b"data: " + (data if isinstance(data, bytes) else json.dumps(data).encode()) + end
+
+
+INPUT_REQUEST = {"jsonrpc": "2.0", "id": 1, "result": {"resultType": "input_required",
+                                                       "inputRequests": {"a": {"method": "elicitation/create"}}}}
+PROGRESS = {"jsonrpc": "2.0", "method": "notifications/progress", "params": {"progressToken": 1, "progress": 1}}
+REFUSED_STREAMS = {
+    "no event": b"",
+    "only a blank line": b"\n",
+    "an event that is never ended": event(end=b"\n"),
+    "an event with no line end": event(end=b""),
+    "a second event": event() + event(),
+    "a progress message first": event(PROGRESS) + event(),
+    "a progress message alone": event(PROGRESS),
+    "a blank line first": b"\n" + event(),
+    "a blank line more at the end": event() + b"\n",
+    "a comment": b": keep-alive\n" + event(),
+    "a comment after the event": event() + b": done\n\n",
+    "an event name that is not message": event(kind=b"event: progress\n"),
+    "two event names": event(kind=b"event: message\nevent: message\n"),
+    "an id field": event(kind=b"id: 1\n"),
+    "a retry field": event(kind=b"retry: 1000\n"),
+    "a field this reader does not know": event(kind=b"tool: lab_echo\n"),
+    "a line with no colon": event(kind=b"data\n"),
+    "no data": b"event: message\n\n",
+    "data that is not JSON": event(b"{not json"),
+    "data that is a list": event(b"[]"),
+    "data cut short": event(json.dumps(GOOD).encode()[:-5]),
+    "a request for the user's input": event(INPUT_REQUEST),
+    "an error": event({"jsonrpc": "2.0", "id": 1, "error": {"code": -32603, "message": "Internal error"}}),
+    "an answer to another request": event({**GOOD, "id": 2}),
+    "a bare carriage return": event(end=b"\r\r"),
+    "bytes that are not text": event(b'{"a": "\xff"}'),
+    "the JSON answer with no event around it": json.dumps(GOOD).encode(),
+    "a number that cannot be sent on": event(b'{"jsonrpc":"2.0","id":1,"result":{"resultType":"complete",'
+                                             b'"content":[{"type":"text","text":1e400}]}}'),
+}
+
+
+@pytest.mark.parametrize("name", REFUSED_STREAMS)
+def test_refuses_every_stream_that_is_not_one_event_with_one_complete_result(lab, caplog, name):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    lab.fake = lambda request: as_stream(REFUSED_STREAMS[name])
+
+    async def check(client):
+        for request in (call("lab_echo", {"text": "x"}), rpc("tools/list")):
+            refused = await lab.post(client, *request)
+            assert refused.status_code == 502 and refused.content == b""
+
+    lab.run(check)
+    assert caplog.text.count("event=invalid_upstream_response") == 2
+
+
+@pytest.mark.parametrize("stream_of", [
+    lambda data: event(data),
+    lambda data: event(data, kind=b""),
+    lambda data: event(data).replace(b"\n", b"\r\n"),
+    lambda data: event(data).replace(b"data: ", b"data:"),
+    lambda data: b"data: " + json.dumps(data, indent=1).encode().replace(b"\n", b"\ndata: ") + b"\nevent: message\n\n",
+])
+@pytest.mark.parametrize("pieces", [1, 7])
+def test_reads_a_stream_of_one_event_with_one_complete_result(lab, stream_of, pieces):
+    answer = {"resultType": "complete", "content": [{"type": "text", "text": "from a stream é"}], "isError": False}
+    listing = {"resultType": "complete", "tools": [{"name": "lab_echo"}, {"name": "lab_add"}]}
+
+    def respond(request):
+        result = answer if json.loads(request.content)["method"] == "tools/call" else listing
+        return as_stream(stream_of({**GOOD, "result": result}), kind="text/event-stream; charset=utf-8",
+                         pieces=pieces)
+    lab.fake = respond
+
+    async def check(client):
+        called = await lab.post(client, *call("lab_echo", {"text": "x"}))
+        assert called.status_code == 200 and called.json()["result"] == answer
+        assert called.headers["content-type"] == "application/json"
+        listed = await lab.post(client, *rpc("tools/list"))
+        assert listed.json()["result"]["tools"] == [{"name": "lab_echo"}]
+
+    lab.run(check)
+
+
+def test_a_stream_is_held_to_the_size_limit_of_a_json_reply(lab):
+    padded = {**GOOD, "result": {**GOOD["result"], "content": [{"type": "text", "text": "x" * mcp_gateway.REPLY_LIMIT}]}}
+    lab.fake = lambda request: as_stream(event(padded), pieces=40)
+
+    async def check(client):
+        assert (await lab.post(client, *call("lab_echo", {"text": "x"}))).status_code == 502
+        # A list in pages: each page fits and the pages together do not.
+        half = "x" * (mcp_gateway.REPLY_LIMIT // 2)
+        lab.fake = lambda request: as_stream(event({**GOOD, "result": {
+            "resultType": "complete", "tools": [{"name": f"tool_{len(lab.sent)}", "description": half}],
+            "nextCursor": "more"}}))
+        before = len(lab.sent)
+        assert (await lab.post(client, *rpc("tools/list"))).status_code == 502
+        assert len(lab.sent) - before == 2
+
+    lab.run(check)
+
+
+def test_a_stream_that_does_not_end_meets_the_deadline_and_is_closed(lab, monkeypatch):
+    monkeypatch.setattr(mcp_gateway, "DEADLINE", 0.2)
+    closed = []
+
+    class Endless(httpx.AsyncByteStream):
+        """A whole event with a complete result, and then the stream stays open."""
+        async def __aiter__(self):
+            yield event()
+            await asyncio.sleep(5)
+
+        async def aclose(self):
+            closed.append(True)
+
+    lab.fake = lambda request: httpx.Response(200, stream=Endless(), headers={"content-type": "text/event-stream"})
+
+    async def check(client):
+        late = await lab.post(client, *call("lab_echo", {"text": "x"}))
+        assert late.status_code == 504 and late.content == b""
+
+    lab.run(check)
+    assert closed == [True]
+
+
 def oversized(request):
     # A well-formed reply that is only too large.
     padded = {**GOOD, "result": {**GOOD["result"], "content": [{"type": "text", "text": "x" * mcp_gateway.REPLY_LIMIT}]}}
@@ -446,6 +653,12 @@ def oversized(request):
 
 @pytest.mark.parametrize(("respond", "status"), [
     (stream, 502),
+    (lambda request: as_stream(event(), kind="text/plain"), 502),
+    (lambda request: as_stream(event(), kind=""), 502),
+    (lambda request: as_stream(event(), kind="text/event-stream-2"), 502),
+    (lambda request: httpx.Response(200, stream=Bytes(event()), headers={
+        "content-type": "text/event-stream", "content-encoding": "gzip"}), 502),
+    (lambda request: httpx.Response(201, stream=Bytes(event()), headers={"content-type": "text/event-stream"}), 502),
     (fake({"resultType": "input_required", "inputRequests": {"a": {"method": "elicitation/create"}}}), 502),
     (fake({"resultType": "task", "task": {"taskId": "1"}}), 502),
     (fake({"resultType": None}), 502),
@@ -530,7 +743,8 @@ def test_a_paged_tool_list_becomes_one_list_that_does_not_show_what_was_hidden(t
     paged = pages(["lab_add", "lab_echo"], ["hidden_1", "hidden_2"], ["another", "lab_last"])
     replies = {}
     for folder, allowed, respond in (
-            ("some", {"lab_echo", "lab_last"}, paged), ("none", set(), paged), ("empty", set(), pages([]))):
+            ("some", {"lab_echo", "lab_last"}, paged), ("none", {"not_there"}, paged),
+            ("empty", {"not_there"}, pages([]))):
         (tmp_path / folder).mkdir()
         lab = Lab(tmp_path / folder, {SUBJECT: frozenset(allowed)})
         lab.fake = respond
@@ -727,13 +941,31 @@ def test_an_unprintable_subject_is_not_written_to_the_log(lab, caplog):
 
 def test_tool_policy_file(tmp_path):
     path = tmp_path / "policy.json"
-    path.write_text(json.dumps({"tools": {SUBJECT: ["lab_echo"], "another.user_2": []}}))
-    assert mcp_gateway.load_tool_policy(path) == {SUBJECT: frozenset({"lab_echo"}), "another.user_2": frozenset()}
-    for invalid in ('[]', '{}', '{"tools": []}', '{"tools": {}, "extra": 1}',
-                    '{"tools": {"user": "lab_echo"}}', '{"tools": {"user": ["lab echo"]}}',
-                    '{"tools": {"user": ["lab_echo", "lab_echo"]}}', '{"tools": {"user": [5]}}',
-                    '{"tools": {"bad user": []}}', '{"tools": {"user": ["a\\nb"]}}',
-                    '{"tools": {"user": []}, "tools": {}}', '{"tools": {"user": ["' + "x" * 129 + '"]}}', 'not json'):
+    path.write_text(json.dumps({"servers": {"mock": ["lab_echo", "lab_add"], "github": ["get_file_contents"]},
+                                "tools": {SUBJECT: ["lab_echo", "get_file_contents"], "another.user_2": []}}))
+    assert mcp_gateway.load_tool_policy(path) == (
+        {"lab_echo": "mock", "lab_add": "mock", "get_file_contents": "github"},
+        {SUBJECT: frozenset({"lab_echo", "get_file_contents"}), "another.user_2": frozenset()})
+    path.write_text('{"servers": {}, "tools": {"user": []}}')
+    assert mcp_gateway.load_tool_policy(path) == ({}, {"user": frozenset()})
+
+    def written(tools, servers='{"mock": ["lab_echo"]}'):
+        return '{"servers": ' + servers + ', "tools": ' + tools + '}'
+
+    for invalid in ('[]', '{}', written('[]'), '{"servers": {}, "tools": {}, "extra": 1}',
+                    written('{"user": "lab_echo"}'), written('{"user": ["lab echo"]}'),
+                    written('{"user": ["lab_echo", "lab_echo"]}'), written('{"user": [5]}'),
+                    written('{"bad user": []}'), written('{"user": ["a\\nb"]}'),
+                    '{"servers": {}, "tools": {"user": []}, "tools": {}}',
+                    written('{"user": ["' + "x" * 129 + '"]}', '{"mock": ["' + "x" * 129 + '"]}'), 'not json',
+                    # The form before a tool had an owner.
+                    '{"tools": {"user": ["lab_echo"]}}', '{"tools": {}}',
+                    # A server this gateway does not know, a tool with two owners or with none.
+                    written('{}', '{"mock": ["lab_echo"], "another": []}'), written('{}', '[]'),
+                    written('{}', '{"mock": "lab_echo"}'), written('{}', '{"mock": ["lab_echo", "lab_echo"]}'),
+                    written('{}', '{"mock": ["lab_echo"], "github": ["lab_echo"]}'),
+                    written('{"user": ["lab_add"]}'), written('{"user": ["lab_echo", "lab_add"]}'),
+                    written('{}', '{"mock": [], "mock": ["lab_echo"]}')):
         path.write_text(invalid)
         with pytest.raises(Exception) as refused:
             mcp_gateway.load_tool_policy(path)
@@ -745,12 +977,13 @@ def test_will_not_start_without_dpop_a_policy_or_a_credential(tmp_path, monkeypa
     for options in ({"dpop_nonce_key": None, "dpop_replay_dir": tmp_path},
                     {"dpop_nonce_key": nonce, "dpop_replay_dir": None}):
         with pytest.raises(ValueError):
-            mcp_gateway.create_app(certifi.where(), UPSTREAM_SECRET, {}, **options)
+            mcp_gateway.create_app(certifi.where(), UPSTREAM_SECRET, mock_only({}), **options)
     for credential in ("", "x" * 21, "has spaces in it and is long enough"):
         with pytest.raises(ValueError):
-            mcp_gateway.create_app(certifi.where(), credential, {}, dpop_nonce_key=nonce, dpop_replay_dir=tmp_path)
+            mcp_gateway.create_app(certifi.where(), credential, mock_only({}), dpop_nonce_key=nonce,
+                                   dpop_replay_dir=tmp_path)
     policy = tmp_path / "policy.json"
-    policy.write_text('{"tools": {"user": "everything"}}')
+    policy.write_text('{"servers": {}, "tools": {"user": "everything"}}')
     monkeypatch.setenv("MCP_GATEWAY_UPSTREAM_TOKEN", UPSTREAM_SECRET)
     monkeypatch.setattr("sys.argv", [
         "mcp_gateway.py", "--as-ca", certifi.where(), "--tls-cert", "unused", "--tls-key", "unused",

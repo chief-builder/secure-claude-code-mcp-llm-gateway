@@ -151,7 +151,8 @@ async def check_mcp(claude, with_bedrock=False):
             model_app = gateway.create_app(certifi.where(), secret,
                                            mock_transport=httpx.ASGITransport(app=mock_model), **options)
         # The synthetic user may use lab_echo; lab_add exists on the tool server and is hidden.
-        tools_app = mcp_gateway.create_app(certifi.where(), secret, {subject: frozenset({"lab_echo"})},
+        policy = mcp_gateway.ToolPolicy({"lab_echo": "mock", "lab_add": "mock"}, {subject: frozenset({"lab_echo"})})
+        tools_app = mcp_gateway.create_app(certifi.where(), secret, policy,
                                            upstream_transport=httpx.ASGITransport(app=tool_server), **options)
         async with (tool_server.router.lifespan_context(tool_server),
                     model_app.router.lifespan_context(model_app),

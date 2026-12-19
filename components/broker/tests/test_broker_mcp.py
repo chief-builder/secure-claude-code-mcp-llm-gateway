@@ -381,7 +381,8 @@ def test_through_the_real_mcp_gateway_claude_code_would_see_only_its_allowed_too
     nonce.chmod(0o600)
     tool_server = mock_mcp.create_app(UPSTREAM_SECRET)
     gateway_app = mcp_gateway.create_app(
-        certifi.where(), UPSTREAM_SECRET, {SUBJECT: frozenset({"lab_echo"})}, dpop_nonce_key=nonce,
+        certifi.where(), UPSTREAM_SECRET,
+        mcp_gateway.ToolPolicy({"lab_echo": "mock"}, {SUBJECT: frozenset({"lab_echo"})}), dpop_nonce_key=nonce,
         dpop_replay_dir=tmp_path, trust_transport=httpx.MockTransport(trust),
         upstream_transport=httpx.ASGITransport(app=tool_server))
 
