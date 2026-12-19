@@ -244,7 +244,8 @@ CI does not run live Keycloak or real hardware checks.
 - **For renewal the broker keeps a Keycloak [refresh token](docs/glossary.md#refresh-token) in memory** for up to an hour. A copy is useless without the session's DPoP key, but in software mode that key is in the same memory.
 - **Disabling a user in Keycloak can take up to five minutes to cut off access.** Existing gateway tokens cannot be revoked early.
 - **Claude Code saves the conversation on disk** during interactive use. The broker removes the temporary folder on normal exit. A crash can leave it behind.
-- **The lab supports one Bedrock route** for text and, with `tool_use`, tool calls. The limit is 10,000 output tokens (pieces of text). Images, thinking and prompt caching are refused. Only Claude Haiku 4.5 has been tried live with tools.
+- **The lab supports one Bedrock route** for text and, with `tool_use`, tool calls. The limit is 10,000 output tokens (pieces of text). Images, thinking and prompt caching are refused. Claude Haiku 4.5 and Claude Sonnet 4.6 have been tried live with tools, and no other model.
+- **A Bedrock reply that sends nothing for 15 seconds is ended** by the gateway and the broker, and Claude Code shows "API Error: 504". It happened live with Claude Sonnet 4.6 on a request for a long text.
 - **A debugger can read the software DPoP key from the broker's memory.** On a Mac this needs the Developer Tools permission.
 - **Both signing helpers are unsigned local builds.** They check for screen lock every 250 ms.
 - **Keycloak requires a DPoP proof at sign-in, but neither the sign-in code nor the ID token is tied to that key.** For one minute, a copied ID token, together with the broker's client key, can be exchanged once per kind of token. A Keycloak container started before version 0.11.0 does not demand the proof and says nothing about it: delete and recreate it.

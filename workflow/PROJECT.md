@@ -72,7 +72,7 @@ component directories that are importable.
   connection a component makes out of the lab, apart from Bedrock.
 - The API is Anthropic Messages-compatible, not the Bedrock wire protocol. The
   Bedrock backend carries text, and tool calls on a route that lists `tool_use`
-  (run live on 2026-12-07 and 2026-12-08, with Claude Haiku 4.5); with the mock model, requests that offer tools
+  (run live on 2026-12-07 and 2026-12-08 with Claude Haiku 4.5, and on 2026-12-19 with Claude Sonnet 4.6 as well); with the mock model, requests that offer tools
   pass through, which MCP mode relies on. Claude Code is pointed at it with `ANTHROPIC_BASE_URL` and a disposable
   `ANTHROPIC_AUTH_TOKEN`; global Claude Code settings are never modified.
 
@@ -438,5 +438,16 @@ joined by dashes and share one name; decision records are
   recording finds the first refusal only. GitHub's refused two of three calls for
   a missing header, and with that fixed the gateway refused the third's reply for
   its form. Plan for two recording runs, and record every tool the policy names.
+- A model the Bedrock console lists is not always one the account may call, and
+  the lab's log keeps Bedrock's error code, not its reason. Before a model's name
+  goes into a stack, the owner sends it one word in the console. Three listed
+  models were refused in `real-model-long-session`, and a second host was made
+  for one of them.
+- A live run that needs the owner twice with a break between does not fit one
+  host: it powers itself off three hours after it starts and cannot be started
+  again. Plan each sitting as its own host, and save the host's logs before any
+  pause.
+- A script handed to the owner with words to replace (`PROFILE_ID`) gets run as
+  written. Give the finished line, or make the script refuse the placeholder.
 - A live lab run sets `LAB_HOME` to a folder of its own under `~/secure-claude-lab`.
   Without it the quickstart's first block writes over the owner's `lab.env`.

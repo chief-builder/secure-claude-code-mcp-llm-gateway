@@ -36,7 +36,7 @@ file says why it matters. Grown by the shape playbook; statuses kept true by hyg
 - Mock LLM backend — done
 - AWS Bedrock Converse backend, text — done
 - Naming the matched stop sequence in a streamed Bedrock reply, which live Bedrock does not do itself — done for a request with one stop sequence
-- Tool use in the Bedrock adapter, on a route that asks for it: tool definitions, calls and text results — done, proven with the real Claude Code and a stand-in for Bedrock, and live with Claude Haiku 4.5
+- Tool use in the Bedrock adapter, on a route that asks for it: tool definitions, calls and text results — done, proven with the real Claude Code and a stand-in for Bedrock, and live with Claude Haiku 4.5 and Claude Sonnet 4.6
 - Images and thinking — idea
 
 ### Local credential broker
@@ -45,7 +45,7 @@ file says why it matters. Grown by the shape playbook; statuses kept true by hyg
 - A session a person types in (`--interactive`) — done
 - One line in fixed words that says why the broker stopped — done
 - A daily check of the broker with the newest Claude Code, fixed prompts on Linux — done
-- A session that goes on past five minutes, for at most an hour: the broker gets each next token with a refresh token from Keycloak that is bound to the DPoP key ([decision 0005](decisions/0005-sessions-renewed-with-a-key-bound-keycloak-refresh-token.md)) — done
+- A session that goes on past five minutes, for at most an hour: the broker gets each next token with a refresh token from Keycloak that is bound to the DPoP key ([decision 0005](decisions/0005-sessions-renewed-with-a-key-bound-keycloak-refresh-token.md)) — done; the longest live session lasted 53 minutes with 17 renewals, with a real model ([record](releases/0.18.0/real-model-long-session/outcome.md))
 
 ### MCP gateway
 

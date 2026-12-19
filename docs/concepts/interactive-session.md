@@ -153,6 +153,43 @@ that arrives after the tokens' end is refused by the broker with
 `session_expired`, as before. The planned end has an event of its own in the
 broker's log, `session_ended`. After it, a new session is a new sign-in.
 
+## How a waiting request is counted
+
+The broker takes one request at a time, and its log has no times and no line for
+a request's arrival, so the log alone cannot say whether a request waited for
+another. For a live run, a small script starts the unchanged broker with two
+additions: every log line gets a time, and the broker's one lock writes a line
+each time a request gets its turn, saying whether it found the lock taken and how
+long it waited.
+
+```mermaid
+sequenceDiagram
+    participant C as Claude Code
+    participant L as The broker's lock
+    participant G as Gateway
+    C->>L: request 1 arrives
+    Note over L: free: turn_taken waited_ms=0 busy=no
+    L->>G: request 1 is sent
+    C->>L: request 2 arrives while 1 is under way
+    Note over L: taken: request 2 waits
+    G-->>C: reply 1 ends
+    Note over L: turn_taken waited_ms=673 busy=yes
+    L->>G: request 2 is sent
+    G-->>C: reply 2
+```
+
+A line with `busy=yes` is one request that waited, and `waited_ms` is how long.
+The line does not say which kind of request it was. The request's own lines come
+after it, but the very next line can be the end of the request it waited for,
+written at the same moment; read on to the first line with a new request ID. Nothing of the request is logged.
+
+In two typed sessions with real models, 4 of 79 requests waited, 1.5 seconds at
+most. Two were model requests that Claude Code sent while one of its own was
+under way, and two were tool calls it started while the last pieces of the reply
+that asked for them were still arriving
+([record](../../workflow/releases/0.18.0/real-model-long-session/outcome.md),
+[the script](../../workflow/releases/0.18.0/real-model-long-session/run_broker_counted.py)).
+
 ## What it does not do
 
 - It does not turn the lab into a daily tool. The model cannot read files or

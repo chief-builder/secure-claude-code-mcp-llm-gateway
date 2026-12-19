@@ -111,6 +111,11 @@ The log has an event for each renewal (`session_renewed`), for each try that
 failed (`session_renewal_unavailable`, `session_renewal_refused`,
 `session_renewal_signer_failed`) and for the end (`session_ended`).
 
+The longest session run so far lasted 53 minutes and was renewed 17 times, with
+Claude Haiku 4.5 on Amazon Bedrock and the Secure Enclave key, on 2026-12-19
+([record](../../workflow/releases/0.18.0/real-model-long-session/outcome.md)).
+No session has been run to its one hour.
+
 A Keycloak started from an older copy of the lab issues no refresh token. The
 broker then stops before starting Claude Code and says so: run
 `docker compose down` in `components/oauth-lab`, start Keycloak again, and start
@@ -298,10 +303,16 @@ every figure, how it was measured and what was not.
 - The broker handles one request at a time, model and MCP together, and a request's wait
   for its turn counts against its own limit: 35 seconds for an MCP request, 60 for a
   model request. One that waits too long gets 504
-  ([what it costs](#what-it-costs-in-time)).
+  ([what it costs](#what-it-costs-in-time)). In two typed sessions with real
+  models on 2026-12-19, 4 of 79 requests waited, 1.5 seconds at most. Two were
+  MCP requests, which waited 75 and 127 milliseconds for the end of the reply
+  that had asked for the tool
+  ([record](../../workflow/releases/0.18.0/real-model-long-session/outcome.md)).
 - With the Bedrock backend, a request sent just after another was interrupted can fail
   with 502. The broker's turn is free as soon as the caller leaves, but the gateway's
   Bedrock adapter stays busy until Bedrock answers the request that was given up.
+  A person typing did not meet it in those two sessions: after 9 requests the
+  caller left, the next came 2.4 seconds later or more, and none failed.
 - The signing helper may take up to five seconds to make a proof. The broker
   waits on a separate thread and goes on with its other work: other requests are
   read, the session's tokens are renewed, and a caller who leaves a model request

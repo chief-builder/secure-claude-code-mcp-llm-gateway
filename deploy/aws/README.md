@@ -16,8 +16,8 @@ the idea with a diagram.
 > that is off still costs a few cents a day for its disk. Only
 > [deleting the stack](#6-delete-everything) removes it. Do that step every time.
 
-> **Last run on AWS on 2026-12-10**: steps 1 to 6, with the switch to Bedrock
-> with tool use.
+> **Last run on AWS on 2026-12-19**: steps 1 to 6, with the switch to Bedrock
+> with tool use, for two models.
 > [When each part was last run](#when-each-part-was-last-run) has every date and
 > its record.
 
@@ -178,7 +178,10 @@ Name the Bedrock model the host's role may call. In these steps the mock model
 answers, so Bedrock is not called. Naming the model now makes the role ready for
 [the switch to Bedrock](#optional-use-amazon-bedrock) later. Use the
 ARNs of a model your account can use, separated by commas, for example an inference
-profile and the model behind it:
+profile and the model behind it. A model the Bedrock console lists is not always
+one your account may call: send it one word in the console first. Three listed
+models were refused on 2026-12-19
+([record](../../workflow/releases/0.18.0/real-model-long-session/outcome.md#findings)).
 
 ```sh
 model_arns="arn:aws:bedrock:us-east-1:$(aws sts get-caller-identity --query Account --output text):inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0,arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
@@ -722,8 +725,11 @@ was last run.
 | 2026-12-07 | The switch with tool use, followed by [a tool call by a real model](#a-tool-call-by-a-real-model) | [record](../../workflow/releases/0.9.0/real-model-tool-call/outcome.md) |
 | 2026-12-08 | The switch with tool use and the tool call again, with [a session a person types in](#a-tool-call-by-a-real-model) for both users | [record](../../workflow/releases/0.10.0/broker-interactive-session/outcome.md) |
 | 2026-12-10 | Steps 1 to 6 with the switch to Bedrock with tool use, and a session a person types in that was renewed three times | [record](../../workflow/releases/0.11.0/release-record.md) |
+| 2026-12-19 | Steps 1 to 6 twice, as the lab's AWS user, with the switch to Bedrock with tool use for Claude Haiku 4.5 and for Claude Sonnet 4.6, and a session a person types in with each: 53 minutes with 17 renewals, and 28 minutes with 9 | [record](../../workflow/releases/0.18.0/real-model-long-session/outcome.md) |
 
-Never run: a failed creation kept for reading, and the 3-hour power-off.
+Never run: a failed creation kept for reading. The 3-hour power-off was met once,
+on 2026-12-19: the first host of that day no longer answered after its three
+hours. Nobody watched it happen.
 
 ## Changing the host scripts
 
