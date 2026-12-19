@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: waiting for ship approval
+Status: shipped 2026-12-19
 
 **Scope.** Approved by the owner on 2026-12-19. The four tasks the release was
 planned with on 2026-12-16 are all shipped, and nothing slipped. One change that
@@ -123,11 +123,33 @@ a log, a tool reaching a user the policy does not give it, a broker that stops
 where 0.17.0 did not, or a secret or local detail found in the tagged history.
 For a defect, the normal course is a fix and a new release.
 
-**Ship.** Not yet approved.
+**Ship.** The owner approved the ship on 2026-12-19, with the list of what was not
+verified in front of them. The release pull request (143) was merged after its
+seventeen checks passed; its head was `a8040c2`. The merge commit `2494b69` on
+`main`, whose files are exactly that head's, was tagged `v0.18.0` after continuous
+integration passed on it (all nine lines, the job with the newest Claude Code
+among them), and the GitHub release was published with the 0.18.0 changelog
+section, its links pointed at the tag and each opened. Nothing is deployed.
+
+**Hygiene pass, after the ship.** The roadmap's four rows read shipped. The eight
+accepted decisions were listed; the three that touch the MCP gateway or the broker
+and are older than this release (0003, 0004, 0005) were searched for the words
+this release changed, and none speaks of them. `workflow/PROJECT.md` gained its
+pitfalls and the exception for GitHub tokens during the tasks; this pass added
+and dropped none. The capability map already says what shipped. The backlog
+gained one line from the upgrade check, `mcp-gateway-start-says-which`; none was
+dropped or merged. The notes of `outside-tool-server` are kept: that task has no
+outcome page, and its notes hold the verifiers' findings and their answers. The
+branches of the four tasks and of the release are deleted.
+
+Left as it is: the folder `recordings` beside those notes exists only on the
+owner's Mac, is not in the repository, and holds what GitHub's server answered,
+a commit list with people's names among it. Deleting it is the owner's call.
+
+Not done by this pass: the roadmap still shows 0.18.0 as the current release.
+The tasks named for the release after it are tentative; confirming them is
+release planning.
 
 ## Next action
 
-The release pull request is open and waits for its checks and for the owner's
-word on the ship. After that: merge, wait for CI on the merge commit, tag
-`v0.18.0`, publish the GitHub release with the changelog section, then the
-hygiene pass.
+None. The release is shipped. Next is planning 0.19.0.
