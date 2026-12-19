@@ -4,7 +4,7 @@
 
 A stand-in for a real tool server. It speaks the Model Context Protocol (MCP),
 revision 2026-07-28, and offers two harmless tools: `lab_echo` returns the text it is
-given, and `lab_add` adds two whole numbers. It is what the MCP gateway will sit in
+given, and `lab_add` adds two whole numbers. It is what the MCP gateway sits in
 front of, so the gateway can be built and tested without real tools or real
 credentials. It is built with the official MCP Python SDK, so the gateway is tested
 against an independent implementation of the protocol and not against the lab's own

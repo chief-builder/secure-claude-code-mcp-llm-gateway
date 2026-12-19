@@ -11,6 +11,10 @@ on [One request, end to end](request-walkthrough.md) and
 | Identity the gateways see | `synthetic-gateway-subject-01` | `synthetic-gateway-subject-02` |
 | Tools at the MCP gateway | `lab_echo` | `lab_echo` and `lab_add` |
 
+The tools are those of the lab's own policy file, with the mock tool server
+alone. With GitHub's server added, each user also has the GitHub tools that
+policy lists for them ([two tool servers](two-tool-servers.md)).
+
 Both are made up, and their password is in the repository. Never add a real person.
 
 ```mermaid

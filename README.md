@@ -73,7 +73,7 @@ flowchart TD
     B["Credential broker<br/><i>holds: model token, MCP token,<br/>its own client key</i>"]
     SE["Secure Enclave or TPM signer<br/><i>holds: DPoP private key,<br/>cannot be exported</i>"]
     LG["LLM gateway · 8082<br/><i>holds: AWS credentials for Bedrock</i><br/>checks token, scope, proof,<br/>nonce and replay"]
-    MG["MCP gateway · 8083<br/><i>holds: tool rules,<br/>tool server credential</i><br/>same checks, then per-tool rules"]
+    MG["MCP gateway · 8083<br/><i>holds: tool rules,<br/>tool server credentials</i><br/>same checks, then per-tool rules"]
     M["Mock model · 8765"]
     BR["Amazon Bedrock"]
     T["Mock tool server · 8767"]
@@ -114,7 +114,9 @@ flowchart TD
 4. **The gateways (green)** check the token and signature on each request.
    The model gateway forwards the prompt to a [mock model](docs/glossary.md#mock-llm)
    (a stand-in) or to Bedrock. The MCP gateway uses its own secret to call
-   the mock tool server. These destinations are grey.
+   the mock tool server. These destinations are grey. Not drawn: GitHub's tool
+   server, which the MCP gateway calls with a GitHub token kept for the signed-in
+   user when the [tool policy names it](docs/concepts/two-tool-servers.md).
 
 In the local lab, every box runs on one Mac. The colours show where each part
 would sit in a real deployment.
@@ -168,10 +170,10 @@ and turns off features Bedrock refuses. Use it even when the
 
 - [Quickstart](docs/quickstart.md) · [Glossary](docs/glossary.md) · [Documentation index](docs/README.md) · [Changelog](CHANGELOG.md)
 - Follow [one request](docs/concepts/request-walkthrough.md) through the [authorization server](docs/concepts/authorization-server-walkthrough.md) and [model gateway](docs/concepts/gateway-walkthrough.md). Compare [tokens and modes](docs/concepts/tokens-and-modes.md).
-- Trace [Claude Code's tool call](docs/concepts/claude-code-to-tool-server.md), the [MCP request](docs/concepts/mcp-request.md), the [MCP gateway](docs/concepts/mcp-gateway.md) and [what changes on Bedrock](docs/concepts/tool-call-on-bedrock.md).
+- Trace [Claude Code's tool call](docs/concepts/claude-code-to-tool-server.md), the [MCP request](docs/concepts/mcp-request.md), the [MCP gateway](docs/concepts/mcp-gateway.md), [two tool servers behind it](docs/concepts/two-tool-servers.md) and [what changes on Bedrock](docs/concepts/tool-call-on-bedrock.md).
 - Try [an interactive session](docs/concepts/interactive-session.md), [two users](docs/concepts/two-users.md) or [a demo to record](docs/demo.md).
 - See [what runs on Windows](docs/concepts/windows-laptop.md) and [what moves to AWS](docs/concepts/servers-on-aws.md).
-- Check [the lab's addresses](docs/concepts/addresses.md), [change them](docs/other-addresses.md) or [trace a failed request](docs/concepts/when-a-request-fails.md).
+- Check [the lab's addresses](docs/concepts/addresses.md), [change them](docs/other-addresses.md) [trace a failed request](docs/concepts/when-a-request-fails.md) or see [where the broker can fail](docs/concepts/broker-failure-map.md).
 
 ## Tests
 
@@ -183,7 +185,7 @@ component directory or in `tools`. **A passing run can include skipped tests.**
 | `mock-llm`, `mock-mcp`, `gateway`, `tools` | All run offline. |
 | `oauth-lab` | 23 live tests skip unless `LAB_TLS_DIR` is set. Unset it when Keycloak is down. The rest run offline. |
 | `oauth-as` | Offline. On a Mac, 16 Windows-only tests skip. |
-| `broker` | 49 hardware tests skip without `SECURE_SIGNER_TEST_BINARY`. Point it at the built helper to run 41 on a Mac with Secure Enclave or all 49 on Windows with a TPM. On a Mac, 15 more tests require Windows. |
+| `broker` | 49 hardware tests skip without `SECURE_SIGNER_TEST_BINARY`. Point it at the built helper to run 41 on a Mac with Secure Enclave or all 49 on Windows with a TPM. On a Mac, 17 more tests require Windows. |
 
 On every push and pull request, [continuous integration (CI)](.github/workflows/ci.yml)
 runs the offline suites on Linux with Python 3.12 and 3.14. The `test-windows`

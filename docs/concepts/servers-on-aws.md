@@ -48,7 +48,7 @@ other.
 
 ## Why no code had to change
 
-Every address in the lab is fixed to `127.0.0.1`: where the broker signs in, where
+Every address in this arrangement is on `127.0.0.1`, the lab's usual six: where the broker signs in, where
 it asks for tokens, which gateway address a proof is signed for, and which issuer a
 gateway trusts. Those fixed addresses are part of what the checks check.
 
@@ -185,9 +185,9 @@ machines: the role was only ever on an AWS host. Here they share one host, toget
 with the sign-in service. Whoever becomes root on that host has all three. Two
 things limit the damage: on the host each service runs as its own user and cannot
 read the others' keys, and the host lives for a few hours and is then deleted, keys
-and all. The planned next step is to split the identity services and the gateways
-onto separate hosts
-([decision 0001](../../workflow/decisions/0001-one-aws-host-reached-by-tunnels-first.md)).
+and all. The next step, decided and not yet built, is to split the identity services and
+the gateways onto separate hosts
+([decision 0007](../../workflow/decisions/0007-two-aws-hosts-joined-by-one-tunnel.md)).
 
 **Unchanged.** The broker's client key is still a file on the laptop, and
 everything is still synthetic.

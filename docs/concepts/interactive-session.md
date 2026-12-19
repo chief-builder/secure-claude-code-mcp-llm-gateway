@@ -38,7 +38,10 @@ flowchart LR
 
 Every message the person types is one request to the model. A turn in which the
 model calls a tool is two requests to the model and one to the tool, each
-checked by its gateway exactly as for a fixed prompt.
+checked by its gateway exactly as for a fixed prompt. The drawing shows one
+tool server; the MCP gateway can stand in front of a second
+([two tool servers](two-tool-servers.md)), and each further tool call adds one
+request to the model and one to the tool.
 
 ## What the broker does differently
 

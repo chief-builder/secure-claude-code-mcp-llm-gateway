@@ -20,7 +20,7 @@ flowchart TD
     F -->|"--addresses"| M["MCP gateway"]
     F -->|"--addresses"| T["Mock tool server"]
     F -->|"--addresses"| B["Broker and test clients"]
-    F -->|"build_signer.py --addresses"| H["Secure Enclave helper<br/>four addresses compiled in"]
+    F -->|"build_signer.py --addresses"| H["Signing helper<br/>four addresses compiled in"]
     B -->|"asks at start: which addresses?"| H
     K["Keycloak<br/>LAB_KEYCLOAK_HOST, LAB_KEYCLOAK_PORT"]
     MM["Mock model<br/>--port"]
@@ -40,8 +40,8 @@ cannot change during a run. Without the option a program has the quickstart's si
 addresses.
 
 Three things do not read the file. Keycloak and the mock model are not this
-project's programs, so their address is given in their own way. The Secure Enclave
-helper has no file access at all: its addresses are compiled in, and the broker asks
+project's programs, so their address is given in their own way. The signing
+helper, on a Mac or on Windows, reads no addresses file: its addresses are compiled in, and the broker asks
 it which they are before the sign-in. A helper built for other addresses ends the
 run with a line that says how to build it again.
 

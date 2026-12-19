@@ -64,9 +64,11 @@ Mcp-Name: lab_echo
   what the body says.
 - **Arguments are copied only when a tool asks for it.** A tool can mark one of
   its arguments, in its schema, to be copied into a header named `Mcp-Param-`
-  followed by the argument's name, and a client must then do so. The lab's two
-  tools mark none, so in the lab only the three headers above appear. The lab's
-  broker and gateway do not pass `Mcp-Param` headers on, so a tool that relied on
+  followed by the argument's name, and a client must then do so. The mock's two
+  tools mark none. GitHub's tools mark `owner` and `repo`, and the MCP gateway
+  writes those two headers itself on a call it sends to GitHub's server
+  ([two tool servers](two-tool-servers.md)). The lab's broker and gateway pass no
+  `Mcp-Param` header on from their caller, so a tool that relied on any other
   one would not work through them.
 
 The installed Claude Code does this: pointed at a test server, it sent

@@ -131,7 +131,11 @@ tool rules and writes one `tool_called` line with the user and the tool.
 The lab's mock model plays the model's part with a fixed script. Offered
 `lab_echo` and shown no result yet, it asks for `lab_echo`. Shown a result, it
 replies with `MOCK_TOOL_OK — lab_echo returned: ` and the result, or with
-`MOCK_TOOL_FAILED` if the call was refused. In that case the broker also prints
+`MOCK_TOOL_FAILED` if the call was refused. If it is also offered
+`get_file_contents`, a tool of GitHub's server
+([two tool servers](two-tool-servers.md)), it asks for that one before it
+replies, and its reply has a second line,
+`MOCK_TOOL_OK — get_file_contents returned: ` and that result. In that case the broker also prints
 `A tool call failed or was refused` and exits with code 1: Claude Code counts the
 turn as a success, so the broker keeps its own note of how each tool call it
 relayed ended. Offered no
