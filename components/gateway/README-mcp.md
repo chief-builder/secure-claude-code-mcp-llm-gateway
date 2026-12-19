@@ -263,12 +263,13 @@ token.
 ```text
 MCP tools: mcp__lab__get_file_contents, mcp__lab__lab_echo
 MOCK_TOOL_OK — lab_echo returned: {"result":"MOCK_TOOL_CALL"}
-MOCK_TOOL_OK — get_file_contents returned: …
+MOCK_TOOL_OK — get_file_contents returned: [Resource from lab at repo://octocat/Hello-World/…/contents/README] Hello World!
 ```
 
 The mock model is scripted to ask for `lab_echo` and then for `get_file_contents`,
 to read the file `README` of the public repository `octocat/Hello-World`. The
-third line ends with what GitHub returned. The MCP gateway's terminal shows
+third line is what GitHub returned, as Claude Code hands it to the model: the
+file's text, `Hello World!`, and after it a line of JSON with the same result. The MCP gateway's terminal shows
 `tool_called` twice for the user, once naming each tool.
 
 Signed in as `synthetic-analyst`, the first line lists five tools:
@@ -298,7 +299,7 @@ the mock alone.
 uv run python -m pytest -q tests/test_mcp_gateway.py tests/test_mcp_gateway_properties.py tests/test_mcp_two_servers.py
 ```
 
-Expect 269 passed. All tests run offline, against the SDK-built
+Expect 271 passed. All tests run offline, against the SDK-built
 [mock tool server](../mock-mcp/README.md) in the same process, against a stand-in
 for GitHub's server, and against hand-made stand-ins for malformed replies. No
 test connects to the internet or needs a GitHub token.
@@ -318,7 +319,8 @@ uv run python manual_claude_check.py --mcp
 
 It ends with `MCP tools: mcp__lab__get_file_contents, mcp__lab__lab_echo`, the
 model's reply carrying each tool's result (`MOCK_TOOL_OK — lab_echo returned: …`
-and `MOCK_TOOL_OK — get_file_contents returned: …`), and
+and `MOCK_TOOL_OK — get_file_contents returned: …`, the second a reply recorded
+from GitHub's real server), and
 `Offline Claude Code MCP check passed`. The MCP gateway's two `tool_called` lines
 are among the log lines before them.
 
@@ -354,6 +356,8 @@ are among the log lines before them.
 
 ## Limits
 
+- A tool result's structured part may be an object or a list. GitHub's
+  `list_commits` sends a list.
 - Tools only, from the mock tool server and, if added, GitHub's. A third server
   needs a change to the code. Prompts, resources, subscriptions, tasks and
   requests for user input are refused. So is every streamed reply but one: a

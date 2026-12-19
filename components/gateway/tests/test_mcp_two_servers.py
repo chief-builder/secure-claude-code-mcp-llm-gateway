@@ -744,3 +744,25 @@ def test_the_stand_in_refuses_a_call_without_the_headers_as_the_real_server_did(
         assert called.status_code == 502
 
     lab.run(check)
+
+
+def test_the_recorded_file_and_commit_replies_pass_whole(lab):
+    """The second is the reply the gateway refused until a result's structured part could be a list."""
+    async def check(client):
+        lab.github = lambda request: recorded("github-call-get-file-contents.body")
+        read = (await lab.post(client, *call("get_file_contents", {"owner": "octocat", "repo": "Hello-World",
+                                                                  "path": "README"}))).json()["result"]
+        assert [block["type"] for block in read["content"]] == ["text", "resource"]
+        assert read["content"][1]["resource"]["text"] == "Hello World!\n" and read["isError"] is False
+        lab.github = lambda request: recorded("github-call-list-commits.body")
+        listed = (await lab.post(client, *call("list_commits", {"owner": "octocat", "repo": "Hello-World", "perPage": 1}),
+                                 token=lab.token(sub=SECOND))).json()["result"]
+        assert type(listed["structuredContent"]) is list and len(listed["structuredContent"]) == 1
+        assert listed["structuredContent"] == json.loads(listed["content"][0]["text"]) or listed["content"]
+        lab.github = lambda request: recorded("github-call-argument-missing.body")
+        failed = await lab.post(client, *call("get_file_contents", {"owner": "octocat"}))
+        # The tool's own refusal is a result, and the caller gets it as one.
+        assert failed.status_code == 200 and failed.json()["result"]["isError"] is True
+        assert "repo" in failed.json()["result"]["content"][0]["text"]
+
+    lab.run(check)

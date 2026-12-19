@@ -554,7 +554,8 @@ def tool_results(draw):
     if draw(st.booleans()):
         result["isError"] = draw(st.booleans())
     if draw(st.booleans()):
-        result["structuredContent"] = draw(st.none() | st.dictionaries(TEXT, JSON, max_size=2))
+        result["structuredContent"] = draw(st.none() | st.dictionaries(TEXT, JSON, max_size=2)
+                                           | st.lists(JSON, max_size=2))
     if draw(st.booleans()):
         result[draw(TEXT)] = draw(JSON)
     return draw(near_valid_replies(result))
@@ -579,6 +580,9 @@ def result_reply(**fields):
 @example(result_reply(content={"type": "text"}))
 @example(result_reply(content=["text"]))
 @example(result_reply(structuredContent=[]))
+@example(result_reply(structuredContent=[{"sha": "x"}]))
+@example(result_reply(structuredContent=5))
+@example(result_reply(structuredContent=True))
 @example(result_reply(structuredContent="text"))
 @example(result_reply(extra="field"))
 def test_p_callresult_1_a_result_has_only_the_fields_the_caller_may_see_or_is_refused(data):
@@ -588,7 +592,7 @@ def test_p_callresult_1_a_result_has_only_the_fields_the_caller_may_see_or_is_re
         or not all(type(item) is dict for item in sent["content"])
         or ("isError" in sent and sent["isError"] is not True and sent["isError"] is not False)
         or ("structuredContent" in sent and sent["structuredContent"] is not None
-            and type(sent["structuredContent"]) is not dict))
+            and type(sent["structuredContent"]) not in (dict, list)))
     try:
         result = mcp_gateway.call_result(data)
     except ValueError:
@@ -603,7 +607,7 @@ def test_p_callresult_1_a_result_has_only_the_fields_the_caller_may_see_or_is_re
     assert result["content"] == sent["content"]
     assert type(result["isError"]) is bool and result["isError"] == sent.get("isError", False)
     if "structuredContent" in result:
-        assert type(result["structuredContent"]) is dict
+        assert type(result["structuredContent"]) in (dict, list)
         assert result["structuredContent"] == sent["structuredContent"]
 
 

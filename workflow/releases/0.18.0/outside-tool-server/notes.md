@@ -1,19 +1,16 @@
 # Notes: outside-tool-server
 
 Status: in progress
-Next action: the owner runs the recorder a second time, for the two calls GitHub
-refused the first time (see "The recording"). Then the live run (unit 9).
+Next action: the live run with the owner (plan, unit 9).
 
 ## Where the work stands (2026-12-18)
 
 - Units 2 to 7 are built and committed on the branch `outside-tool-server`. Nothing
   is pushed.
 - Not done: the recording (unit 1), the live run (unit 9), the pull request (unit 11).
-- One call of a tool on GitHub's real server has been seen, `search_repositories`.
-  No reply of `get_file_contents` has been seen yet, so where the text of its
-  result sits, and whether the path `README` is right, is still a guess. The
-  scripted mock model and step 5 of "Add GitHub's tool server" in
-  `components/gateway/README-mcp.md` depend on it.
+- All three tools of the policy have been recorded answering on GitHub's real
+  server, and the recorded replies pass through the gateway in tests. Claude Code
+  has not yet reached the real server: that is the live run.
 
 ## The recording (2026-12-18)
 
@@ -32,6 +29,20 @@ The owner ran `record_github.py` once. What it showed:
 - A made-up token gets 401 as plain text.
 - Four of the replies are test fixtures in `components/gateway/tests/recorded/`.
   The `recordings` folder here is not committed.
+
+The owner ran it a second time, with the headers. What that showed:
+
+- `get_file_contents` for the path `README` answers with a text and the file as a
+  resource (`Hello World!`). The offline check with the real Claude Code now
+  replays this reply, and step 5 of the README section shows what Claude Code
+  makes of it.
+- `list_commits` answers with a result whose structured part is a list. The
+  gateway refused that: since 0.2.0 it allowed an object only. A probe with the
+  real Claude Code showed it accepts a list, and that dropping the structured part
+  of a tool that states an output form makes Claude Code refuse the result. So a
+  list is now allowed, and nothing else new (`M-CALLRESULT-1s`, `1t`).
+- A call without a required argument answers 200 with a result marked as an error,
+  which the caller gets as it is.
 
 The rule for the headers was read in the protocol's draft pages (tools, and
 Streamable HTTP, "Custom Headers from Tool Parameters"), not in the dated revision
@@ -96,6 +107,9 @@ a token, a secret or a tool to the wrong place. It found six things:
   can change it.
 - The joined list has one size limit and the mock comes first (finding 3).
 - Four README test counts that were already out of date were corrected.
+- A tool result's structured part may now be a list as well as an object. This
+  widens a check that has stood since the MCP gateway was built; without it one of
+  the three tools the spec names does not work.
 - The two header names are a fixed table in the gateway's code, not read from the
   tool list: the gateway keeps no copy of a list, and a table cannot be changed by
   what a server sends. The cost is listed as a limit: a tool that asks for another

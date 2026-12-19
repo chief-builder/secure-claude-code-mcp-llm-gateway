@@ -310,7 +310,8 @@ def call_result(reply):
     content, structured = result.get("content"), result.get("structuredContent")
     if (not isinstance(content, list) or not all(isinstance(item, dict) for item in content)
             or type(result.get("isError", False)) is not bool
-            or not isinstance(structured, (dict, type(None)))):
+            or not isinstance(structured, (dict, list, type(None)))):
+        # A list is what a tool whose output is a list sends, as GitHub's list_commits does.
         raise ValueError
     kept = {"resultType": "complete", "content": content, "isError": result.get("isError", False)}
     if structured is not None:

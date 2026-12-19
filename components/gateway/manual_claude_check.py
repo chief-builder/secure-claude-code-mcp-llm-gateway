@@ -182,8 +182,16 @@ async def check_mcp(claude, with_bedrock=False):
     if not with_bedrock:
         expected = ["MCP tools: mcp__lab__get_file_contents, mcp__lab__lab_echo",
                     'MOCK_TOOL_OK — lab_echo returned: {"result":"MOCK_TOOL_CALL"}',
-                    "MOCK_TOOL_OK — get_file_contents returned: " + github.FILE_TEXT]
-    if code != 0 or printed.getvalue().splitlines() != expected:
+                    "MOCK_TOOL_OK — get_file_contents returned: "]
+    lines = printed.getvalue().splitlines()
+    if with_bedrock:
+        complete = lines == expected
+    else:
+        # GitHub's result is a text and a file, which Claude Code hands the model as several
+        # lines: the third line starts as expected, and the file's text is in what follows.
+        complete = (lines[:2] == expected[:2] and len(lines) > 2 and lines[2].startswith(expected[2])
+                    and github.FILE_TEXT in "\n".join(lines[2:]))
+    if code != 0 or not complete:
         raise ValueError("CLI did not list exactly the allowed MCP tools, call each and print its result")
     if not with_bedrock:
         asked = [json.loads(request.content) for request in github.requests]

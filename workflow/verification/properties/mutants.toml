@@ -4194,3 +4194,22 @@ replace = '''            if value is not None:
                 headers[f"mcp-param-{name}"] = header_value(str(value))'''
 tests = 'components/gateway/tests/test_mcp_two_servers.py'
 select = 'repeated_as_headers or not_text_gets_no_header or stand_in_refuses_a_call'
+
+# A result's structured part is an object or a list, and nothing else.
+[[mutant]]
+id = 'M-CALLRESULT-1s'
+rule = 'P-CALLRESULT-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'or not isinstance(structured, (dict, list, type(None)))):'
+replace = 'or not isinstance(structured, (dict, list, str, int, type(None)))):'
+tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
+select = 'test_p_callresult_1'
+
+[[mutant]]
+id = 'M-CALLRESULT-1t'
+rule = 'P-CALLRESULT-1'
+file = 'components/gateway/mcp_gateway.py'
+find = 'or not isinstance(structured, (dict, list, type(None)))):'
+replace = 'or not isinstance(structured, (dict, type(None)))):'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_the_recorded_file_and_commit_replies_pass_whole'

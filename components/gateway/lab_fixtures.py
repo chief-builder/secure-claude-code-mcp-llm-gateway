@@ -2,6 +2,7 @@
 
 import base64
 import json
+from pathlib import Path
 
 import httpx
 
@@ -134,13 +135,15 @@ def github_misses_header(request, sent):
 
 
 class GitHubStandIn:
-    """GitHub's tool server as far as the offline checks need it. It never reaches the internet.
+    """GitHub's tool server for the offline checks. It never reaches the internet.
 
-    It knows the tokens it is given, answers in GitHub's form, an event stream of one
-    event, and keeps every request it gets in `requests`.
+    It knows the tokens it is given, refuses what the real server refused, and
+    answers with replies recorded from the real server on 2026-12-18
+    (`tests/recorded`): its list of 29 tools, and the file `README` of
+    `octocat/Hello-World` for any call. It keeps every request it gets in `requests`.
     """
 
-    TOOLS = ("get_file_contents", "search_repositories", "list_commits", "get_me")
+    RECORDED = Path(__file__).parent / "tests" / "recorded"
     FILE_TEXT = "Hello World!"
 
     def __init__(self, tokens):
@@ -153,15 +156,6 @@ class GitHubStandIn:
         sent = json.loads(request.content)
         if github_misses_header(request, sent):
             return github_misses_header(request, sent)
-        if sent["method"] == "tools/list":
-            result = {"resultType": "complete", "tools": [
-                {"name": name, "description": "A stand-in for one of GitHub's tools.",
-                 "inputSchema": {"type": "object", "properties": {
-                     "owner": {"type": "string"}, "repo": {"type": "string"}, "path": {"type": "string"}}}}
-                for name in self.TOOLS]}
-        else:
-            result = {"resultType": "complete", "isError": False,
-                      "content": [{"type": "text", "text": self.FILE_TEXT}]}
-        data = json.dumps({"jsonrpc": "2.0", "id": 1, "result": result}).encode()
-        return httpx.Response(200, stream=Bytes(b"event: message\ndata: " + data + b"\n\n"),
+        name = "github-list.body" if sent["method"] == "tools/list" else "github-call-get-file-contents.body"
+        return httpx.Response(200, stream=Bytes((self.RECORDED / name).read_bytes()),
                               headers={"content-type": "text/event-stream"})

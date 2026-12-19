@@ -10,9 +10,12 @@ GitHub. No file holds a token.
 |---|---|---|
 | `github-list.body` | `tools/list` | 200, `text/event-stream`: one event with 29 tools |
 | `github-call-search-repositories.body` | `tools/call` of `search_repositories` | 200, `text/event-stream`: one event with the result |
+| `github-call-get-file-contents.body` | `tools/call` of `get_file_contents` for the file `README` of `octocat/Hello-World` | 200, `text/event-stream`: a text and the file as a resource |
+| `github-call-list-commits.body` | `tools/call` of `list_commits`, one commit | 200, `text/event-stream`: the structured part of the result is a list |
+| `github-call-argument-missing.body` | `tools/call` of `get_file_contents` without `repo` | 200, `text/event-stream`: a result marked as an error |
 | `github-call-header-missing.body` | `tools/call` with `owner` in the arguments and no `Mcp-Param-owner` header | 400, `application/json` |
 | `github-made-up-token.body` | any request with a made-up token | 401, `text/plain; charset=utf-8` |
 
 The tool names and descriptions in the list are from GitHub's MCP server, which
-GitHub publishes under the MIT licence (`github/github-mcp-server`). The result of
-the search describes the public repository `octocat/Hello-World`.
+GitHub publishes under the MIT licence (`github/github-mcp-server`). The results
+describe the public repository `octocat/Hello-World` and its public commits.
