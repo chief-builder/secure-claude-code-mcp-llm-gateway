@@ -1,7 +1,7 @@
 # Spec: real-model-long-session
 
-Status: proposed on 2026-12-18; waiting for the owner's approval. Nothing has been
-started and nothing has been spent.
+Status: approved by the owner on 2026-12-19, with every recommended choice: session A
+lasts 30 minutes, the second model is Claude Sonnet 4.5, and the counting script is used.
 
 Roadmap line: `real-model-long-session`, release 0.18.0, capability "Gateway and
 inference". Playbook: investigation, adapted. The question is answered by a live run,
