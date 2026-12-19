@@ -243,13 +243,28 @@ async def read_request(request):
     return call_id, method, params
 
 
+# Arguments a server wants repeated as request headers, as the protocol lets a tool
+# ask with `x-mcp-header`. GitHub's tools mark these two and no other (its tool list,
+# recorded on 2026-12-18), and refuse a call that has one without its header.
+REPEATED = {"github": ("owner", "repo")}
+PLAIN_HEADER = re.compile(r"[!-~]([ -~]*[!-~])?", re.ASCII)
+
+
+def header_value(text):
+    """A text argument as a header value: as it is when it is plain, otherwise in the protocol's Base64 form."""
+    if PLAIN_HEADER.fullmatch(text) and not (text.startswith("=?base64?") and text.endswith("?=")):
+        return text
+    return "=?base64?" + base64.b64encode(text.encode("utf-8")).decode("ascii") + "?="
+
+
 def upstream_request(server, credential, method, params, cursor=None):
     """Build a tool server's request from named fields only.
 
     Nothing of the caller's request is passed on as received: not its token or
     proof, and not its capabilities, so a tool server cannot ask the user for input.
     Nothing names the user either. The cursor is the tool server's own marker for
-    the next page of its tool list.
+    the next page of its tool list. For GitHub's server, two of a call's arguments
+    are also written as headers, which says nothing the body does not.
     """
     sent = {"_meta": {PROTOCOL_VERSION: VERSION, CAPABILITIES: {}}}
     headers = {"authorization": f"Bearer {credential}", "content-type": "application/json",
@@ -258,6 +273,11 @@ def upstream_request(server, credential, method, params, cursor=None):
     if method == "tools/call":
         sent["name"], sent["arguments"] = params["name"], params.get("arguments", {})
         headers["mcp-name"] = params["name"]
+        for name in REPEATED.get(server, ()):
+            value = sent["arguments"].get(name)
+            # The protocol repeats text, whole numbers and true or false. These two are text.
+            if isinstance(value, str):
+                headers[f"mcp-param-{name}"] = header_value(value)
     elif cursor is not None:
         sent["cursor"] = cursor
     return httpx.Request("POST", ADDRESSES[server], headers=headers,

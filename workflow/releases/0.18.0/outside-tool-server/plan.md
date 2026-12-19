@@ -126,3 +126,13 @@ mistakes in `mutants.toml`.
   for the owner. Its six findings and their answers are in [notes.md](notes.md).
 - The joined list has one size limit, with the mock's tools counted first. The plan
   gave each server its own limit; the verifier showed the broker would refuse the sum.
+- **The recording, 2026-12-18.** The list and the call of `search_repositories` came
+  back as one event with one complete result, and both pass the gateway's checks
+  unchanged. The calls of `get_file_contents` and `list_commits` were refused with
+  status 400 and error -32020: GitHub's tools mark the arguments `owner` and `repo`
+  with `x-mcp-header`, and the protocol then wants each repeated as a header
+  (`Mcp-Param-owner`, `Mcp-Param-repo`). The gateway now sends those two headers to
+  GitHub's server, from a fixed table and not from the list, with the protocol's
+  Base64 form for a value that is not plain text. The recorder sends them too, and
+  the owner runs it a second time for the two calls that were refused. A made-up
+  token is answered 401 as plain text, not 400; the stand-ins now do the same.

@@ -1,5 +1,6 @@
 """Synthetic responses shared by the gateway tests and the offline Claude Code check."""
 
+import base64
 import json
 
 import httpx
@@ -105,6 +106,33 @@ class Client:
         self.closed = True
 
 
+def github_refuses_token():
+    """What GitHub's server answered a made-up token on 2026-12-18."""
+    return httpx.Response(401, stream=Bytes(b"unauthorized: token authentication failed\n"),
+                          headers={"content-type": "text/plain; charset=utf-8"})
+
+
+def github_misses_header(request, sent):
+    """GitHub's refusal of a call whose `owner` or `repo` is not repeated as a header, or None.
+
+    The real server answered so on 2026-12-18. A value that is not plain text is
+    expected in the protocol's Base64 form.
+    """
+    for name in ("owner", "repo"):
+        value = sent["params"].get("arguments", {}).get(name) if sent["method"] == "tools/call" else None
+        if not isinstance(value, str):
+            continue
+        plain = value.isascii() and value.isprintable() and value == value.strip() and value != "" \
+            and not (value.startswith("=?base64?") and value.endswith("?="))
+        expected = value if plain else "=?base64?" + base64.b64encode(value.encode()).decode() + "?="
+        if request.headers.get(f"mcp-param-{name}") != expected:
+            message = f'header mismatch: missing Mcp-Param-{name} header for parameter "{name}"'
+            return httpx.Response(400, stream=Bytes(json.dumps(
+                {"jsonrpc": "2.0", "id": 1, "error": {"code": -32020, "message": message}}).encode()),
+                headers={"content-type": "application/json"})
+    return None
+
+
 class GitHubStandIn:
     """GitHub's tool server as far as the offline checks need it. It never reaches the internet.
 
@@ -121,9 +149,10 @@ class GitHubStandIn:
     def __call__(self, request):
         self.requests.append(request)
         if request.headers.get("authorization", "").removeprefix("Bearer ") not in self.tokens:
-            return httpx.Response(400, stream=Bytes(b"bad request: Invalid token\n"),
-                                  headers={"content-type": "text/plain; charset=utf-8"})
+            return github_refuses_token()
         sent = json.loads(request.content)
+        if github_misses_header(request, sent):
+            return github_misses_header(request, sent)
         if sent["method"] == "tools/list":
             result = {"resultType": "complete", "tools": [
                 {"name": name, "description": "A stand-in for one of GitHub's tools.",

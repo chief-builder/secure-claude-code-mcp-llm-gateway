@@ -16,6 +16,7 @@ import httpx
 import pytest
 
 import mcp_gateway
+from pathlib import Path
 from foundation import MCP_RESOURCE
 from lab_fixtures import Bytes
 from lab_invoke import mcp_probe
@@ -92,7 +93,8 @@ def test_a_call_goes_to_the_owner_of_the_tool_with_the_callers_own_credential(la
         assert {name: value for name, value in request.headers.items() if name not in ("host", "content-length")} == {
             "authorization": f"Bearer {GITHUB_TOKENS[subject]}", "content-type": "application/json",
             "accept": "application/json, text/event-stream", "accept-encoding": "identity",
-            "mcp-protocol-version": VERSION, "mcp-method": "tools/call", "mcp-name": "get_file_contents"}
+            "mcp-protocol-version": VERSION, "mcp-method": "tools/call", "mcp-name": "get_file_contents",
+            "mcp-param-owner": "octocat"}
     called = lines(caplog, "event=tool_called")
     assert [line.split(" subject=")[1] for line in called] == [
         f"{SUBJECT} tool=lab_echo", f"{SUBJECT} tool=get_file_contents", f"{SECOND} tool=get_file_contents"]
@@ -633,3 +635,112 @@ def test_the_labs_test_client_passes_with_githubs_tools_on_the_list_and_calls_no
         # The second user has lab_add, which the test client expects to be hidden.
         with pytest.raises(ValueError):
             mcp_probe(client, lab.token(sub=SECOND), lab.signer)
+
+
+# What GitHub's real server sent on 2026-12-18, replayed. See tests/recorded/README.md.
+
+RECORDED = Path(__file__).parent / "recorded"
+
+
+def recorded(name, status=200, kind="text/event-stream"):
+    return httpx.Response(status, stream=Bytes((RECORDED / name).read_bytes()), headers={"content-type": kind})
+
+
+def test_the_recorded_list_gives_exactly_the_tools_the_policy_names(lab):
+    lab.github = lambda request: recorded("github-list.body")
+
+    async def check(client):
+        listed = await lab.post(client, *rpc("tools/list"), token=lab.token(sub=SECOND))
+        assert names(listed) == ["lab_echo", "lab_add", "get_file_contents", "list_commits", "search_repositories"]
+        tools = {tool["name"]: tool for tool in listed.json()["result"]["tools"]}
+        # The mark that says which arguments GitHub wants as headers too, and which the gateway's table repeats.
+        marked = {(name, header) for tool in tools.values()
+                  for name, schema in tool["inputSchema"].get("properties", {}).items()
+                  if (header := schema.get("x-mcp-header"))}
+        assert marked == {("owner", "owner"), ("repo", "repo")}
+        assert names(await lab.post(client, *rpc("tools/list"))) == ["lab_echo", "get_file_contents"]
+
+    lab.run(check)
+
+
+def test_every_argument_the_recorded_list_marks_for_a_header_is_one_the_gateway_repeats():
+    reply = json.loads(mcp_gateway.one_event((RECORDED / "github-list.body").read_bytes()))
+    tools = reply["result"]["tools"]
+    assert len(tools) == 29 and "get_me" in {tool["name"] for tool in tools}
+    marked = {(name, schema["x-mcp-header"], schema["type"]) for tool in tools
+              for name, schema in tool["inputSchema"].get("properties", {}).items() if "x-mcp-header" in schema}
+    assert marked == {(name, name, "string") for name in mcp_gateway.REPEATED["github"]}
+    assert '"x-mcp-header"' not in json.dumps([{**tool, "inputSchema": {
+        **tool["inputSchema"], "properties": {}}} for tool in tools])
+
+
+def test_the_recorded_call_reply_passes_and_only_the_results_own_fields_go_on(lab):
+    lab.github = lambda request: recorded("github-call-search-repositories.body")
+
+    async def check(client):
+        called = await lab.post(client, *call("search_repositories", {"query": "repo:octocat/Hello-World"}), token=lab.token(sub=SECOND))
+        result = called.json()["result"]
+        assert called.status_code == 200 and set(result) == {"resultType", "content", "isError", "structuredContent"}
+        assert result["isError"] is False and "octocat/Hello-World" in result["content"][0]["text"]
+        assert result["structuredContent"]["total_count"] == 1
+
+    lab.run(check)
+
+
+@pytest.mark.parametrize("name,status,kind", [("github-call-header-missing.body", 400, "application/json"),
+                                              ("github-made-up-token.body", 401, "text/plain; charset=utf-8")])
+def test_the_recorded_refusals_are_a_failed_server_and_never_the_callers_fault(lab, caplog, name, status, kind):
+    lab.github = lambda request: recorded(name, status, kind)
+
+    async def check(client):
+        called = await lab.post(client, *call("get_file_contents", {"owner": "octocat"}))
+        assert called.status_code == 502 and "www-authenticate" not in called.headers
+        assert (RECORDED / name).read_text().strip()[:20] not in called.text
+        assert names(await lab.post(client, *rpc("tools/list"))) == ["lab_echo"]
+        assert "server=github reason=invalid_upstream_response" in caplog.text
+
+    lab.run(check)
+
+
+HEADERS = [("octocat", "octocat"), ("Hello-World", "Hello-World"), ("a b", "a b"),
+           ("", "=?base64??="), (" x", "=?base64?IHg=?="), ("x ", "=?base64?eCA=?="), ("x\ty", "=?base64?eAl5?="),
+           ("Hello, 世界", "=?base64?SGVsbG8sIOS4lueVjA==?="), ("=?base64?eA==?=", "=?base64?PT9iYXNlNjQ/ZUE9PT89?="),
+           ("x\r\nauthorization: Bearer y", "=?base64?eA0KYXV0aG9yaXphdGlvbjogQmVhcmVyIHk=?=")]
+
+
+@pytest.mark.parametrize("value,header", HEADERS)
+def test_githubs_two_arguments_are_repeated_as_headers_and_nothing_else_is(lab, value, header):
+    arguments = {"owner": value, "repo": value, "path": "README", "ref": "x"}
+
+    async def check(client):
+        called = await lab.post(client, *call("get_file_contents", arguments))
+        assert called.status_code == 200, called.text
+        [sent] = lab.outside
+        assert {name: text for name, text in sent.headers.items() if name.startswith("mcp-param-")} == {
+            "mcp-param-owner": header, "mcp-param-repo": header}
+        assert json.loads(sent.content)["params"]["arguments"] == arguments
+        # The mock is sent no such header, whatever its tool's arguments are called.
+        await lab.post(client, *call("lab_echo", {"text": "x", "owner": value}))
+        assert not [name for name in lab.sent[-1].headers if name.startswith("mcp-param-")]
+
+    lab.run(check)
+
+
+@pytest.mark.parametrize("arguments", [{}, {"owner": None}, {"owner": 5, "repo": True}, {"owner": ["octocat"]},
+                                       {"owner": {"a": "b"}}])
+def test_an_argument_that_is_not_text_gets_no_header(lab, arguments):
+    async def check(client):
+        await lab.post(client, *call("get_file_contents", arguments))
+        assert not [name for name in lab.outside[-1].headers if name.startswith("mcp-param-")]
+
+    lab.run(check)
+
+
+def test_the_stand_in_refuses_a_call_without_the_headers_as_the_real_server_did(lab, monkeypatch):
+    monkeypatch.setattr(mcp_gateway, "REPEATED", {})
+
+    async def check(client):
+        called = await lab.post(client, *call("get_file_contents", {"owner": "octocat", "repo": "Hello-World"}))
+        assert called.status_code == 502
+
+    lab.run(check)

@@ -39,7 +39,7 @@ REQUESTS = [
 
 
 def request(token, method, params):
-    """The MCP gateway's request to a tool server, as `upstream_request` builds it on 2026-12-18."""
+    """The MCP gateway's request to GitHub's server, as `upstream_request` builds it on 2026-12-18."""
     version = "2026-07-28"
     sent = {"_meta": {"io.modelcontextprotocol/protocolVersion": version,
                       "io.modelcontextprotocol/clientCapabilities": {}}, **params}
@@ -48,6 +48,10 @@ def request(token, method, params):
                "mcp-protocol-version": version, "mcp-method": method}
     if method == "tools/call":
         headers["mcp-name"] = params["name"]
+        # GitHub's tools ask for these two arguments as headers too; the first recording showed it.
+        for name in ("owner", "repo"):
+            if name in params["arguments"]:
+                headers[f"mcp-param-{name}"] = params["arguments"][name]
     return httpx.Request("POST", ADDRESS, headers=headers,
                          json={"jsonrpc": "2.0", "id": 1, "method": method, "params": sent})
 

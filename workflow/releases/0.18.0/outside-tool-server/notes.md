@@ -1,19 +1,41 @@
 # Notes: outside-tool-server
 
 Status: in progress
-Next action: the owner runs the recorder (plan, unit 1). Then the recorded replies
-become tests, and the live run (unit 9) follows.
+Next action: the owner runs the recorder a second time, for the two calls GitHub
+refused the first time (see "The recording"). Then the live run (unit 9).
 
 ## Where the work stands (2026-12-18)
 
 - Units 2 to 7 are built and committed on the branch `outside-tool-server`. Nothing
   is pushed.
 - Not done: the recording (unit 1), the live run (unit 9), the pull request (unit 11).
-- No call of a tool on GitHub's real server has been seen yet. The form of its
-  reply, the arguments `owner`, `repo` and `path`, and where the text of a result
-  sits are taken from GitHub's published tool list and are confirmed only by the
-  recording. Three places depend on them: `one_event`, the scripted mock model, and
-  step 5 of "Add GitHub's tool server" in `components/gateway/README-mcp.md`.
+- One call of a tool on GitHub's real server has been seen, `search_repositories`.
+  No reply of `get_file_contents` has been seen yet, so where the text of its
+  result sits, and whether the path `README` is right, is still a guess. The
+  scripted mock model and step 5 of "Add GitHub's tool server" in
+  `components/gateway/README-mcp.md` depend on it.
+
+## The recording (2026-12-18)
+
+The owner ran `record_github.py` once. What it showed:
+
+- The list (147,068 bytes, 29 tools) and the call of `search_repositories` are each
+  a stream of one event with one complete result. Both pass the gateway's checks
+  with no change to `one_event`. The token is 93 characters, inside the form the
+  gateway accepts.
+- The calls of `get_file_contents` and `list_commits` were refused: status 400,
+  error -32020, "missing Mcp-Param-owner header". GitHub's tools mark `owner` and
+  `repo` with `x-mcp-header`, and the protocol then wants them as headers too. The
+  gateway now sends them (`REPEATED`, `header_value`), seven deliberate mistakes
+  `M-UPSTREAM-1p` to `1v` are caught, and a test compares the table with the
+  recorded list.
+- A made-up token gets 401 as plain text.
+- Four of the replies are test fixtures in `components/gateway/tests/recorded/`.
+  The `recordings` folder here is not committed.
+
+The rule for the headers was read in the protocol's draft pages (tools, and
+Streamable HTTP, "Custom Headers from Tool Parameters"), not in the dated revision
+the gateway speaks. GitHub's server enforcing it is the evidence that it applies.
 
 ## Checks run, all offline, on this Mac
 
@@ -74,6 +96,10 @@ a token, a secret or a tool to the wrong place. It found six things:
   can change it.
 - The joined list has one size limit and the mock comes first (finding 3).
 - Four README test counts that were already out of date were corrected.
+- The two header names are a fixed table in the gateway's code, not read from the
+  tool list: the gateway keeps no copy of a list, and a table cannot be changed by
+  what a server sends. The cost is listed as a limit: a tool that asks for another
+  argument as a header does not work until the table is changed.
 
 ## Results
 

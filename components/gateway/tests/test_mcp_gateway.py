@@ -18,7 +18,7 @@ import gateway
 import mcp_gateway
 import mock_mcp
 from foundation import MCP_RESOURCE, MCP_SCOPE, public_jwk
-from lab_fixtures import Bytes, reply
+from lab_fixtures import Bytes, github_misses_header, github_refuses_token, reply
 from lab_invoke import GATEWAY, ProofClient, mcp_probe
 from starlette.testclient import TestClient
 from lab_address_sets import FOREIGN, MINE
@@ -69,9 +69,10 @@ GITHUB_TOOLS = ["get_file_contents", "search_repositories", "list_commits"]
 def github_stand_in(request):
     """GitHub's server as far as these tests need it: it knows the tokens, lists its tools and answers a call."""
     if request.headers.get("authorization", "").removeprefix("Bearer ") not in GITHUB_TOKENS.values():
-        return httpx.Response(400, stream=Bytes(b"bad request: Invalid token\n"),
-                              headers={"content-type": "text/plain; charset=utf-8"})
+        return github_refuses_token()
     sent = json.loads(request.content)
+    if github_misses_header(request, sent):
+        return github_misses_header(request, sent)
     if sent["method"] == "tools/list":
         # Its own tools, one the policy never names, and one under the name of a tool of the mock.
         result = {"resultType": "complete", "tools": [

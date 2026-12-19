@@ -623,6 +623,9 @@ def caller_requests(draw):
         params["name"] = draw(VALID_NAME)
         if draw(st.booleans()):
             params["arguments"] = draw(st.dictionaries(TEXT, JSON, max_size=3))
+            for name in draw(st.sets(st.sampled_from(["owner", "repo"]))):
+                params["arguments"][name] = draw(JSON | TEXT | st.sampled_from(
+                    ["octocat", "Hello-World", "", " x", "x ", "a b", "=?base64?eA==?=", "x\ty", "x\r\ny: z", "é"]))
     else:
         params["name"] = canary
         params["arguments"] = {"text": canary}
@@ -645,6 +648,15 @@ def test_p_upstream_1_only_named_fields_reach_the_tool_server(request):
         expected_params["name"] = params["name"]
         expected_params["arguments"] = params["arguments"] if "arguments" in params else {}
         expected_headers["mcp-name"] = params["name"]
+        for name in ("owner", "repo") if server == "github" else ():
+            value = expected_params["arguments"].get(name)
+            if isinstance(value, str):
+                # Written here a second way: what a reader of the header gets back is the argument.
+                header = sent.headers[f"mcp-param-{name}"]
+                expected_headers[f"mcp-param-{name}"] = header
+                assert re.fullmatch(r"[!-~]([ -~]*[!-~])?", header)
+                wrapped = header.startswith("=?base64?") and header.endswith("?=")
+                assert (base64.b64decode(header[9:-2], validate=True).decode() if wrapped else header) == value
     elif cursor is not None:
         expected_params["cursor"] = cursor
 

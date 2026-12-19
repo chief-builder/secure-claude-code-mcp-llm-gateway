@@ -107,7 +107,7 @@ sequenceDiagram
     B->>G: tools/call get_file_contents, with token and proof
     Note over G: Policy: this user may use get_file_contents
     Note over G: Policy: GitHub owns get_file_contents
-    G->>H: tools/call, this user's GitHub token,<br/>the tool's name and arguments, nothing else
+    G->>H: tools/call, this user's GitHub token,<br/>the tool's name and arguments<br/>(owner and repo also as headers), nothing else
     H-->>G: a stream of one event
     Note over G: Exactly one event, holding one complete result
     G-->>B: the result, as plain JSON
@@ -146,7 +146,7 @@ Either server may answer in either form. The checks on the answer are the same.
 |---|---|
 | The user's GitHub token | The lab's token, the DPoP proof, the mock's secret |
 | The name of the tool | The lab user's name or identity |
-| The tool's arguments, which a model wrote and which can hold words from the prompt | The prompt itself, the request ID, anything else of the caller's request |
+| The tool's arguments, which a model wrote and which can hold words from the prompt. GitHub's tools ask for two of them, `owner` and `repo`, a second time as request headers, and refuse a call without | The prompt itself, the request ID, anything else of the caller's request |
 
 GitHub sees which of the owner's tokens was used. It learns which lab user that is
 only as far as the names the owner gave the tokens say.

@@ -298,7 +298,7 @@ the mock alone.
 uv run python -m pytest -q tests/test_mcp_gateway.py tests/test_mcp_gateway_properties.py tests/test_mcp_two_servers.py
 ```
 
-Expect 248 passed. All tests run offline, against the SDK-built
+Expect 269 passed. All tests run offline, against the SDK-built
 [mock tool server](../mock-mcp/README.md) in the same process, against a stand-in
 for GitHub's server, and against hand-made stand-ins for malformed replies. No
 test connects to the internet or needs a GitHub token.
@@ -332,7 +332,8 @@ are among the log lines before them.
 - The token, proof and replay checks are imported from [`gateway.py`](gateway.py)
   and the authorization server's folder. They are the same code the LLM gateway
   runs, given a different audience and scope.
-- `upstream_request` builds a tool server's request from named fields only, and
+- `upstream_request` builds a tool server's request from named fields only (for
+  GitHub's server it also writes two arguments as headers, see Limits), and
   `complete_result` accepts back only a complete result. A reply may be one JSON
   object or an event stream that holds exactly one event; `one_event` reads the
   second and refuses every other stream.
@@ -357,7 +358,7 @@ are among the log lines before them.
   needs a change to the code. Prompts, resources, subscriptions, tasks and
   requests for user input are refused. So is every streamed reply but one: a
   stream that holds exactly one event with one complete result, which is the form
-  GitHub's server answers a list request in.
+  GitHub's server answered a list request and a tool call in on 2026-12-18.
 - With GitHub's server added, the gateway connects to the internet and holds real
   GitHub tokens. It cannot see what a token may do: a token that reaches private
   repositories would work as well. It sends GitHub what the model wrote into a
@@ -370,6 +371,12 @@ are among the log lines before them.
   first. A server whose tools no longer fit is left out of that list.
 - If GitHub's server starts to send progress messages or more than one event, its
   tools stop working here, and the mock's go on.
+- GitHub's tools want the arguments `owner` and `repo` repeated as request headers
+  (`Mcp-Param-owner`, `Mcp-Param-repo`), a rule a tool states in its list. The
+  gateway does not read that rule from the list: the two names are written in its
+  code (`REPEATED`), and a test compares them with a recorded list. A tool that
+  asks for another argument as a header is refused by GitHub, and the caller gets
+  a 502.
 - The certificate of GitHub's server is checked against the list of authorities
   that comes with the HTTP library, not the Mac's own list.
 - An ordinary MCP client cannot use it directly; Claude Code reaches it through the
