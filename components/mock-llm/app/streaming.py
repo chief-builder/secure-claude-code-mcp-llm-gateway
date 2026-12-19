@@ -23,10 +23,11 @@ async def stream_mock_response(
     delay: float = 0.15,
     text: str = MOCK_RESPONSE,
     tool: str | None = None,
+    tool_input: dict = TOOL_INPUT,
 ) -> AsyncIterator[str]:
     """Generate a deterministic Anthropic Messages SSE stream.
 
-    With `tool`, the stream is one call of that tool; otherwise it is `text`.
+    With `tool`, the stream is one call of that tool with `tool_input`; otherwise it is `text`.
     """
     if tool is None:
         head, dash, tail = text.partition("— ")
@@ -35,7 +36,7 @@ async def stream_mock_response(
         stop_reason = "end_turn"
     else:
         block = {"type": "tool_use", "id": f"toolu_mock_{uuid.uuid4().hex[:12]}", "name": tool, "input": {}}
-        deltas = [{"type": "input_json_delta", "partial_json": json.dumps(TOOL_INPUT)}]
+        deltas = [{"type": "input_json_delta", "partial_json": json.dumps(tool_input)}]
         stop_reason = "tool_use"
     message_id = f"msg_mock_{uuid.uuid4().hex[:12]}"
 

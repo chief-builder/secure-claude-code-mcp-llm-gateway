@@ -1,6 +1,8 @@
 """Synthetic responses shared by the gateway tests and the offline Claude Code check."""
 
+import base64
 import json
+from pathlib import Path
 
 import httpx
 
@@ -103,3 +105,57 @@ class Client:
 
     def close(self):
         self.closed = True
+
+
+def github_refuses_token():
+    """What GitHub's server answered a made-up token on 2026-12-18."""
+    return httpx.Response(401, stream=Bytes(b"unauthorized: token authentication failed\n"),
+                          headers={"content-type": "text/plain; charset=utf-8"})
+
+
+def github_misses_header(request, sent):
+    """GitHub's refusal of a call whose `owner` or `repo` is not repeated as a header, or None.
+
+    The real server answered so on 2026-12-18. A value that is not plain text is
+    expected in the protocol's Base64 form.
+    """
+    for name in ("owner", "repo"):
+        value = sent["params"].get("arguments", {}).get(name) if sent["method"] == "tools/call" else None
+        if not isinstance(value, str):
+            continue
+        plain = value.isascii() and value.isprintable() and value == value.strip() and value != "" \
+            and not (value.startswith("=?base64?") and value.endswith("?="))
+        expected = value if plain else "=?base64?" + base64.b64encode(value.encode()).decode() + "?="
+        if request.headers.get(f"mcp-param-{name}") != expected:
+            message = f'header mismatch: missing Mcp-Param-{name} header for parameter "{name}"'
+            return httpx.Response(400, stream=Bytes(json.dumps(
+                {"jsonrpc": "2.0", "id": 1, "error": {"code": -32020, "message": message}}).encode()),
+                headers={"content-type": "application/json"})
+    return None
+
+
+class GitHubStandIn:
+    """GitHub's tool server for the offline checks. It never reaches the internet.
+
+    It knows the tokens it is given, refuses what the real server refused, and
+    answers with replies recorded from the real server on 2026-12-18
+    (`tests/recorded`): its list of 29 tools, and the file `README` of
+    `octocat/Hello-World` for any call. It keeps every request it gets in `requests`.
+    """
+
+    RECORDED = Path(__file__).parent / "tests" / "recorded"
+    FILE_TEXT = "Hello World!"
+
+    def __init__(self, tokens):
+        self.tokens, self.requests = frozenset(tokens), []
+
+    def __call__(self, request):
+        self.requests.append(request)
+        if request.headers.get("authorization", "").removeprefix("Bearer ") not in self.tokens:
+            return github_refuses_token()
+        sent = json.loads(request.content)
+        if github_misses_header(request, sent):
+            return github_misses_header(request, sent)
+        name = "github-list.body" if sent["method"] == "tools/list" else "github-call-get-file-contents.body"
+        return httpx.Response(200, stream=Bytes((self.RECORDED / name).read_bytes()),
+                              headers={"content-type": "text/event-stream"})

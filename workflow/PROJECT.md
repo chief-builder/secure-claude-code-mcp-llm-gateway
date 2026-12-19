@@ -47,7 +47,9 @@ component directories that are importable.
 - `components/gateway` — Components 4, 5 and 8: token validation, DPoP proofs, nonces
   and replay, and the Bedrock Converse adapter (`bedrock.py`). Also the MCP gateway
   (`mcp_gateway.py`), a separate process that imports the same token and proof
-  checks and applies per-tool rules in front of the mock MCP server.
+  checks and applies per-tool rules in front of the mock MCP server and, when the
+  tool policy names it, GitHub's own MCP server on the internet, with a GitHub
+  token for each lab user read from a folder at start.
 - `components/broker` — Components 6 and 7: the local broker that launches Claude
   Code, and the two signing helpers under `native/`: Swift for the Mac's Secure
   Enclave, C# for a Windows laptop's Trusted Platform Module (TPM), built by
@@ -66,7 +68,8 @@ component directories that are importable.
   token, a check or a listener's port is built from it.
 - Boundaries that must hold: Claude Code never receives a gateway token (model or
   MCP), a key or any AWS credential; only the gateway host holds AWS credentials; every listener binds to
-  IPv4 loopback.
+  IPv4 loopback. The MCP gateway's connection to GitHub's server is the one
+  connection a component makes out of the lab, apart from Bedrock.
 - The API is Anthropic Messages-compatible, not the Bedrock wire protocol. The
   Bedrock backend carries text, and tool calls on a route that lists `tool_use`
   (run live on 2026-12-07 and 2026-12-08, with Claude Haiku 4.5); with the mock model, requests that offer tools
@@ -81,7 +84,14 @@ component directories that are importable.
 ## Conventions
 
 - Never use real patient data, production tokens or enterprise secrets. Synthetic
-  identities and disposable keys only.
+  identities and disposable keys only. One exception, agreed on 2026-12-18: the
+  MCP gateway may hold real secrets of one kind, GitHub fine-grained personal
+  access tokens that the owner makes, one for each lab user: public repositories
+  only, read-only, no account permissions, expiring within 7 days. Each lives in
+  a file private to the user under `~/secure-claude-lab`, is read only by the
+  gateway, is never in the repository, a log, a reply or CI, and is revoked after
+  the run. Claude never reads, prints or copies one; the owner runs anything else
+  that uses them.
 - Keys, certificates, tokens and replay databases live under `~/secure-claude-lab`,
   never inside the repository. Do not read, copy or create key material in the
   repository.
@@ -404,3 +414,29 @@ joined by dashes and share one name; decision records are
   library refuses for it. Checking a server's certificate was missing from the
   broker's list, and every offline test replaced the client that does it, so
   none noticed it turned off. Found by the verifier of `broker-failure-map`.
+- Docker on this Mac is Colima, and it is not running unless someone started it.
+  Before the host rehearsal run `colima start`, and `colima stop` after, if you
+  were the one who started it. With it stopped the rehearsal ends at once with
+  "failed to connect to the docker API".
+- A name that is used as a file name is checked where the file is opened, even
+  when the place it came from already checks it. The loader of GitHub tokens read
+  a file outside its folder for a user named `../x`, which no policy file can
+  hold, until a test tried it. Found in `outside-tool-server`.
+- In the lists of deliberate mistakes, text in single quotes is taken as written:
+  `\n` there is a backslash and an `n`, as in the code it quotes, and `\\n` matches
+  nothing. A rule's ID is shared by every module's rules, so look for it in
+  `rules.md` before using one; the runner stops at "Two mutants share an ID".
+- A test that hands the MCP gateway's app to `TestClient` does not start the mock
+  tool server behind it, so the mock "fails" and its tools are left out of the
+  list. Use the lab's `run`, or give the lab a stand-in for the mock.
+- A tool server can ask for a call's arguments a second time as request headers:
+  a tool marks them with `x-mcp-header` in its list, and the server refuses a call
+  without them (status 400, error -32020). GitHub's server does this for `owner`
+  and `repo`. The gateway repeats those two from a table in its code (`REPEATED`);
+  a tool of an outside server that fails with that error needs its name there.
+- What an outside server sends is known only from a recording, and the first
+  recording finds the first refusal only. GitHub's refused two of three calls for
+  a missing header, and with that fixed the gateway refused the third's reply for
+  its form. Plan for two recording runs, and record every tool the policy names.
+- A live lab run sets `LAB_HOME` to a folder of its own under `~/secure-claude-lab`.
+  Without it the quickstart's first block writes over the owner's `lab.env`.

@@ -128,12 +128,17 @@ def mcp_call(client, token, proof, method, params=None, name=None):
 
 
 def mcp_probe(client, token, proof):
-    """The lab policy allows lab_echo and hides lab_add; check the gateway shows exactly that."""
+    """The lab policy allows lab_echo and hides lab_add; check the gateway shows exactly that.
+
+    A lab that has added GitHub's server lists its tools after the mock's. They are
+    not called here: this client checks the lab's own tools.
+    """
     discovered = mcp_call(client, token, proof, "server/discover")["result"]
     if set(discovered["capabilities"]) != {"tools"}:
         raise ValueError("MCP gateway offers more than tools")
     listed = mcp_call(client, token, proof, "tools/list")["result"]
-    if [tool["name"] for tool in listed["tools"]] != ["lab_echo"] or listed["cacheScope"] != "private":
+    names = [tool["name"] for tool in listed["tools"]]
+    if names[:1] != ["lab_echo"] or "lab_add" in names or listed["cacheScope"] != "private":
         raise ValueError("Unexpected MCP tool list")
     echoed = mcp_call(client, token, proof, "tools/call",
                       {"name": "lab_echo", "arguments": {"text": "MCP_OK"}}, "lab_echo")

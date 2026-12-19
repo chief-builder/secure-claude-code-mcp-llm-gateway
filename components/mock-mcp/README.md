@@ -56,7 +56,7 @@ shows how to run the two together.
 uv run python -m pytest -q
 ```
 
-Expect 28 passed. All tests run offline.
+Expect 33 passed. All tests run offline.
 
 ## How it works
 

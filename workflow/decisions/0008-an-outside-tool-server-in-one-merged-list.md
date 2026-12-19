@@ -56,6 +56,13 @@ other.
 - Offline tests and CI use a stand-in that replays recorded replies. Only a live
   lab run calls the real server.
 
+**Changed on 2026-12-18, by the owner, while the build task's spec was read.** The
+gateway holds a GitHub token for each lab user, not one for all, and sends GitHub
+the token of the user who made the request. GitHub can then tell the users apart
+and each token is revoked alone. Both tokens belong to the owner's one account.
+The mock keeps its one shared secret. The
+[spec](../releases/0.18.0/outside-tool-server/spec.md) has the rules.
+
 **Alternatives considered.**
 
 - *One address and token audience per server.* A token for one server would be

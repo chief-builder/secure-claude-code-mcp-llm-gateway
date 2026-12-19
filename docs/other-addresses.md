@@ -74,7 +74,7 @@ PY
     > "$gateway_work/dpop/nonce.key"
   uv run python -c 'import secrets,sys; sys.stdout.buffer.write(secrets.token_bytes(32))' \
     > "$mcp_work/dpop/nonce.key"
-  printf '{"tools": {"synthetic-gateway-subject-01": ["lab_echo"], "synthetic-gateway-subject-02": ["lab_echo", "lab_add"]}}' \
+  printf '{"servers": {"mock": ["lab_echo", "lab_add"]}, "tools": {"synthetic-gateway-subject-01": ["lab_echo"], "synthetic-gateway-subject-02": ["lab_echo", "lab_add"]}}' \
     > "$mcp_work/tool-policy.json"
 
   printf 'export repo=%q\nexport addresses=%q\nexport LAB_TLS_DIR=%q\nexport as_work=%q\nexport gateway_work=%q\nexport mcp_work=%q\n' \

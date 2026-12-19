@@ -10,7 +10,8 @@ from mcp_gateway import load_tool_policy
 
 ROOT = Path(__file__).resolve().parents[2]
 EMPLOYEE, ANALYST = "synthetic-gateway-subject-01", "synthetic-gateway-subject-02"
-TOOLS = {EMPLOYEE: frozenset({"lab_echo"}), ANALYST: frozenset({"lab_echo", "lab_add"})}
+TOOLS = ({"lab_echo": "mock", "lab_add": "mock"},
+         {EMPLOYEE: frozenset({"lab_echo"}), ANALYST: frozenset({"lab_echo", "lab_add"})})
 
 
 def realm_users():
@@ -53,7 +54,7 @@ def problems(realm, quickstart, mcp_readme, host_script, expected_policy, tmp_pa
         found.append("the quickstart does not map each user to their own identity")
     if sorted(written.get("mcp_subjects", [])) != sorted(mapping):
         found.append("the MCP README does not let both users have MCP tokens")
-    printed = re.search(r"printf '(\{\"tools\".*?)' ", mcp_readme)
+    printed = re.search(r"printf '(\{\"servers\".*?)' ", mcp_readme)
     policy_file = tmp_path / "tool-policy.json"
     policy_file.write_text(printed.group(1) if printed else "{}")
     try:
@@ -99,7 +100,7 @@ BROKEN = [
     ("mcp_readme", '"synthetic-gateway-subject-01": ["lab_echo"], "synthetic-gateway-subject-02": ["lab_echo", "lab_add"]',
      '"synthetic-gateway-subject-01": ["lab_echo", "lab_add"], "synthetic-gateway-subject-02": ["lab_echo"]'),
     ("mcp_readme", ', "synthetic-gateway-subject-02": ["lab_echo", "lab_add"]', ""),
-    ("mcp_readme", '["lab_echo", "lab_add"]', '["lab_echo"]'),
+    ("mcp_readme", '02": ["lab_echo", "lab_add"]', '02": ["lab_echo"]'),
     ("host_script", "GATEWAY_SUBJECT_2=synthetic-gateway-subject-02", "GATEWAY_SUBJECT_2=synthetic-gateway-subject-01"),
     ("host_script", "KEYCLOAK_SUBJECT_2=4c1f0e52-7b3a-4d86-9e2f-6a8d5c3b1f70",
      "KEYCLOAK_SUBJECT_2=9ae7b8d8-cb6a-49f3-924c-2d73c8bd5b95"),

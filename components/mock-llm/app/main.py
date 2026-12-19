@@ -20,34 +20,66 @@ app = FastAPI(
     description="Mock Anthropic-compatible LLM API for Claude Code testing",
 )
 
+# The tools the script calls, in this order, and what it calls each with. The second
+# is a tool of GitHub's server, asked to read one small file of a public repository.
+ECHO, FILE = "lab_echo", "get_file_contents"
+SCRIPT = {ECHO: TOOL_INPUT, FILE: {"owner": "octocat", "repo": "Hello-World", "path": "README"}}
+
 MOCK_TOKEN = os.environ.get("MOCK_LLM_TOKEN")
 if not MOCK_TOKEN:
     raise RuntimeError("Set MOCK_LLM_TOKEN to a disposable mock credential")
 
 
-def scripted_reply(request: MessagesRequest) -> tuple[str, str | None]:
-    """Decide the reply from the conversation alone: a text, or the name of a tool to call.
+def scripted(name) -> str | None:
+    """The script's own name for an offered tool, if it is one of the script's two."""
+    for tool in SCRIPT:
+        if isinstance(name, str) and (name == tool or name.endswith("__" + tool)):
+            return tool
+    return None
 
-    Shown a tool result, report it, as a failure if it is marked as one. Offered
-    lab_echo and shown no result, ask for lab_echo. Otherwise give the fixed reply.
+
+def result_text(block) -> str:
+    result = block.get("content")
+    parts = result if isinstance(result, list) else [{"text": result}]
+    text = "".join(part["text"] for part in parts if isinstance(part, dict) and isinstance(part.get("text"), str))
+    # The text is echoed, so make sure it can be encoded.
+    return text.encode("utf-8", "replace").decode("utf-8")
+
+
+def scripted_reply(request: MessagesRequest) -> tuple[str, str | None, dict]:
+    """Decide the reply from the conversation alone: a text, or a tool to call and what to call it with.
+
+    Offered lab_echo and shown no result, ask for lab_echo. Shown its result, and
+    offered get_file_contents as well, ask for that. Shown any other result, report
+    what the tools returned, or the failure if the result is marked as one.
+    Otherwise give the fixed reply.
     """
+    # Which tool each earlier call was for, and what each earlier call returned.
+    asked, returned = {}, {}
+    for message in request.messages:
+        for block in message.content if isinstance(message.content, list) else []:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "tool_use" and scripted(block.get("name")):
+                asked[str(block.get("id"))] = scripted(block.get("name"))
+            elif block.get("type") == "tool_result":
+                returned[asked.get(str(block.get("tool_use_id")), ECHO)] = result_text(block)
+    offered = {scripted(tool.get("name")): tool.get("name") for tool in request.tools or []}
     last = request.messages[-1].content
     for block in last if isinstance(last, list) else []:
         if block.get("type") == "tool_result":
-            result = block.get("content")
-            parts = result if isinstance(result, list) else [{"text": result}]
-            text = "".join(part["text"] for part in parts
-                           if isinstance(part, dict) and isinstance(part.get("text"), str))
-            # The text is echoed, so make sure it can be encoded.
-            text = text.encode("utf-8", "replace").decode("utf-8")
+            tool = asked.get(str(block.get("tool_use_id")), ECHO)
             if block.get("is_error") is True:
-                return f"MOCK_TOOL_FAILED — lab_echo did not run: {text}", None
-            return f"MOCK_TOOL_OK — lab_echo returned: {text}", None
-    for tool in request.tools or []:
-        name = tool.get("name")
-        if isinstance(name, str) and (name == "lab_echo" or name.endswith("__lab_echo")):
-            return "", name
-    return MOCK_RESPONSE, None
+                return f"MOCK_TOOL_FAILED — {tool} did not run: {result_text(block)}", None, {}
+            if tool == ECHO and FILE in offered:
+                return "", offered[FILE], SCRIPT[FILE]
+            if tool == ECHO:
+                return f"MOCK_TOOL_OK — {ECHO} returned: {returned.get(ECHO, '')}", None, {}
+            return (f"MOCK_TOOL_OK — {ECHO} returned: {returned.get(ECHO, '')}\n"
+                    f"MOCK_TOOL_OK — {FILE} returned: {returned.get(FILE, '')}"), None, {}
+    if ECHO in offered:
+        return "", offered[ECHO], SCRIPT[ECHO]
+    return MOCK_RESPONSE, None, {}
 
 
 @app.get("/health")
@@ -79,11 +111,11 @@ def create_message(
             },
         )
 
-    text, tool = scripted_reply(request)
+    text, tool, tool_input = scripted_reply(request)
 
     if request.stream:
         return StreamingResponse(
-        stream_mock_response(request.model, delay=delay, text=text, tool=tool),
+        stream_mock_response(request.model, delay=delay, text=text, tool=tool, tool_input=tool_input),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
@@ -100,7 +132,7 @@ def create_message(
         delay=delay,
         content=[
             TextBlock(text=text) if tool is None else
-            ToolUseBlock(id=f"toolu_mock_{uuid.uuid4().hex[:12]}", name=tool, input=TOOL_INPUT)
+            ToolUseBlock(id=f"toolu_mock_{uuid.uuid4().hex[:12]}", name=tool, input=tool_input)
         ],
         stop_reason="end_turn" if tool is None else "tool_use",
         usage=TokenUsage(input_tokens=10, output_tokens=8),

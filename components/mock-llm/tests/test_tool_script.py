@@ -111,3 +111,70 @@ def test_the_credential_is_checked_before_the_script():
     response = client.post("/v1/messages", json={"model": "m", "max_tokens": 1, "tools": [ECHO],
                                                  "messages": [{"role": "user", "content": "Hello"}]})
     assert response.status_code == 401
+
+
+# The second step: a tool of GitHub's server, when it is offered as well.
+
+FILE = {"name": "mcp__lab__get_file_contents", "input_schema": {"type": "object"}}
+FILE_INPUT = {"owner": "octocat", "repo": "Hello-World", "path": "README"}
+ASKED_FILE = with_result(RESULT_TEXT) + [{"role": "assistant", "content": [
+    {"type": "tool_use", "id": "toolu_mock_2", "name": "mcp__lab__get_file_contents", "input": FILE_INPUT}]}]
+
+
+def with_file_result(content, **marks):
+    return ASKED_FILE + [{"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": "toolu_mock_2", "content": content, **marks}]}]
+
+
+@pytest.mark.parametrize("name", ["mcp__lab__get_file_contents", "get_file_contents"])
+def test_asks_for_the_file_tool_once_the_echo_tool_has_returned(name):
+    tools = [ECHO, ADD, {**FILE, "name": name}]
+    # First the echo tool, as when it is offered alone.
+    assert post(tools=tools).json()["content"][0]["name"] == "mcp__lab__lab_echo"
+    body = post(tools=tools, messages=with_result(RESULT_TEXT)).json()
+    assert body["stop_reason"] == "tool_use"
+    [block] = body["content"]
+    assert block["type"] == "tool_use" and block["name"] == name and block["input"] == FILE_INPUT
+    stream = events(post(stream=True, tools=tools, messages=with_result(RESULT_TEXT)))
+    assert stream[1]["content_block"]["name"] == name
+    assert json.loads(stream[2]["delta"]["partial_json"]) == FILE_INPUT
+
+
+def test_reports_both_results_and_asks_for_nothing_more():
+    expected = ("MOCK_TOOL_OK — lab_echo returned: " + RESULT_TEXT
+                + "\nMOCK_TOOL_OK — get_file_contents returned: Hello World!")
+    messages = with_file_result([{"type": "text", "text": "Hello World!"}])
+    body = post(tools=[ECHO, FILE], messages=messages).json()
+    assert body["stop_reason"] == "end_turn" and body["content"] == [{"type": "text", "text": expected}]
+    stream = events(post(stream=True, tools=[ECHO, FILE], messages=messages))
+    assert "".join(event["delta"]["text"] for event in stream if event["type"] == "content_block_delta") == expected
+
+
+def test_a_failed_echo_call_ends_the_script_and_a_failed_file_call_is_reported_as_a_failure():
+    refused = ASKED + [{"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": "toolu_mock_1", "content": "refused", "is_error": True}]}]
+    assert post(tools=[ECHO, FILE], messages=refused).json()["content"] == [
+        {"type": "text", "text": "MOCK_TOOL_FAILED — lab_echo did not run: refused"}]
+    failed = with_file_result("the tool server failed", is_error=True)
+    assert post(tools=[ECHO, FILE], messages=failed).json()["content"] == [
+        {"type": "text", "text": "MOCK_TOOL_FAILED — get_file_contents did not run: the tool server failed"}]
+
+
+@pytest.mark.parametrize("tools", [[FILE], [ADD, FILE], [{"name": "not_get_file_contents"}, FILE]])
+def test_the_file_tool_alone_is_not_asked_for(tools):
+    assert post(tools=tools).json()["content"] == [{"type": "text", "text": "MOCK_OK — Local inference working"}]
+
+
+def test_results_with_odd_identifiers_still_get_a_whole_reply():
+    for identifier in (None, 5, {"a": 1}, ["x"]):
+        messages = ASKED + [{"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": identifier, "content": "x"}]}]
+        assert post(tools=[ECHO], messages=messages).json()["content"][0]["text"] == "MOCK_TOOL_OK — lab_echo returned: x"
+
+
+def test_a_result_that_comes_before_its_call_still_gets_a_whole_reply():
+    use = {"type": "tool_use", "id": "t", "name": "get_file_contents", "input": {}}
+    result = {"type": "tool_result", "tool_use_id": "t", "content": "x"}
+    for content in ([result, use], [use, result]):
+        for stream in (False, True):
+            assert post(stream=stream, tools=[ECHO, FILE], messages=[{"role": "user", "content": content}]).status_code == 200

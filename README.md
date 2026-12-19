@@ -7,6 +7,8 @@ For each request, the service also asks for a fresh digital signature.
 > **This is a learning lab, not a product.** Use only synthetic identities,
 > made-up data and disposable keys. Never use patient data, production tokens
 > or enterprise secrets. Read [Known limitations](#known-limitations) first.
+> One optional part uses something real: two GitHub tokens that read public
+> repositories only, for [GitHub's tool server](components/gateway/README-mcp.md#add-githubs-tool-server).
 
 Claude Code runs on macOS, or on Windows 11 when it joins an AWS host that a
 Mac has set up.
@@ -19,7 +21,9 @@ Claude Code can also ask for [tools](docs/glossary.md#tool) through the
 [Model Context Protocol (MCP)](docs/glossary.md#mcp-model-context-protocol).
 A separate [MCP gateway](components/gateway/README-mcp.md) checks which tools
 you can see and use. For example, both lab users can echo text with `lab_echo`.
-Only `synthetic-analyst` can add numbers with `lab_add`.
+Only `synthetic-analyst` can add numbers with `lab_add`. The same gateway can
+also stand in front of GitHub's own tool server, with a GitHub token for each user
+that never reaches the laptop.
 
 ## The idea in three minutes
 
@@ -230,7 +234,7 @@ CI does not run live Keycloak or real hardware checks.
 
 ## Known limitations
 
-[Details and evidence](docs/limitations.md) cover all 24 limits.
+[Details and evidence](docs/limitations.md) cover all 25 limits.
 
 - **Lab use only.** Nothing here is production-ready.
 - **The broker's client key sits on the laptop** as an RSA key file, even with hardware signing.
@@ -246,7 +250,8 @@ CI does not run live Keycloak or real hardware checks.
 - **One sign-in can be exchanged for tokens for one hour per DPoP key.** A new broker run on the same browser sign-in gets a new hour. The server remembers a sign-in for a day, so a sign-in service whose sessions last longer could get a second hour. Bearer-mode tokens have no such limit.
 - **Some rules are the broker's alone.** A changed broker still meets the servers' limits on tools, tokens and time. But no server keeps Claude Code's built-in tools off or AWS credentials out of its environment, limits how often you ask, or can tell a hardware key from a software one.
 - **The broker recognises a tool call only by its `Mcp-Method` header.** Without it the gateway refuses the call but the broker can still report success.
-- **The mock model follows a script** and asks for `lab_echo` if offered. A real model can choose. There is one mock tool server. Ordinary MCP clients cannot use the gateway directly.
+- **The mock model follows a script** and asks for `lab_echo` if offered, then for one of GitHub's tools if offered. A real model can choose. Ordinary MCP clients cannot use the gateway directly.
+- **With GitHub's tool server added, the MCP gateway connects to the internet and holds two real GitHub tokens.** It cannot check that a token is limited to public repositories. What a model writes into a tool call goes to GitHub, and what GitHub returns goes to the model unread.
 - **The daily check with the newest Claude Code covers fixed prompts on Linux only.** A typed session and Windows are tried by hand.
 - **One AWS host holds the token signing key, sign-in service and AWS role.** Whoever controls that host controls all three.
 - **On AWS, tunnel and client keys belong to a laptop.** Either synthetic user can sign in with either laptop's keys.

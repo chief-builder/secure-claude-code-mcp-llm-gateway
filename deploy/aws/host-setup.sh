@@ -303,7 +303,7 @@ PY
       'import secrets,sys; open(sys.argv[1], "xb").write(secrets.token_bytes(32))' "$LAB/$name/dpop/nonce.key"
   done
   as_user mcp "$REPO" "$PYTHON" -c \
-    'import json,sys; open(sys.argv[1], "x").write(json.dumps({"tools": {sys.argv[2]: ["lab_echo"], sys.argv[3]: ["lab_echo", "lab_add"]}}))' \
+    'import json,sys; open(sys.argv[1], "x").write(json.dumps({"servers": {"mock": ["lab_echo", "lab_add"]}, "tools": {sys.argv[2]: ["lab_echo"], sys.argv[3]: ["lab_echo", "lab_add"]}}))' \
     "$LAB/mcp/tool-policy.json" "$GATEWAY_SUBJECT" "$GATEWAY_SUBJECT_2"
 
   # A shared secret between each gateway and the mock behind it. Root makes each

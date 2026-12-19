@@ -23,7 +23,8 @@ The caller's token and proof stop at the gateway. The tool server never sees the
 and never learns who the user is. The gateway never sees the caller's private key.
 In the lab the caller is the broker, acting for Claude Code, or the lab's test
 client. [From Claude Code to a tool server](claude-code-to-tool-server.md) shows the
-broker's side.
+broker's side. The gateway can stand in front of a second tool server, GitHub's:
+[two tool servers behind one gateway](two-tool-servers.md) shows what changes.
 
 ## One allowed call
 

@@ -116,3 +116,13 @@ def test_a_program_stops_at_import_when_its_file_is_bad(tmp_path):
     good = subprocess.run([sys.executable, "-c", code + "; print(lab_addresses.GATEWAY)",
                            "--addresses", str(path)], capture_output=True, text=True)
     assert good.stdout.split() == ["started", "https://localhost:9082"]
+
+
+def test_githubs_address_is_fixed_and_no_file_can_name_another(tmp_path):
+    """The one address outside the lab: over HTTPS, at the read-only path, and not an entry of the file."""
+    assert lab_addresses.GITHUB_TOOLS == "https://api.githubcopilot.com/mcp/readonly"
+    for entry in ("github", "github_tools", "GITHUB_TOOLS"):
+        path = tmp_path / f"{entry}.json"
+        path.write_text(json.dumps({**lab_addresses.DEFAULTS, entry: "https://elsewhere.example/mcp"}))
+        with pytest.raises(AddressError):
+            load(["--addresses", str(path)])
