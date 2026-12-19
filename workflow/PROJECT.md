@@ -429,3 +429,14 @@ joined by dashes and share one name; decision records are
 - A test that hands the MCP gateway's app to `TestClient` does not start the mock
   tool server behind it, so the mock "fails" and its tools are left out of the
   list. Use the lab's `run`, or give the lab a stand-in for the mock.
+- A tool server can ask for a call's arguments a second time as request headers:
+  a tool marks them with `x-mcp-header` in its list, and the server refuses a call
+  without them (status 400, error -32020). GitHub's server does this for `owner`
+  and `repo`. The gateway repeats those two from a table in its code (`REPEATED`);
+  a tool of an outside server that fails with that error needs its name there.
+- What an outside server sends is known only from a recording, and the first
+  recording finds the first refusal only. GitHub's refused two of three calls for
+  a missing header, and with that fixed the gateway refused the third's reply for
+  its form. Plan for two recording runs, and record every tool the policy names.
+- A live lab run sets `LAB_HOME` to a folder of its own under `~/secure-claude-lab`.
+  Without it the quickstart's first block writes over the owner's `lab.env`.
