@@ -2,6 +2,86 @@
 
 What changed in each release, for someone using the lab. Newest first.
 
+## 0.18.0 — A tool server the lab did not write, and long sessions with real models
+
+GitHub's own MCP server can sit behind the MCP gateway beside the mock one, two
+real models each held a long typed session on AWS, and a signing helper that
+stops is now named as the cause
+([record](workflow/releases/0.18.0/release-record.md)).
+
+### For someone running the lab
+
+- **A tool policy file made before 0.18.0 has to be written again**, if you use
+  the MCP gateway. The file now also says which tool server owns each tool, and
+  the gateway does not start with the old form: it ends with "MCP gateway CA,
+  tool policy, tool server credential or GitHub token configuration invalid".
+  Write the file again with the `printf` line of
+  [the MCP guide's first block](components/gateway/README-mcp.md#run-it); the
+  rest of the lab folder keeps working. A host on AWS is always made new and
+  needs nothing.
+- **Nothing else has to be done.** No dependency changed, and no command of the
+  quickstart or of the guides changed. A Secure Enclave helper built under
+  0.17.0 needs no rebuild.
+
+### What is new
+
+- **GitHub's own tool server behind the MCP gateway**, at its read-only address,
+  beside the mock tool server. Claude Code sees one tool list at one address;
+  the policy file names the servers, which server owns each tool and which user
+  may use it. The gateway holds one GitHub token for each lab user, never sends
+  it to another server and never writes it to a log or a reply. When one server
+  fails, the other's tools are still listed, and a token GitHub refuses is
+  reported as a failed tool server, not as the user's fault. This is optional,
+  and it is the one part of the lab that uses something real: two fine-grained
+  tokens that you make, for public repositories only, read-only, and revoke
+  afterwards
+  ([how to add it](components/gateway/README-mcp.md#add-githubs-tool-server),
+  [the idea in diagrams](docs/concepts/two-tool-servers.md),
+  [why it was decided this way](workflow/decisions/0008-an-outside-tool-server-in-one-merged-list.md),
+  [the live run](workflow/releases/0.18.0/outside-tool-server/live-run.md)).
+- **Long typed sessions with two real models on Amazon Bedrock.** Claude Haiku
+  4.5 for 53 minutes and Claude Sonnet 4.6 for 28 minutes, each through the
+  whole path on an AWS host with the Secure Enclave key: 17 and 9 renewals
+  without a new sign-in, replies arriving as a stream, tool calls, and
+  interrupts. No code changed. 4 of 79 requests waited for another, 1.5 seconds
+  at most, and no request failed after an interrupt
+  ([record](workflow/releases/0.18.0/real-model-long-session/outcome.md)).
+- **The MCP gateway reads a reply that is a stream of one finished answer**,
+  the form GitHub's server answers in, and refuses any other stream. A tool
+  result's structured part may now be a list as well as an object.
+- **The mock model makes a second tool call** when a second tool server's tool
+  is offered, so the path through both servers can be run without a real model.
+
+### Fixed
+
+- **A signing helper that ends during a session was reported as if you had
+  stopped the broker**, with exit code 130. The broker now prints "The broker
+  stopped: the signing helper stopped, or gave an answer the broker cannot use.
+  It stops when the screen locks. Start the broker again for a new session.",
+  logs `session_failed` and exits with 1. The Mac's helper stops when the screen
+  locks, which a long session is likely to meet.
+- **One Ctrl-C with `--secure-signer` printed a Python traceback.** It no longer
+  does.
+- **Pages that the code had left behind** were brought in line with it: for
+  example, tokens are renewed when two minutes are left, not every five minutes,
+  and the signing helper signs for four addresses, not three.
+
+### Known and not fixed
+
+- **A Bedrock reply that sends nothing for 15 seconds is ended**, and Claude
+  Code shows "API Error: 504". Seen twice with Claude Sonnet 4.6 on a request
+  for a long text; asking for a shorter one worked
+  ([limitation](docs/limitations.md)).
+- One reply in 68 from Bedrock was refused by the gateway for the order of its
+  events, once, and the cause is not known; sending the line again worked.
+- Bedrock refused three models that its console lists, for reasons of the AWS
+  account. Try a model in the console before naming it to the stack.
+- A tool of GitHub's server that asks for an argument other than `owner` and
+  `repo` as a request header does not work until the gateway's table names it.
+- Stopping the broker a second time while it clears up can still print a
+  traceback; the exit code is right. The
+  [roadmap](workflow/ROADMAP.md#backlog) has the rest.
+
 ## 0.17.0 — The broker says why it stopped
 
 A broker that stops now prints the reason in one line. Around that, the broker's
