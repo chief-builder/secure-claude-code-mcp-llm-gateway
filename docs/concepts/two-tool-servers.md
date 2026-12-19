@@ -88,7 +88,9 @@ flowchart TD
 ```
 
 "Fails" covers no connection, an answer that takes too long, a status other than
-200, and a reply that does not pass the gateway's checks. A token that GitHub
+200, and a reply that does not pass the gateway's checks. It also covers a list
+too long to join: the whole list has one size limit, the mock's tools are counted
+first, and a server whose tools no longer fit is left out. A token that GitHub
 refuses is one of these. The caller is never told their own credential is wrong,
 because it is not: the lab token was fine, and the gateway's GitHub token was not.
 

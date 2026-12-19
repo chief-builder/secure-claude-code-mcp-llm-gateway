@@ -170,3 +170,11 @@ def test_results_with_odd_identifiers_still_get_a_whole_reply():
         messages = ASKED + [{"role": "user", "content": [
             {"type": "tool_result", "tool_use_id": identifier, "content": "x"}]}]
         assert post(tools=[ECHO], messages=messages).json()["content"][0]["text"] == "MOCK_TOOL_OK — lab_echo returned: x"
+
+
+def test_a_result_that_comes_before_its_call_still_gets_a_whole_reply():
+    use = {"type": "tool_use", "id": "t", "name": "get_file_contents", "input": {}}
+    result = {"type": "tool_result", "tool_use_id": "t", "content": "x"}
+    for content in ([result, use], [use, result]):
+        for stream in (False, True):
+            assert post(stream=stream, tools=[ECHO, FILE], messages=[{"role": "user", "content": content}]).status_code == 200

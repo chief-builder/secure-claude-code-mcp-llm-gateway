@@ -1091,8 +1091,8 @@ select = 'test_refuses_a_token_folder or test_a_user_name_cannot'
 id = 'M-GHTOKEN-1j'
 rule = 'P-GHTOKEN-1'
 file = 'components/gateway/mcp_gateway.py'
-find = 'folder = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)'
-replace = 'folder = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)'
+find = 'os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)'
+replace = 'os.O_RDONLY | os.O_DIRECTORY)'
 tests = 'components/gateway/tests/test_mcp_two_servers.py'
 select = 'test_refuses_a_token_folder or test_a_user_name_cannot'
 
@@ -1109,8 +1109,8 @@ select = 'test_refuses_a_token_folder or test_a_user_name_cannot'
 id = 'M-TOOLLIST-1a'
 rule = 'P-TOOLLIST-1'
 file = 'components/gateway/mcp_gateway.py'
-find = 'tools += [tool for tool in listed if tool["name"] in allowed and owners[tool["name"]] == server]'
-replace = 'tools += listed'
+find = 'kept = [tool for tool in listed if tool["name"] in allowed and owners[tool["name"]] == server]'
+replace = 'kept = listed'
 tests = 'components/gateway/tests/test_mcp_gateway_properties.py'
 select = 'test_p_toollist_1'
 
@@ -4072,3 +4072,59 @@ replace = '''                    pass
                 if report_task is None:'''
 tests = 'components/broker/tests/test_broker_signer_stops.py'
 select = 'test_a_helper_that_stops_after_claude_code_has_left'
+
+# Added after the verifier's pass: the owner of the folder and of a file, the one line end,
+# a linked folder named with a slash, and the joined list's own limit.
+[[mutant]]
+id = "M-GHTOKEN-1m"
+rule = "P-GHTOKEN-1"
+file = 'components/gateway/mcp_gateway.py'
+find = 'if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:'
+replace = 'if stat.S_IMODE(info.st_mode) != 0o700:'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'belongs_to_another_user'
+
+[[mutant]]
+id = "M-GHTOKEN-1n"
+rule = "P-GHTOKEN-1"
+file = 'components/gateway/mcp_gateway.py'
+find = 'if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()'
+replace = 'if (not stat.S_ISREG(info.st_mode)'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'belongs_to_another_user'
+
+[[mutant]]
+id = "M-GHTOKEN-1o"
+rule = "P-GHTOKEN-1"
+file = 'components/gateway/mcp_gateway.py'
+find = '.decode("ascii").removesuffix("\n")'
+replace = '.decode("ascii").strip()'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'test_will_not_start'
+
+[[mutant]]
+id = "M-GHTOKEN-1p"
+rule = "P-GHTOKEN-1"
+file = 'components/gateway/mcp_gateway.py'
+find = 'os.open(os.fspath(directory).rstrip("/") or "/", os.O_RDONLY'
+replace = 'os.open(directory, os.O_RDONLY'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'slash_at_its_end'
+
+[[mutant]]
+id = "M-TWOSERVERS-1p"
+rule = "P-TWOSERVERS-1"
+file = 'components/gateway/mcp_gateway.py'
+find = '            if size > room:'
+replace = '            if False:'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'too_long_for_the_broker'
+
+[[mutant]]
+id = "M-TWOSERVERS-1q"
+rule = "P-TWOSERVERS-1"
+file = 'components/gateway/mcp_gateway.py'
+find = '                room -= size'
+replace = '                pass'
+tests = 'components/gateway/tests/test_mcp_two_servers.py'
+select = 'too_long_for_the_broker'

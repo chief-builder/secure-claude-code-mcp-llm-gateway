@@ -298,7 +298,7 @@ the mock alone.
 uv run python -m pytest -q tests/test_mcp_gateway.py tests/test_mcp_gateway_properties.py tests/test_mcp_two_servers.py
 ```
 
-Expect 239 passed. All tests run offline, against the SDK-built
+Expect 248 passed. All tests run offline, against the SDK-built
 [mock tool server](../mock-mcp/README.md) in the same process, against a stand-in
 for GitHub's server, and against hand-made stand-ins for malformed replies. No
 test connects to the internet or needs a GitHub token.
@@ -356,8 +356,8 @@ are among the log lines before them.
 - Tools only, from the mock tool server and, if added, GitHub's. A third server
   needs a change to the code. Prompts, resources, subscriptions, tasks and
   requests for user input are refused. So is every streamed reply but one: a
-  stream that holds exactly one event with one complete result, which is the only
-  form GitHub's server answers in.
+  stream that holds exactly one event with one complete result, which is the form
+  GitHub's server answers a list request in.
 - With GitHub's server added, the gateway connects to the internet and holds real
   GitHub tokens. It cannot see what a token may do: a token that reaches private
   repositories would work as well. It sends GitHub what the model wrote into a
@@ -366,6 +366,8 @@ are among the log lines before them.
   whichever lab user asks.
 - GitHub's server sends all 29 of its tools, about 147,000 characters, for every
   list request. The gateway keeps no copy.
+- The joined list has one size limit, 1 MB, and the mock's tools are counted
+  first. A server whose tools no longer fit is left out of that list.
 - If GitHub's server starts to send progress messages or more than one event, its
   tools stop working here, and the mock's go on.
 - The certificate of GitHub's server is checked against the list of authorities

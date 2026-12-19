@@ -63,7 +63,7 @@ shows the three trips.
 uv run python -m pytest -q
 ```
 
-Expect 35 passed. All tests run offline.
+Expect 36 passed. All tests run offline.
 
 ## How it works
 

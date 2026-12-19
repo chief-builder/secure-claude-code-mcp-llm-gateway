@@ -45,6 +45,8 @@ GITHUB_TOKEN = re.compile(r"github_pat_[A-Za-z0-9_]{20,243}", re.ASCII)
 METADATA_PATH = "/.well-known/oauth-protected-resource/mcp"
 METADATA = MCP_RESOURCE.removesuffix("/mcp") + METADATA_PATH
 BODY_LIMIT = REPLY_LIMIT = 1024 * 1024
+# What the tools of a joined list may take, written out: the reply around them is small.
+LIST_ROOM = REPLY_LIMIT - 1024
 DEADLINE = 30
 MAX_PAGES = 20
 REPLAY_DATABASE = "mcp-gateway-request-proof-replay.sqlite3"
@@ -139,7 +141,8 @@ def load_github_tokens(directory, subjects):
     file in the folder is opened. A missing folder or file is an OSError.
     """
     tokens = {}
-    folder = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    # A path that ends in a slash is followed through a link, so the slash comes off first.
+    folder = os.open(os.fspath(directory).rstrip("/") or "/", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         info = os.fstat(folder)
         if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
@@ -405,7 +408,7 @@ async def forward(clients, credential, owners, method, params, allowed, failed):
     asked = [server for server in SERVERS if any(owners[name] == server for name in allowed)]
     lists = await asyncio.gather(*(reached(list_server(clients[server], server, credential(server)))
                                    for server in asked), return_exceptions=True)
-    tools = []
+    tools, room = [], LIST_ROOM
     for server, listed in zip(asked, lists):
         if isinstance(listed, Failure):
             failed.append((server, listed))
@@ -414,7 +417,16 @@ async def forward(clients, credential, owners, method, params, allowed, failed):
         else:
             # A server's tool counts only under a name the policy gives to that server,
             # so one server cannot offer a tool in the other's name.
-            tools += [tool for tool in listed if tool["name"] in allowed and owners[tool["name"]] == server]
+            kept = [tool for tool in listed if tool["name"] in allowed and owners[tool["name"]] == server]
+            # The joined list has one limit, measured as it will be written: what a
+            # server sent can be longer written out again. A server whose tools no
+            # longer fit is left out, and the servers before it keep theirs.
+            size = len(json.dumps(kept, ensure_ascii=False).encode("utf-8"))
+            if size > room:
+                failed.append((server, Failure(502, "invalid_upstream_response")))
+            else:
+                tools += kept
+                room -= size
     if asked and len(failed) == len(asked):
         # No server answered. One that did would have kept its tools on the list.
         raise failed[0][1]

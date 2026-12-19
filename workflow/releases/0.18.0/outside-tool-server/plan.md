@@ -66,9 +66,9 @@ mistakes in `mutants.toml`.
 | 5 | **The token folder.** `load_github_tokens`, the option `--github-token-dir`, the refusals at start. Test tokens are made-up text of the right form. | Each refusal of the spec's first criterion; property test of the token's form; mistakes caught. | **done** |
 | 6 | **The scripted model's second step** in `components/mock-llm`, and the offline Claude Code check with both servers (`manual_claude_check.py --mcp`), GitHub's as the stand-in. `lab_invoke.py --mcp` passes with either policy. | Mock model suite; `uv run python manual_claude_check.py --mcp` and `--bedrock-mcp` on this Mac with the real Claude Code; broker suite. | **done**; the real Claude Code called a tool on each server in the offline check |
 | 7 | **Pages.** The new section in `README-mcp.md` (the two tokens step by step, the folder, the policy, the option, what leaves the lab, revoking), the limits there, in the root `README.md` and `docs/limitations.md`; a concept page with Mermaid diagrams; the product file's line; the exception and new pitfalls in `workflow/PROJECT.md`. | Docs check; every new shell block pasted into an interactive shell during unit 9. | **done**, but for what the recording and the live run may correct |
-| 8 | **Everything again.** All suites, lint, the whole list of deliberate mistakes, the two Windows lists unchanged. | All pass; the list of mistakes tried goes into the task's record. | todo |
+| 8 | **Everything again.** All suites, lint, the whole list of deliberate mistakes, the two Windows lists unchanged. | All pass; the list of mistakes tried goes into the task's record. | **done** on 2026-12-18, see [notes.md](notes.md); run again after units 1 and 9 if they change code |
 | 9 | **Live run, with the owner.** A fresh clone under the home folder, the lab built from the pages' blocks, two tokens the owner makes, a run per user, then the run with a made-up token for the first user. | The spec's three live criteria, recorded in `live-run.md`. The owner revokes both tokens. | todo |
-| 10 | **Independent verifier**, asked to refute "it works": above all one user's token in another's request, a token in a log or reply, a stream that gets through, a failing server that hides the other's tools. Its brief carries the rule against load on this Mac. | Findings answered in the task's record; leftover processes looked for. | todo |
+| 10 | **Independent verifier**, asked to refute "it works": above all one user's token in another's request, a token in a log or reply, a stream that gets through, a failing server that hides the other's tools. Its brief carries the rule against load on this Mac. | Findings answered in the task's record; leftover processes looked for. | **done** on 2026-12-18, see [notes.md](notes.md); run again after units 1 and 9 if they change code |
 | 11 | **Pull request.** Roadmap row set to shipped, both CI runs and the Claude Code workflow read line by line. Merge only on the owner's word. | Every check line read and listed. | todo |
 
 ## What the owner does
@@ -122,3 +122,7 @@ mistakes in `mutants.toml`.
 - Units 6 and 7 were also built before unit 1. The scripted model reads the text of
   a tool's result; whether GitHub's real result has its text where the stand-in
   puts it is known only from the recording.
+- The verifier ran before the live run, not after it, because the live run waits
+  for the owner. Its six findings and their answers are in [notes.md](notes.md).
+- The joined list has one size limit, with the mock's tools counted first. The plan
+  gave each server its own limit; the verifier showed the broker would refuse the sum.

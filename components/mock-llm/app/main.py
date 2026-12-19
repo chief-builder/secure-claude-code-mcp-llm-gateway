@@ -74,9 +74,9 @@ def scripted_reply(request: MessagesRequest) -> tuple[str, str | None, dict]:
             if tool == ECHO and FILE in offered:
                 return "", offered[FILE], SCRIPT[FILE]
             if tool == ECHO:
-                return f"MOCK_TOOL_OK — {ECHO} returned: {returned[ECHO]}", None, {}
+                return f"MOCK_TOOL_OK — {ECHO} returned: {returned.get(ECHO, '')}", None, {}
             return (f"MOCK_TOOL_OK — {ECHO} returned: {returned.get(ECHO, '')}\n"
-                    f"MOCK_TOOL_OK — {FILE} returned: {returned[FILE]}"), None, {}
+                    f"MOCK_TOOL_OK — {FILE} returned: {returned.get(FILE, '')}"), None, {}
     if ECHO in offered:
         return "", offered[ECHO], SCRIPT[ECHO]
     return MOCK_RESPONSE, None, {}

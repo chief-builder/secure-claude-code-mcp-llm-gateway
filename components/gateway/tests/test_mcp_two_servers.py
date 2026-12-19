@@ -8,6 +8,7 @@ import asyncio
 import json
 import logging
 import os
+import stat
 import ssl
 
 import certifi
@@ -273,7 +274,7 @@ def test_requests_of_two_users_at_the_same_time_each_carry_their_own_token(lab):
 
 def test_both_servers_are_asked_at_the_same_time_and_each_has_its_own_size_limit(lab, monkeypatch):
     monkeypatch.setattr(mcp_gateway, "DEADLINE", 2)
-    order, large = [], "x" * (mcp_gateway.REPLY_LIMIT * 2 // 3)
+    order, large = [], "x" * (mcp_gateway.REPLY_LIMIT * 2 // 5)
 
     async def github(request):
         order.append("github asked")
@@ -288,12 +289,41 @@ def test_both_servers_are_asked_at_the_same_time_and_each_has_its_own_size_limit
     lab.github, lab.fake = github, mock
 
     async def check(client):
-        # Two lists of two thirds of the limit each: neither is over its own limit.
         listed = await lab.post(client, *rpc("tools/list"), token=lab.token(sub=SECOND))
         assert names(listed) == ["lab_echo", "list_commits"]
 
     lab.run(check)
     assert order.index("mock asked") < order.index("github answers")
+
+
+@pytest.mark.parametrize("case", ["two lists too long together", "one list longer when written again"])
+def test_a_joined_list_too_long_for_the_broker_keeps_the_first_servers_tools(lab, caplog, case):
+    """The broker refuses a reply over the limit, so GitHub's server must not be able to make one."""
+    if case == "two lists too long together":
+        mine = theirs = "x" * (mcp_gateway.REPLY_LIMIT * 2 // 3)
+    else:
+        # 1e15 is four characters as sent and nineteen as the gateway writes it.
+        mine, theirs = "x", [1e15] * 150_000
+    sent = json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"resultType": "complete", "tools": [
+        {"name": "list_commits", "description": "d", "inputSchema": {"type": "object", "examples": theirs}}
+        if isinstance(theirs, list) else {"name": "list_commits", "description": theirs}]}}).replace("1000000000000000.0", "1e15")
+    assert len(sent) < mcp_gateway.REPLY_LIMIT
+    lab.github = lambda request: as_stream(b"data: " + sent.encode() + b"\n\n")
+    lab.fake = fake({"tools": [{"name": "lab_echo", "description": mine}]})
+
+    async def check(client):
+        listed = await lab.post(client, *rpc("tools/list"), token=lab.token(sub=SECOND))
+        assert names(listed) == ["lab_echo"] and len(listed.content) <= mcp_gateway.REPLY_LIMIT
+        assert "event=tool_server_failed" in caplog.text and "server=github reason=invalid_upstream_response" in caplog.text
+        # The mock's own list is held to the same limit: just under it stays, at it the mock is left out.
+        lab.github = github_stand_in
+        lab.fake = fake({"tools": [{"name": "lab_echo", "description": "x" * (mcp_gateway.LIST_ROOM - 200)}]})
+        assert names(await lab.post(client, *rpc("tools/list"))) == ["lab_echo", "get_file_contents"]
+        lab.fake = fake({"tools": [{"name": "lab_echo", "description": "x" * mcp_gateway.LIST_ROOM}]})
+        assert names(await lab.post(client, *rpc("tools/list"))) == ["get_file_contents"]
+        assert "server=mock reason=invalid_upstream_response" in caplog.text
+
+    lab.run(check)
 
 
 def test_a_caller_who_leaves_during_a_list_ends_the_requests_to_both_servers(lab, caplog):
@@ -499,6 +529,28 @@ def the_folder_is_missing(folder):
     folder.rmdir()
 
 
+def test_refuses_a_linked_folder_named_with_a_slash_at_its_end(folder):
+    link = folder.parent / "link"
+    link.symlink_to(folder, target_is_directory=True)
+    assert mcp_gateway.load_github_tokens(str(folder) + "/", [SUBJECT]) == {SUBJECT: GITHUB_TOKENS[SUBJECT]}
+    for name in (str(link), str(link) + "/", str(link) + "//"):
+        with pytest.raises(OSError):
+            mcp_gateway.load_github_tokens(name, [SUBJECT])
+
+
+@pytest.mark.parametrize("which", [stat.S_ISDIR, stat.S_ISREG])
+def test_refuses_a_folder_or_a_file_that_belongs_to_another_user(folder, monkeypatch, which):
+    real = os.fstat
+
+    def owned_by_another(fd):
+        info = real(fd)
+        return os.stat_result((*info[:4], info.st_uid + 1, *info[5:])) if which(info.st_mode) else info
+    assert mcp_gateway.load_github_tokens(folder, [SUBJECT])
+    monkeypatch.setattr(mcp_gateway.os, "fstat", owned_by_another)
+    with pytest.raises(ValueError):
+        mcp_gateway.load_github_tokens(folder, [SUBJECT])
+
+
 REFUSED_FOLDERS = [others_can_read_the_folder, others_can_list_the_folder, the_folder_is_a_link, others_can_read_a_file,
                    the_owner_cannot_write_a_file, a_file_is_a_link, a_file_has_a_second_name, a_file_is_missing,
                    a_file_is_a_folder, a_file_is_not_text, the_folder_is_missing]
@@ -550,7 +602,8 @@ def test_starts_with_a_token_folder_and_without_one_when_no_user_has_a_github_to
     assert len(start(monkeypatch, tmp_path, mock_alone, "--github-token-dir", str(folder))) == 1
 
 
-@pytest.mark.parametrize("change", [None, *REFUSED_FOLDERS, "a classic token", "one token for two users"])
+@pytest.mark.parametrize("change", [None, *REFUSED_FOLDERS, "a classic token", "one token for two users",
+                                    "\r\n", " ", "\n\n", "\t\n"])
 def test_will_not_start_when_a_github_token_is_missing_shared_or_not_private(monkeypatch, tmp_path, folder, capsys, change):
     options = ["--github-token-dir", str(folder)]
     if change is None:
@@ -559,6 +612,9 @@ def test_will_not_start_when_a_github_token_is_missing_shared_or_not_private(mon
         (folder / SECOND).write_text("ghp_" + "a" * 36)
     elif change == "one token for two users":
         (folder / SECOND).write_text(GITHUB_TOKENS[SUBJECT])
+    elif isinstance(change, str):
+        # Only the one line end an editor leaves is taken off a token.
+        (folder / SECOND).write_bytes((GITHUB_TOKENS[SECOND] + change).encode())
     else:
         change(folder)
     with pytest.raises(SystemExit) as stopped:
