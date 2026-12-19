@@ -1,16 +1,15 @@
 # Notes: outside-tool-server
 
-Status: in progress
-Next action: the live run with the owner (plan, unit 9).
+Status: built, verified and run live; the pull request waits for the owner's word to merge
+Next action: the owner reads the pull request. After the merge: delete the branch.
 
 ## Where the work stands (2026-12-18)
 
-- Units 2 to 7 are built and committed on the branch `outside-tool-server`. Nothing
-  is pushed.
-- Not done: the live run (unit 9) and the pull request (unit 11).
+- All units are built and committed on the branch `outside-tool-server`.
+- The live run passed on 2026-12-18: [live-run.md](live-run.md).
 - All three tools of the policy have been recorded answering on GitHub's real
-  server, and the recorded replies pass through the gateway in tests. Claude Code
-  has not yet reached the real server: that is the live run.
+  server, and the recorded replies pass through the gateway in tests. In the live
+  run Claude Code called `get_file_contents` on the real server as each user.
 
 ## The recording (2026-12-18)
 
