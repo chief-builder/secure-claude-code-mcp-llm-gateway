@@ -28,6 +28,7 @@ Explanations of the system as it is now.
 | [An overview](media/secure-claude-code-overview.mp4) | A video (1 minute 54 seconds) of the three ideas behind the lab, for someone new to the subject |
 | [For architects](media/secure-claude-code-for-architects.mp4) | A video (3 minutes 29 seconds) of the token exchange, the proof on every request, key custody, and what a thief would need |
 | [For product and risk managers](media/secure-claude-code-for-product-and-risk.mp4) | A video (2 minutes 38 seconds) of the controls, the evidence, the residual risk and the status |
+| [Two tool servers behind one gateway](concepts/two-tool-servers.md) | The mock and GitHub's server in one tool list: who holds which secret, where a call goes, what happens when one fails, and what leaves the lab, in diagrams |
 | [The MCP gateway, step by step](concepts/mcp-gateway.md) | The path of a tool call, the order of the checks, and how a tool is hidden, in diagrams |
 | [A tool call through the Bedrock adapter](concepts/tool-call-on-bedrock.md) | What the gateway changes between Claude Code's form of a tool call and Amazon Bedrock's, and what it refuses, in diagrams |
 | [The shape of an MCP request](concepts/mcp-request.md) | What Claude Code sends to a tool server, and why each request says the same facts twice, in diagrams |

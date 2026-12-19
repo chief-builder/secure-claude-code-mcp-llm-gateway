@@ -105,7 +105,7 @@ gateway's DPoP probe exercises this when run with `--mcp`; see the
 uv run python -m pytest -q
 ```
 
-Expect 251 passed. All tests run offline. A change here can break the gateway and
+Expect 275 passed and 16 skipped on a Mac; the 16 are Windows-only. All tests run offline. A change here can break the gateway and
 broker, which import from this directory, so run their suites too.
 
 ## How it works

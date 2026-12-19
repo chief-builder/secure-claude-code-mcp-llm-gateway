@@ -60,6 +60,7 @@ Decisions: [MCP through the broker, with its own tokens and per-tool rules](deci
 - Broker as the local MCP endpoint for Claude Code, so it lists only the tools a user is allowed — done
 - Claude Code really calling a tool, driven by a scripted mock model — done
 - A real model on Bedrock choosing to call a tool — done, run live on 2026-12-07 for both users
+- GitHub's own tool server beside the mock, in one tool list: a tool has one owner in the policy, each user has a GitHub token of their own that only the gateway holds, and a server that fails does not take the other's tools away — in progress
 - A tool server the lab did not write, GitHub's, beside the mock in one tool list, with the policy saying which server owns each tool and the gateway holding the token that server needs, so that no laptop does — planned for 0.18.0 (decision 0008)
 - Upstream servers asking the user for input mid-call, and change notifications — idea
 - MCP's Enterprise-Managed Authorization extension as an alternative token flow — idea

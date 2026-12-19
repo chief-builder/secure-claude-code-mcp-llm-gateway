@@ -17,8 +17,10 @@ import pytest
 import mcp_gateway
 from foundation import MCP_RESOURCE
 from lab_fixtures import Bytes
+from lab_invoke import mcp_probe
+from starlette.testclient import TestClient
 from test_mcp_gateway import (GITHUB_TOKENS, GITHUB_TOOLS, SECOND, SUBJECT, UPSTREAM_SECRET, VERSION, Lab,
-                              as_stream, both, call, event, fake, github_stand_in, mock_only, pages, rpc)
+                              as_stream, both, call, event, fake, github_stand_in, mock_only, pages, rpc, tool_server)
 from test_mcp_gateway import no_secret_is_misplaced_or_logged  # noqa: F401  (runs after every test here too)
 
 GITHUB = "https://api.githubcopilot.com/mcp/readonly"
@@ -564,3 +566,14 @@ def test_will_not_start_when_a_github_token_is_missing_shared_or_not_private(mon
     printed = capsys.readouterr()
     assert stopped.value.code == 1 and "configuration invalid" in printed.err
     assert not any(secret in printed.err + printed.out for secret in GITHUB_TOKENS.values())
+
+
+def test_the_labs_test_client_passes_with_githubs_tools_on_the_list_and_calls_none_of_them(tmp_path):
+    lab = Lab(tmp_path, both(USERS))
+    lab.fake = tool_server
+    with TestClient(lab.app, base_url="https://127.0.0.1:8083") as client:
+        mcp_probe(client, lab.token(), lab.signer)
+        assert [json.loads(request.content)["method"] for request in lab.outside] == ["tools/list"]
+        # The second user has lab_add, which the test client expects to be hidden.
+        with pytest.raises(ValueError):
+            mcp_probe(client, lab.token(sub=SECOND), lab.signer)

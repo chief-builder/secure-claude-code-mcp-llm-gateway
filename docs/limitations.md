@@ -2,7 +2,8 @@
 
 Every limit of the lab that is known, with its detail. The
 [root README](../README.md#known-limitations) has the same list in one line each.
-The lab is accepted for synthetic identities and disposable keys only; read this
+The lab is accepted for synthetic identities and disposable keys only, with one
+exception that is listed below: the GitHub tokens of an optional part. Read this
 page before borrowing any part of it.
 
 - **Lab acceptance only.** Every gate was accepted for the synthetic lab. None
@@ -97,12 +98,32 @@ page before borrowing any part of it.
   the broker's exit code can still be 0. Claude Code sends the header.
 - **The MCP tool call is scripted.** Claude Code, through the broker, lists the
   tools a user is allowed and calls `lab_echo`, because the mock model is written
-  to ask for that one tool once. With the Bedrock backend on a route with tool
+  to ask for that one tool once, and then for GitHub's `get_file_contents` if it
+  is offered too. With the Bedrock backend on a route with tool
   use a real model can choose the tool
   ([the procedure](../deploy/aws/README.md#a-tool-call-by-a-real-model)); that was
   run live on 2026-12-07 and again on 2026-12-08, with one model. The MCP gateway offers tools only,
-  from one mock tool server. An ordinary MCP client cannot use the gateway directly, having no
+  from the mock tool server and, if added, GitHub's. An ordinary MCP client cannot use the gateway directly, having no
   DPoP key.
+- **With GitHub's tool server added, the MCP gateway connects out and holds real
+  secrets.** This is the one exception to "synthetic identities and disposable
+  keys only", agreed on 2026-12-18
+  ([decision 0008](../workflow/decisions/0008-an-outside-tool-server-in-one-merged-list.md)).
+  The gateway holds a GitHub fine-grained token for each lab user, read at start
+  from files only that user of the Mac can read, and sends GitHub the token of
+  the user who asks. It refuses a classic token, and that is the only thing it
+  can check: a fine-grained token that reaches private repositories or an
+  organization works just as well, so the narrowness is the doing of whoever
+  makes the tokens. Both tokens belong to one GitHub account, so GitHub sees one
+  account. What a model writes into a tool call, which can include words from
+  the prompt, goes to GitHub; what comes back, text that anyone on GitHub may
+  have written, goes to the model as it is, and the gateway checks only its
+  shape. GitHub's certificate is checked against the HTTP library's list of
+  authorities, not the Mac's. The gateway reads GitHub's reply only when it is a
+  stream of exactly one event with one complete result; if GitHub's server
+  starts to send progress messages, its tools stop working here. Without the
+  optional part, none of this applies: the gateway connects to loopback only
+  ([how to add it](../components/gateway/README-mcp.md#add-githubs-tool-server)).
 - **The daily check with the newest Claude Code covers fixed prompts on Linux only.**
   Every day, and on every push, a job installs the newest Claude Code and runs it
   through the broker and the gateways in three checks with two fixed prompts

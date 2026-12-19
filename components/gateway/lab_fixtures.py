@@ -103,3 +103,36 @@ class Client:
 
     def close(self):
         self.closed = True
+
+
+class GitHubStandIn:
+    """GitHub's tool server as far as the offline checks need it. It never reaches the internet.
+
+    It knows the tokens it is given, answers in GitHub's form, an event stream of one
+    event, and keeps every request it gets in `requests`.
+    """
+
+    TOOLS = ("get_file_contents", "search_repositories", "list_commits", "get_me")
+    FILE_TEXT = "Hello World!"
+
+    def __init__(self, tokens):
+        self.tokens, self.requests = frozenset(tokens), []
+
+    def __call__(self, request):
+        self.requests.append(request)
+        if request.headers.get("authorization", "").removeprefix("Bearer ") not in self.tokens:
+            return httpx.Response(400, stream=Bytes(b"bad request: Invalid token\n"),
+                                  headers={"content-type": "text/plain; charset=utf-8"})
+        sent = json.loads(request.content)
+        if sent["method"] == "tools/list":
+            result = {"resultType": "complete", "tools": [
+                {"name": name, "description": "A stand-in for one of GitHub's tools.",
+                 "inputSchema": {"type": "object", "properties": {
+                     "owner": {"type": "string"}, "repo": {"type": "string"}, "path": {"type": "string"}}}}
+                for name in self.TOOLS]}
+        else:
+            result = {"resultType": "complete", "isError": False,
+                      "content": [{"type": "text", "text": self.FILE_TEXT}]}
+        data = json.dumps({"jsonrpc": "2.0", "id": 1, "result": result}).encode()
+        return httpx.Response(200, stream=Bytes(b"event: message\ndata: " + data + b"\n\n"),
+                              headers={"content-type": "text/event-stream"})

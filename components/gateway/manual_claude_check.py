@@ -1,10 +1,11 @@
 """Offline CLI compatibility check using the shared synthetic fixtures.
 
 With no option it checks the text-only Bedrock profile. With --mcp it checks MCP
-mode: the real `claude` program through the broker, both gateways, the mock model
-and the mock tool server, all in this process, with no Keycloak. With --bedrock-mcp
-it checks MCP mode with the Bedrock adapter in place of the mock model, and a
-stand-in for Bedrock that answers with a tool call and then with the tool's result.
+mode: the real `claude` program through the broker, both gateways, the mock model,
+the mock tool server and a stand-in for GitHub's tool server, all in this process,
+with no Keycloak and no internet. With --bedrock-mcp it checks MCP mode with the
+Bedrock adapter in place of the mock model, a stand-in for Bedrock that answers
+with a tool call and then with the tool's result, and the mock tool server alone.
 Each takes --addresses FILE, as the lab's programs do.
 """
 
@@ -13,6 +14,7 @@ import asyncio
 import contextlib
 import importlib
 import io
+import json
 import logging
 import os
 import secrets
@@ -33,7 +35,7 @@ import lab_addresses
 import mcp_gateway
 import mock_mcp
 from foundation import MCP_RESOURCE, MCP_SCOPE, public_jwk
-from lab_fixtures import Client, Stream, events, reply, routes, tool_events
+from lab_fixtures import Client, GitHubStandIn, Stream, events, reply, routes, tool_events
 
 LOG = logging.getLogger("uvicorn.error")
 
@@ -103,8 +105,8 @@ class ToolCallingClient(Client):
 
 
 async def check_mcp(claude, with_bedrock=False):
-    print("Using offline signing metadata, the", "Bedrock adapter with a stand-in for Bedrock" if with_bedrock
-          else "mock model", "and the mock tool server", flush=True)
+    print("Using offline signing metadata, the", "Bedrock adapter with a stand-in for Bedrock and the mock tool server"
+          if with_bedrock else "mock model, the mock tool server and a stand-in for GitHub's", flush=True)
     secret = secrets.token_urlsafe(32)
     os.environ["MOCK_LLM_TOKEN"] = secret
     sys.path.insert(0, str(broker.REPO / "components" / "mock-llm"))
@@ -151,9 +153,18 @@ async def check_mcp(claude, with_bedrock=False):
             model_app = gateway.create_app(certifi.where(), secret,
                                            mock_transport=httpx.ASGITransport(app=mock_model), **options)
         # The synthetic user may use lab_echo; lab_add exists on the tool server and is hidden.
-        policy = mcp_gateway.ToolPolicy({"lab_echo": "mock", "lab_add": "mock"}, {subject: frozenset({"lab_echo"})})
-        tools_app = mcp_gateway.create_app(certifi.where(), secret, policy,
-                                           upstream_transport=httpx.ASGITransport(app=tool_server), **options)
+        # With the mock model the user also has one of GitHub's tools, and a made-up token
+        # for it; GitHub's other tools are hidden in the same way.
+        github_token = "github_pat_" + secrets.token_hex(20)
+        github = GitHubStandIn([github_token])
+        owners, allowed = {"lab_echo": "mock", "lab_add": "mock"}, {"lab_echo"}
+        if not with_bedrock:
+            owners.update(get_file_contents="github", list_commits="github")
+            allowed.add("get_file_contents")
+        tools_app = mcp_gateway.create_app(
+            certifi.where(), secret, mcp_gateway.ToolPolicy(owners, {subject: frozenset(allowed)}),
+            github_tokens={subject: github_token}, upstream_transport=httpx.ASGITransport(app=tool_server),
+            github_transport=httpx.MockTransport(github), **options)
         async with (tool_server.router.lifespan_context(tool_server),
                     model_app.router.lifespan_context(model_app),
                     tools_app.router.lifespan_context(tools_app),
@@ -167,10 +178,23 @@ async def check_mcp(claude, with_bedrock=False):
                     code = await broker.launch(claude, "lab-claude-text" if with_bedrock else "sonnet", session,
                                                model, text_only=with_bedrock, mcp_gateway=tools)
     print(printed.getvalue(), end="")
-    if code != 0 or printed.getvalue().splitlines() != [
-            "MCP tools: mcp__lab__lab_echo", ("BEDROCK" if with_bedrock else "MOCK")
-            + '_TOOL_OK — lab_echo returned: {"result":"' + ("LAB" if with_bedrock else "MOCK") + '_TOOL_CALL"}']:
-        raise ValueError("CLI did not list exactly the allowed MCP tool, call it and print its result")
+    expected = ["MCP tools: mcp__lab__lab_echo", 'BEDROCK_TOOL_OK — lab_echo returned: {"result":"LAB_TOOL_CALL"}']
+    if not with_bedrock:
+        expected = ["MCP tools: mcp__lab__get_file_contents, mcp__lab__lab_echo",
+                    'MOCK_TOOL_OK — lab_echo returned: {"result":"MOCK_TOOL_CALL"}',
+                    "MOCK_TOOL_OK — get_file_contents returned: " + github.FILE_TEXT]
+    if code != 0 or printed.getvalue().splitlines() != expected:
+        raise ValueError("CLI did not list exactly the allowed MCP tools, call each and print its result")
+    if not with_bedrock:
+        asked = [json.loads(request.content) for request in github.requests]
+        called = [sent["params"] for sent in asked if sent["method"] == "tools/call"]
+        if (not called or any(request.headers["authorization"] != f"Bearer {github_token}" for request in github.requests)
+                or any((params["name"], params["arguments"]) != (
+                    "get_file_contents", {"owner": "octocat", "repo": "Hello-World", "path": "README"})
+                    for params in called)):
+            raise ValueError("GitHub's stand-in was not asked for the one file with the user's token")
+    elif github.requests:
+        raise ValueError("GitHub's stand-in was asked although no user has one of its tools")
     if with_bedrock:
         sent = [client.calls[0] for client in calls if client.calls]
         offered = [[tool["toolSpec"]["name"] for tool in call["toolConfig"]["tools"]] for call in sent]

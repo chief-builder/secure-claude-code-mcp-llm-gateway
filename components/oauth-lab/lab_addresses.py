@@ -26,6 +26,9 @@ MOCKS = ("mock_model", "mock_tools")
 LOOPBACK = "127.0.0.1"
 # Registered in Keycloak's realm file, so it is not one of the addresses that can change.
 CALLBACK_PORT = 8766
+# GitHub's own tool server, at its read-only address: the one address outside the lab.
+# It is not one of the six, and no file can change it.
+GITHUB_TOOLS = "https://api.githubcopilot.com/mcp/readonly"
 MAX_BYTES = 4096
 NAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*")
 

@@ -998,9 +998,9 @@ select = 'test_github_is_reached'
 [[mutant]]
 id = 'M-TWOSERVERS-1o'
 rule = 'P-TWOSERVERS-1'
-file = 'components/gateway/mcp_gateway.py'
-find = 'GITHUB = "https://api.githubcopilot.com/mcp/readonly"'
-replace = 'GITHUB = "https://api.githubcopilot.com/mcp/"'
+file = 'components/oauth-lab/lab_addresses.py'
+find = 'GITHUB_TOOLS = "https://api.githubcopilot.com/mcp/readonly"'
+replace = 'GITHUB_TOOLS = "https://api.githubcopilot.com/mcp/"'
 tests = 'components/gateway/tests/test_mcp_two_servers.py'
 select = 'test_github_is_reached or test_a_call_goes_to_the_owner'
 

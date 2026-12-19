@@ -48,7 +48,8 @@ The mock keeps no memory. The request it is sent decides the reply:
 
 | The request | The reply |
 |---|---|
-| Its last message carries a tool result | The text `MOCK_TOOL_OK — lab_echo returned: ` and the result's text, stop reason `end_turn`. If the result is marked as an error, as when the call was refused, the text is `MOCK_TOOL_FAILED — lab_echo did not run: ` and the error |
+| Its last message carries the result of `lab_echo`, and it also offers a tool named `get_file_contents` or ending in `__get_file_contents` | A call of that tool, which is one of GitHub's, with `owner` set to `octocat`, `repo` to `Hello-World` and `path` to `README`, stop reason `tool_use` |
+| Its last message carries any other tool result | The text `MOCK_TOOL_OK — lab_echo returned: ` and the result's text, stop reason `end_turn`. After the second call, a second line follows: `MOCK_TOOL_OK — get_file_contents returned: ` and that result's text. If the result is marked as an error, as when the call was refused, the text is `MOCK_TOOL_FAILED — `, the tool's name, ` did not run: ` and the error |
 | Otherwise, it offers a tool named `lab_echo` or ending in `__lab_echo` (Claude Code's name is `mcp__lab__lab_echo`) | A call of that tool with `text` set to `MOCK_TOOL_CALL`, stop reason `tool_use` |
 | Anything else | `MOCK_OK — Local inference working`, stop reason `end_turn` |
 
@@ -62,7 +63,7 @@ shows the three trips.
 uv run python -m pytest -q
 ```
 
-Expect 27 passed. All tests run offline.
+Expect 35 passed. All tests run offline.
 
 ## How it works
 
@@ -77,7 +78,8 @@ Expect 27 passed. All tests run offline.
 
 ## Limits
 
-- One scripted tool call and nothing more: `lab_echo` with a fixed argument. It
-  does not check that a tool result answers a call it made.
+- Two scripted tool calls and nothing more, each with fixed arguments: `lab_echo`,
+  and then `get_file_contents` when that is offered too. A result whose call it
+  cannot find is taken for `lab_echo`'s.
 - The replies and the token counts are fixed; nothing is inferred from the prompt.
 - It listens on plain HTTP and is meant for loopback only.

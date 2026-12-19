@@ -34,8 +34,8 @@ from gateway import (Failure, Trust, access_credential, enforce_policy, record_p
 
 VERSION = "2026-07-28"
 UPSTREAM = lab_addresses.MOCK_TOOLS + "/mcp"
-# GitHub's own tool server, at its read-only address: the one server outside the lab.
-GITHUB = "https://api.githubcopilot.com/mcp/readonly"
+# GitHub's own tool server: the one server outside the lab, at an address no file can change.
+GITHUB = lab_addresses.GITHUB_TOOLS
 # The tool servers this gateway knows. A policy file can name these and no other.
 ADDRESSES = {"mock": UPSTREAM, "github": GITHUB}
 SERVERS = tuple(ADDRESSES)
