@@ -11,6 +11,7 @@ Explanations of the system as it is now.
 |---|---|
 | [Quickstart](quickstart.md) | Running the whole lab from a fresh clone |
 | [Glossary](glossary.md) | Every protocol and project term, in plain language |
+| [The whole lab in one picture](concepts/the-whole-lab.md) | Every part, the three places they run, what each arrow carries, and one table of who holds what. Start here for the shape of the system |
 | [One request, end to end](concepts/request-walkthrough.md) | A single prompt from sign-in to the model's reply |
 | [Tokens and modes](concepts/tokens-and-modes.md) | Bearer mode against DPoP mode, and the two kinds of token, in diagrams |
 | [From Claude Code to a tool server](concepts/claude-code-to-tool-server.md) | The whole MCP path: one sign-in, what each part holds, how a tool call works, and what Claude Code is told, in diagrams |

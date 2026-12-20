@@ -58,6 +58,10 @@ The numbered RFCs are the standards behind the steps.
 
 ## Architecture
 
+[The whole lab in one picture](docs/concepts/the-whole-lab.md) adds the browser,
+GitHub's tool server and the boundaries between the laptop, the server side and
+the outside, with one table of who holds what.
+
 This example uses MCP and hardware signing. The numbers are default ports,
 the places where services listen. Blue arrows follow a model request, orange
 arrows follow a tool call and dotted arrows show sign-in and trust checks.

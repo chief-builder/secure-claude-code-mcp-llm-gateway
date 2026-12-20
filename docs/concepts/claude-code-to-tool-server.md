@@ -19,7 +19,7 @@ flowchart LR
     G -->|"its own credential"| T
 ```
 
-Each credential works on one hop only:
+Each credential works on one hop only ([every part of the lab, in one table](the-whole-lab.md#who-holds-what)):
 
 | Credential | Held by | Accepted by | What a thief could do with it |
 |---|---|---|---|
