@@ -21,6 +21,7 @@ Explanations of the system as it is now.
 | [The lab's addresses](concepts/addresses.md) | The six addresses in one file: who reads it, what is compared with an address, and what does not change, with a diagram |
 | [Run the lab on other addresses](other-addresses.md) | A second lab on `localhost` and six other ports, from a fresh folder to a tool call |
 | [Known limitations](limitations.md) | Every known limit of the lab with its detail and evidence, and the checks that were planned and not done |
+| [From this lab to a real deployment](from-lab-to-deployment.md) | For an organization with many people: the five rules to keep, the lab parts to replace, how the laptop side reaches every machine, and what the lab does not answer. Advice, not a tested procedure |
 | [A demo to record](demo.md) | A script for a five-minute recording with a real model on AWS and both synthetic users |
 | [The recorded run, as slides](media/secure-claude-code-deck.pdf) | Sixteen slides (PDF) of one run of that demo on 2026-12-08: the sign-in, the two sessions, a stolen token refused five ways, the Secure Enclave key, and the limits. The screenshots are from that day; the wording was brought up to date on 2026-12-11 |
 | [Watch it run](media/secure-claude-code-watch-it-run.mp4) | A video (2 minutes 54 seconds) of that recorded run, narrated over its screenshots |
