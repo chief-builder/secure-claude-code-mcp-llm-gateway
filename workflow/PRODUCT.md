@@ -107,7 +107,7 @@ can judge what the lab's tests do and do not show.
 
 ### Documentation
 
-Documentation — done: a one-page quickstart, task-based component READMEs, a glossary, explanation pages and an index that separates them from verification records.
+Documentation — in progress, reopened on 2026-12-19: a one-page quickstart, task-based component READMEs, a glossary, explanation pages and an index that separates them from verification records exist. [A review](releases/0.19.0/docs-and-videos-review/report.md) found them accurate but hard to enter, with a batch of stale facts; release 0.19.0 corrects those, rebuilds the way in and adds a threat-model page.
 
 ## Not this
 
