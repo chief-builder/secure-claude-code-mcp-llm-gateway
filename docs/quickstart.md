@@ -254,6 +254,9 @@ The certificates last seven days. After that, clean up and start again from step
 | The broker ends with `session_failed` | The line before it, `The broker stopped: …`, says why: for example a service that gave no answer, or a sign-in that was not finished. Put that right, check step 5, then run the broker again. [Every such line and what it means](broker-failure-points.md#what-the-broker-says-when-it-stops) |
 | Everything worked last week and now fails on trust | The seven-day certificates expired. Clean up and start from step 2 |
 
+A line that is not in this table is in [messages and what to do](messages.md),
+which has every service's.
+
 ## Where to go next
 
 - [One request, end to end](concepts/request-walkthrough.md) — what just happened.

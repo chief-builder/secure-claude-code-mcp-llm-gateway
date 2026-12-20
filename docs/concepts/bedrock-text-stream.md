@@ -105,8 +105,11 @@ function is `matched_stop`.
 
 ## When Bedrock goes quiet, refuses or is cut off
 
-What the caller sees depends on whether the reply has begun, because a status
-can be sent only once.
+What the gateway's caller sees depends on whether the reply has begun, because
+a status can be sent only once. The caller is the broker, and the broker does
+not pass a refusal's status on: for any of them Claude Code shows "API Error:
+502", or 504 when the broker itself gave up waiting
+([messages and what to do](../messages.md#what-claude-code-shows-is-the-brokers-answer)).
 
 | What happens | Before the reply has begun | After it has begun |
 |---|---|---|

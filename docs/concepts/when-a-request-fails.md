@@ -78,7 +78,7 @@ fresh proof. [Tokens and modes](tokens-and-modes.md) explains why.
 The other services use the error format of the protocol they speak:
 
 - **The authorization server** answers a refused token request in the OAuth
-  format, such as `{"error": "invalid_grant"}`, and logs one `token_exchange` line
+  format, such as `{"error": "invalid_client"}`, and logs one `token_exchange` line
   with an event name and a correlation ID.
 - **The MCP gateway** answers a problem with the MCP message itself as a JSON-RPC
   error that carries the caller's call ID. Any other refusal is a status code and
@@ -125,6 +125,9 @@ failure it is. And on the model path, in the broker and in the model gateway, an
 unplanned error is logged as `invocation_failed`, never as a success.
 
 ## Finding out what happened
+
+[Messages and what to do](../messages.md) lists every event name of every
+service, with what to do about each.
 
 1. Take the `request-id` from the failed reply, or `request_id` from its body.
 2. Search that service's output for it. The line's event name is the reason.
