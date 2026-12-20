@@ -99,6 +99,25 @@ and `scope=llm:invoke`. One ID token can be exchanged once for each kind. The
 gateway's DPoP probe exercises this when run with `--mcp`; see the
 [gateway README](../gateway/README.md#dpop-profile).
 
+### Commands and options
+
+| Command | What it does |
+|---|---|
+| `app.py init-keys KEY_DIR` | Makes the signing keys in a new private folder. Run once |
+| `app.py serve` | Starts the server, with the options below |
+| `lab_exchange.py init-client CLIENT_DIR KEY_DIR` | Makes the exchange client's key in `CLIENT_DIR`, the folder the broker is given, and writes its public half into `KEY_DIR`, where the server reads it. Run once |
+| `lab_exchange.py probe CLIENT_DIR --keycloak-ca PATH --as-ca PATH --expected-subject NAME` | Signs in, exchanges once, checks the token it gets and checks that three repeats are refused. Works only against a server in Bearer mode. Also takes `--addresses FILE` |
+
+| Option of `serve` | Effect |
+|---|---|
+| `--key-dir PATH` | Required. The folder `init-keys` made |
+| `--upstream-ca PATH` | Required. The certificate authority to trust for Keycloak |
+| `--tls-cert PATH`, `--tls-key PATH` | Required. The server's own certificate and its key |
+| `--exchange-policy FILE` | Turns on token exchange: which Keycloak users become which gateway identities, and which of them may have an MCP token. Without it the server publishes its metadata and keys only |
+| `--dpop-nonce-key PATH` | DPoP mode: issue tokens tied to a key, and require a proof at the exchange |
+| `--allow-bearer` | Bearer mode, for comparison only: issue tokens that are not tied to a key. With `--exchange-policy`, give this or `--dpop-nonce-key`, never both |
+| `--addresses FILE` | Use the lab addresses in `FILE` in place of the usual ones ([the lab on other addresses](../../docs/other-addresses.md)) |
+
 ## Test it
 
 ```sh

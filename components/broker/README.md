@@ -125,7 +125,9 @@ the broker again. If the broker returns to the shell at once instead, look at
 the log file's line `The broker stopped: …`, which says why in
 [fixed words](../../docs/broker-failure-points.md#what-the-broker-says-when-it-stops).
 
-What is different from a fixed prompt, and why:
+[What the broker does differently](../../docs/concepts/interactive-session.md#what-the-broker-does-differently)
+has a table of what differs from a fixed prompt, and why. Things to know before
+you type:
 
 - With `--mcp-gateway-ca`, the broker prints no tool list and does not report a
   failed or refused tool call itself: Claude Code shows it, and the exit code is
@@ -134,24 +136,23 @@ What is different from a fixed prompt, and why:
   notes, and whether it may trust the folder. The broker answers them beforehand
   in the throwaway configuration folder it makes for the session
   (`seed_config`). Your own Claude Code settings are not read or changed.
-- Claude Code is started with `--permission-mode default`. In its "auto" mode it
-  adds your local folder paths to every request, and the Bedrock adapter refuses
-  such a request. If you switch to auto mode during the session, requests are
-  refused until you switch back.
 - Claude Code shares the broker's terminal session, so it hears when the window
   changes size. The broker saves the terminal's settings and restores them when
   the session ends, however it ends.
+- If you switch Claude Code to its "auto" permission mode during the session,
+  requests are refused until you switch back: in that mode it adds your local
+  folder paths to every request, and the Bedrock adapter refuses such a request.
 - If the log would go to the terminal, the broker holds its log lines until
-  Claude Code has left the screen and writes them then; a broker killed
-  outright, or a closed window, loses the lines it was holding. Sent to a file
-  as above, they are written as they happen. Claude Code's own error output
-  goes to the screen, never to that file.
-- Claude Code is stopped as one process, not as a group. If `--claude` names a
-  wrapper script, the script must end with `exec`, or the program behind it
-  outlives the session.
-- Claude Code keeps its own record of the conversation in the configuration
-  folder; it can only be told not to for a fixed prompt. The folder is readable
-  by your account only and the broker deletes it at the end. If the broker is
+  Claude Code has left the screen. A broker killed outright, or a closed
+  window, loses the lines it was holding; sent to a file as above, they are
+  written as they happen. Claude Code's own error output goes to the screen,
+  never to that file.
+- If `--claude` names a wrapper script, the script must end with `exec`, or the
+  program behind it outlives the session: Claude Code is stopped as one
+  process, not as a group.
+- Claude Code keeps its own record of the conversation in the throwaway
+  configuration folder, which is readable by your account only. The broker
+  deletes it at the end. If the broker is
   killed with no chance to clean up, the folder stays in the temporary
   directory, named `llm-broker-` and some letters, until you delete it.
 
@@ -250,34 +251,20 @@ So is a body with such a message and a number too large for a float, such as
 
 ## What it costs in time
 
-Measured on 2026-12-15 on one Mac (Apple M3 Max) with the mock model and every process
-on that machine. Medians, in milliseconds:
+With the mock model and every process on one Mac, the broker adds about 1
+millisecond to a small request with the software key, about 3 to one of 100 KB,
+and about 8 to either with the Secure Enclave key, most of it making the proof.
+A Windows laptop's TPM takes about 35 for one signature.
 
-| | Software key | Secure Enclave key |
-|---|---|---|
-| A request to the gateway without the broker | 4.1 | 3.2 |
-| The same request through the broker | 5.1 | 10.8 |
-| Of that, making the proof | 0.2 | 6.8 |
-| A request of 100 KB without the broker | 4.6 | 3.7 |
-| The same 100 KB through the broker | 7.4 | 11.9 |
-| When the gateway asks for a new nonce, so the broker sends twice | 7.0 | 19.6 |
-| After 7 quiet seconds, when the connection has closed | 27.8 | 40.9 |
-| After 62 quiet seconds, when the nonce is too old as well | 38.7 | 59.4 |
-| While the session's tokens are being renewed | 5.2 | 12.0 |
+The larger cost is waiting. The broker handles one request at a time, model and
+MCP together, and holds its turn until the reply is complete: a tool list asked
+for during a streamed reply of 315 milliseconds took 300 in place of about 10.
+The rule makes one person's model requests take turns in place of meeting at
+the Bedrock adapter, which serves one at a time and refuses a second.
 
-So the broker adds about 1 millisecond to a small request with the software key, about 3
-to one of 100 KB, and about 8 to either with the Secure Enclave key. A Windows laptop's TPM takes about 35 for one signature; the rest was not
-measured there.
-
-The larger cost is waiting. The broker handles one request at a time, model and MCP
-together, and holds its turn until the reply is complete. A tool list asked for during a
-streamed reply of 315 milliseconds took 300 in place of about 10. That rule is not
-needed to keep proofs, nonces and renewed tokens in order. It makes one person's model
-requests take turns in place of meeting at the Bedrock adapter, which serves one at a
-time and refuses a second.
 [Two requests at once](../../docs/concepts/request-walkthrough.md#two-requests-at-once)
-shows it, and [the record](../../workflow/releases/0.17.0/broker-timing/outcome.md) has
-every figure, how it was measured and what was not.
+shows it. [The record](../../workflow/releases/0.17.0/broker-timing/outcome.md)
+of 2026-12-15 has every figure, how it was measured and what was not.
 
 ## Limits
 
@@ -291,15 +278,14 @@ every figure, how it was measured and what was not.
   504"; between two pieces the reply ends with an error event instead
   ([detail](../../docs/limitations.md)).
 - An interactive broker holds a Keycloak refresh token in memory, tied to the
-  session's key. A person disabled at Keycloak keeps a running session until
-  the tokens it has expire, five minutes at most.
+  session's key, and the conversation is on disk in the broker's temporary
+  folder until the broker exits. A person disabled at Keycloak keeps a running
+  session until the tokens it has expire, five minutes at most.
 - In an interactive session Claude Code shows two warnings at its start, that
   prompt caching is off and that it does not recognise the model's name, and at
   its end a line beginning "Resume this session with". The session that line
   names is in the folder the broker deletes, so it cannot be resumed. A later
   Claude Code version may ask a new first-run question; answer it by hand.
-- During an interactive session the conversation is on disk, in the broker's
-  temporary folder, until the broker exits.
 - "Built-in tools disabled" is about the model. At Claude Code's prompt the
   person can still start a line with `!` to run a shell command on this Mac,
   or write `@` and a path to attach a file, and what comes of it is sent to
