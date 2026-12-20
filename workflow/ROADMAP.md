@@ -29,7 +29,7 @@ Planned on 2026-12-19 · Theme: documentation a new reader can enter, and that s
 | aws-guide-reorder | Hosted identity services | shipped | [outcome](releases/0.19.0/aws-guide-reorder/outcome.md) |
 | lab-big-picture | Documentation | shipped | [outcome](releases/0.19.0/lab-big-picture/outcome.md) |
 | docs-front-door | Documentation | shipped | [outcome](releases/0.19.0/docs-front-door/outcome.md) |
-| limitations-by-importance | Documentation | backlog | — |
+| limitations-by-importance | Documentation | shipped | [outcome](releases/0.19.0/limitations-by-importance/outcome.md) |
 | threat-model-page | Verification evidence | backlog | — |
 | missing-concept-pages | Sender-constrained access; Gateway and inference | backlog | — |
 | component-pages-trimmed | Documentation | backlog | — |

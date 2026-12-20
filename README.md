@@ -243,32 +243,49 @@ a test fail.
 One line each. [Details and evidence](docs/limitations.md) cover every limit listed here.
 
 - **Lab use only.** Nothing here is production-ready; [from this lab to a real deployment](docs/from-lab-to-deployment.md) says what an organization would keep and replace.
+
+The rest are in five groups, the ones about security first.
+
+**Who can get a key or a token**
+
 - **The broker's client key sits on the laptop** as an RSA key file, even with hardware signing.
-- **The broker runs a demo:** one fixed prompt, or a typed session of up to an hour in which you can still run a shell command (`!`) or attach a file (`@`).
+- **Neither the sign-in code nor the ID token is tied to the DPoP key:** for one minute a copied ID token, with the broker's client key, can be exchanged.
+- **A debugger can read the software DPoP key from the broker's memory.**
 - **For renewal the broker keeps a Keycloak [refresh token](docs/glossary.md#refresh-token) in memory** for up to an hour.
+- **One sign-in can be exchanged for tokens for one hour per DPoP key,** and a new broker run gets a new hour.
 - **Disabling a user in Keycloak can take up to five minutes to cut off access.**
+- **On AWS, tunnel and client keys belong to a laptop,** not to a person.
+- **Both signing helpers are unsigned local builds.**
+- **Each signing helper signs only for the four addresses built into it.**
+
+**What a server or a host is trusted with**
+
+- **One AWS host holds the token signing key, the sign-in service and the AWS role.**
+- **With GitHub's tool server added, the MCP gateway connects to the internet and holds two real GitHub tokens.**
+- **Some rules are the broker's alone:** no server keeps Claude Code's built-in tools off, limits how often you ask, or can tell a hardware key from a software one.
+- **No mutual TLS.** HTTPS verifies the server's certificate only.
+- **The broker recognises a tool call only by its `Mcp-Method` header.**
+
+**What the lab does not do**
+
+- **The broker runs a demo:** one fixed prompt, or a typed session of up to an hour in which you can still run a shell command (`!`) or attach a file (`@`).
 - **Claude Code saves the conversation on disk** during a typed session; a crash can leave it behind.
 - **The lab supports one Bedrock route,** for text and tool calls, tried live with Claude Haiku 4.5 and Claude Sonnet 4.6 only.
 - **A Bedrock reply that sends nothing for 15 seconds is ended.**
 - **One request at a time,** at the broker and, for all users together, at the Bedrock adapter.
-- **A debugger can read the software DPoP key from the broker's memory.**
-- **Both signing helpers are unsigned local builds.**
-- **Neither the sign-in code nor the ID token is tied to the DPoP key:** for one minute a copied ID token, with the broker's client key, can be exchanged.
 - **A streamed Bedrock reply cannot say which of several stop sequences matched.**
-- **One sign-in can be exchanged for tokens for one hour per DPoP key,** and a new broker run gets a new hour.
-- **Some rules are the broker's alone:** no server keeps Claude Code's built-in tools off, limits how often you ask, or can tell a hardware key from a software one.
-- **The broker recognises a tool call only by its `Mcp-Method` header.**
 - **The mock model follows a script;** ordinary MCP clients cannot use the gateway directly.
-- **With GitHub's tool server added, the MCP gateway connects to the internet and holds two real GitHub tokens.**
-- **The daily check with the newest Claude Code covers fixed prompts on Linux only.**
-- **One AWS host holds the token signing key, the sign-in service and the AWS role.**
-- **On AWS, tunnel and client keys belong to a laptop,** not to a person.
-- **No mutual TLS.** HTTPS verifies the server's certificate only.
 - **All services listen on [loopback](docs/glossary.md#loopback) only;** splitting them across hosts is unsupported.
-- **Each signing helper signs only for the four addresses built into it.**
+
+**On Windows**
+
 - **Windows 11 runs only the laptop side,** from PowerShell.
 - **The Windows TPM key has a name in the user's key store,** and another program running as you can delete it.
 - **On Windows the model sees your user name** in a folder path.
+
+**What was and was not checked**
+
+- **The daily check with the newest Claude Code covers fixed prompts on Linux only.**
 
 **Four checks remain open.** See the [outstanding checks](docs/limitations.md#checks-that-were-planned-but-not-completed)
 on access to the local lab from a second device, a gateway call with a token
