@@ -159,6 +159,7 @@ The first request without one is answered with a challenge and retried.
 Refusing a credential that has been used before. The
 authorization server records used client assertions, subject tokens and proofs, and
 each gateway records used proofs, each in a small SQLite database until they expire.
+[The replay stores](concepts/replay-stores.md) shows what each one holds.
 
 ## The lab's own parts
 
@@ -226,6 +227,7 @@ Enclave on a Mac.
 A small program that keeps the DPoP key in hardware and signs a proof when the
 broker asks: one written in Swift for the Mac's Secure Enclave, one in C# for a
 Windows laptop's TPM. The broker uses one when started with `--secure-signer`.
+[How the broker talks to it](concepts/signing-helper.md).
 [Its README](../components/broker/native/README.md)
 
 ### Mock LLM

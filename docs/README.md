@@ -39,6 +39,8 @@ on the one before.
 | [The whole lab in one picture](concepts/the-whole-lab.md) | Every part, the three places they run, what each arrow carries, and one table of who holds what. Start here for the shape of the system |
 | [Glossary](glossary.md) | Every protocol and project term, in plain language |
 | [One request, end to end](concepts/request-walkthrough.md) | A single prompt from sign-in to the model's reply |
+| [The replay stores](concepts/replay-stores.md) | What each of the three small databases remembers, for how long, and what a second use gets, in diagrams |
+| [The signing helper](concepts/signing-helper.md) | How the broker talks to the program that holds the key in a Secure Enclave or a TPM, what it will and will not sign, and how the key's life ends, in diagrams |
 | [Tokens and modes](concepts/tokens-and-modes.md) | Bearer mode against DPoP mode, and the two kinds of token, in diagrams |
 
 **Tools**
@@ -55,6 +57,7 @@ on the one before.
 
 | Document | What it covers |
 |---|---|
+| [A streamed text reply from Bedrock](concepts/bedrock-text-stream.md) | How the gateway turns Bedrock's stream into the form Claude Code expects: one request at a time, naming the stop sequence that matched, and what the caller sees when Bedrock goes quiet or refuses, in diagrams |
 | [A tool call through the Bedrock adapter](concepts/tool-call-on-bedrock.md) | What the gateway changes between Claude Code's form of a tool call and Amazon Bedrock's, and what it refuses, in diagrams |
 | [An interactive session](concepts/interactive-session.md) | A person typing to Claude Code through the broker: what differs from a fixed prompt and the three ways a session ends, in diagrams |
 | [What moves to AWS and what stays](concepts/servers-on-aws.md) | The server side on one AWS host reached by tunnels: why no code changed, where each secret is made, and what got better and worse, with a diagram |
