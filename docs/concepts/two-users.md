@@ -13,7 +13,8 @@ on [One request, end to end](request-walkthrough.md) and
 
 The tools are those of the lab's own policy file, with the mock tool server
 alone. With GitHub's server added, each user also has the GitHub tools that
-policy lists for them ([two tool servers](two-tool-servers.md)).
+policy lists for them ([two tool servers](two-tool-servers.md)). That is the
+local lab only: the host on AWS is set up with the mock tool server alone.
 
 Both are made up, and their password is in the repository. Never add a real person.
 

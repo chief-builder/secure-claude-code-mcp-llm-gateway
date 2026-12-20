@@ -152,8 +152,9 @@ The [MCP guide](components/gateway/README-mcp.md) adds tools.
 Keep keys, certificates and records of used proofs outside the repository.
 The quickstart uses `~/secure-claude-lab` unless you set `LAB_HOME`.
 
-Each component's README, linked in the table above, covers running and
-testing that part on its own.
+Each component's README, linked in the table above, says how to run and test
+that part. Only the two mocks run on their own; the others use the lab folder
+the quickstart makes, so start with the quickstart.
 
 **On AWS**, you use a Mac to [set up one temporary server](deploy/aws/README.md)
 for all six services. Laptops connect through encrypted SSH tunnels.
@@ -236,7 +237,7 @@ CI does not run live Keycloak or real hardware checks.
 
 ## Known limitations
 
-[Details and evidence](docs/limitations.md) cover all 25 limits.
+[Details and evidence](docs/limitations.md) cover every limit listed here.
 
 - **Lab use only.** Nothing here is production-ready.
 - **The broker's client key sits on the laptop** as an RSA key file, even with hardware signing.
@@ -246,6 +247,7 @@ CI does not run live Keycloak or real hardware checks.
 - **Claude Code saves the conversation on disk** during interactive use. The broker removes the temporary folder on normal exit. A crash can leave it behind.
 - **The lab supports one Bedrock route** for text and, with `tool_use`, tool calls. The limit is 10,000 output tokens (pieces of text). Images, thinking and prompt caching are refused. Claude Haiku 4.5 and Claude Sonnet 4.6 have been tried live with tools, and no other model.
 - **A Bedrock reply that sends nothing for 15 seconds is ended** by the gateway and the broker, and Claude Code shows "API Error: 504". It happened live with Claude Sonnet 4.6 on a request for a long text.
+- **One request at a time.** The broker sends one request at a time, and the Bedrock adapter serves one for all users together: one person's long reply keeps the others out until it ends.
 - **A debugger can read the software DPoP key from the broker's memory.** On a Mac this needs the Developer Tools permission.
 - **Both signing helpers are unsigned local builds.** They check for screen lock every 250 ms.
 - **Keycloak requires a DPoP proof at sign-in, but neither the sign-in code nor the ID token is tied to that key.** For one minute, a copied ID token, together with the broker's client key, can be exchanged once per kind of token. A Keycloak container started before version 0.11.0 does not demand the proof and says nothing about it: delete and recreate it.

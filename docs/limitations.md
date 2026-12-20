@@ -9,9 +9,10 @@ page before borrowing any part of it.
 - **Lab acceptance only.** Every gate was accepted for the synthetic lab. None
   of this is production-ready.
 - **The exchange client key sits on the laptop.** The broker authenticates to
-  the authorization server with an RSA key file. In production that authority
-  belongs at a separate service boundary
-  ([Component 6 design](component-06/design-spec.md)).
+  the authorization server with an RSA key file, so whoever can read that file
+  can ask for tokens as the broker does. In production that authority belongs
+  in a service of its own, away from the laptop (the reasoning is in the
+  [Component 6 design](component-06/design-spec.md), a record of that time).
 - **The broker is a smoke harness.** It launches Claude Code for one fixed
   prompt with its built-in tools disabled, or for a second fixed prompt in MCP
   mode, where the lab's MCP tools are the only ones it may call. With `--interactive` a person types instead
@@ -20,7 +21,9 @@ page before borrowing any part of it.
   file from Claude Code's prompt, and the result goes to the model. A fixed
   prompt has the five minutes of its tokens. An interactive session is renewed
   for at most one hour after the sign-in, and then ends; a new session is a new
-  sign-in.
+  sign-in. The end at one hour is proven by tests and has not been reached in a
+  live run: the longest lasted 53 minutes
+  ([record](../workflow/releases/0.18.0/real-model-long-session/outcome.md)).
 - **Renewal keeps a refresh token in the broker's memory.** For up to an hour an
   interactive broker holds a Keycloak refresh token. It is tied to the session's
   DPoP key, so a copy is useless without that key, and Keycloak replaces it at
@@ -52,12 +55,19 @@ page before borrowing any part of it.
   [`bedrock.py`](../components/gateway/bedrock.py), function `workload_client`),
   and the broker waits as long for the gateway
   ([`broker.py`](../components/broker/broker.py), function `https_client`). When
-  none comes, the broker answers 504, Claude Code shows "API Error: 504"
-  and tries once more by itself. Seen live on 2026-12-19 with Claude Sonnet 4.6,
+  none comes before a reply has begun, the broker answers 504, Claude Code shows
+  "API Error: 504" and tries once more by itself; when the silence falls
+  between two pieces, the reply ends with an error event. Seen live on 2026-12-19 with Claude Sonnet 4.6,
   twice, on a request for a 1,500-word text; the cause of the silence is not
   known, and Claude Haiku 4.5 answered the same request
   ([record](../workflow/releases/0.18.0/real-model-long-session/outcome.md#findings)).
   Asking for a shorter text worked.
+- **One request at a time, twice over.** The broker sends one request at a
+  time, model and MCP together, so a second waits for the first
+  ([what it costs](../components/broker/README.md#what-it-costs-in-time)). The
+  Bedrock adapter serves one request at a time for all users together and
+  refuses a second with status 429 while it is busy, so one person's long reply
+  keeps every other user of that gateway out until it ends.
 - **The software DPoP key can be extracted** by a debugger with macOS
   Developer Tools authorization
   ([evidence](component-06/debugger-extraction-verification.md)).
@@ -162,8 +172,9 @@ page before borrowing any part of it.
   is signed in: either Mac's keys work for either synthetic user. Only the token
   is personal. Run on AWS with two Macs on 2026-12-06
   ([record](../workflow/releases/0.7.0/two-mac-live-run/outcome.md)).
-- **No mutual TLS.** Every live Bedrock run reached the gateway through SSH
-  forwarding with server-verified HTTPS inside it.
+- **No mutual TLS.** HTTPS verifies the server's certificate only; no server
+  asks for or checks a client certificate. Every live Bedrock run reached the
+  gateway through SSH forwarding with server-verified HTTPS inside it.
 - **Every service listens on loopback only.** The six service addresses can be
   changed with one file ([how](other-addresses.md)), which changes names and
   ports: by default 8080 (Keycloak), 8081 (authorization server), 8082 (gateway),

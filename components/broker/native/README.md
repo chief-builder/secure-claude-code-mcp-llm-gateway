@@ -8,11 +8,12 @@ lines to the broker and sign for the same four addresses.
 
 ## On a Mac: the Secure Enclave
 
-From the broker directory, build with Apple's installed command-line tools.
+From the broker directory, build with Apple's installed command-line tools. The
+script runs `swiftc` on `SecureSigner.swift`.
 
 ```sh
 mkdir -p .env.native
-xcrun swiftc native/SecureSigner.swift -o .env.native/secure-signer
+uv run python native/build_signer.py -o .env.native/secure-signer
 ```
 
 Run the [broker command](../README.md#run-it) with this additional option.

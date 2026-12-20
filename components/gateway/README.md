@@ -236,5 +236,7 @@ unsupported feature is rejected.
   When Bedrock leaves the name out, the gateway names the sequence itself if the
   request gave exactly one. With several, or the same one twice, it returns
   `stop_sequence: null`.
-- The address, audience and scope are fixed in code.
+- The audience and scope are fixed in code. The address is the lab's own unless
+  the gateway is started with `--addresses`
+  ([other addresses](../../docs/other-addresses.md)).
 - No mutual TLS. The live Bedrock run reached the gateway through SSH forwarding.

@@ -28,6 +28,13 @@ guaranteed response time.
 
 ## Lab credentials in the repository
 
-`components/oauth-lab/realm.json` contains a password for a synthetic Keycloak
-user. It is intentional, works only against the loopback lab realm, and is not
-a secret.
+`components/oauth-lab/realm.json` contains one password, shared by the lab's two
+synthetic Keycloak users. It is intentional, works only against the loopback lab
+realm, and is not a secret.
+
+Nothing else in the repository is a credential. A running lab can hold two kinds
+of real secret, both made by whoever runs it and both kept outside the
+repository: a GitHub token for each lab user, read-only and for public
+repositories, for [GitHub's tool server](components/gateway/README-mcp.md); and,
+for [a lab on AWS](deploy/aws/README.md), the AWS access key of the person who
+creates the host. Neither is ever committed.
