@@ -243,7 +243,7 @@ CI does not run live Keycloak or real hardware checks.
 
 [Details and evidence](docs/limitations.md) cover every limit listed here.
 
-- **Lab use only.** Nothing here is production-ready.
+- **Lab use only.** Nothing here is production-ready. [From this lab to a real deployment](docs/from-lab-to-deployment.md) says what an organization would keep and what it would replace.
 - **The broker's client key sits on the laptop** as an RSA key file, even with hardware signing.
 - **The broker runs a demo.** One fixed prompt gets up to five minutes. With `--interactive` you type for up to an hour. The model's built-in tools stay off, but you can run a shell command (`!`) or attach a file (`@`) from Claude Code's prompt, and the result goes to the model.
 - **For renewal the broker keeps a Keycloak [refresh token](docs/glossary.md#refresh-token) in memory** for up to an hour. A copy is useless without the session's DPoP key, but in software mode that key is in the same memory.
