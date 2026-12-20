@@ -21,7 +21,7 @@ run on 2026-12-07 in which Claude Haiku 4.5 on Bedrock chose and called a tool
 ```mermaid
 sequenceDiagram
     participant C as Claude Code
-    participant A as Gateway with the Bedrock adapter
+    participant A as Model gateway with the Bedrock adapter
     participant B as Bedrock
     participant T as Tool server, through the broker and the MCP gateway
 

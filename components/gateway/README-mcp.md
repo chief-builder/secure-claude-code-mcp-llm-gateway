@@ -6,7 +6,7 @@ The service that stands between a caller and MCP tool servers. It accepts only a
 DPoP-bound MCP token from the lab's authorization server, decides for each user
 which tools they may see and call, and forwards an allowed call with its own
 credential. It stands in front of the lab's mock tool server and, if you add it,
-[GitHub's](#add-githubs-tool-server), and shows the tools of both as one list. It lives in this folder beside the [LLM gateway](README.md) and shares
+[GitHub's](#add-githubs-tool-server), and shows the tools of both as one list. It lives in this folder beside the [model gateway](README.md) and shares
 that gateway's token and proof checks, but runs as a separate process with
 separate credentials. [The MCP gateway, step by step](../../docs/concepts/mcp-gateway.md)
 shows the path of a call in diagrams.
@@ -19,7 +19,7 @@ shows that whole path.
 ## Run it
 
 Complete steps 1 to 5 of the [quickstart](../../docs/quickstart.md) first, so
-Keycloak, the mock model, the authorization server and the LLM gateway are running
+Keycloak, the mock model, the authorization server and the model gateway are running
 and `lab.env` exists. Ports 8083 and 8767 must be free.
 
 In a terminal with the paths loaded, create what the MCP gateway needs. This makes
@@ -332,7 +332,7 @@ are among the log lines before them.
   client and the `mcp:invoke` scope; headers that agree with the body
   (`read_request`); the proof recorded against replay; then the per-tool rule.
 - The token, proof and replay checks are imported from [`gateway.py`](gateway.py)
-  and the authorization server's folder. They are the same code the LLM gateway
+  and the authorization server's folder. They are the same code the model gateway
   runs, given a different audience and scope.
 - `upstream_request` builds a tool server's request from named fields only (for
   GitHub's server it also writes two arguments as headers, see Limits), and

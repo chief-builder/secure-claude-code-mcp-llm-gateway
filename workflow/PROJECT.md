@@ -1,7 +1,7 @@
 # Secure Claude Code – MCP & LLM Gateway
 
 A reference implementation that connects Claude Code on macOS to AWS Bedrock through
-an LLM gateway, using OAuth 2.0 token exchange and DPoP sender-constrained tokens.
+a model gateway, using OAuth 2.0 token exchange and DPoP sender-constrained tokens.
 Its readers are engineers and security architects who want a worked example. It is a
 synthetic lab, not a product: "working" means the offline test suites pass and the
 documented lab flow runs end to end on one Mac with disposable keys.
