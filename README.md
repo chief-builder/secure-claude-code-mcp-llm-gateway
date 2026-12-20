@@ -4,11 +4,18 @@ If someone copies an AI assistant's pass to a service, can they use it too?
 This lab shows how to make a stolen pass useless on its own.
 For each request, the service also asks for a fresh digital signature.
 
+**Who it is for:** engineers and security architects who want a worked example of
+keeping an AI coding assistant's credentials off the laptop it runs on. It is
+written to be read and run, not deployed.
+
+**Start here:** watch [the idea in three minutes](#the-idea-in-three-minutes),
+look at [the whole lab in one picture](docs/concepts/the-whole-lab.md), then run
+it on one Mac with the [quickstart](docs/quickstart.md), about ten minutes. The
+[documentation index](docs/README.md) has everything else in a reading order.
+
 > **This is a learning lab, not a product.** Use only synthetic identities,
 > made-up data and disposable keys. Never use patient data, production tokens
 > or enterprise secrets. Read [Known limitations](#known-limitations) first.
-> One optional part uses something real: two GitHub tokens that read public
-> repositories only, for [GitHub's tool server](components/gateway/README-mcp.md#add-githubs-tool-server).
 
 Claude Code runs on macOS, or on Windows 11 when it joins an AWS host that a
 Mac has set up.
@@ -22,8 +29,10 @@ Claude Code can also ask for [tools](docs/glossary.md#tool) through the
 A separate [MCP gateway](components/gateway/README-mcp.md) checks which tools
 you can see and use. For example, both lab users can echo text with `lab_echo`.
 Only `synthetic-analyst` can add numbers with `lab_add`. The same gateway can
-also stand in front of GitHub's own tool server, with a GitHub token for each user
-that never reaches the laptop.
+also stand in front of [GitHub's own tool server](components/gateway/README-mcp.md#add-githubs-tool-server),
+with a GitHub token for each user that never reaches the laptop. Those two
+tokens, which read public repositories only, are the one real thing the local
+lab can hold.
 
 ## The idea in three minutes
 
@@ -34,7 +43,7 @@ where the protection ends and which standards the story illustrates.
 
 Select the picture, then **View raw** to download the video
 (3 minutes 22 seconds, about 8 MB, with captions and narration).
-The [documentation index](docs/README.md) lists six more videos.
+The [documentation index](docs/README.md#watch) lists six more videos.
 
 [Sixteen slides](docs/media/secure-claude-code-deck.pdf) show a real run on
 2026-12-08 with Amazon Bedrock, the model service from Amazon Web Services
@@ -173,42 +182,32 @@ and turns off features Bedrock refuses. Use it even when the
 
 ## Documentation
 
-- [Quickstart](docs/quickstart.md) · [Glossary](docs/glossary.md) · [Documentation index](docs/README.md) · [Changelog](CHANGELOG.md)
-- Follow [one request](docs/concepts/request-walkthrough.md) through the [authorization server](docs/concepts/authorization-server-walkthrough.md) and [model gateway](docs/concepts/gateway-walkthrough.md). Compare [tokens and modes](docs/concepts/tokens-and-modes.md).
-- Trace [Claude Code's tool call](docs/concepts/claude-code-to-tool-server.md), the [MCP request](docs/concepts/mcp-request.md), the [MCP gateway](docs/concepts/mcp-gateway.md), [two tool servers behind it](docs/concepts/two-tool-servers.md) and [what changes on Bedrock](docs/concepts/tool-call-on-bedrock.md).
-- Try [an interactive session](docs/concepts/interactive-session.md), [two users](docs/concepts/two-users.md) or [a demo to record](docs/demo.md).
-- See [what runs on Windows](docs/concepts/windows-laptop.md) and [what moves to AWS](docs/concepts/servers-on-aws.md).
-- Check [the lab's addresses](docs/concepts/addresses.md), [change them](docs/other-addresses.md) [trace a failed request](docs/concepts/when-a-request-fails.md) or see [where the broker can fail](docs/concepts/broker-failure-map.md).
+The [documentation index](docs/README.md) lists every page in four parts: Run,
+Understand, Watch and Evidence, with a reading order for someone new. The
+[glossary](docs/glossary.md) explains each term, and the
+[changelog](CHANGELOG.md) says what each release changed.
 
 ## Tests
 
 Run `uv sync` at the repository root, then `uv run python -m pytest -q` in a
-component directory or in `tools`. **A passing run can include skipped tests.**
-
-| Suite | What runs and what skips |
-|---|---|
-| `mock-llm`, `mock-mcp`, `gateway`, `tools` | All run offline. |
-| `oauth-lab` | 23 live tests skip unless `LAB_TLS_DIR` is set. Unset it when Keycloak is down. The rest run offline. |
-| `oauth-as` | Offline. On a Mac, 16 Windows-only tests skip. |
-| `broker` | 49 hardware tests skip without `SECURE_SIGNER_TEST_BINARY`. Point it at the built helper to run 41 on a Mac with Secure Enclave or all 49 on Windows with a TPM. On a Mac, 17 more tests require Windows. |
+component directory or in `tools`. **A passing run can include skipped tests:**
+the live Keycloak tests, the hardware tests and the Windows-only tests skip
+unless their conditions are met, and each component's README says how many and
+how to run them.
 
 On every push and pull request, [continuous integration (CI)](.github/workflows/ci.yml)
-runs the offline suites on Linux with Python 3.12 and 3.14. The `test-windows`
-job uses both versions for the broker and the tests of files private to the user.
-The Windows broker run skips the hardware tests and 44 others. The runner has no TPM.
-A separate step tests a helper built to use the Windows software key store.
-CI also checks that tests catch deliberate mistakes in the Windows code and helper.
+runs the offline suites on Linux and, for the laptop side, on Windows; checks
+the code, the documentation and the AWS scripts; scans for secrets; and
+rehearses the AWS host's set-up in a container without calling AWS. A separate
+job runs the newest Claude Code through the broker and the gateways every day
+([what it covers](docs/concepts/claude-code-release-check.md)). CI does not run
+live Keycloak or real hardware checks.
 
-[Property tests](docs/concepts/property-tests.md) try generated inputs.
-[Model checking](docs/concepts/model-checking.md) explores event order in a simplified system.
-
-CI checks Python with Ruff (`uv run ruff check`), checks documentation
-(`uv run python tools/check_docs.py`), scans for secrets and runs `shellcheck`
-on AWS scripts. It rehearses setup in a container without calling AWS.
-A separate job runs the newest Claude Code through the broker and the gateways
-every day and on every push, with fixed prompts, on Linux
-([how it works and what it covers](docs/concepts/claude-code-release-check.md)).
-CI does not run live Keycloak or real hardware checks.
+The lab also tests its own tests:
+[property tests](docs/concepts/property-tests.md) try generated inputs and
+[model checking](docs/concepts/model-checking.md) explores every order of
+events in a simplified system; in both, a check is weakened on purpose to see
+a test fail.
 
 ## Threat model
 
@@ -241,34 +240,34 @@ CI does not run live Keycloak or real hardware checks.
 
 ## Known limitations
 
-[Details and evidence](docs/limitations.md) cover every limit listed here.
+One line each. [Details and evidence](docs/limitations.md) cover every limit listed here.
 
-- **Lab use only.** Nothing here is production-ready. [From this lab to a real deployment](docs/from-lab-to-deployment.md) says what an organization would keep and what it would replace.
+- **Lab use only.** Nothing here is production-ready; [from this lab to a real deployment](docs/from-lab-to-deployment.md) says what an organization would keep and replace.
 - **The broker's client key sits on the laptop** as an RSA key file, even with hardware signing.
-- **The broker runs a demo.** One fixed prompt gets up to five minutes. With `--interactive` you type for up to an hour. The model's built-in tools stay off, but you can run a shell command (`!`) or attach a file (`@`) from Claude Code's prompt, and the result goes to the model.
-- **For renewal the broker keeps a Keycloak [refresh token](docs/glossary.md#refresh-token) in memory** for up to an hour. A copy is useless without the session's DPoP key, but in software mode that key is in the same memory.
-- **Disabling a user in Keycloak can take up to five minutes to cut off access.** Existing gateway tokens cannot be revoked early.
-- **Claude Code saves the conversation on disk** during interactive use. The broker removes the temporary folder on normal exit. A crash can leave it behind.
-- **The lab supports one Bedrock route** for text and, with `tool_use`, tool calls. The limit is 10,000 output tokens (pieces of text). Images, thinking and prompt caching are refused. Claude Haiku 4.5 and Claude Sonnet 4.6 have been tried live with tools, and no other model.
-- **A Bedrock reply that sends nothing for 15 seconds is ended** by the gateway and the broker, and Claude Code shows "API Error: 504". It happened live with Claude Sonnet 4.6 on a request for a long text.
-- **One request at a time.** The broker sends one request at a time, and the Bedrock adapter serves one for all users together: one person's long reply keeps the others out until it ends.
-- **A debugger can read the software DPoP key from the broker's memory.** On a Mac this needs the Developer Tools permission.
-- **Both signing helpers are unsigned local builds.** They check for screen lock every 250 ms.
-- **Keycloak requires a DPoP proof at sign-in, but neither the sign-in code nor the ID token is tied to that key.** For one minute, a copied ID token, together with the broker's client key, can be exchanged once per kind of token. A Keycloak container started before version 0.11.0 does not demand the proof and says nothing about it: delete and recreate it.
-- **A streamed Bedrock reply cannot identify which stop sequence matched** if you supplied several ways to end the reply.
-- **One sign-in can be exchanged for tokens for one hour per DPoP key.** A new broker run on the same browser sign-in gets a new hour. The server remembers a sign-in for a day, so a sign-in service whose sessions last longer could get a second hour. Bearer-mode tokens have no such limit.
-- **Some rules are the broker's alone.** A changed broker still meets the servers' limits on tools, tokens and time. But no server keeps Claude Code's built-in tools off or AWS credentials out of its environment, limits how often you ask, or can tell a hardware key from a software one.
-- **The broker recognises a tool call only by its `Mcp-Method` header.** Without it the gateway refuses the call but the broker can still report success.
-- **The mock model follows a script** and asks for `lab_echo` if offered, then for one of GitHub's tools if offered. A real model can choose. Ordinary MCP clients cannot use the gateway directly.
-- **With GitHub's tool server added, the MCP gateway connects to the internet and holds two real GitHub tokens.** It cannot check that a token is limited to public repositories. What a model writes into a tool call goes to GitHub, and what GitHub returns goes to the model unread.
-- **The daily check with the newest Claude Code covers fixed prompts on Linux only.** A typed session and Windows are tried by hand.
-- **One AWS host holds the token signing key, sign-in service and AWS role.** Whoever controls that host controls all three.
-- **On AWS, tunnel and client keys belong to a laptop.** Either synthetic user can sign in with either laptop's keys.
-- **No mutual TLS.** HTTPS verifies the server's certificate only (on AWS, inside the SSH tunnel).
-- **All services listen on [loopback](docs/glossary.md#loopback) only** (`127.0.0.1`). `--addresses FILE` changes names and ports. The browser returns to `127.0.0.1:8766` regardless. Splitting services across hosts is unsupported.
-- **Each helper signs only for the four addresses built into it.** The broker refuses a helper built for other addresses, but nothing stops a person from building one.
-- **Windows 11 runs only the laptop side** from PowerShell. SYSTEM and Administrators can read the client key. Signing out or shutting down can leave session files behind. Windows 10, Windows on ARM and `cmd.exe` were not tried.
-- **The Windows TPM key has a name in the user's key store.** Another program running as you can delete it. To sign with it, the program also needs a secret that only the helper's memory holds, and a debugger running as you could read that memory. The TPM itself signs on a locked screen; only the helper refuses.
+- **The broker runs a demo:** one fixed prompt, or a typed session of up to an hour in which you can still run a shell command (`!`) or attach a file (`@`).
+- **For renewal the broker keeps a Keycloak [refresh token](docs/glossary.md#refresh-token) in memory** for up to an hour.
+- **Disabling a user in Keycloak can take up to five minutes to cut off access.**
+- **Claude Code saves the conversation on disk** during a typed session; a crash can leave it behind.
+- **The lab supports one Bedrock route,** for text and tool calls, tried live with Claude Haiku 4.5 and Claude Sonnet 4.6 only.
+- **A Bedrock reply that sends nothing for 15 seconds is ended.**
+- **One request at a time,** at the broker and, for all users together, at the Bedrock adapter.
+- **A debugger can read the software DPoP key from the broker's memory.**
+- **Both signing helpers are unsigned local builds.**
+- **Neither the sign-in code nor the ID token is tied to the DPoP key:** for one minute a copied ID token, with the broker's client key, can be exchanged.
+- **A streamed Bedrock reply cannot say which of several stop sequences matched.**
+- **One sign-in can be exchanged for tokens for one hour per DPoP key,** and a new broker run gets a new hour.
+- **Some rules are the broker's alone:** no server keeps Claude Code's built-in tools off, limits how often you ask, or can tell a hardware key from a software one.
+- **The broker recognises a tool call only by its `Mcp-Method` header.**
+- **The mock model follows a script;** ordinary MCP clients cannot use the gateway directly.
+- **With GitHub's tool server added, the MCP gateway connects to the internet and holds two real GitHub tokens.**
+- **The daily check with the newest Claude Code covers fixed prompts on Linux only.**
+- **One AWS host holds the token signing key, the sign-in service and the AWS role.**
+- **On AWS, tunnel and client keys belong to a laptop,** not to a person.
+- **No mutual TLS.** HTTPS verifies the server's certificate only.
+- **All services listen on [loopback](docs/glossary.md#loopback) only;** splitting them across hosts is unsupported.
+- **Each signing helper signs only for the four addresses built into it.**
+- **Windows 11 runs only the laptop side,** from PowerShell.
+- **The Windows TPM key has a name in the user's key store,** and another program running as you can delete it.
 - **On Windows the model sees your user name** in a folder path.
 
 **Four checks remain open.** See the [outstanding checks](docs/limitations.md#checks-that-were-planned-but-not-completed)
@@ -284,12 +283,11 @@ The project rules require synthetic inputs and forbid claiming a test ran
 without evidence.
 
 Components 1–8 followed Design → Review → Approve → Implement → Test → Accept.
-The original tool was Codex (ChatGPT, powered by Codex & OWL, version
-26.1027.51404) using GPT 6.1 Sol (light). The [original records](docs/README.md#how-it-was-verified)
+The original tool was Codex. The [original records](docs/README.md#how-each-component-was-verified)
 show the decisions. Components 2–8 entered Git one directory at a time,
 so the history misses the intermediate steps.
 
-Claude Code 2.1.330 and Claude Fable 5.2 helped prepare the project for
+Claude Code helped prepare the project for
 publication, including an independent code review.
 See the [agent permissions](.claude/settings.json) and [instructions](CLAUDE.md).
 

@@ -251,7 +251,7 @@ The certificates last seven days. After that, clean up and start again from step
 | Keycloak's log says the realm file "Is a directory" | Docker cannot share the folder the repository is in. Move the clone under your home folder, or add its location to Docker's shared folders |
 | The authorization server exits with "pinned upstream trust unavailable" | Keycloak is not ready or not running. Repeat step 3 |
 | Keycloak was started before you updated the clone | It still has the old realm. A fixed prompt works, but that Keycloak may not enforce what the updated lab describes, such as requiring a DPoP proof, and an interactive session stops at its start with "Keycloak issued no refresh token" at sign-in. In `components/oauth-lab` run `docker compose down`, then repeat step 3 |
-| The broker ends with `session_failed` | The line before it, `The broker stopped: …`, says why: for example a service that gave no answer, or a sign-in that was not finished. Put that right, check step 5, then run the broker again |
+| The broker ends with `session_failed` | The line before it, `The broker stopped: …`, says why: for example a service that gave no answer, or a sign-in that was not finished. Put that right, check step 5, then run the broker again. [Every such line and what it means](broker-failure-points.md#what-the-broker-says-when-it-stops) |
 | Everything worked last week and now fails on trust | The seven-day certificates expired. Clean up and start from step 2 |
 
 ## Where to go next
@@ -259,5 +259,13 @@ The certificates last seven days. After that, clean up and start again from step
 - [One request, end to end](concepts/request-walkthrough.md) — what just happened.
 - [MCP gateway](../components/gateway/README-mcp.md) — add a tool server, and run
   Claude Code again so it lists the tools the synthetic user is allowed.
+- [A session you type in](../components/broker/README.md#with-a-person-typing) — add
+  `--interactive` to the broker's command of step 6 and talk to the model yourself.
+- [The whole lab in one picture](concepts/the-whole-lab.md) — every part you just
+  started, and who holds what.
+- [Run the lab on other addresses](other-addresses.md) — a second lab beside this one.
+- [The server side on AWS](../deploy/aws/README.md) — the same services on their own
+  host, with a real model on Amazon Bedrock and a second Mac or a
+  [Windows laptop](../deploy/aws/README-windows.md).
 - [Component READMEs](../README.md#components) — how each part is run and tested, with the lab folder made here.
-- [Documentation index](README.md) — explanations and verification records.
+- [Documentation index](README.md) — everything else, in a reading order.
