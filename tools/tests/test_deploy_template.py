@@ -308,6 +308,32 @@ def test_each_rule_is_really_checked(break_it):
     assert problems(broken) != []
 
 
+MODELS = "arn:aws:bedrock:us-east-1:000000000000:inference-profile/us.synthetic-1:0,arn:aws:bedrock:*::foundation-model/synthetic-1:0"
+NOT_MODELS = ["PROFILE_ID,MODEL_ID", MODELS.replace("us-east-1", ""), MODELS.replace("000000000000", ""), MODELS.replace(",", ", "), ""]
+
+
+def test_the_parameters_block_refuses_models_without_a_region_or_an_account(tmp_path):
+    import subprocess
+    import sys
+
+    code = re.search(r'"\$model_arns" "\$image_id" <<\'PY\'\n(.*?)\nPY\n', (DEPLOY / "README.md").read_text(), re.S).group(1)
+    # Everything else the block reads is there, so only the refusal can stop it.
+    assert written_parameters(tmp_path, second=False)["ModelArns"] == MODELS
+    for not_models in NOT_MODELS:
+        (tmp_path / "parameters.json").write_text("left from an earlier try")
+        refused = subprocess.run([sys.executable, "-c", code, str(tmp_path), "203.0.113.5", "0" * 40, not_models, "ami-0123456789abcdef0"],
+                                 capture_output=True)
+        assert refused.returncode != 0 and not (tmp_path / "parameters.json").exists(), not_models
+
+
+def test_the_model_permissions_are_built_from_the_region_in_force():
+    """A literal Region here gives a host made elsewhere a role that lets no request through."""
+    lines = re.findall(r'^model_arns="(.*)"$', (DEPLOY / "README.md").read_text(), re.M)
+    assert len(lines) == 2
+    assert all(line.startswith("arn:aws:bedrock:$region:$account:inference-profile/") for line in lines)
+    assert (DEPLOY / "README.md").read_text().count('region="${AWS_REGION:-${AWS_DEFAULT_REGION:-$(aws configure get region)}}"') == 2
+
+
 def written_parameters(tmp_path, second):
     """Run the README's own parameters block on made-up public files and return what it writes."""
     import json
@@ -316,7 +342,7 @@ def written_parameters(tmp_path, second):
 
     code = re.search(r'"\$model_arns" "\$image_id" <<\'PY\'\n(.*?)\nPY\n', (DEPLOY / "README.md").read_text(), re.S).group(1)
     jwks = json.dumps({"keys": [{"kty": "RSA", "n": "A" * 342, "e": "AQAB", "kid": "made-up", "alg": "RS256", "use": "sig"}]})
-    (tmp_path / "as-public").mkdir()
+    (tmp_path / "as-public").mkdir(exist_ok=True)
     (tmp_path / "as-public" / "exchange-client-jwks.json").write_text(jwks)
     (tmp_path / "tunnel.pub").write_text("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFirst secure-claude-lab-tunnel\n")
     if second:
@@ -324,7 +350,7 @@ def written_parameters(tmp_path, second):
         (tmp_path / "second" / "exchange-client-jwks.json").write_text(jwks.replace("made-up", "made-up-2"))
         (tmp_path / "second" / "tunnel.pub").write_text("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAISecond secure-claude-lab-tunnel\n")
         (tmp_path / "second" / "address").write_text("198.51.100.7\n")
-    subprocess.run([sys.executable, "-c", code, str(tmp_path), "203.0.113.5\n", "0" * 40, "arn:made:up", "ami-0123456789abcdef0"],
+    subprocess.run([sys.executable, "-c", code, str(tmp_path), "203.0.113.5\n", "0" * 40, MODELS, "ami-0123456789abcdef0"],
                    check=True, capture_output=True)
     return {item["ParameterKey"]: item["ParameterValue"] for item in json.loads((tmp_path / "parameters.json").read_text())}
 
@@ -350,6 +376,27 @@ def test_the_readme_writes_parameters_the_template_accepts(tmp_path, second):
 def test_the_address_command_names_every_parameter():
     """update-stack resets a parameter it does not name to its default: a second Mac would lose its
     way in, and a host made larger would be replaced by a smaller one."""
-    command = re.search(r"aws cloudformation update-stack.*?\n```", (DEPLOY / "README.md").read_text(), re.S).group(0)
+    commands = re.findall(r"aws cloudformation update-stack.*?\n```", (DEPLOY / "README.md").read_text(), re.S)
+    [command] = [found for found in commands if "ParameterKey=OwnerAddress,ParameterValue" in found]
     named = set(re.findall(r"ParameterKey=(\w+)", command))
     assert named == set(TEMPLATE["Parameters"])
+
+
+def test_the_models_command_names_every_parameter_and_changes_only_the_models(tmp_path):
+    """The same rule for the block that changes which models a running host may call."""
+    import json
+    import subprocess
+    import sys
+
+    code = re.search(r'"\$aws_work" "\$model_arns" <<\'PY\'\n(.*?)\nPY\n', (DEPLOY / "README.md").read_text(), re.S).group(1)
+    models = MODELS
+    subprocess.run([sys.executable, "-c", code, str(tmp_path), models], check=True, capture_output=True)
+    written = json.loads((tmp_path / "models.json").read_text())
+    assert {entry["ParameterKey"] for entry in written} == set(TEMPLATE["Parameters"])
+    assert [entry for entry in written if "ParameterValue" in entry] == [
+        {"ParameterKey": "ModelArns", "ParameterValue": models}]
+    assert all(entry.get("UsePreviousValue") is True for entry in written if entry["ParameterKey"] != "ModelArns")
+    for not_arns in NOT_MODELS:
+        (tmp_path / "models.json").write_text("left from an earlier try")
+        refused = subprocess.run([sys.executable, "-c", code, str(tmp_path), not_arns], capture_output=True)
+        assert refused.returncode != 0 and not (tmp_path / "models.json").exists(), not_arns
