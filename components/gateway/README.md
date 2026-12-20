@@ -118,7 +118,7 @@ Both replies should name `5` and the check should end with
 when this was checked with Claude Haiku 4.5 in December 2026, so for a stream the
 gateway names the sequence itself when the request gave exactly one, as this check
 does. It passed against live Bedrock on 2026-12-04.
-[`deploy/aws`](../../deploy/aws/README.md#optional-use-amazon-bedrock) puts the
+[`deploy/aws`](../../deploy/aws/bedrock.md) puts the
 gateway on an AWS host with that backend and shows the expected output.
 
 The gateway imports modules from `../oauth-as`. On another host, clone the
@@ -224,7 +224,7 @@ unsupported feature is rejected.
   and by a live run on 2026-12-07
   ([record](../../workflow/releases/0.9.0/real-model-tool-call/outcome.md)). On a live host, `lab_invoke.py --dpop
   --tool-check` asks the model for a tool call in both reply forms
-  ([the procedure](../../deploy/aws/README.md#a-tool-call-by-a-real-model)).
+  ([the procedure](../../deploy/aws/bedrock.md#a-tool-call-by-a-real-model)).
 - One Bedrock route, one request at a time, at most 10,000 output tokens: a
   route file may say less, never more. A reply is also limited to 1 MB as the
   adapter writes it, which is about 8,800 pieces of a streamed reply; a very

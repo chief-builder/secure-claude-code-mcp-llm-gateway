@@ -124,7 +124,7 @@ page before borrowing any part of it.
   to ask for that one tool once, and then for GitHub's `get_file_contents` if it
   is offered too. With the Bedrock backend on a route with tool
   use a real model can choose the tool
-  ([the procedure](../deploy/aws/README.md#a-tool-call-by-a-real-model)); that was
+  ([the procedure](../deploy/aws/bedrock.md#a-tool-call-by-a-real-model)); that was
   run live on 2026-12-07 and again on 2026-12-08 with one model, and on 2026-12-19 with a second. The MCP gateway offers tools only,
   from the mock tool server and, if added, GitHub's. An ordinary MCP client cannot use the gateway directly, having no
   DPoP key.

@@ -15,6 +15,12 @@ the idea with a diagram.
 > hour while the host runs. The host turns itself off after 3 hours, but a host
 > that is off still costs a few cents a day for its disk. Only
 > [deleting the stack](#6-delete-everything) removes it. Do that step every time.
+>
+> **One sitting for each host.** A host that has turned itself off is not
+> started again: the lab's AWS user may not start it, and Keycloak would not
+> come back. Plan to do every step, and anything optional, before the three
+> hours are up, counted from the host's first start, and make a new host for
+> the next sitting.
 
 > **Last run on AWS on 2026-12-19**: steps 1 to 6, with the switch to Bedrock
 > with tool use, for two models.
@@ -33,10 +39,16 @@ The steps, in order:
 The host's MCP gateway stands in front of the mock tool server only. GitHub's
 tool server, which the local lab can add, is not set up on the host.
 
-Optional, and each needs something done early: [a real model on Amazon Bedrock](#optional-use-amazon-bedrock)
-in place of the mock model comes after step 5 and needs the administrator's key
-from step 1; [a second Mac](#a-second-mac) or a Windows laptop gives its public
-values before step 2.
+Optional parts have pages of their own, and each needs something done early:
+
+| Page | What it adds | What it needs early |
+|---|---|---|
+| [A user made for the lab](lab-user.md) | An AWS user with only the permissions these steps need | Done once, before step 1 |
+| [A second Mac](second-mac.md), or [a Windows laptop](README-windows.md) | A second person on the same host | Its public values, before step 2 |
+| [A real model on Amazon Bedrock](bedrock.md) | Bedrock in place of the mock model, tool calls, and changing the models | The administrator's key from step 1; done between steps 5 and 6 |
+
+[Changing the host scripts](maintaining.md) is for whoever changes a file in
+this folder.
 
 | File | What it is |
 |---|---|
@@ -59,7 +71,7 @@ Docker, plus:
   have been tried. The model in the examples is reached through an
   inference profile whose name starts with `us.`, which exists only in Regions
   in the United States; elsewhere, name a model your Region offers.
-  [A user made for the lab](#a-user-made-for-the-lab) keeps this apart from
+  [A user made for the lab](lab-user.md) keeps this apart from
   anything else in the account. The default network (VPC) of the Region must
   exist.
 - The commit you want to run pushed to the public repository. The host clones it.
@@ -67,80 +79,6 @@ Docker, plus:
 - The quickstart's first step done once: `uv sync` in the repository root.
 
 Run every block from the repository root unless it says otherwise.
-
-### A user made for the lab
-
-An administrator can run every step here, but a user made for the lab is cleaner
-and is removed afterwards. Its permissions are written so that its access key is
-worth less than an administrator's:
-
-- **It cannot make itself more powerful.** It must create the host's role, but only
-  a role that carries a ceiling, which AWS calls a
-  [permissions boundary](../../docs/glossary.md#permissions-boundary):
-  [`host-boundary.json`](host-boundary.json) allows calling Bedrock models and
-  nothing else, and no policy on the role can add to it. The user cannot edit the
-  ceiling or take it off a role, and can hand a role to EC2 only.
-- **It changes EC2 only through the lab's stack.** Creating, changing and deleting
-  work only when CloudFormation does them for a stack named `secure-claude-lab`,
-  and CloudFormation deletes only what that stack made. So it cannot terminate
-  another instance, or delete another security group or key pair.
-- **It adds a firewall rule only to a group tagged for the lab.**
-- **It starts only the lab's two instance sizes.**
-
-That is narrower, not safe. CloudFormation acts for whoever wrote the template,
-so someone holding the key can still:
-
-- **Run hosts of their own design** under the lab's stack name: of those two
-  sizes, but in any number and Region, with any disk, and placed in any network
-  or security group the account already has, next to whatever else is there.
-- **Call any Bedrock model** from such a host, at your expense.
-- **Leave a role behind.** A role under the ceiling may be written to trust
-  anyone, including another AWS account, and it keeps working after the key is
-  made inactive. It can do no more than call Bedrock models. The
-  [last check after deleting the stack](#6-delete-everything) lists roles for this
-  reason: it must print nothing.
-
-Keep the key only while you need it, and make it inactive between sessions. In
-the AWS console, signed in as an administrator:
-
-1. IAM → Policies → Create policy → JSON. Paste the contents of
-   [`host-boundary.json`](host-boundary.json). Name it exactly
-   `secure-claude-lab-host-boundary`: the template and the user's policy both look
-   for that name.
-2. Create a second policy the same way from
-   [`operator-policy.json`](operator-policy.json), named
-   `secure-claude-lab-operator-policy`. It is too long to be typed into a user as
-   an inline policy. It was enough for what was last run on AWS, which
-   [the list of last runs](#when-each-part-was-last-run) gives. If a step is refused, the error names the missing
-   permission.
-3. IAM → Users → Create user. Name it `secure-claude-lab-operator`. Do not give it
-   console access. Attach `secure-claude-lab-operator-policy` to it directly, and
-   nothing else.
-4. On the user's Security credentials tab: Create access key, for the command
-   line. The secret is shown once.
-
-If the user exists from an earlier version of this page: do step 1, then
-open the user's policy, choose Edit, replace the JSON with the current file and
-save.
-
-When the lab is finished for good, delete the user, then both policies.
-
-On the Mac, store the key under its own profile name. Type the two values when
-asked; do not paste them anywhere else.
-
-```sh
-aws configure --profile secure-claude-lab
-```
-
-Then, in every terminal you use for the steps below:
-
-```sh
-export AWS_PROFILE=secure-claude-lab
-```
-
-When you have finished and deleted the stack, delete the access key and the user in
-the console, and remove the profile's entries from `~/.aws/credentials` and
-`~/.aws/config`.
 
 ## 1. Make the session's keys on the Mac
 
@@ -171,8 +109,8 @@ In this terminal, and in every new one you open for the steps below, load the pa
 ```
 
 By default nobody can sign in to the host as an administrator, which is what you
-want for an ordinary run. Three things on this page need one: [looking at the
-host](#look-at-the-host), [the switch to Bedrock](#optional-use-amazon-bedrock) and
+want for an ordinary run. Three things need one: [looking at the
+host](#look-at-the-host), [the switch to Bedrock](bedrock.md) and
 [reading why a creation failed](#if-creation-fails). Only if you plan one of them,
 make a second key now. Its public half is then given to the host as well, and
 whoever holds this key controls the host:
@@ -185,7 +123,7 @@ ssh-keygen -q -t ed25519 -N '' -C secure-claude-lab-admin -f "$aws_work/admin"
 
 Name the Bedrock model the host's role may call. In these steps the mock model
 answers, so Bedrock is not called. Naming the model now makes the role ready for
-[the switch to Bedrock](#optional-use-amazon-bedrock) later. Use the
+[the switch to Bedrock](bedrock.md) later. Use the
 ARNs of a model your account can use, separated by commas, for example an inference
 profile and the model behind it. A model the Bedrock console lists is not always
 one your account may call: AWS holds some models back from an account. Send the
@@ -401,320 +339,8 @@ The units are `lab-as`, `lab-gateway`, `lab-mcp`, `lab-model`, `lab-tools` and
 `lab-public` for the services, and `lab-role-guard`, which puts back the role's
 firewall rule and the 3-hour power-off at each start.
 
-## Optional: use Amazon Bedrock
-
-Until now the mock model has answered. This switches the model gateway on the host to
-Amazon Bedrock, using the role the stack gave the host. It needs the administrator's
-key from step 1. Each request then costs a
-little: the route allows at most 10,000 output tokens for one reply. Your account must be allowed to
-use the model, and it must be the one you named in `model_arns` in step 2; to use
-another, first [change which models the host may call](#change-which-models-the-host-may-call).
-
-The script takes, in this order: what the gateway asks Bedrock for (a model ID
-or an inference profile ID), the model behind it, and every Region a request may
-be served from. For Claude Haiku 4.5 through the `us.`
-inference profile:
-
-```sh
-ssh -i "$aws_work/admin" -o IdentitiesOnly=yes \
-  -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
-  "ec2-user@$host" 'sudo bash /opt/lab/repo/deploy/aws/use-bedrock.sh \
-    us.anthropic.claude-haiku-4-5-20251001-v1:0 anthropic.claude-haiku-4-5-20251001-v1:0 \
-    us-east-1 us-east-2 us-west-2'
-```
-
-It writes the gateway's routes file as the gateway's own user, restarts that one
-service with `--backend bedrock`, and ends with `the gateway is up with the Bedrock
-backend`. Nothing else on the host changes.
-
-Check a real reply, and that a stop sequence is reported, with the gateway's probe.
-It signs in through the browser like the broker does, then asks the model to count
-to ten and to stop at `5`, once plainly and once as a stream:
-
-```sh
-cd "$repo/components/gateway"
-uv run python lab_invoke.py "$aws_work/exchanger" \
-  --keycloak-ca "$aws_work/ca/keycloak-ca.pem" \
-  --as-ca "$aws_work/ca/as-ca.pem" \
-  --gateway-ca "$aws_work/ca/gateway-ca.pem" \
-  --dpop --stop-sequence-check
-```
-
-It prints what each reply said about stopping, and then its verdict. Expect this,
-and exit code 0:
-
-```text
-plain: stop_reason=stop_sequence stop_sequence=5 text_ends_before_it=True
-streamed: stop_reason=stop_sequence stop_sequence=5 text_ends_before_it=True
-stop_sequence_check_succeeded
-```
-
-Bedrock itself names the matched sequence only in the plain reply. For the
-streamed one the gateway names it, because the request gave exactly one; with
-several it cannot ([known limitation](../../README.md#known-limitations)). If a request is refused, for example
-because the account may not use the model, the probe prints
-`stop_sequence_check_failed: a request did not complete`; the gateway's log on the
-host says why.
-
-After the switch, the broker command from step 5 no longer works as written.
-The route knows only one model name, `lab-claude-text`, and the broker command
-does not pass it. And the route that the switch above writes carries text only,
-while MCP mode always offers tools, which the Bedrock backend then refuses. The
-next section lets the route carry tool calls and gives the broker command the
-options the Bedrock backend needs.
-
-There is no command to switch back to the mock model. Delete the stack and
-create a new host.
-
-### A tool call by a real model
-
-To let the route carry tool calls, run the switch with the word `tool-use`
-first. It can be run after the command above, or in its place:
-
-```sh
-ssh -i "$aws_work/admin" -o IdentitiesOnly=yes \
-  -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
-  "ec2-user@$host" 'sudo bash /opt/lab/repo/deploy/aws/use-bedrock.sh tool-use \
-    us.anthropic.claude-haiku-4-5-20251001-v1:0 anthropic.claude-haiku-4-5-20251001-v1:0 \
-    us-east-1 us-east-2 us-west-2'
-```
-
-Its last lines now say `with tool use` and `the gateway is up with the Bedrock
-backend`.
-
-First check what the model's request for a tool call looks like when it arrives.
-The gateway's probe offers the model one tool, asks it to echo a word, and does
-so twice, once plainly and once as a stream. It calls nothing:
-
-```sh
-cd "$repo/components/gateway"
-uv run python lab_invoke.py "$aws_work/exchanger" \
-  --keycloak-ca "$aws_work/ca/keycloak-ca.pem" \
-  --as-ca "$aws_work/ca/as-ca.pem" \
-  --gateway-ca "$aws_work/ca/gateway-ca.pem" \
-  --dpop --tool-check
-```
-
-Expect this, and exit code 0:
-
-```text
-plain: stop_reason=tool_use tool=lab_echo input_holds_the_word=True
-streamed: stop_reason=tool_use tool=lab_echo input_holds_the_word=True
-tool_check_succeeded
-```
-
-Then run Claude Code through the broker in MCP mode, with the two options the
-Bedrock backend needs: the model name the route knows, and the profile that
-keeps a request within what the route allows:
-
-```sh
-cd "$repo/components/broker"
-uv run python broker.py "$aws_work/exchanger" \
-  --keycloak-ca "$aws_work/ca/keycloak-ca.pem" \
-  --as-ca "$aws_work/ca/as-ca.pem" \
-  --gateway-ca "$aws_work/ca/gateway-ca.pem" \
-  --mcp-gateway-ca "$aws_work/ca/mcp-ca.pem" \
-  --text-only --model lab-claude-text
-```
-
-In MCP mode the broker asks: `Echo the text LAB_TOOL_CALL with a tool you have
-been given, then reply with what the tool returned.` It names no tool. The model
-is shown the tools the signed-in user is allowed, asks for a call, Claude Code
-makes it through the broker and the MCP gateway, and the model answers with the
-result. The broker ends with the tools and the model's own words, which differ
-from run to run but hold `LAB_TOOL_CALL`:
-
-```text
-MCP tools: mcp__lab__lab_echo
-```
-
-Without `--mcp-gateway-ca` the same command is the broker's ordinary text run
-on this route: one prompt, no tools, and the model's reply. The fixed prompt was
-written for the mock model, so a real model answers by asking what is meant.
-
-Signed in as `synthetic-analyst`, the first line lists `mcp__lab__lab_add` as
-well, and the model chooses between the two. The browser remembers the first
-user and signs in again without asking: before this run, open
-`https://127.0.0.1:8080/realms/claude-security-lab/protocol/openid-connect/logout`
-and confirm. On the host, the MCP gateway's log
-has a `tool_called` line naming the user and the tool, and the gateway's log has
-a `bedrock event=response` line with Bedrock's request ID for each model
-request ([look at the host](#look-at-the-host)).
-
-[A tool call through the Bedrock adapter](../../docs/concepts/tool-call-on-bedrock.md)
-shows what the gateway changes on the way to Bedrock and back, and what it
-refuses.
-
-To type to the model yourself, add `--interactive` to the same command and send
-the broker's log to a file:
-
-```sh
-cd "$repo/components/broker"
-uv run python broker.py "$aws_work/exchanger" \
-  --keycloak-ca "$aws_work/ca/keycloak-ca.pem" \
-  --as-ca "$aws_work/ca/as-ca.pem" \
-  --gateway-ca "$aws_work/ca/gateway-ca.pem" \
-  --mcp-gateway-ca "$aws_work/ca/mcp-ca.pem" \
-  --text-only --model lab-claude-text \
-  --interactive 2> "$aws_work/broker.log"
-```
-
-Claude Code's prompt appears, and the session lasts until you leave it, for at
-most one hour after the sign-in
-([what an interactive session is](../../components/broker/README.md#with-a-person-typing)).
-[A demo to record](../../docs/demo.md) is a script for such a session.
-
-### Change which models the host may call
-
-The host's role may call only the models named when the stack was created. To
-use another model on a running host, name it to the stack and then run the
-switch again. Nothing on the host is replaced or restarted by the first part,
-and the 3-hour power-off keeps counting.
-
-Name the new models, in the terminal of step 2. This is Claude Sonnet 4.6,
-which ran on 2026-12-19; the first ID is the inference profile's, the second
-the model's own:
-
-```sh
-region="${AWS_REGION:-${AWS_DEFAULT_REGION:-$(aws configure get region)}}"
-account="$(aws sts get-caller-identity --query Account --output text)"
-model_arns="arn:aws:bedrock:$region:$account:inference-profile/us.anthropic.claude-sonnet-4-6,arn:aws:bedrock:*::foundation-model/anthropic.claude-sonnet-4-6"
-echo "Model permissions are for Region: ${region:-NONE SET, stop here}"
-```
-
-Write the change: the models, and every other value as it is.
-
-```sh
-cd "$repo"
-uv run python - "$aws_work" "$model_arns" <<'PY'
-import json
-import re
-import sys
-from pathlib import Path
-
-kept = ["OwnerAddress", "TunnelPublicKey", "AdminPublicKey", "ClientPublicKey", "Commit", "ImageId",
-        "SecondAddress", "SecondTunnelPublicKey", "SecondClientPublicKey", "Repository", "InstanceType"]
-(Path(sys.argv[1]) / "models.json").unlink(missing_ok=True)
-if not all(re.fullmatch(r"arn:aws:bedrock:[a-z0-9*-]+:(:foundation-model|[0-9]{12}:[a-z-]+)/[\w.:-]+", part) for part in sys.argv[2].split(",")):
-    raise SystemExit("Not a list of Bedrock ARNs with a Region and an account: run the block above first")
-(Path(sys.argv[1]) / "models.json").write_text(json.dumps(
-    [{"ParameterKey": "ModelArns", "ParameterValue": sys.argv[2]}]
-    + [{"ParameterKey": key, "UsePreviousValue": True} for key in kept]))
-print("Models the host may call:", sys.argv[2])
-PY
-```
-
-Give it to the stack and wait. If the first command is refused, for example
-because the models are the ones already named, nothing is waited for and the
-last line is not printed:
-
-```sh
-aws cloudformation update-stack --stack-name secure-claude-lab \
-  --use-previous-template --capabilities CAPABILITY_IAM \
-  --parameters "file://$aws_work/models.json" \
-  && aws cloudformation wait stack-update-complete --stack-name secure-claude-lab \
-  && echo "Models changed"
-```
-
-Then run the switch with the new model's two IDs, with or without `tool-use`.
-Take the Regions from the inference profile's page in the Bedrock console:
-
-```sh
-ssh -i "$aws_work/admin" -o IdentitiesOnly=yes \
-  -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
-  "ec2-user@$host" 'sudo bash /opt/lab/repo/deploy/aws/use-bedrock.sh tool-use \
-    us.anthropic.claude-sonnet-4-6 anthropic.claude-sonnet-4-6 \
-    us-east-1 us-east-2 us-west-2'
-```
-
-The broker's command does not change: the route's name stays `lab-claude-text`.
-The models named before are no longer allowed; to keep them, put their ARNs in
-`model_arns` as well, separated by commas.
-
-## A second Mac
-
-Optional. A second Mac can use the same host at the same time, with a tunnel key,
-a client key and an allowed address of its own. Its person signs in as the lab's
-second user, `synthetic-analyst`
-([what differs between the two users](../../docs/concepts/two-users.md)). The
-person who creates the host is called the owner here.
-
-The second Mac's public values are given when the host is created, so do the
-first two parts below before [step 2](#2-create-the-host). Nothing secret
-travels in either direction. What matters is that nothing is swapped on the way:
-whoever's keys the host is given can use the lab. Carry the files by a means you
-trust.
-
-**On the second Mac**, with the repository at the same commit and `uv sync` done,
-do [step 1](#1-make-the-sessions-keys-on-the-mac) as written, load the paths, and
-collect what the owner needs:
-
-```sh
-mkdir "$aws_work/for-the-owner"
-cp "$aws_work/tunnel.pub" "$aws_work/as-public/exchange-client-jwks.json" "$aws_work/for-the-owner/"
-curl --silent --fail https://checkip.amazonaws.com > "$aws_work/for-the-owner/address"
-ssh-keygen -l -f "$aws_work/tunnel.pub"
-echo "Give the owner the folder $aws_work/for-the-owner"
-```
-
-The folder holds the tunnel key's public half, the client key's public file and
-this Mac's public address. Run the block on the network the Mac will use for
-the session: the address is that network's, and a phone's hotspot can give a
-different one each time it is joined. The line starting `256 SHA256:` is the tunnel key's
-fingerprint; tell it to the owner separately from the folder.
-
-**On the owner's Mac**, before writing the parameters in step 2, put that folder
-in the session's folder under the name `second`, and print the fingerprint of the
-key that arrived:
-
-```sh
-ssh-keygen -l -f "$aws_work/second/tunnel.pub"
-```
-
-It must be the one the second person read out. Give all three values or none:
-the folder as it arrived has all three. Two Macs behind one router have the same
-public address; that is fine, and the host then keeps its one firewall rule. Then
-do step 2: the parameters
-block now ends its line with `second Mac:` and that Mac's address. After
-[step 3](#3-check-the-hosts-identity), give the second person the host's address
-and the `SHA256:` fingerprint you compared there.
-
-**On the second Mac again**, save the host's address and ask the host for its
-key:
-
-```sh
-printf "The host's address: "
-read -r host
-```
-
-Type the address the owner gave you and press Return. Then:
-
-```sh
-printf 'export host=%q\n' "$host" >> "${LAB_HOME:-$HOME/secure-claude-lab}/aws.env"
-ssh-keyscan -t ed25519 "$host" 2>/dev/null > "$aws_work/known_hosts"
-ssh-keygen -l -f "$aws_work/known_hosts"
-```
-
-The `SHA256:` value must be the one the owner gave you. If it is not, stop. Then
-do [step 4](#4-open-the-tunnels) and
-[step 5](#5-run-claude-code-through-the-broker) as written, signing in as
-`synthetic-analyst`. The broker's run lists two tools for this user:
-
-```text
-MCP tools: mcp__lab__lab_add, mcp__lab__lab_echo
-MOCK_TOOL_OK — lab_echo returned: {"result":"MOCK_TOOL_CALL"}
-```
-
-The second Mac needs no AWS access and runs no `aws` command. When the owner
-deletes the stack, remove the session's files there too, with the last block of
-[step 6](#6-delete-everything).
-
-A key belongs to a Mac, not to a person: see
-[what this does and does not protect](#what-this-does-and-does-not-protect).
-
-The second machine can be a Windows 11 laptop instead:
-[A Windows laptop joining the AWS host](README-windows.md) has its side in
-PowerShell. The owner's side is the one above.
+Before deleting, this is the moment for [a real model on Amazon Bedrock](bedrock.md),
+if you want one.
 
 ## 6. Delete everything
 
@@ -813,72 +439,18 @@ was last run.
 | When | What was run on AWS | Record |
 |---|---|---|
 | 2026-12-04 | The switch to Bedrock, and the change of the owner's own address | [record](../../workflow/releases/0.6.0/aws-hardening-live-run/outcome.md) |
-| 2026-12-06 | Steps 1 to 6 with [a second Mac](#a-second-mac) and the change of the second Mac's address, as [the lab's AWS user](#a-user-made-for-the-lab) | [record](../../workflow/releases/0.7.0/two-mac-live-run/outcome.md) |
-| 2026-12-07 | The switch with tool use, followed by [a tool call by a real model](#a-tool-call-by-a-real-model) | [record](../../workflow/releases/0.9.0/real-model-tool-call/outcome.md) |
-| 2026-12-08 | The switch with tool use and the tool call again, with [a session a person types in](#a-tool-call-by-a-real-model) for both users | [record](../../workflow/releases/0.10.0/broker-interactive-session/outcome.md) |
+| 2026-12-06 | Steps 1 to 6 with [a second Mac](second-mac.md) and the change of the second Mac's address, as [the lab's AWS user](lab-user.md) | [record](../../workflow/releases/0.7.0/two-mac-live-run/outcome.md) |
+| 2026-12-07 | The switch with tool use, followed by [a tool call by a real model](bedrock.md#a-tool-call-by-a-real-model) | [record](../../workflow/releases/0.9.0/real-model-tool-call/outcome.md) |
+| 2026-12-08 | The switch with tool use and the tool call again, with [a session a person types in](bedrock.md#a-tool-call-by-a-real-model) for both users | [record](../../workflow/releases/0.10.0/broker-interactive-session/outcome.md) |
 | 2026-12-10 | Steps 1 to 6 with the switch to Bedrock with tool use, and a session a person types in that was renewed three times | [record](../../workflow/releases/0.11.0/release-record.md) |
 | 2026-12-19 | Steps 1 to 6 twice, as the lab's AWS user, with the switch to Bedrock with tool use for Claude Haiku 4.5 and for Claude Sonnet 4.6, and a session a person types in with each: 53 minutes with 17 renewals, and 28 minutes with 9 | [record](../../workflow/releases/0.18.0/real-model-long-session/outcome.md) |
 
 Never run: a failed creation kept for reading; a host in a Region other than
-`us-east-1`; and [the change of models](#change-which-models-the-host-may-call)
-as this page gives it. That change was made twice on 2026-12-19 with the
+`us-east-1`; and [the change of models](bedrock.md#change-which-models-the-host-may-call)
+as its page gives it. That change was made twice on 2026-12-19 with the
 values written on the command line, not read from a file. The 3-hour power-off was met once,
 on 2026-12-19: the first host of that day no longer answered after its three
 hours. Nobody watched it happen.
-
-## Changing the host scripts
-
-The rules the host keeps are checked without AWS by a rehearsal. It runs
-`host-setup.sh` and `use-bedrock.sh` in an Amazon Linux 2023 container, as root, up
-to the point where a real host is needed, and then makes about 325 checks. It does this twice, once as one Mac and once
-with a second Mac's keys, where it makes about 365. It needs
-Docker and takes a few minutes:
-
-```sh
-bash deploy/aws/rehearse.sh
-```
-
-It ends with `REHEARSAL PASSED`, and continuous integration runs it on every pull
-request. It reads the files git tracks, as they are in your working folder, so add
-a new file to git before rehearsing.
-
-What it holds:
-
-- **The generated files, whole.** Each service's unit, the rule script, the
-  exchange policy and the Bedrock start command are compared with the copies in
-  [`expected/`](expected). A changed command line, user or protection shows as a
-  difference. To change one on purpose, change its expected copy in the same
-  commit, so the change is seen in review.
-- **Who can read and change what.** Every file in a service's folder is owned by
-  that service's user and closed to others; no service user can open another's
-  folder, write to the code, the units or the rule script, or use `sudo`.
-- **Secrets stay put.** Each of the twelve secret files exists once on the whole
-  machine, and none appears in the set-up log, plainly or encoded.
-- **Listeners.** Five services, started from their units' commands, listen on
-  `127.0.0.1` only, each as its own user.
-- **The two unused services.** They are installed first, as the AWS image has
-  them, with stand-ins running under the agent's names. After set-up both are
-  gone, the stand-ins have been stopped, and the SSH server asks no program for keys.
-- **A second Mac's keys.** With one Mac every generated file is exactly as before.
-  With two, each tunnel key has the same limits on its own line and is probed in
-  the same way, both client keys are registered, and a second Mac's keys that
-  are incomplete, repeated or not public stop the script before anything is made.
-- **The tunnel key, against a real SSH server.** With both limits, with the key's
-  options alone and with the server's settings alone, the key forwards to an
-  allowed port and is refused another port, the SSH server itself, a command, a
-  terminal and a port back toward the Mac. A run with neither limit shows the same
-  probes getting through, so a refusal means something. Every connection is closed
-  between runs.
-- **The rule that keeps the AWS role to the gateway's user.** The whole rule set is
-  compared, also after being run twice and after a clean slate.
-- **Refusals.** A client key file holding a private key, and bad input to the
-  switch to Bedrock, stop the scripts before anything is made.
-
-What it cannot show is what only a live host has: Keycloak and the authorization
-server starting, `systemd` running the units, the role's credentials really being
-refused, the stack's success signal, and Bedrock. Those parts of the script are
-read as text for a few fixed lines, which is weaker. A change to them still needs
-a live run.
 
 ## What this does and does not protect
 
@@ -896,7 +468,7 @@ a live run.
   can write. Nothing on the host listens for such a file. In short, whoever
   controls the Mac during a session can use the services, as any program on the
   Mac can, but cannot read the host's keys.
-- **A key belongs to a Mac, not to a person.** With [a second Mac](#a-second-mac)
+- **A key belongs to a Mac, not to a person.** With [a second Mac](second-mac.md)
   the host holds two tunnel keys, each with the same limits, and the authorization
   server two client keys. Neither says who is signed in: either Mac's keys work
   for either synthetic user, if that user signs in to Keycloak on that Mac. What
@@ -937,7 +509,7 @@ a live run.
   The lab's AWS user can do that while its key is active, and its profile is on
   the Mac: the host could be replaced by one that accepts an administrator's
   key. The old host's keys are destroyed with it, not handed over. That user is
-  [limited in several ways](#a-user-made-for-the-lab): its roles sit under a
+  [limited in several ways](lab-user.md): its roles sit under a
   ceiling, and it cannot delete or re-open what the lab did not make.
   It can still run hosts of its own design in the account's networks, call
   Bedrock, and leave a Bedrock-only role behind.

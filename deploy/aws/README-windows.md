@@ -3,7 +3,7 @@
 A Windows 11 laptop can be the lab's second machine: the broker and Claude Code
 run on it, natively, from PowerShell, and everything else is on
 [the AWS host](README.md) that a Mac created. This page is the Windows form of
-[A second Mac](README.md#a-second-mac); the owner's side of it is unchanged.
+[A second Mac](second-mac.md); the owner's side of it is unchanged.
 [The laptop side on Windows](../../docs/concepts/windows-laptop.md) shows what is
 the same as on a Mac and what differs.
 
@@ -15,7 +15,7 @@ Last run on 2026-12-13, with the key in the TPM, the mock model and then a real
 model on Bedrock
 ([record](../../workflow/releases/0.15.0/windows-tpm-helper/live-run.md)).
 
-The host turns itself off 3 hours after the owner created it and cannot be
+The host turns itself off 3 hours after the owner created it and is not
 started again: do every step here in one sitting with the owner.
 
 What Windows does not do: any server component, and creating or deleting the
@@ -87,7 +87,7 @@ echo "Give the owner the folder $work\for-the-owner"
 
 Carry the folder to the owner by a means you trust, and tell them the line
 starting `256 SHA256:` separately. The owner then follows
-[A second Mac](README.md#a-second-mac) from "On the owner's Mac", creates the
+[A second Mac](second-mac.md) from "On the owner's Mac", creates the
 host, and gives you the host's address and its `SHA256:` fingerprint.
 
 ## 3. Check the host's identity
@@ -162,7 +162,7 @@ started, and removes the session's folder.
 ### With a real model
 
 When the owner has switched the host to Amazon Bedrock
-([how](README.md#optional-use-amazon-bedrock)), the command above no longer
+([how](bedrock.md)), the command above no longer
 works as written: add `--text-only --model lab-claude-text`. With the route
 set for tool use:
 

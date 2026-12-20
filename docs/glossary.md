@@ -311,7 +311,7 @@ host or reaches the gateway.
 An AWS policy attached to a role as a ceiling: the role can do only what both the
 ceiling and its own policy allow. The lab's AWS user may create a role only under
 one, so it cannot grant itself more. See
-[the AWS procedure](../deploy/aws/README.md#a-user-made-for-the-lab).
+[the AWS procedure](../deploy/aws/lab-user.md).
 
 ### Loopback
 

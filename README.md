@@ -165,7 +165,7 @@ costs a few cents a day until you delete the stack, the guide's last step.
 Bedrock calls cost extra. For Bedrock, start the broker with
 `--text-only --model lab-claude-text`. `--text-only` caps the length of replies
 and turns off features Bedrock refuses. Use it even when the
-[route allows tool calls](deploy/aws/README.md#a-tool-call-by-a-real-model).
+[route allows tool calls](deploy/aws/bedrock.md#a-tool-call-by-a-real-model).
 
 ## Documentation
 

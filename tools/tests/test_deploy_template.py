@@ -308,6 +308,12 @@ def test_each_rule_is_really_checked(break_it):
     assert problems(broken) != []
 
 
+def guide():
+    """The AWS guide's pages as one text: a block is found by its content, whichever page it is on."""
+    pages = ["README.md", "lab-user.md", "second-mac.md", "bedrock.md", "maintaining.md"]
+    return "\n".join((DEPLOY / page).read_text() for page in pages)
+
+
 MODELS = "arn:aws:bedrock:us-east-1:000000000000:inference-profile/us.synthetic-1:0,arn:aws:bedrock:*::foundation-model/synthetic-1:0"
 NOT_MODELS = ["PROFILE_ID,MODEL_ID", MODELS.replace("us-east-1", ""), MODELS.replace("000000000000", ""), MODELS.replace(",", ", "), ""]
 
@@ -316,7 +322,7 @@ def test_the_parameters_block_refuses_models_without_a_region_or_an_account(tmp_
     import subprocess
     import sys
 
-    code = re.search(r'"\$model_arns" "\$image_id" <<\'PY\'\n(.*?)\nPY\n', (DEPLOY / "README.md").read_text(), re.S).group(1)
+    code = re.search(r'"\$model_arns" "\$image_id" <<\'PY\'\n(.*?)\nPY\n', guide(), re.S).group(1)
     # Everything else the block reads is there, so only the refusal can stop it.
     assert written_parameters(tmp_path, second=False)["ModelArns"] == MODELS
     for not_models in NOT_MODELS:
@@ -328,10 +334,10 @@ def test_the_parameters_block_refuses_models_without_a_region_or_an_account(tmp_
 
 def test_the_model_permissions_are_built_from_the_region_in_force():
     """A literal Region here gives a host made elsewhere a role that lets no request through."""
-    lines = re.findall(r'^model_arns="(.*)"$', (DEPLOY / "README.md").read_text(), re.M)
+    lines = re.findall(r'^model_arns="(.*)"$', guide(), re.M)
     assert len(lines) == 2
     assert all(line.startswith("arn:aws:bedrock:$region:$account:inference-profile/") for line in lines)
-    assert (DEPLOY / "README.md").read_text().count('region="${AWS_REGION:-${AWS_DEFAULT_REGION:-$(aws configure get region)}}"') == 2
+    assert guide().count('region="${AWS_REGION:-${AWS_DEFAULT_REGION:-$(aws configure get region)}}"') == 2
 
 
 def written_parameters(tmp_path, second):
@@ -340,7 +346,7 @@ def written_parameters(tmp_path, second):
     import subprocess
     import sys
 
-    code = re.search(r'"\$model_arns" "\$image_id" <<\'PY\'\n(.*?)\nPY\n', (DEPLOY / "README.md").read_text(), re.S).group(1)
+    code = re.search(r'"\$model_arns" "\$image_id" <<\'PY\'\n(.*?)\nPY\n', guide(), re.S).group(1)
     jwks = json.dumps({"keys": [{"kty": "RSA", "n": "A" * 342, "e": "AQAB", "kid": "made-up", "alg": "RS256", "use": "sig"}]})
     (tmp_path / "as-public").mkdir(exist_ok=True)
     (tmp_path / "as-public" / "exchange-client-jwks.json").write_text(jwks)
@@ -376,7 +382,7 @@ def test_the_readme_writes_parameters_the_template_accepts(tmp_path, second):
 def test_the_address_command_names_every_parameter():
     """update-stack resets a parameter it does not name to its default: a second Mac would lose its
     way in, and a host made larger would be replaced by a smaller one."""
-    commands = re.findall(r"aws cloudformation update-stack.*?\n```", (DEPLOY / "README.md").read_text(), re.S)
+    commands = re.findall(r"aws cloudformation update-stack.*?\n```", guide(), re.S)
     [command] = [found for found in commands if "ParameterKey=OwnerAddress,ParameterValue" in found]
     named = set(re.findall(r"ParameterKey=(\w+)", command))
     assert named == set(TEMPLATE["Parameters"])
@@ -388,7 +394,7 @@ def test_the_models_command_names_every_parameter_and_changes_only_the_models(tm
     import subprocess
     import sys
 
-    code = re.search(r'"\$aws_work" "\$model_arns" <<\'PY\'\n(.*?)\nPY\n', (DEPLOY / "README.md").read_text(), re.S).group(1)
+    code = re.search(r'"\$aws_work" "\$model_arns" <<\'PY\'\n(.*?)\nPY\n', guide(), re.S).group(1)
     models = MODELS
     subprocess.run([sys.executable, "-c", code, str(tmp_path), models], check=True, capture_output=True)
     written = json.loads((tmp_path / "models.json").read_text())
