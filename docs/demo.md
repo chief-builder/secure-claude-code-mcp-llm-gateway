@@ -14,8 +14,8 @@ by the broker and can last an hour, so there is no need to hurry.
    [the AWS README](../deploy/aws/README.md), steps 1 to 4. In step 1 also make the
    administrator's key: the switch to Bedrock and the closing shot need it.
 2. Switch the host to Bedrock with tool use:
-   [Optional: use Amazon Bedrock](../deploy/aws/README.md#optional-use-amazon-bedrock)
-   and [A tool call by a real model](../deploy/aws/README.md#a-tool-call-by-a-real-model),
+   [A real model on Amazon Bedrock](../deploy/aws/bedrock.md)
+   and [A tool call by a real model](../deploy/aws/bedrock.md#a-tool-call-by-a-real-model),
    up to and including the `--tool-check` run.
 3. Open two terminal windows side by side, both with the lab's paths loaded.
    The left one is for Claude Code. Make it at least 100 columns wide.

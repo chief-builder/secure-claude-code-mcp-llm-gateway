@@ -577,7 +577,7 @@ fixes on the path a tool call takes are included.
   offers the model one tool, as an ordinary request and as a stream, and says
   whether the model asked for it. It calls nothing.
 - **The procedure for a tool call by a real model** on the AWS host, in
-  [`deploy/aws/README.md`](deploy/aws/README.md#a-tool-call-by-a-real-model),
+  [`deploy/aws/README.md`](deploy/aws/bedrock.md#a-tool-call-by-a-real-model),
   written from the run.
 - **Four more property rules, 37 in all,** for what the adapter accepts in a
   request with tools and in a reply with a call, and 68 more deliberate changes
@@ -764,7 +764,7 @@ keys apart, and only the lab's set-up knew one of each.
   registered with the authorization server. The host refuses, before it makes
   anything, a second Mac given by halves, a repeated key or key ID, and a key
   file with a private field. The README's section
-  [A second Mac](deploy/aws/README.md#a-second-mac) says what each of the two
+  [A second Mac](deploy/aws/second-mac.md) says what each of the two
   people does and how each checks what they received.
 - **EC2 Instance Connect and the Systems Manager agent are removed from the
   host,** before any user exists. Set-up stops if either is still installed, if
