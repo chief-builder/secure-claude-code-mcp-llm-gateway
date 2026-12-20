@@ -11,22 +11,24 @@ happens to one tool call, and where each check sits. It builds on
 ```mermaid
 flowchart LR
     C["Caller<br/>holds: MCP token,<br/>DPoP private key"]
-    G["MCP gateway<br/>holds: tool policy,<br/>tool server credential"]
-    T["Tool server<br/>holds: the tools"]
+    G["MCP gateway<br/>holds: tool policy,<br/>a credential for each tool server"]
+    T["Mock tool server<br/>holds: the lab's tools"]
+    H["GitHub's tool server, if added<br/>holds: GitHub's tools"]
     A["Authorization server<br/>holds: token signing key"]
     C -->|"MCP token + fresh proof"| G
     G -->|"its own credential,<br/>a request it built itself"| T
+    G -.->|"a GitHub token kept for that user,<br/>a request it built itself"| H
     G -.->|"fetches public keys"| A
 ```
 
-The caller's token and proof stop at the gateway. The tool server never sees them,
-and never learns who the lab's user is. The drawing shows one tool server; the
-gateway can stand in front of two, and the second, GitHub's, is sent a GitHub
-token kept for that user ([two tool servers](two-tool-servers.md)). The gateway never sees the caller's private key.
-In the lab the caller is the broker, acting for Claude Code, or the lab's test
-client. [From Claude Code to a tool server](claude-code-to-tool-server.md) shows the
-broker's side. The gateway can stand in front of a second tool server, GitHub's:
-[two tool servers behind one gateway](two-tool-servers.md) shows what changes.
+The caller's token and proof stop at the gateway. No tool server sees them, and
+the mock never learns who the lab's user is. GitHub's server, when it is added,
+is sent a GitHub token kept for that user
+([two tool servers behind one gateway](two-tool-servers.md) shows what changes).
+The gateway never sees the caller's private key. In the lab the caller is the
+broker, acting for Claude Code, or the lab's test client.
+[From Claude Code to a tool server](claude-code-to-tool-server.md) shows the
+broker's side.
 
 ## One allowed call
 

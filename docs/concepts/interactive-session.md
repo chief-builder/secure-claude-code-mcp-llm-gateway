@@ -165,17 +165,19 @@ long it waited.
 ```mermaid
 sequenceDiagram
     participant C as Claude Code
-    participant L as The broker's lock
+    participant B as Broker, with its one lock
     participant G as Gateway
-    C->>L: request 1 arrives
-    Note over L: free: turn_taken waited_ms=0 busy=no
-    L->>G: request 1 is sent
-    C->>L: request 2 arrives while 1 is under way
-    Note over L: taken: request 2 waits
-    G-->>C: reply 1 ends
-    Note over L: turn_taken waited_ms=673 busy=yes
-    L->>G: request 2 is sent
-    G-->>C: reply 2
+    C->>B: request 1 arrives
+    Note over B: lock free: turn_taken waited_ms=0 busy=no
+    B->>G: request 1 is sent
+    C->>B: request 2 arrives while 1 is under way
+    Note over B: lock taken: request 2 waits
+    G-->>B: reply 1
+    B-->>C: reply 1 ends
+    Note over B: turn_taken waited_ms=673 busy=yes
+    B->>G: request 2 is sent
+    G-->>B: reply 2
+    B-->>C: reply 2
 ```
 
 A line with `busy=yes` is one request that waited, and `waited_ms` is how long.

@@ -29,7 +29,7 @@ line of reason, and the human says yes.
 - Windows: nothing here runs Windows code. The `test-windows` job in CI runs the broker's suite, `components/oauth-as/tests/test_windows_private.py`, the signing helper's tests against its software-store variant, and the two Windows lists of deliberate mistakes (`mutants-windows.toml` and `mutants-tpm.toml` under `workflow/verification/properties/`; every entry of the second but `W-TPM-9`, which needs a TPM) on every push; push the task branch and read that job. What needs a TPM runs only on the owner's Windows laptop, with `SECURE_SIGNER_TEST_BINARY` set
 - Docs check: `uv run python tools/check_docs.py` (links, heading anchors, shell blocks)
 - AWS host rehearsal: `bash deploy/aws/rehearse.sh` (needs Docker; about four minutes; run after any change under `deploy/aws` or to a service's command line), and `shellcheck deploy/aws/*.sh`
-- Run locally: follow the component READMEs in the order the root `README.md` lists
+- Run locally: follow `docs/quickstart.md`; `components/gateway/README-mcp.md` adds the tools
 - Version lives in: `pyproject.toml`, field `version`
 
 All components share one environment defined by the root `pyproject.toml` and

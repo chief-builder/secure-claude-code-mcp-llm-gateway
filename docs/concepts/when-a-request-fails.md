@@ -120,12 +120,9 @@ sequenceDiagram
     Note over B: The broker stops Claude Code,<br/>says that the helper stopped, and exits with 1
 ```
 
-Before release 0.5.0 the broker treated signing as something that could not fail.
-The request above was answered with a bare 500, and on the model path the log said
-`invocation_succeeded`. Two things changed. The broker now reports a signer that
-stops, refuses or answers badly as the known failure it is. And on the model path,
-in the broker and in the LLM gateway, an unplanned error is logged as
-`invocation_failed`, never as a success.
+The broker reports a signer that stops, refuses or answers badly as the known
+failure it is. And on the model path, in the broker and in the LLM gateway, an
+unplanned error is logged as `invocation_failed`, never as a success.
 
 ## Finding out what happened
 
@@ -200,7 +197,7 @@ the reply has begun its status is already 200, and an error then cuts it off.
   says why in a line of its own just before; see
   [Why the Bedrock adapter refused](#why-the-bedrock-adapter-refused).
 - An unplanned error still produces a plain 500 with no request ID in the reply,
-  so it cannot be looked up from the reply. Since release 0.6.0 the five handlers
+  so it cannot be looked up from the reply. The five handlers
   that carry a request write one line for it, with the request ID, next to the
   web server's own error output: `invocation_failed` on the model path (LLM
   gateway and broker), `request_failed` in the MCP gateway, `mcp_request_failed`
@@ -218,12 +215,9 @@ the reply has begun its status is already 200, and an error then cuts it off.
   web server still saw as connected. A caller that leaves after the operating
   system has accepted the last piece, or whose departure the web server has
   not yet seen, is logged as a success: the gateway cannot know what was read.
-- Two failures were logged under a name that fitted something else until release
-  0.6.0. A broken connection from a gateway to the authorization server could be
-  logged as `replay_unavailable`; it is now `trust_unavailable`, and keys already
-  checked keep serving until their own expiry. A broken connection to the model
-  server could be logged as `client_disconnected`; it is now `mock_failed` or
+- A broken connection from a gateway to the authorization server is logged as
+  `trust_unavailable`, and keys already checked keep serving until their own
+  expiry. A broken connection to the model server is logged as `mock_failed` or
   `bedrock_failed` in the LLM gateway and `gateway_failed` in the broker.
-  Neither was ever logged as a success.
 - The lab keeps its logs on the terminal each service runs in. Nothing collects or
   retains them.

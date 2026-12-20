@@ -137,7 +137,9 @@ accepted against empty state.
 
 - One exchange client and two fixed targets: the model gateway
   (`urn:lab:llm-gateway`, scope `llm:invoke`) and the MCP gateway
-  (`https://127.0.0.1:8083/mcp`, scope `mcp:invoke`). All are fixed in code.
+  (`https://127.0.0.1:8083/mcp`, scope `mcp:invoke`). The names and scopes are fixed
+  in code; the MCP gateway's address is the lab's own unless the server is started
+  with `--addresses` ([other addresses](../../docs/other-addresses.md)).
 - The exchange client's private key is a file on the same machine. In production
   that authority belongs at a separate service boundary.
 - An ID token is a bearer credential for the minute it is accepted. It can be

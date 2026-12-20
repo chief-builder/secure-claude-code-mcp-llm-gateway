@@ -23,7 +23,7 @@ Planned on 2026-12-19 · Theme: documentation a new reader can enter, and that s
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| docs-stale-facts | Documentation | backlog | — |
+| docs-stale-facts | Documentation | shipped | [outcome](releases/0.19.0/docs-stale-facts/outcome.md) |
 | one-name-and-glossary | Documentation | backlog | — |
 | aws-guide-region-and-models | Hosted identity services | backlog | — |
 | aws-guide-reorder | Hosted identity services | backlog | — |

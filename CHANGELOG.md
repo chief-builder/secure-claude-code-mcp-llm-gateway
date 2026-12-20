@@ -19,8 +19,9 @@ stops is now named as the cause
   [the MCP guide's first block](components/gateway/README-mcp.md#run-it); the
   rest of the lab folder keeps working. A host on AWS is always made new and
   needs nothing.
-- **Nothing else has to be done.** No dependency changed, and no command of the
-  quickstart or of the guides changed. A Secure Enclave helper built under
+- **Nothing else has to be done.** No dependency changed. The same `printf` line
+  changed in [the guide for other addresses](docs/other-addresses.md), for a lab
+  that uses one; no other command that sets up or runs the lab changed. A Secure Enclave helper built under
   0.17.0 needs no rebuild.
 
 ### What is new

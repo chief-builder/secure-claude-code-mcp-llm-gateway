@@ -7,7 +7,9 @@ in, exchanges the ID token for a gateway token bound to a DPoP key, and launches
 Claude Code pointed at a temporary loopback listener. Claude Code holds only a
 random secret for that one session; the broker holds the gateway token and signs a
 fresh proof for every request. This directory covers Component 6 (the broker) and
-Component 7 (keeping the DPoP key in Apple's Secure Enclave).
+Component 7 (keeping the DPoP key in hardware: Apple's Secure Enclave on a Mac, the
+Trusted Platform Module on a Windows laptop). The broker runs on macOS and on
+[Windows 11](#on-windows).
 
 ## Run it
 
@@ -189,6 +191,10 @@ place of the two gateways. With no option it runs the text-only prompt, and with
 
 | Option | Effect |
 |---|---|
+| `CLIENT_DIR` (first, no option name) | Required. The folder with the exchange client's key, which the quickstart makes |
+| `--keycloak-ca PATH` | Required. The certificate authority to trust for Keycloak |
+| `--as-ca PATH` | Required. The certificate authority to trust for the authorization server |
+| `--gateway-ca PATH` | Required. The certificate authority to trust for the model gateway |
 | `--model NAME` | Model name passed to the CLI. Default `sonnet` |
 | `--claude PATH` | The Claude Code executable. Default `claude` on `PATH` |
 | `--secure-signer PATH` | Use the signing helper at `PATH` for the DPoP key: the Secure Enclave helper on a Mac, the TPM helper on Windows |
@@ -216,12 +222,20 @@ treats a helper that answers badly is tested everywhere, with a stand-in helper
   boundary checks, the clean child environment, and supervision of the CLI. In MCP
   mode, also the `/mcp` path (`forward_mcp`) and the configuration file Claude Code
   is given (`write_mcp_config`).
+- [`broker_reasons.py`](broker_reasons.py) — the fixed words the broker prints
+  when it stops, and which stage of its work each belongs to.
+- [`broker_windows.py`](broker_windows.py) — what Windows does its own way: the
+  job that ends Claude Code, requests to stop, and the console.
 - [`hardware_signer.py`](hardware_signer.py) — the pipe protocol to the signing
   helper, with size limits and a timeout.
-- [`native/SecureSigner.swift`](native/SecureSigner.swift) — the helper: it creates
-  the key, refuses to sign for any address but the lab's four (Keycloak's token address, the authorization
-  server and the two gateways), and exits when
-  the screen locks.
+- [`native/SecureSigner.swift`](native/SecureSigner.swift) — the helper on a Mac:
+  it creates the key, refuses to sign for any address but the lab's four
+  (Keycloak's token address, the authorization server and the two gateways), and
+  exits when the screen locks.
+- [`native/TpmSigner.cs`](native/TpmSigner.cs) — the helper on Windows, with the
+  key in the TPM; it speaks the same lines and signs for the same four addresses.
+- [`native/build_signer.py`](native/build_signer.py) — builds either helper, for
+  the lab's own addresses or those of an `--addresses` file.
 - [One request, end to end](../../docs/concepts/request-walkthrough.md) shows where
   the broker sits in the whole flow.
 - Design specs: [Component 6](../../docs/component-06/design-spec.md),
@@ -271,6 +285,11 @@ every figure, how it was measured and what was not.
   `--interactive` a person typing; built-in tools disabled either way. A fixed
   prompt ends when the first five-minute token expires; an interactive session
   is renewed for one hour at most.
+- With the Bedrock backend, a reply that sends nothing for 15 seconds is ended:
+  the broker waits that long for the gateway, and the gateway for Bedrock. Seen
+  live before the first piece of a reply, where Claude Code showed "API Error:
+  504"; between two pieces the reply ends with an error event instead
+  ([detail](../../docs/limitations.md)).
 - An interactive broker holds a Keycloak refresh token in memory, tied to the
   session's key. A person disabled at Keycloak keeps a running session until
   the tokens it has expire, five minutes at most.
@@ -293,7 +312,9 @@ every figure, how it was measured and what was not.
   is scripted to ask for `lab_echo`, and then for GitHub's `get_file_contents`
   when that tool is offered. With the Bedrock backend on a route with tool
   use, the model chooses; that was run live on 2026-12-07
-  ([record](../../workflow/releases/0.9.0/real-model-tool-call/outcome.md)). Any tool the MCP gateway
+  ([record](../../workflow/releases/0.9.0/real-model-tool-call/outcome.md)) and
+  2026-12-08 with Claude Haiku 4.5, and on 2026-12-19 with Claude Sonnet 4.6 as
+  well. Any tool the MCP gateway
   shows the user may be called without a prompt. The
   broker relays MCP requests without reading them; the MCP gateway does the
   checking. Of Claude Code's headers it passes on only `MCP-Protocol-Version`,

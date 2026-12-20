@@ -30,6 +30,9 @@ The steps, in order:
 5. [Run Claude Code through the broker](#5-run-claude-code-through-the-broker).
 6. [Delete everything](#6-delete-everything). Do this every time.
 
+The host's MCP gateway stands in front of the mock tool server only. GitHub's
+tool server, which the local lab can add, is not set up on the host.
+
 Optional, and each needs something done early: [a real model on Amazon Bedrock](#optional-use-amazon-bedrock)
 in place of the mock model comes after step 5 and needs the administrator's key
 from step 1; [a second Mac](#a-second-mac) or a Windows laptop gives its public
@@ -179,9 +182,9 @@ answers, so Bedrock is not called. Naming the model now makes the role ready for
 [the switch to Bedrock](#optional-use-amazon-bedrock) later. Use the
 ARNs of a model your account can use, separated by commas, for example an inference
 profile and the model behind it. A model the Bedrock console lists is not always
-one your account may call: send it one word in the console first. Three listed
-models were refused on 2026-12-19
-([record](../../workflow/releases/0.18.0/real-model-long-session/outcome.md#findings)).
+one your account may call: AWS holds some models back from an account. Send the
+model one word in the console first; if it answers there, it can be named here
+([three that did not](../../workflow/releases/0.18.0/real-model-long-session/outcome.md#findings)).
 
 ```sh
 model_arns="arn:aws:bedrock:us-east-1:$(aws sts get-caller-identity --query Account --output text):inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0,arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
@@ -240,8 +243,10 @@ aws cloudformation validate-template --template-body file://deploy/aws/template.
 ```
 
 Create the stack and wait. It takes about ten minutes, most of it the host setting
-itself up. The stack is complete only when all six services have passed their
-health checks on the host.
+itself up. The stack is complete only when Keycloak and the six services the host
+starts beside it (the authorization server, the two gateways, the mock model, the
+mock tool server and the small server that hands out the host's public files)
+have passed their checks on the host.
 
 ```sh
 aws cloudformation create-stack --stack-name secure-claude-lab \

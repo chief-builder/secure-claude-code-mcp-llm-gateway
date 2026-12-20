@@ -259,5 +259,5 @@ The certificates last seven days. After that, clean up and start again from step
 - [One request, end to end](concepts/request-walkthrough.md) — what just happened.
 - [MCP gateway](../components/gateway/README-mcp.md) — add a tool server, and run
   Claude Code again so it lists the tools the synthetic user is allowed.
-- [Component READMEs](../README.md#components) — run and test each part on its own.
+- [Component READMEs](../README.md#components) — how each part is run and tested, with the lab folder made here.
 - [Documentation index](README.md) — explanations and verification records.

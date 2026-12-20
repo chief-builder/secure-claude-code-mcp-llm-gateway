@@ -14,13 +14,14 @@ flowchart TD
     CC["Claude Code<br/><i>holds: a one-session secret</i>"]
     B["Credential broker<br/><i>holds: both tokens, the DPoP key,<br/>its own client key</i>"]
     T["SSH tunnels on the Mac<br/><i>holds: a key that can only<br/>forward five loopback ports</i>"]
-    S["The host's one open door:<br/>SSH, from the owner's address only,<br/>as a user with no shell"]
+    S["The host's one open door:<br/>SSH, from the owner's address<br/>(and a second laptop's, if one was named),<br/>as a user with no shell"]
     KC["Keycloak · 8080"]
     AS["Authorization server · 8081<br/><i>holds: token signing key</i>"]
     LG["LLM gateway · 8082<br/><i>the only user that may use<br/>the host's AWS role</i>"]
     MG["MCP gateway · 8083<br/><i>holds: tool rules</i>"]
     M["Mock model · 8765"]
     TS["Mock tool server · 8767"]
+    PF["Public files · 8090<br/><i>the certificates the laptop<br/>needs to trust the services</i>"]
     BR["Amazon Bedrock"]
     CC --> B
     B -->|"the same addresses<br/>as in the local lab"| T
@@ -29,6 +30,7 @@ flowchart TD
     S --> AS
     S --> LG
     S --> MG
+    S --> PF
     LG --> M
     LG -.->|"with the Bedrock backend"| BR
     MG --> TS
@@ -38,13 +40,14 @@ flowchart TD
     classDef back fill:#3f3f46,stroke:#a1a1aa,color:#fff
     class CC,B,T mac
     class S door
-    class KC,AS,LG,MG,M,TS host
+    class KC,AS,LG,MG,M,TS,PF host
     class BR back
 ```
 
 Blue boxes are on the Mac. Green boxes are on the AWS host, each listening only on
 that host's own loopback address. The orange box is the single way from one to the
-other.
+other. GitHub's tool server is not part of this picture: the host's MCP gateway
+is set up with the mock tool server alone.
 
 ## Why no code had to change
 

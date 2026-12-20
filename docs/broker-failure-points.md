@@ -33,8 +33,14 @@ standard error, `The broker stopped: …`, always one of the
 ## What the broker says when it stops
 
 One line, chosen by the stage the broker was in and the type of the error, never
-by the error's text. So no token, path or word from a server can be in it. All the
-phrases are in `components/broker/broker_reasons.py`.
+by the error's text. So no token, path or word from a server can be in it. The
+phrases of that line are in `components/broker/broker_reasons.py`. The broker's
+other fixed lines are in `components/broker/broker.py`: the two lines of advice
+named below; two that MCP mode with a fixed prompt prints, "A tool call failed or
+was refused" and "Claude Code's session report could not be read"; and, for a
+session a person types in, the line that says when it will end and the closing
+line "This session is over: …" with one of four endings
+([what each means](../components/broker/README.md#with-a-person-typing)).
 
 | The line says | Tables below |
 |---|---|
@@ -216,6 +222,7 @@ The status is what Claude Code gets; the word after it is the event in the broke
 | The signer fails | `sign` | 503 `signer_unavailable`; the session ends | protects | `test_a_failed_signer_is_reported_as_a_failed_request` | M-FMAP-8h |
 | The session ends while the proof is made | `sign` | 401 `session_expired` | protects | `test_a_session_that_ends_during_the_wait_sends_nothing` | V-RELAY-b2 |
 | The gateway cannot be reached, or is too slow | `Invocation.__call__` | 502 `gateway_failed`, 504 `gateway_timeout` | breakdown | `test_only_retries_explicit_well_formed_nonce_challenge`; `test_a_broken_connection_to_a_gateway_is_a_named_refusal` |  |
+| The gateway sends nothing for 15 seconds, before a reply or between two pieces of one | `https_client` sets the wait; `Invocation.__call__` answers | 504 `gateway_timeout`, or an error event once the reply has begun. With the Bedrock backend the gateway waits as long for Bedrock, so a model that goes quiet for 15 seconds ends this way ([seen live](../workflow/releases/0.18.0/real-model-long-session/outcome.md#findings), where Claude Code showed "API Error: 504") | breakdown | `test_only_retries_explicit_well_formed_nonce_challenge` for a wait that ends before a reply; none for the 15 seconds themselves or for a wait between two pieces |  |
 | The gateway's nonce is malformed | `open_upstream` | 502 `invalid_gateway_nonce` | protects | `test_only_retries_explicit_well_formed_nonce_challenge` | M-FMAP-8i |
 | The gateway answers anything but 200, or in another form | `Invocation.forward` | 502 `invalid_gateway_response`, whatever the gateway's own status (fault 2) | breakdown | `test_only_retries_explicit_well_formed_nonce_challenge` (401 only) |  |
 | A whole reply is not JSON | `Invocation.forward` | 502 `invalid_gateway_response` | breakdown | none |  |
