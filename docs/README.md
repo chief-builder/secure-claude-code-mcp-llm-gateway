@@ -68,6 +68,7 @@ on the one before.
 
 | Document | What it covers |
 |---|---|
+| [Messages and what to do](messages.md) | Every line a server prints when it will not start and every event it logs when it refuses a request, with what to do about each, and why Claude Code shows 502 for most of them |
 | [When a request fails](concepts/when-a-request-fails.md) | How every service reports a refusal or a breakdown: a vague reply, an exact log line, and how to match them, in diagrams |
 | [Where the broker can fail, and what stands behind it](concepts/broker-failure-map.md) | The stages of a session and how each can end, how the tests of the broker's checks are themselves tested, and which of its rules a server enforces again, in diagrams |
 | [The broker's failure points](broker-failure-points.md) | Every place the broker refuses, gives up or ends: what a person sees, the test that covers it, and the proof that the test can fail |

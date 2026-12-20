@@ -33,7 +33,7 @@ Planned on 2026-12-19 · Theme: documentation a new reader can enter, and that s
 | threat-model-page | Verification evidence | shipped | [outcome](releases/0.19.0/threat-model-page/outcome.md) |
 | missing-concept-pages | Sender-constrained access; Gateway and inference | shipped | [outcome](releases/0.19.0/missing-concept-pages/outcome.md) |
 | component-pages-trimmed | Documentation | shipped | [outcome](releases/0.19.0/component-pages-trimmed/outcome.md) |
-| messages-and-what-to-do | Local credential broker; MCP gateway | backlog | — |
+| messages-and-what-to-do | Local credential broker; MCP gateway | shipped | [outcome](releases/0.19.0/messages-and-what-to-do/outcome.md) |
 | walkthroughs-today | Documentation | backlog | — |
 | changelog-dates | Documentation | backlog | — |
 | lab-to-deployment-page | Documentation | shipped | [outcome](releases/0.19.0/lab-to-deployment-page/outcome.md) |
