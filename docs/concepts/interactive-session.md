@@ -24,7 +24,7 @@ flowchart LR
         C --- F
         B -. "makes it, deletes it" .- F
     end
-    B -->|"token + proof"| G["LLM gateway"]
+    B -->|"token + proof"| G["Model gateway"]
     B -->|"token + proof"| M["MCP gateway"]
     G --> L["Model"]
     M --> T["Tool server"]
@@ -77,7 +77,7 @@ sequenceDiagram
     K-->>B: A fresh ID token and the next refresh token.<br/>The used one no longer works
     B->>A: ID token, client assertion, proof (model gateway)
     A->>A: This ID token: not used before for this target.<br/>This sign-in with this key: under an hour old
-    A-->>B: A new model token: a five-minute pass<br/>for the LLM gateway, ending within the hour
+    A-->>B: A new model token: a five-minute pass<br/>for the model gateway, ending within the hour
     B->>A: The same ID token, for the MCP gateway (MCP mode)
     A-->>B: A new MCP token: the same kind of pass,<br/>for the MCP gateway
     B->>B: Check both new tokens as at the start,<br/>then swap them for the old pair in one step

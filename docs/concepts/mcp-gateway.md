@@ -80,8 +80,8 @@ flowchart TD
     A -->|"yes"| F["Forward the call"]
 ```
 
-A model token fails at the token check, because its audience is the LLM gateway. A
-proof made for the LLM gateway fails at the proof check, because a proof names the
+A model token fails at the token check, because its audience is the model gateway. A
+proof made for the model gateway fails at the proof check, because a proof names the
 address it was made for.
 
 ## Hiding a tool

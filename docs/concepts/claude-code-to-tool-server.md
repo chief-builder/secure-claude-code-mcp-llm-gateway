@@ -114,7 +114,7 @@ kinds of trip take two different roads, each with its own token:
 flowchart LR
     C["Claude Code"]
     B["Broker"]
-    LG["LLM gateway"]
+    LG["Model gateway"]
     M["Mock model"]
     MG["MCP gateway"]
     T["Tool server"]
@@ -125,7 +125,7 @@ flowchart LR
 ```
 
 The model token is not accepted by the MCP gateway, and the MCP token is not
-accepted by the LLM gateway. The MCP gateway checks the call against the user's
+accepted by the model gateway. The MCP gateway checks the call against the user's
 tool rules and writes one `tool_called` line with the user and the tool.
 
 The lab's mock model plays the model's part with a fixed script. Offered
@@ -207,7 +207,7 @@ flowchart LR
     B -- "address, nonce,<br/>token if the address takes one" --> L
     K -- "signed proof" --> B
     B -- "proof, no token hash" --> AS["Authorization server<br/>127.0.0.1:8081/token"]
-    B -- "model token + proof<br/>with its hash" --> G["LLM gateway<br/>127.0.0.1:8082/v1/messages"]
+    B -- "model token + proof<br/>with its hash" --> G["Model gateway<br/>127.0.0.1:8082/v1/messages"]
     B -- "MCP token + proof<br/>with its hash" --> M["MCP gateway<br/>127.0.0.1:8083/mcp"]
 ```
 
@@ -221,7 +221,7 @@ token is for its own address and bound to the key that signed the proof. Code:
 
 - **The tool server's descriptions travel to the model.** When Claude Code has
   tools it describes them in every model request, so text written by the tool
-  server passes through the LLM gateway to the model. Neither gateway inspects it.
+  server passes through the model gateway to the model. Neither gateway inspects it.
 - **Five minutes for a fixed prompt.** The session ends when the first of the two
   tokens expires. An interactive session renews both together, for up to an hour
   ([how](interactive-session.md#how-a-session-is-kept-alive)).

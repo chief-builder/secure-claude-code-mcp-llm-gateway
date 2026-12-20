@@ -17,7 +17,7 @@ flowchart TD
     S["The host's one open door:<br/>SSH, from the owner's address<br/>(and a second laptop's, if one was named),<br/>as a user with no shell"]
     KC["Keycloak · 8080"]
     AS["Authorization server · 8081<br/><i>holds: token signing key</i>"]
-    LG["LLM gateway · 8082<br/><i>the only user that may use<br/>the host's AWS role</i>"]
+    LG["Model gateway · 8082<br/><i>the only user that may use<br/>the host's AWS role</i>"]
     MG["MCP gateway · 8083<br/><i>holds: tool rules</i>"]
     M["Mock model · 8765"]
     TS["Mock tool server · 8767"]
@@ -124,7 +124,7 @@ Nothing private is copied between the machines, in either direction.
 | The SSH key for the tunnels | The Mac | No. Its public half is given to the host, for a user that can only forward five ports |
 | An administrator's SSH key | Nowhere, unless the owner asks for one | Its public half is given to AWS only then |
 | The two shared secrets between a gateway and its mock | The host, by root, which gives a copy to each of the two users | No |
-| The host's AWS role credentials | Handed out by AWS on the host | No, and only to the LLM gateway's user and root |
+| The host's AWS role credentials | Handed out by AWS on the host | No, and only to the model gateway's user and root |
 
 ## What got better and what got worse
 

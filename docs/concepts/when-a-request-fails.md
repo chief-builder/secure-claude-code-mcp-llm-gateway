@@ -121,7 +121,7 @@ sequenceDiagram
 ```
 
 The broker reports a signer that stops, refuses or answers badly as the known
-failure it is. And on the model path, in the broker and in the LLM gateway, an
+failure it is. And on the model path, in the broker and in the model gateway, an
 unplanned error is logged as `invocation_failed`, never as a success.
 
 ## Finding out what happened
@@ -218,6 +218,6 @@ the reply has begun its status is already 200, and an error then cuts it off.
 - A broken connection from a gateway to the authorization server is logged as
   `trust_unavailable`, and keys already checked keep serving until their own
   expiry. A broken connection to the model server is logged as `mock_failed` or
-  `bedrock_failed` in the LLM gateway and `gateway_failed` in the broker.
+  `bedrock_failed` in the model gateway and `gateway_failed` in the broker.
 - The lab keeps its logs on the terminal each service runs in. Nothing collects or
   retains them.

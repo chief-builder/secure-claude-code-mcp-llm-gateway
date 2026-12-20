@@ -162,11 +162,13 @@ each gateway records used proofs, each in a small SQLite database until they exp
 
 ## The lab's own parts
 
-### Gateway
+### Model gateway
 
 The service in front of the model. It checks the access token, the DPoP
 proof, the nonce and replay state, then forwards the request. It is the only place
-that holds AWS credentials.
+that holds AWS credentials. Elsewhere such a service is often called an LLM
+gateway, which is where the project's name comes from; these pages say model
+gateway, and "the gateways" for this one and the MCP gateway together.
 
 ### Credential broker
 
@@ -175,6 +177,35 @@ gateway tokens (one for the model, and one for the MCP gateway in MCP mode) and 
 DPoP key, and launches Claude Code. Claude Code talks only to the
 broker, on loopback, with a random secret that is valid for one session. With `--secure-signer` the key
 is in the Mac's Secure Enclave or the Windows laptop's TPM, and the broker holds only the means to ask for a proof.
+
+### Session secret
+
+A random value the broker makes for one session and hands to Claude Code, which
+sends it with every request to the broker. It is the only credential Claude Code
+holds. It is good at the broker's loopback address alone and only while that
+broker runs; no gateway accepts it.
+
+### Fixed prompt and interactive session
+
+The two ways the broker runs Claude Code. By default it gives Claude Code one
+prompt written in the broker's code, waits up to five minutes for the answer and
+ends. With `--interactive` a person types, for up to an hour.
+[How a typed session works](concepts/interactive-session.md)
+
+### Exchange client
+
+The one client the authorization server accepts token exchanges from: the
+broker. It proves who it is with a client assertion signed by an RSA key, the
+exchange client's key, which is a file on the laptop.
+
+### Model token and MCP token
+
+The two access tokens the authorization server issues in exchange for a
+sign-in, each for one gateway and no other: the model token for the model
+gateway (scope `llm:invoke`), the MCP token for the MCP gateway (scope
+`mcp:invoke`). Each lasts five minutes and is bound to the DPoP key. The broker
+holds them; Claude Code never sees either.
+[Which token is used where](concepts/tokens-and-modes.md)
 
 ### Secure Enclave
 
@@ -189,6 +220,13 @@ create a private key and sign with it without revealing the key to software. On
 Windows the lab can keep the DPoP key there, as it keeps it in the Secure
 Enclave on a Mac.
 [Microsoft documentation](https://learn.microsoft.com/windows/security/hardware-security/tpm/trusted-platform-module-overview)
+
+### Signing helper
+
+A small program that keeps the DPoP key in hardware and signs a proof when the
+broker asks: one written in Swift for the Mac's Secure Enclave, one in C# for a
+Windows laptop's TPM. The broker uses one when started with `--secure-signer`.
+[Its README](../components/broker/native/README.md)
 
 ### Mock LLM
 
@@ -207,6 +245,11 @@ alone. [MCP specification](https://modelcontextprotocol.io/specification/2026-07
 
 Something an MCP server can do when asked, such as look something up or perform a
 calculation. The model decides when to call one; Claude Code sends the call.
+
+### Tool server
+
+A program that offers tools over MCP. The lab has its own mock, and the MCP
+gateway can add GitHub's, which runs on the internet.
 
 ### MCP gateway
 
@@ -244,6 +287,19 @@ gateway accepts this format and, for Bedrock, translates it.
 The AWS API the gateway calls for real inference. The adapter
 converts Messages requests to Converse and the replies back again.
 
+### Bedrock route
+
+The one entry of the file the model gateway reads when it is started with the
+Bedrock backend. It ties the model name a request may ask for to a Region, a
+Bedrock model, the AWS resources that may be called, the most output tokens, and
+whether tool calls are carried. A request for any other name is refused.
+[The gateway's README](../components/gateway/README.md)
+
+### Stop sequence
+
+A piece of text a request can name so that the model stops writing as soon as it
+produces it. The reply then says that a stop sequence ended it.
+
 ### Instance role
 
 Temporary AWS credentials given to a virtual machine by AWS
@@ -261,6 +317,19 @@ one, so it cannot grant itself more. See
 
 The address `127.0.0.1`, reachable only from the same machine. Every
 lab service listens there and nowhere else.
+
+### SSH tunnel
+
+An encrypted SSH connection that carries a port on one machine to a port on
+another. With the servers on AWS, the laptop's loopback ports are carried to the
+host's, so the broker uses the same addresses as in the local lab.
+[The lab on AWS](concepts/servers-on-aws.md)
+
+### Addresses file
+
+A file, named with `--addresses` when a program starts, that gives the six
+service addresses other values than the lab's own. Every program of one lab is
+started with the same file. [How](other-addresses.md)
 
 ### Lab CA
 

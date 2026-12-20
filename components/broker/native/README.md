@@ -38,7 +38,7 @@ build the helper with `native/build_signer.py --addresses FILE`. The default one
 |---|---|
 | `https://127.0.0.1:8080/realms/claude-security-lab/protocol/openid-connect/token` (Keycloak, at sign-in) | must be absent |
 | `https://127.0.0.1:8081/token` (authorization server) | must be absent |
-| `https://127.0.0.1:8082/v1/messages` (LLM gateway) | must be present; its hash goes into the proof |
+| `https://127.0.0.1:8082/v1/messages` (model gateway) | must be present; its hash goes into the proof |
 | `https://127.0.0.1:8083/mcp` (MCP gateway) | must be present; its hash goes into the proof |
 
 The helper cannot read a token or tell a model token from an MCP token; it hashes

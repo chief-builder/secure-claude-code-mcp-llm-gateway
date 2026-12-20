@@ -16,7 +16,7 @@ start every program with `--addresses FILE`;
 flowchart TD
     F["addresses.json<br/>six entries"]
     F -->|"--addresses"| AS["Authorization server"]
-    F -->|"--addresses"| G["LLM gateway"]
+    F -->|"--addresses"| G["Model gateway"]
     F -->|"--addresses"| M["MCP gateway"]
     F -->|"--addresses"| T["Mock tool server"]
     F -->|"--addresses"| B["Broker and test clients"]

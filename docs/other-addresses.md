@@ -133,7 +133,7 @@ uv run python app.py serve \
   --dpop-nonce-key "$as_work/keys/dpop-nonce.key"
 ```
 
-**LLM gateway**
+**Model gateway**
 
 ```sh
 cd "$repo/components/gateway"

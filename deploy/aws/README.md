@@ -1,7 +1,7 @@
 # The lab's servers on one AWS host
 
 This folder puts the whole server side of the lab on one short-lived AWS host:
-Keycloak, the authorization server, the LLM gateway, the MCP gateway, the mock model
+Keycloak, the authorization server, the model gateway, the MCP gateway, the mock model
 and the mock tool server. The Mac then runs only Claude Code, the broker and the
 signer, and reaches the services through SSH tunnels.
 
@@ -42,7 +42,7 @@ values before step 2.
 |---|---|
 | [`template.yaml`](template.yaml) | The CloudFormation template: the host, its firewall rule, its AWS role, and a key pair only when an administrator's key is given |
 | [`host-setup.sh`](host-setup.sh) | What the host runs once at first start to create its keys and start the services |
-| [`use-bedrock.sh`](use-bedrock.sh) | Run on the host to switch the LLM gateway from the mock model to Amazon Bedrock, with or without tool use |
+| [`use-bedrock.sh`](use-bedrock.sh) | Run on the host to switch the model gateway from the mock model to Amazon Bedrock, with or without tool use |
 | [`operator-policy.json`](operator-policy.json) | The AWS permissions the person running these steps needs |
 | [`host-boundary.json`](host-boundary.json) | The most the host's AWS role may ever do, whatever its own policy says |
 | [`rehearse.sh`](rehearse.sh), [`rehearse-checks.sh`](rehearse-checks.sh) | A rehearsal of the host's set-up in a local container, with the rules it must keep |
@@ -384,7 +384,7 @@ firewall rule and the 3-hour power-off at each start.
 
 ## Optional: use Amazon Bedrock
 
-Until now the mock model has answered. This switches the LLM gateway on the host to
+Until now the mock model has answered. This switches the model gateway on the host to
 Amazon Bedrock, using the role the stack gave the host. It needs the administrator's
 key from step 1. Each request then costs a
 little: the route allows at most 10,000 output tokens for one reply. Your account must be allowed to

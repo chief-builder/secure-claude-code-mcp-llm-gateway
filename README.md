@@ -14,7 +14,7 @@ Claude Code runs on macOS, or on Windows 11 when it joins an AWS host that a
 Mac has set up.
 A program on the laptop, the [broker](docs/glossary.md#credential-broker),
 keeps the pass (an [access token](docs/glossary.md#access-token)) and gets
-a signed proof for each request. A [gateway](docs/glossary.md#gateway) checks both
+a signed proof for each request. A [model gateway](docs/glossary.md#model-gateway) checks both
 before forwarding the request to a large language model (LLM).
 
 Claude Code can also ask for [tools](docs/glossary.md#tool) through the
@@ -72,7 +72,7 @@ flowchart TD
     CC["Claude Code<br/><i>holds: a one-session<br/>secret, nothing else</i>"]
     B["Credential broker<br/><i>holds: model token, MCP token,<br/>its own client key</i>"]
     SE["Secure Enclave or TPM signer<br/><i>holds: DPoP private key,<br/>cannot be exported</i>"]
-    LG["LLM gateway · 8082<br/><i>holds: AWS credentials for Bedrock</i><br/>checks token, scope, proof,<br/>nonce and replay"]
+    LG["Model gateway · 8082<br/><i>holds: AWS credentials for Bedrock</i><br/>checks token, scope, proof,<br/>nonce and replay"]
     MG["MCP gateway · 8083<br/><i>holds: tool rules,<br/>tool server credentials</i><br/>same checks, then per-tool rules"]
     M["Mock model · 8765"]
     BR["Amazon Bedrock"]

@@ -9,7 +9,7 @@ sequenceDiagram
     participant B as Broker
     participant KC as Keycloak
     participant AS as Authorization server
-    participant GW as Gateway
+    participant GW as Model gateway
     participant M as Mock or Bedrock
     B->>KC: 1. Browser sign-in (PKCE), redeemed with a DPoP proof
     KC-->>B: ID token

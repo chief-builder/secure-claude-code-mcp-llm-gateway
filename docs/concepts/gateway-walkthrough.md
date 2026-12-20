@@ -8,7 +8,7 @@ that the caller can sign a fresh proof with the corresponding private key.
 ```mermaid
 sequenceDiagram
     participant C as Integration test client
-    participant G as LLM Gateway
+    participant G as Model gateway
     participant A as Authorization server
     participant D as SQLite replay database
     participant M as Mock LLM

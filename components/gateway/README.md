@@ -1,4 +1,4 @@
-# LLM gateway
+# Model gateway
 
 This folder also holds the [MCP gateway](README-mcp.md), a separate service with its
 own README.
@@ -163,7 +163,7 @@ Expect the CLI to print `MOCK_OK`, followed by
 uv run python -m pytest -q
 ```
 
-Expect 837 passed: 562 for the LLM gateway and its probe, and 275 for the MCP gateway. All tests run
+Expect 837 passed: 562 for the model gateway and its probe, and 275 for the MCP gateway. All tests run
 offline. The Bedrock tests use injected SDK clients
 or the SDK's own stubber with synthetic credentials; they never resolve AWS
 credentials or call Bedrock.
