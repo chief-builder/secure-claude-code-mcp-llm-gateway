@@ -29,6 +29,7 @@ flowchart LR
 
 Grey is the same code doing the same thing. Orange is where the operating system
 is asked a different question to reach the same answer.
+[The whole lab in one picture](the-whole-lab.md) shows where the laptop side sits.
 
 ## What differs, and why
 

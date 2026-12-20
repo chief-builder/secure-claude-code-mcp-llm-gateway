@@ -27,7 +27,7 @@ Planned on 2026-12-19 · Theme: documentation a new reader can enter, and that s
 | one-name-and-glossary | Documentation | shipped | [outcome](releases/0.19.0/one-name-and-glossary/outcome.md) |
 | aws-guide-region-and-models | Hosted identity services | shipped | [outcome](releases/0.19.0/aws-guide-region-and-models/outcome.md) |
 | aws-guide-reorder | Hosted identity services | shipped | [outcome](releases/0.19.0/aws-guide-reorder/outcome.md) |
-| lab-big-picture | Documentation | backlog | — |
+| lab-big-picture | Documentation | shipped | [outcome](releases/0.19.0/lab-big-picture/outcome.md) |
 | docs-front-door | Documentation | backlog | — |
 | limitations-by-importance | Documentation | backlog | — |
 | threat-model-page | Verification evidence | backlog | — |

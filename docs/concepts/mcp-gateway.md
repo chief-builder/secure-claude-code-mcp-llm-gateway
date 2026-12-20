@@ -28,7 +28,7 @@ is sent a GitHub token kept for that user
 The gateway never sees the caller's private key. In the lab the caller is the
 broker, acting for Claude Code, or the lab's test client.
 [From Claude Code to a tool server](claude-code-to-tool-server.md) shows the
-broker's side.
+broker's side, and [one table](the-whole-lab.md#who-holds-what) has every part of the lab.
 
 ## One allowed call
 

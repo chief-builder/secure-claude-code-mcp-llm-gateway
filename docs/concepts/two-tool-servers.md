@@ -25,9 +25,10 @@ flowchart LR
 
 Every secret for a tool server stays at the gateway. The laptop side, Claude Code
 and the broker, holds none of them, and the lab's token is the same whether a user
-has GitHub's tools or not.
+has GitHub's tools or not. Every part of the lab is in
+[one table](the-whole-lab.md#who-holds-what).
 
-The GitHub tokens are the lab's only real secrets. Each is a fine-grained token
+The GitHub tokens are the only real secrets a lab on one Mac holds. Each is a fine-grained token
 that reads public repositories and nothing else, and each lab user has one of
 their own.
 

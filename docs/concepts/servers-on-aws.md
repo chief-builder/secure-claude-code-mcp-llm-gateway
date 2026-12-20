@@ -44,7 +44,8 @@ flowchart TD
     class BR back
 ```
 
-Blue boxes are on the Mac. Green boxes are on the AWS host, each listening only on
+[The whole lab in one picture](the-whole-lab.md) shows the same parts without
+AWS, with a table of who holds what. Blue boxes are on the Mac. Green boxes are on the AWS host, each listening only on
 that host's own loopback address. The orange box is the single way from one to the
 other. GitHub's tool server is not part of this picture: the host's MCP gateway
 is set up with the mock tool server alone.

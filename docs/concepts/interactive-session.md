@@ -11,7 +11,8 @@ is in the [broker's README](../../components/broker/README.md#with-a-person-typi
 The person signs in once, the broker holds the gateway tokens and the key, and
 Claude Code holds one secret that is good only for the broker's listener on this
 Mac, for this session. One thing is added: the broker also holds a refresh token
-from Keycloak, in memory only, to get the next tokens with.
+from Keycloak, in memory only, to get the next tokens with. Every part of the
+lab is in [one table](the-whole-lab.md#who-holds-what).
 
 ```mermaid
 flowchart LR
