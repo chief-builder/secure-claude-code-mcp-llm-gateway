@@ -157,6 +157,19 @@ Expect the CLI to print `MOCK_OK`, followed by
 `Offline Claude Code adapter check passed`. A model-alias warning can appear because
 `lab-claude-text` is a synthetic route name.
 
+### Options
+
+| Option | Effect |
+|---|---|
+| `--as-ca PATH` | Required. The certificate authority to trust for the authorization server, whose signing keys the gateway fetches |
+| `--tls-cert PATH`, `--tls-key PATH` | Required. The gateway's own certificate and its key |
+| `--dpop-nonce-key PATH`, `--dpop-replay-dir PATH` | DPoP mode: the secret file nonces are made from, and the private folder for the record of used proofs ([the replay stores](../../docs/concepts/replay-stores.md)) |
+| `--allow-bearer` | Bearer mode, for comparison only: accept tokens that are not tied to a key. Give this or the two DPoP options, never both |
+| `--backend mock` or `--backend bedrock` | Where requests go. Default `mock`. `bedrock` needs the DPoP options |
+| `--bedrock-routes FILE` | Required with `--backend bedrock`, and refused without it: the file that names the one Bedrock route |
+| `--addresses FILE` | Use the lab addresses in `FILE` in place of the usual ones ([the lab on other addresses](../../docs/other-addresses.md)) |
+| `GATEWAY_MOCK_TOKEN` (environment) | Required with the mock backend, not read with Bedrock: the secret the mock model expects |
+
 ## Test it
 
 ```sh

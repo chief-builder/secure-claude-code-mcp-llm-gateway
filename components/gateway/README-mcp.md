@@ -164,6 +164,23 @@ in a terminal with the paths loaded:
 rm -rf "$mcp_work"
 ```
 
+### Options
+
+| Option | Effect |
+|---|---|
+| `--as-ca PATH` | Required. The certificate authority to trust for the authorization server, whose signing keys the gateway fetches |
+| `--tls-cert PATH`, `--tls-key PATH` | Required. The gateway's own certificate and its key |
+| `--dpop-nonce-key PATH` | Required. The secret file nonces are made from |
+| `--dpop-replay-dir PATH` | Required. The private folder for the record of used proofs ([the replay stores](../../docs/concepts/replay-stores.md)) |
+| `--tool-policy FILE` | Required. Which tools each tool server owns and which each user may use, read once at start |
+| `--github-token-dir PATH` | A folder with one GitHub token file for each user, named for the user. Needed only when the policy gives a user one of GitHub's tools |
+| `--addresses FILE` | Use the lab addresses in `FILE` in place of the usual ones ([the lab on other addresses](../../docs/other-addresses.md)) |
+| `MCP_GATEWAY_UPSTREAM_TOKEN` (environment) | Required. The shared secret the mock tool server expects |
+
+The gateway has no Bearer mode. If the tool policy, the GitHub token folder, the
+authorization server's certificate authority or the shared secret is missing or
+wrong, it prints one line and does not start.
+
 ## Add GitHub's tool server
 
 This part is optional, and the only part of the lab that uses something real: your
@@ -335,7 +352,7 @@ are among the log lines before them.
   and the authorization server's folder. They are the same code the model gateway
   runs, given a different audience and scope.
 - `upstream_request` builds a tool server's request from named fields only (for
-  GitHub's server it also writes two arguments as headers, see Limits), and
+  GitHub's server it also writes two arguments as headers, see [Limits](#limits)), and
   `complete_result` accepts back only a complete result. A reply may be one JSON
   object or an event stream that holds exactly one event; `one_event` reads the
   second and refuses every other stream.
@@ -356,65 +373,79 @@ are among the log lines before them.
 
 ## Limits
 
-- A tool result's structured part may be an object or a list. GitHub's
-  `list_commits` sends a list.
+**What it serves**
+
 - Tools only, from the mock tool server and, if added, GitHub's. A third server
   needs a change to the code. Prompts, resources, subscriptions, tasks and
-  requests for user input are refused. So is every streamed reply but one: a
-  stream that holds exactly one event with one complete result, which is the form
-  GitHub's server answered a list request and a tool call in on 2026-12-18.
-- With GitHub's server added, the gateway connects to the internet and holds real
-  GitHub tokens. It cannot see what a token may do: a token that reaches private
-  repositories would work as well. It sends GitHub what the model wrote into a
-  tool call, and relays what GitHub returns.
+  requests for user input are refused.
+- DPoP only. It will not start without a nonce key and a replay folder.
+- An ordinary MCP client cannot use it directly; Claude Code reaches it through
+  the broker. It requires a DPoP-bound token and proof, where the MCP
+  specification's own model is a bearer token, and the lab's authorization
+  server has no sign-in page for such a client. The metadata is published
+  because the specification requires it.
+- The policy is read once at startup, and it has no rules about a tool's
+  arguments. A user the policy does not name is a valid caller with no tools.
+- A tool the policy names but the tool server does not have is forwarded. The
+  caller sees the tool server's own error when it comes as a result marked as
+  an error, as the mock's does, and a 502 when it comes as a protocol error.
+
+**What a tool server may send**
+
+- A reply is one JSON object, or a stream that holds exactly one event with one
+  complete result. That is the form GitHub's server answered a list request and
+  a tool call in on 2026-12-18. If a server starts to send progress messages or
+  more than one event, its tools stop working here, and the other server's go
+  on.
+- A tool result's structured part may be an object or a list. GitHub's
+  `list_commits` sends a list.
+- Tool descriptions, argument schemas and tool results are relayed as received.
+  The gateway checks their shape, not their wording, so a tool server's text,
+  including its error messages, reaches the caller and the model. Only tool
+  servers you trust belong behind it.
+
+**Tool lists**
+
+- A tool server may send its list in pages. The gateway fetches every page for
+  every `tools/list` and replies with one list, so the reply does not show how
+  many tools were hidden. It keeps no copy, so a longer list takes longer, and
+  a caller who measures time can guess that a tool server has many tools,
+  though not which or how many. GitHub's server sends all 29 of its tools,
+  about 147,000 characters, every time.
+- A tool server whose list has more than 20 pages, or more than 1 MB in all, is
+  left out as a failed server; with the mock alone, the request is then
+  refused. The joined list has the same 1 MB limit, and the mock's tools are
+  counted first; a server whose tools no longer fit is left out of that list.
+- A `tools/list` request that carries a page marker (`cursor`) is refused,
+  because the gateway never hands one out.
+
+**With GitHub's tool server**
+
+- The gateway connects to the internet and holds real GitHub tokens. It cannot
+  see what a token may do: a token that reaches private repositories would work
+  as well. It sends GitHub what the model wrote into a tool call, and relays
+  what GitHub returns.
 - Both GitHub tokens belong to one GitHub account, so GitHub sees one account,
   whichever lab user asks.
-- GitHub's server sends all 29 of its tools, about 147,000 characters, for every
-  list request. The gateway keeps no copy.
-- The joined list has one size limit, 1 MB, and the mock's tools are counted
-  first. A server whose tools no longer fit is left out of that list.
-- If GitHub's server starts to send progress messages or more than one event, its
-  tools stop working here, and the mock's go on.
-- GitHub's tools want the arguments `owner` and `repo` repeated as request headers
-  (`Mcp-Param-owner`, `Mcp-Param-repo`), a rule a tool states in its list. The
-  gateway does not read that rule from the list: the two names are written in its
-  code (`REPEATED`), and a test compares them with a recorded list. A tool that
-  asks for another argument as a header is refused by GitHub, and the caller gets
-  a 502. Only plain names were ever sent to GitHub's real server: a name with
-  other characters goes in the protocol's Base64 form, which GitHub's server has
-  not been seen to read.
+- GitHub's tools want the arguments `owner` and `repo` repeated as request
+  headers (`Mcp-Param-owner`, `Mcp-Param-repo`), a rule a tool states in its
+  list. The gateway passes on no `Mcp-Param` header from its caller and writes
+  these two itself. It does not read the rule from the list: the two names are
+  in its code (`REPEATED`), and a test compares them with a recorded list. A
+  tool that asks for any other argument as a header is refused by its server,
+  and the caller gets a 502. Only plain names were ever sent to GitHub's real
+  server: a name with other characters goes in the protocol's Base64 form,
+  which GitHub's server has not been seen to read.
 - The certificate of GitHub's server is checked against the list of authorities
   that comes with the HTTP library, not the Mac's own list.
-- An ordinary MCP client cannot use it directly; Claude Code reaches it through the
-  broker. It requires a DPoP-bound token and proof,
-  where the MCP specification's own model is a bearer token, and the lab's
-  authorization server has no sign-in page for such a client. The metadata is
-  published because the specification requires it.
-- Tool descriptions, argument schemas and tool results come from the tool server
-  and are relayed as received. The gateway checks their shape, not their wording,
-  so a tool server's text, including its error messages, reaches the caller and
-  the model. Only tool servers you trust belong behind it.
-- A tool server may send its tool list in pages. The gateway fetches every page
-  for every `tools/list` and replies with one list, so the reply does not show how
-  many tools were hidden. It keeps no copy, so a longer list takes longer, and a
-  caller who measures time can guess that a tool server has many tools, though not
-  which or how many. A tool server whose list has more than 20 pages, or more
-  than 1 MB in all, is left out as a failed server; with the mock alone, the
-  request is then refused. A `tools/list` request that carries a page marker (`cursor`) is refused,
-  because the gateway never hands one out.
-- A tool the policy names but the tool server does not have is forwarded. The
-  caller sees the tool server's own error when it comes as a result marked as an
-  error, as the mock's does, and a 502 when it comes as a protocol error.
-- The gateway passes on no `Mcp-Param` header from its caller. It writes two of
-  its own, for `owner` and `repo` on a call to GitHub's server. A tool that asks
-  for any other argument as a header is refused by its server.
-- The policy is read once at startup, and it has no rules about a tool's arguments.
-- A user the policy does not name is a valid caller with no tools.
+
+**Records and secrets**
+
 - The audit log is the only record of who called which tool, since the mock
-  sees only the gateway's shared secret, and GitHub sees only a token the owner made. It records the user's mapped identity and the
-  name of an allowed tool, never arguments or results.
-- The mock tool server is reached over plain HTTP on loopback with a shared
-  secret, the same for every user.
+  sees only the gateway's shared secret, and GitHub sees only a token the owner
+  made. It records the user's mapped identity and the name of an allowed tool,
+  never arguments or results.
 - A server left out of a list is named in the log only when the list was still
   answered. When no server answers, the log has the first failure only.
-- DPoP only. It will not start without a nonce key and a replay folder.
+- The mock tool server is reached over plain HTTP on loopback with a shared
+  secret, the same for every user.
