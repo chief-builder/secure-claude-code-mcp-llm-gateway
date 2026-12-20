@@ -139,6 +139,8 @@ What the rule costs in time is in
 
 ## What a thief would need
 
+The [threat model](../threat-model.md) has every attacker, with the test behind each answer.
+
 | Stolen item | Enough to call the model? |
 |---|---|
 | The session secret Claude Code holds | Only through the broker, on the same machine, until the session ends |

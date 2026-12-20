@@ -67,7 +67,8 @@ sequenceDiagram
 | Model tokens issued | Yes | Yes |
 | MCP tokens issued | **Never** | Yes, for listed users |
 
-Bearer mode exists so the lab can show the system with and without the protection.
+Bearer mode exists so the lab can show the system with and without the protection
+([what a thief can try, and the test for each](../threat-model.md#someone-who-copied-a-gateway-token)).
 The quickstart uses DPoP mode. The MCP gateway, the Bedrock backend and the broker
 have no Bearer mode at all.
 

@@ -211,6 +211,9 @@ a test fail.
 
 ## Threat model
 
+In short. The [threat model](docs/threat-model.md) names each attacker, the
+check that stops them and the test that shows it.
+
 **What the design defends against**
 
 - **A stolen gateway token.** In DPoP mode, each request needs a fresh
@@ -235,6 +238,8 @@ a test fail.
 - **Another program running as you** can read Claude Code's session secret,
   use the broker or ask a helper to sign. Hardware does not decide who may ask.
 - **An attacker who controls the gateway host, Keycloak or the authorization server.**
+- **Text that steers the model.** What a tool returns, for example a file from
+  GitHub, goes to the model unread.
 - **Leaks of real data.** The lab has no controls to prevent them.
   Use only synthetic identities and prompts.
 
