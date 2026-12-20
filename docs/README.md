@@ -68,6 +68,7 @@ on the one before.
 | [When a request fails](concepts/when-a-request-fails.md) | How every service reports a refusal or a breakdown: a vague reply, an exact log line, and how to match them, in diagrams |
 | [Where the broker can fail, and what stands behind it](concepts/broker-failure-map.md) | The stages of a session and how each can end, how the tests of the broker's checks are themselves tested, and which of its rules a server enforces again, in diagrams |
 | [The broker's failure points](broker-failure-points.md) | Every place the broker refuses, gives up or ends: what a person sees, the test that covers it, and the proof that the test can fail |
+| [Threat model](threat-model.md) | Who might attack the lab, the check that stops each with the test that shows it, what is out of scope, and which controls no test stands behind, with a diagram of where trust changes |
 | [Known limitations](limitations.md) | Every known limit of the lab with its detail and evidence, and the checks that were planned and not done |
 | [From this lab to a real deployment](from-lab-to-deployment.md) | For an organization with many people: the five rules to keep, the lab parts to replace, how the laptop side reaches every machine, and what the lab does not answer. Advice, not a tested procedure |
 
