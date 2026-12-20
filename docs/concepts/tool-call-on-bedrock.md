@@ -16,6 +16,9 @@ It is proven with the real Claude Code and a stand-in for Bedrock, and by a live
 run on 2026-12-07 in which Claude Haiku 4.5 on Bedrock chose and called a tool
 ([record](../../workflow/releases/0.9.0/real-model-tool-call/outcome.md)).
 
+A reply of text only, and what happens when Bedrock goes quiet or refuses, is in
+[a streamed text reply from Bedrock](bedrock-text-stream.md).
+
 ## The three trips
 
 ```mermaid

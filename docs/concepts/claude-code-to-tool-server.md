@@ -192,6 +192,8 @@ Two things do not pass back through the broker:
 
 ## With the hardware key
 
+[The signing helper](signing-helper.md) has the whole of this, for a Mac and for Windows.
+
 With `--secure-signer` the broker holds no DPoP private key. A helper process asks the
 Secure Enclave to sign each proof, and it signs only for four addresses written
 into the program. A request for any other address ends the helper, and the

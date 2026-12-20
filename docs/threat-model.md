@@ -178,8 +178,10 @@ GitHub's tool server is outside the lab, and the mock could be replaced.
 
 With the software key, the key is in the broker's memory and a debugger can read
 it. No server can tell a hardware key from a software one. The tests marked "on
-the owner's machines only" need the built helper and real hardware, and are
-skipped in CI.
+the owner's machines only" need the built helper and real hardware. CI's
+Windows machine runs the same file against a variant of the Windows helper
+built for the software key store; on Linux and on a Mac without the helper
+they are skipped.
 
 ## What the lab does not defend against
 
