@@ -15,6 +15,9 @@ Last run on 2026-12-13, with the key in the TPM, the mock model and then a real
 model on Bedrock
 ([record](../../workflow/releases/0.15.0/windows-tpm-helper/live-run.md)).
 
+The host turns itself off 3 hours after the owner created it and cannot be
+started again: do every step here in one sitting with the owner.
+
 What Windows does not do: any server component, and creating or deleting the
 host ([limits](../../docs/limitations.md)). The DPoP key can be kept in the
 laptop's Trusted Platform Module (TPM): see
@@ -155,6 +158,21 @@ the command with `2> "$work\broker.log"`. Windows PowerShell 5.1 wraps the
 file's first line in an error report; the rest is the log as written. Leave a session with Ctrl-C twice, or
 close the window: either way the broker ends Claude Code and everything it
 started, and removes the session's folder.
+
+### With a real model
+
+When the owner has switched the host to Amazon Bedrock
+([how](README.md#optional-use-amazon-bedrock)), the command above no longer
+works as written: add `--text-only --model lab-claude-text`. With the route
+set for tool use:
+
+```powershell
+uv run python broker.py "$work\exchanger" --keycloak-ca "$work\ca\keycloak-ca.pem" --as-ca "$work\ca\as-ca.pem" --gateway-ca "$work\ca\gateway-ca.pem" --mcp-gateway-ca "$work\ca\mcp-ca.pem" --text-only --model lab-claude-text
+```
+
+It ends with the tools and the model's own words, which differ from run to run
+but hold `LAB_TOOL_CALL`. `--secure-signer` and `--interactive` are added to
+this command as to the other.
 
 ## The key in the TPM
 

@@ -53,7 +53,13 @@ You need what the [quickstart](../../docs/quickstart.md) needs on the Mac, excep
 Docker, plus:
 
 - The AWS CLI, signed in as someone allowed to create the stack, with a Region
-  set. [A user made for the lab](#a-user-made-for-the-lab) keeps this apart from
+  set, in its profile or in the variable `AWS_REGION`. The host is made in
+  that Region, and step 2 builds the host's model permissions from it. Every
+  run whose record names its Region was in `us-east-1`; no other is known to
+  have been tried. The model in the examples is reached through an
+  inference profile whose name starts with `us.`, which exists only in Regions
+  in the United States; elsewhere, name a model your Region offers.
+  [A user made for the lab](#a-user-made-for-the-lab) keeps this apart from
   anything else in the account. The default network (VPC) of the Region must
   exist.
 - The commit you want to run pushed to the public repository. The host clones it.
@@ -187,8 +193,17 @@ model one word in the console first; if it answers there, it can be named here
 ([three that did not](../../workflow/releases/0.18.0/real-model-long-session/outcome.md#findings)).
 
 ```sh
-model_arns="arn:aws:bedrock:us-east-1:$(aws sts get-caller-identity --query Account --output text):inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0,arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+region="${AWS_REGION:-${AWS_DEFAULT_REGION:-$(aws configure get region)}}"
+account="$(aws sts get-caller-identity --query Account --output text)"
+model_arns="arn:aws:bedrock:$region:$account:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0,arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+echo "Model permissions are for Region: ${region:-NONE SET, stop here}"
 ```
+
+The Region matters because an inference profile belongs to one Region, and the
+host asks for the profile of the Region it runs in. A role that names the
+profile of another Region lets no request through. The line must print the
+Region the host will be made in; without one, the block that writes the
+parameters refuses.
 
 Find the current Amazon Linux 2023 image:
 
@@ -208,10 +223,14 @@ uv run python - "$aws_work" "$(curl --silent --fail https://checkip.amazonaws.co
   "$(git rev-parse HEAD)" "$model_arns" "$image_id" <<'PY'
 import base64
 import json
+import re
 import sys
 from pathlib import Path
 
 work, address, commit, models = Path(sys.argv[1]), sys.argv[2].strip(), sys.argv[3], sys.argv[4]
+(work / "parameters.json").unlink(missing_ok=True)
+if not all(re.fullmatch(r"arn:aws:bedrock:[a-z0-9*-]+:(:foundation-model|[0-9]{12}:[a-z-]+)/[\w.:-]+", part) for part in models.split(",")):
+    raise SystemExit("Not a list of Bedrock ARNs with a Region and an account: run the block that sets model_arns")
 values = {
     "OwnerAddress": f"{address}/32",
     "TunnelPublicKey": (work / "tunnel.pub").read_text().strip(),
@@ -388,7 +407,8 @@ Until now the mock model has answered. This switches the model gateway on the ho
 Amazon Bedrock, using the role the stack gave the host. It needs the administrator's
 key from step 1. Each request then costs a
 little: the route allows at most 10,000 output tokens for one reply. Your account must be allowed to
-use the model, and it must be the one you named in `model_arns` in step 2.
+use the model, and it must be the one you named in `model_arns` in step 2; to use
+another, first [change which models the host may call](#change-which-models-the-host-may-call).
 
 The script takes, in this order: what the gateway asks Bedrock for (a model ID
 or an inference profile ID), the model behind it, and every Region a request may
@@ -543,6 +563,73 @@ Claude Code's prompt appears, and the session lasts until you leave it, for at
 most one hour after the sign-in
 ([what an interactive session is](../../components/broker/README.md#with-a-person-typing)).
 [A demo to record](../../docs/demo.md) is a script for such a session.
+
+### Change which models the host may call
+
+The host's role may call only the models named when the stack was created. To
+use another model on a running host, name it to the stack and then run the
+switch again. Nothing on the host is replaced or restarted by the first part,
+and the 3-hour power-off keeps counting.
+
+Name the new models, in the terminal of step 2. This is Claude Sonnet 4.6,
+which ran on 2026-12-19; the first ID is the inference profile's, the second
+the model's own:
+
+```sh
+region="${AWS_REGION:-${AWS_DEFAULT_REGION:-$(aws configure get region)}}"
+account="$(aws sts get-caller-identity --query Account --output text)"
+model_arns="arn:aws:bedrock:$region:$account:inference-profile/us.anthropic.claude-sonnet-4-6,arn:aws:bedrock:*::foundation-model/anthropic.claude-sonnet-4-6"
+echo "Model permissions are for Region: ${region:-NONE SET, stop here}"
+```
+
+Write the change: the models, and every other value as it is.
+
+```sh
+cd "$repo"
+uv run python - "$aws_work" "$model_arns" <<'PY'
+import json
+import re
+import sys
+from pathlib import Path
+
+kept = ["OwnerAddress", "TunnelPublicKey", "AdminPublicKey", "ClientPublicKey", "Commit", "ImageId",
+        "SecondAddress", "SecondTunnelPublicKey", "SecondClientPublicKey", "Repository", "InstanceType"]
+(Path(sys.argv[1]) / "models.json").unlink(missing_ok=True)
+if not all(re.fullmatch(r"arn:aws:bedrock:[a-z0-9*-]+:(:foundation-model|[0-9]{12}:[a-z-]+)/[\w.:-]+", part) for part in sys.argv[2].split(",")):
+    raise SystemExit("Not a list of Bedrock ARNs with a Region and an account: run the block above first")
+(Path(sys.argv[1]) / "models.json").write_text(json.dumps(
+    [{"ParameterKey": "ModelArns", "ParameterValue": sys.argv[2]}]
+    + [{"ParameterKey": key, "UsePreviousValue": True} for key in kept]))
+print("Models the host may call:", sys.argv[2])
+PY
+```
+
+Give it to the stack and wait. If the first command is refused, for example
+because the models are the ones already named, nothing is waited for and the
+last line is not printed:
+
+```sh
+aws cloudformation update-stack --stack-name secure-claude-lab \
+  --use-previous-template --capabilities CAPABILITY_IAM \
+  --parameters "file://$aws_work/models.json" \
+  && aws cloudformation wait stack-update-complete --stack-name secure-claude-lab \
+  && echo "Models changed"
+```
+
+Then run the switch with the new model's two IDs, with or without `tool-use`.
+Take the Regions from the inference profile's page in the Bedrock console:
+
+```sh
+ssh -i "$aws_work/admin" -o IdentitiesOnly=yes \
+  -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
+  "ec2-user@$host" 'sudo bash /opt/lab/repo/deploy/aws/use-bedrock.sh tool-use \
+    us.anthropic.claude-sonnet-4-6 anthropic.claude-sonnet-4-6 \
+    us-east-1 us-east-2 us-west-2'
+```
+
+The broker's command does not change: the route's name stays `lab-claude-text`.
+The models named before are no longer allowed; to keep them, put their ARNs in
+`model_arns` as well, separated by commas.
 
 ## A second Mac
 
@@ -732,7 +819,10 @@ was last run.
 | 2026-12-10 | Steps 1 to 6 with the switch to Bedrock with tool use, and a session a person types in that was renewed three times | [record](../../workflow/releases/0.11.0/release-record.md) |
 | 2026-12-19 | Steps 1 to 6 twice, as the lab's AWS user, with the switch to Bedrock with tool use for Claude Haiku 4.5 and for Claude Sonnet 4.6, and a session a person types in with each: 53 minutes with 17 renewals, and 28 minutes with 9 | [record](../../workflow/releases/0.18.0/real-model-long-session/outcome.md) |
 
-Never run: a failed creation kept for reading. The 3-hour power-off was met once,
+Never run: a failed creation kept for reading; a host in a Region other than
+`us-east-1`; and [the change of models](#change-which-models-the-host-may-call)
+as this page gives it. That change was made twice on 2026-12-19 with the
+values written on the command line, not read from a file. The 3-hour power-off was met once,
 on 2026-12-19: the first host of that day no longer answered after its three
 hours. Nobody watched it happen.
 

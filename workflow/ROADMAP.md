@@ -25,7 +25,7 @@ Planned on 2026-12-19 · Theme: documentation a new reader can enter, and that s
 |------|------------|--------|-----------|
 | docs-stale-facts | Documentation | shipped | [outcome](releases/0.19.0/docs-stale-facts/outcome.md) |
 | one-name-and-glossary | Documentation | shipped | [outcome](releases/0.19.0/one-name-and-glossary/outcome.md) |
-| aws-guide-region-and-models | Hosted identity services | backlog | — |
+| aws-guide-region-and-models | Hosted identity services | shipped | [outcome](releases/0.19.0/aws-guide-region-and-models/outcome.md) |
 | aws-guide-reorder | Hosted identity services | backlog | — |
 | lab-big-picture | Documentation | backlog | — |
 | docs-front-door | Documentation | backlog | — |
@@ -117,6 +117,7 @@ pruned without guilt.
 - **windows-broker-loose-ends** — What `windows-broker-software-key` left on Windows, none of it breaking a run: the session's folder may stay in the temporary folder when the person signs out or shuts down during a session (Windows does not tell the broker); the model is told the user name inside the session folder's path (a folder outside the user's profile would avoid it); keys typed while a session stops can reach the PowerShell prompt; the thread reading Claude Code's report does not slow a child that floods its output; a fixed prompt with `--text-only` against a host from Windows was missing and ran on 2026-12-13, in the live run of `windows-tpm-helper`. Capability: Windows laptops. Filed in 0.14.0.
 - **departure-hidden-by-extra-bytes** — A caller of the broker who sends anything after a request's body (a stray line end, the start of a second request) and then closes is not noticed: the web server stops reading that connection and reports no close, so the request is still sent with the session's token. True of model and MCP requests alike; needs the session secret; Claude Code does not do it. Shown by the verifier of `mcp-departed-caller` (Local credential broker, filed: 0.12.0)
 - **scripts-say-model-gateway** — The host's scripts under `deploy/aws` and two comments in `mcp_gateway.py` still say "LLM gateway" where the pages now say "model gateway"; one is a line of the host's set-up log. Small; needs the host rehearsal. (Documentation, filed: 0.19.0)
+- **windows-page-host-address** — Step 3 of `deploy/aws/README-windows.md` has the word `HOST-ADDRESS` to replace by hand, the kind of placeholder that gets run as written. Small; needs the Windows laptop to try. Review finding D2 (Hosted identity services, filed: 0.19.0)
 
 ## Debt register
 
