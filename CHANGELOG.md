@@ -4,6 +4,114 @@ What changed in each release, for someone using the lab. Newest first.
 Each heading has the date the release was tagged. Releases before 0.10.0 are in
 [`CHANGELOG-archive.md`](CHANGELOG-archive.md).
 
+## 0.19.0 (2026-12-20) — Pages a new reader can enter, and that say what is true today
+
+Tag: [`v0.19.0`](https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway/releases/tag/v0.19.0)
+
+A documentation release. A review of every page found them accurate but hard to
+enter, with a batch of stale facts
+([the review](workflow/releases/0.19.0/docs-and-videos-review/report.md)); its
+thirteen findings were each acted on, and one page was added at the owner's
+request. No component's code changed
+([record](workflow/releases/0.19.0/release-record.md)).
+
+### For someone running the lab
+
+- **Nothing has to be done.** No code, no dependency and no file of a lab folder
+  changed, and every command of the quickstart, the MCP guide and the guide for
+  other addresses is the same text as in 0.18.0.
+- **The AWS guide is now five pages**, and a link to a section of the old one
+  page may land on the wrong one. The steps are in
+  [`deploy/aws/README.md`](deploy/aws/README.md); the lab's AWS user, a second
+  Mac, a real model and changing the host's scripts each have a page beside it.
+- **One block of the AWS guide's step 2 changed**: it builds the model
+  permissions from the Region your AWS commands use, where it wrote
+  `us-east-1`, and the block after it refuses a list of models without a Region
+  or an account. If you kept a copy of the old blocks, take the new ones.
+- **The Mac's signing helper is built with `native/build_signer.py`** on its own
+  page too, as the broker's message already said. A helper you built needs no
+  rebuild.
+
+### Fixed
+
+- **A host on AWS made outside `us-east-1` would have had every request to a real
+  model refused.** The guide gave the host's role permission for the model in
+  `us-east-1`, and the host asks for the model in its own Region. Found by
+  reading the scripts, not on a failed host, and the corrected blocks were not
+  run on AWS: every run whose record names its Region was in `us-east-1`
+  ([record](workflow/releases/0.19.0/aws-guide-region-and-models/outcome.md)).
+- **Sixteen statements that were wrong** were corrected, each after comparing it
+  with the code: among them the README's count of limitations, the gateway
+  README's "fixed in code" for an address that `--addresses` changes, the
+  broker README's missing Windows parts and options, and three diagrams that no
+  longer matched the code. Passages that told what the lab used to do now say
+  what it does
+  ([the list](workflow/releases/0.19.0/docs-stale-facts/outcome.md)).
+- **One name for the model gateway.** The pages said "LLM gateway", "model
+  gateway" and plain "Gateway" for the same thing; they now say model gateway,
+  the name the broker prints. The project's name keeps "LLM Gateway".
+- **An example that named an error the authorization server never sends**
+  (`invalid_grant`) now names the one it does (`invalid_client`).
+
+### New pages
+
+- **[The whole lab in one picture](docs/concepts/the-whole-lab.md)**: every part
+  in one diagram, with the browser, the signing helper, GitHub's tool server
+  and Bedrock, and one table of who holds what and what each part never holds.
+- **[The threat model](docs/threat-model.md)**: eight attackers, what each
+  tries, the control that stops it and the test that shows it, what the lab
+  does not defend against, and which controls no test stands behind. Its
+  pieces were in six places.
+- **[What each service says, and what to do](docs/messages.md)**: every line a
+  server prints when it will not start and every event it logs when it refuses
+  a request, with its status and what to check. Read from the code; none of the
+  failures was caused on purpose to try the advice.
+- **Three concept pages, each with diagrams**:
+  [the signing helper](docs/concepts/signing-helper.md),
+  [a streamed reply from Bedrock](docs/concepts/bedrock-text-stream.md) and
+  [the replay stores](docs/concepts/replay-stores.md).
+- **[From this lab to a real deployment](docs/from-lab-to-deployment.md)**, for
+  an organization that wants this design for many people: what to keep, what to
+  replace, how the laptop side reaches every machine, and what the lab does not
+  answer. Advice, not a tested procedure.
+- **[Change which models a running AWS host may call](deploy/aws/bedrock.md#change-which-models-the-host-may-call)**,
+  a step the 0.18.0 live run wrote by hand. Not yet run in the form the page
+  gives.
+
+### Changed pages
+
+- **The README** says who it is for and where to start, points to the index
+  where it repeated it, and holds each known limitation to one line.
+- **[The documentation index](docs/README.md)** has four parts (Run, Understand,
+  Watch, Evidence), a reading order, and rows for the MCP guide, a typed
+  session, the AWS guide and the Windows page, which it did not list.
+- **[The limitations](docs/limitations.md)** are in five groups, security first,
+  where they were in the order they were found; the README's list has the same
+  groups. One was added: the broker, and the Bedrock adapter for all users,
+  take one request at a time.
+- **[The glossary](docs/glossary.md)** has ten more entries.
+- **The component READMEs** of the model gateway, the MCP gateway and the
+  authorization server each have a table of their options, and the MCP guide's
+  limits are grouped.
+- **The two code walkthroughs**
+  ([authorization server](docs/concepts/authorization-server-walkthrough.md),
+  [model gateway](docs/concepts/gateway-walkthrough.md)) name the broker as the
+  caller and show the Bedrock branch.
+- **The Windows page for AWS** gives the broker's command for a real model and
+  says that the host turns itself off after three hours.
+- **This changelog** has a date and a link to its tag on every release, and
+  releases before 0.10.0 are in [`CHANGELOG-archive.md`](CHANGELOG-archive.md).
+
+### Known and not fixed
+
+- The review's recommendations for the explainer videos are not in this
+  release.
+- Filed on the [roadmap](workflow/ROADMAP.md#backlog) and not done: entries
+  in the list of deliberate mistakes for the controls the threat model names
+  without one; the AWS host's scripts, which still say "LLM gateway"; and a
+  word to replace by hand on the Windows page for AWS.
+- What 0.18.0 listed here still holds: no code changed.
+
 ## 0.18.0 (2026-12-19) — A tool server the lab did not write, and long sessions with real models
 
 Tag: [`v0.18.0`](https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway/releases/tag/v0.18.0)
