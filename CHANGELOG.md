@@ -1,8 +1,12 @@
 # Changelog
 
 What changed in each release, for someone using the lab. Newest first.
+Each heading has the date the release was tagged. Releases before 0.10.0 are in
+[`CHANGELOG-archive.md`](CHANGELOG-archive.md).
 
-## 0.18.0 — A tool server the lab did not write, and long sessions with real models
+## 0.18.0 (2026-12-19) — A tool server the lab did not write, and long sessions with real models
+
+Tag: [`v0.18.0`](https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway/releases/tag/v0.18.0)
 
 GitHub's own MCP server can sit behind the MCP gateway beside the mock one, two
 real models each held a long typed session on AWS, and a signing helper that
@@ -83,7 +87,9 @@ stops is now named as the cause
   traceback; the exit code is right. The
   [roadmap](workflow/ROADMAP.md#backlog) has the rest.
 
-## 0.17.0 — The broker says why it stopped
+## 0.17.0 (2026-12-15) — The broker says why it stopped
+
+Tag: [`v0.17.0`](https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway/releases/tag/v0.17.0)
 
 A broker that stops now prints the reason in one line. Around that, the broker's
 failures were mapped and its checks proven, its cost in time was measured, and a
@@ -142,7 +148,9 @@ on AWS ([record](workflow/releases/0.17.0/release-record.md)).
   this way. The [list of faults](docs/broker-failure-points.md#faults-found-while-making-this-list)
   and the [roadmap](workflow/ROADMAP.md#backlog) have the rest.
 
-## 0.16.0 — Plainer documentation, separate hosts decided, two small fixes
+## 0.16.0 (2026-12-14) — Plainer documentation, separate hosts decided, two small fixes
+
+Tag: [`v0.16.0`](https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway/releases/tag/v0.16.0)
 
 No new feature. The two main pages were rewritten to be easier to read, the
 split of the AWS host into two was decided before any of it is built, and two
@@ -194,7 +202,9 @@ small faults were fixed. Nothing in this release was run on AWS
   Keycloak held to a third of a CPU, so nothing was changed
   ([record](workflow/releases/0.16.0/keycloak-live-tests-cold-start/outcome.md)).
 
-## 0.15.0 — On Windows the session's key is held in the TPM
+## 0.15.0 (2026-12-13) — On Windows the session's key is held in the TPM
+
+Tag: [`v0.15.0`](https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway/releases/tag/v0.15.0)
 
 On a Windows 11 laptop the broker can now keep the session's DPoP key in the
 machine's Trusted Platform Module (TPM), as the Secure Enclave keeps it on a
@@ -255,7 +265,9 @@ model and with a real model on Amazon Bedrock
 - Typing Ctrl-Z in a window where a session was just ended can print stray
   characters, because Claude Code leaves a keyboard mode on. Use a new window.
 
-## 0.14.0 — The laptop side runs on Windows
+## 0.14.0 (2026-12-13) — The laptop side runs on Windows
+
+Tag: [`v0.14.0`](https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway/releases/tag/v0.14.0)
 
 The broker and Claude Code now run natively on Windows 11, from PowerShell, with
 the software DPoP key, against the lab's servers on the AWS host. It was run
@@ -307,7 +319,9 @@ live from a Windows laptop joined to a host as the second machine
   tried: Windows 10, Windows on ARM, `cmd.exe`, PowerShell 7, a user folder with
   a space in its path, real Bedrock from Windows.
 
-## 0.13.0 — Windows support is decided, and three gaps are closed
+## 0.13.0 (2026-12-12) — Windows support is decided, and three gaps are closed
+
+Tag: [`v0.13.0`](https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway/releases/tag/v0.13.0)
 
 A small release. It decides how the laptop side will run on Windows and builds
 none of it: there is no Windows code here. It also closes three gaps that the
@@ -359,7 +373,9 @@ checks of 0.12.0 found, and brings the videos and the README up to date
   counts of tests and the number of live tool-call runs were wrong and are
   corrected.
 
-## 0.12.0 — The lab's addresses are configuration
+## 0.12.0 (2026-12-11) — The lab's addresses are configuration
+
+Tag: [`v0.12.0`](https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway/releases/tag/v0.12.0)
 
 Until now the six service addresses were written into the code: `127.0.0.1` and
 a fixed port each. In this release they come from one file, given to every
@@ -421,7 +437,9 @@ Without the option every program has the addresses it always had
   seen to leave, and its request is sent. Claude Code does not do that; it is
   listed among the limits in the [broker's README](components/broker/README.md).
 
-## 0.11.0 — A session that lasts longer than five minutes
+## 0.11.0 (2026-12-10) — A session that lasts longer than five minutes
+
+Tag: [`v0.11.0`](https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway/releases/tag/v0.11.0)
 
 Until now an interactive session ended when its five-minute token ran out. In
 this release the broker renews the session's tokens while you work, so one
@@ -472,7 +490,9 @@ three tool calls over eight minutes, with three renewals in between
   sign-in then shows "Login failed", where the browser saw a dropped
   connection.
 
-## 0.10.0 — A session a person types in
+## 0.10.0 (2026-12-09) — A session a person types in
+
+Tag: [`v0.10.0`](https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway/releases/tag/v0.10.0)
 
 Until now the broker sent Claude Code one fixed prompt and stopped. In this
 release a person can type: the broker's `--interactive` option starts Claude
@@ -533,686 +553,3 @@ The release also brings the lab's first demo material.
   request Claude Code sends through the broker's `--text-only` profile.
   [`bedrock-routes.example.json`](components/gateway/bedrock-routes.example.json)
   now allows 10,000, as the AWS host's route does.
-
-## 0.9.0 — A real model chooses to call a tool
-
-Until now a tool was called only because the mock model is scripted to ask for
-it. In this release the gateway's Bedrock backend carries tool calls, and on
-2026-12-07 Claude Haiku 4.5 on Amazon Bedrock was shown the lab's tools, chose
-one, and Claude Code called it through the broker and the MCP gateway, for both
-of the lab's users
-([record](workflow/releases/0.9.0/real-model-tool-call/outcome.md)). Two small
-fixes on the path a tool call takes are included.
-
-### For someone running the lab
-
-- **Existing lab folders keep working.** No file a lab holds changed format, no
-  dependency changed, and the Secure Enclave signer does not need rebuilding.
-  The quickstart, the AWS template and the host's set-up script are unchanged.
-- **With the mock model nothing changes for a caller,** apart from the prompt
-  the broker sends in MCP mode, which is now `Echo the text LAB_TOOL_CALL with
-  a tool you have been given, then reply with what the tool returned.` The mock
-  answers as before, and the broker still ends with `MOCK_TOOL_OK`.
-- **The broker accepts `--mcp-gateway-ca` together with `--text-only`.** It
-  refused the pair before. The Bedrock backend needs both, with `--model
-  lab-claude-text`.
-- **A Bedrock route may list a fifth capability, `tool_use`.** A route without
-  it refuses tools as before. On the AWS host, `use-bedrock.sh tool-use ...`
-  writes such a route; without the word the route is text-only.
-- **Three refusals changed their status or their log line,** all for bodies
-  nested tens of thousands of levels deep, which no lab step sends; see
-  "Fixed".
-
-### What is new
-
-- **Tool use in the Bedrock adapter.** On a route that lists `tool_use`, the
-  gateway carries tool definitions, tool calls and text results between the
-  Anthropic Messages form and Bedrock Converse, for ordinary and streamed
-  replies. It is strict about what comes back: a reply can only call a tool
-  that was sent, a streamed call is held until its input is one whole JSON
-  object, and a call is passed on only when the model stopped to wait for it.
-  [A tool call through the Bedrock adapter](docs/concepts/tool-call-on-bedrock.md)
-  shows the translation and every refusal.
-- **A probe for a live tool call,** `lab_invoke.py --dpop --tool-check`: it
-  offers the model one tool, as an ordinary request and as a stream, and says
-  whether the model asked for it. It calls nothing.
-- **The procedure for a tool call by a real model** on the AWS host, in
-  [`deploy/aws/README.md`](deploy/aws/bedrock.md#a-tool-call-by-a-real-model),
-  written from the run.
-- **Four more property rules, 37 in all,** for what the adapter accepts in a
-  request with tools and in a reply with a call, and 68 more deliberate changes
-  to the code that a test must catch, 210 in all.
-
-### What the live run showed, and what it did not
-
-- Bedrock marks every tool call with a member `type` set to `tool_use`, which
-  its library does not list. The adapter refused the first live reply for it
-  and now accepts that one value.
-- Proven with one model, Claude Haiku 4.5, and one tool call per reply. A call
-  cut off by the 128-token limit, a block for thinking, and two calls in one
-  reply are handled as tested offline only.
-- A model cannot be made to call a tool (`tool_choice`), a tool's result must
-  be text, and a route carries at most 16 tools.
-
-### Fixed
-
-- A tool server's reply nested just under the JSON reader's limit was logged
-  by the MCP gateway as `tool_called` or `tools_listed` and then could not be
-  written to the caller, who got a 500. It is refused with a 502 and logged as
-  `invalid_upstream_response`.
-- A caller's tool arguments nested that deeply were refused by the MCP gateway
-  with a 502 that blamed the tool server. They get a 400, logged as
-  `invalid_json`. Nothing was or is sent to the tool server.
-- A request with an inline system message and a value nested that deeply got a
-  500 from the broker on Python 3.14. It gets a 400, logged as `invalid_json`.
-  Nothing was or is sent to the gateway.
-
-## 0.8.0 — Stronger verification, and what it found is fixed
-
-Two methods that look for the cases nobody thought of were built as project
-skills and run on the whole lab: property tests, which generate thousands of
-inputs for a rule, and model checking, which tries every order of events. They
-found six defects, all of low severity, and all six are fixed in this release.
-Nothing found let a caller past a check: the defects were wrong status codes, a
-wrong audit line, a lock that could stay taken, and a replay record kept for
-too short a time.
-
-### For someone running the lab
-
-- **Existing lab folders keep working.** No file a lab holds changed format.
-  One new development dependency, `hypothesis`, comes with `uv sync`. The
-  Secure Enclave signer does not need rebuilding.
-- **Keycloak's realm file gained one line,** `ssoSessionMaxLifespan`, set to
-  Keycloak's own default of 10 hours. A Keycloak container started from the
-  0.7.0 file behaves the same. If you lengthen sessions in your own realm,
-  raise `SESSION_LIFETIME` in `components/oauth-as/exchange.py` to match.
-- **The replay database of the authorization server keeps one row per sign-in
-  for 10 hours,** where it kept it for about a minute.
-- **`invocation_succeeded` in the gateway's and the broker's log now means the
-  caller got the whole response.** A caller that left before the last piece is
-  logged as `client_disconnected`. If you count successes from the log, a few
-  requests move from one name to the other.
-- **Two new log lines:** `bedrock event=worker_not_started` from the gateway,
-  and `broker event=unsupported_number` from the broker.
-- **Model checking needs Docker;** the property tests run with the ordinary
-  suites.
-
-### What is new
-
-- **Property tests for 33 rules,** with the Hypothesis library. Each rule is
-  written down in plain words in
-  [`rules.md`](workflow/verification/properties/rules.md): what a token, a DPoP
-  proof, a request body, a policy file or a local request must look like to be
-  accepted. For each rule the code was broken on purpose to show that a test
-  fails: 142 such changes are listed and rerun by one command. The skill
-  [`verify-properties`](.claude/skills/verify-properties/SKILL.md) says how to
-  add a rule; [Property tests](docs/concepts/property-tests.md) explains the
-  idea with a diagram.
-- **Model checking for 16 rules about timing,** with TLA+ and its checker in a
-  pinned Docker image. Four small models describe the parts whose correctness
-  depends on the order of events: the replay store shared by several
-  processes, the Bedrock worker thread and its one-at-a-time lock, a response
-  being forwarded while the caller leaves, and the broker's MCP relay. Each
-  finding was then reproduced by a test on the real code. The skill is
-  [`verify-tlaplus`](.claude/skills/verify-tlaplus/SKILL.md);
-  [Model checking](docs/concepts/model-checking.md) explains the idea.
-
-### Fixed
-
-- A whole number of about 1.8 × 10^308 or more as `temperature` or `top_p`
-  got a 500 from the Bedrock path. It gets a 400.
-- A tool policy file or a Bedrock routes file nested very deep stopped
-  start-up with a traceback. It stops with the usual one-line message. A
-  Bedrock reply whose stop reason is not text is refused as planned.
-- If the gateway's process was out of threads, the Bedrock lock stayed taken
-  and every later Bedrock request got a 429 until a restart. The lock is
-  freed, the request gets a 503, and the next one runs.
-- A caller that left just as the last piece of a response became ready, or
-  while the last write waited for a slow reader, was logged as
-  `invocation_succeeded`. It is logged as `client_disconnected`.
-- A request with an inline system message and a number too large for a float,
-  such as `1e999`, was rewritten by the broker into a body that is not JSON,
-  which the gateway refused. The broker refuses it itself, with a 400.
-- The authorization server remembered a sign-in for about 65 seconds. A second
-  ID token from the same sign-in would have been accepted after that. It
-  remembers the sign-in for as long as its session can last. The lab's Keycloak
-  issues no second ID token for a sign-in, so this could not be used there.
-
-### Proven, and how
-
-- Every fix has a test that failed before it, and a deliberate change to the
-  fixed code that makes the test fail again.
-- Every task was checked by an independent verifier, whose findings and the
-  answers are in the task's record under
-  [`workflow/releases/0.8.0`](workflow/releases/0.8.0/).
-- The two fixes that touch every response and the replay record were run in
-  the live local lab, with a browser sign-in, on 2026-12-06 and 2026-12-07
-  ([disconnect record](workflow/releases/0.8.0/audit-success-after-disconnect/outcome.md),
-  [sign-in record](workflow/releases/0.8.0/sign-in-replay-per-token/outcome.md)).
-
-### Still open, and said so
-
-- **A third method, a machine-checked proof in Lean, was planned and skipped.**
-  Its one finding was reproduced by model checking.
-- **A pass is a statement about a small model or about generated inputs,** not
-  a proof. The models use two processes, two requests and a few pieces; what
-  each leaves out is said in its header.
-- **`invocation_succeeded` cannot know what a caller read.** A caller that
-  leaves after the operating system accepted the last piece is still logged as
-  a success.
-- **One exchange per sign-in holds for 10 hours.** An identity provider with
-  longer sessions that issues a later ID token for the same sign-in is not
-  covered.
-- **The broker knows a tool call by its header,** a finding accepted without a
-  fix: a tool call sent without the `Mcp-Method` header and refused does not
-  turn the broker's exit code to 1. Claude Code sends the header.
-- Found and filed, not fixed: a connection to the model server can stay taken
-  when a caller leaves in the instant the model server finishes; a body nested
-  tens of thousands deep with an inline system message ends in a 500 at the
-  broker on Python 3.14; a tool server's reply nested just under the reader's
-  limit ends in a 500 at the MCP gateway. All three are on the roadmap's
-  backlog.
-
-## 0.7.0 — Two users, one host
-
-The lab has a second synthetic user, and a second Mac can use the same AWS host
-at the same time, with its own keys. Each user is served under their own
-identity and gets their own tools. The two services the AWS host never needed
-are removed from it. All of it was run on AWS with two Macs on 2026-12-06. No
-component's code changed in this release: the services already told users and
-keys apart, and only the lab's set-up knew one of each.
-
-### For someone running the lab
-
-- **Existing lab folders keep working for the first user,**
-  `synthetic-employee`. Their policy files do not know the second user, who is
-  refused there. To use both, create a new lab with the
-  [quickstart](docs/quickstart.md)'s set-up block. No dependency changed, and
-  the Secure Enclave signer does not need rebuilding.
-- **The first user is unchanged:** the same ID, the same identity at the
-  gateways (`synthetic-gateway-subject-01`) and the same one tool.
-- **On AWS, nothing changes unless you name a second Mac.** Without one, the
-  stack and every file the host generates are as in 0.6.0, apart from the two
-  removed services and one more tag. Delete a stack made with 0.6.0 before
-  updating, as after every session.
-- **If you made the lab's AWS user for 0.6.0,** replace its policy with the
-  current [`operator-policy.json`](deploy/aws/operator-policy.json). It gained
-  one permission, to list instance profiles, which one of the "nothing left"
-  checks needs.
-- **The command for a changed address now names every parameter.** An update
-  resets any parameter it does not name to its default, so 0.6.0's command would
-  have replaced a host created with the larger size by the smaller one. Use the
-  current command in [`deploy/aws`](deploy/aws/README.md).
-- **The host rehearsal takes about four minutes,** twice as long as before: it
-  runs once as one Mac and once as two.
-
-### What is new
-
-- **A second synthetic user, `synthetic-analyst`.** Same password as the first.
-  The gateways see it as `synthetic-gateway-subject-02`. At the MCP gateway it
-  has two tools, `lab_echo` and `lab_add`, where the first user has `lab_echo`
-  alone, so the difference between the two shows in the broker's `MCP tools:`
-  line and in the MCP gateway's audit lines. Neither user can get a token
-  carrying the other's identity.
-  [Two users, one set of services](docs/concepts/two-users.md) has a diagram
-  and says how to be the second user on one Mac: sign out at Keycloak's logout
-  address first, because the broker opens the browser that is already signed
-  in.
-- **A second Mac on the AWS host.** Three optional parameters name it: an
-  address allowed to reach SSH, a tunnel key and a client key, all public. Both
-  Macs' tunnel keys carry the same limits, and each Mac's client key is
-  registered with the authorization server. The host refuses, before it makes
-  anything, a second Mac given by halves, a repeated key or key ID, and a key
-  file with a private field. The README's section
-  [A second Mac](deploy/aws/second-mac.md) says what each of the two
-  people does and how each checks what they received.
-- **EC2 Instance Connect and the Systems Manager agent are removed from the
-  host,** before any user exists. Set-up stops if either is still installed, if
-  the agent is still running, or if the SSH server would ask a program for the
-  tunnel user's or the administrator's keys.
-- **Two more "nothing left" checks** after deleting the stack: launch templates,
-  which now carry the lab's tag, and instance profiles.
-
-### Fixed
-
-- The host rehearsal failed now and then on a slow machine: it counted the
-  host's listeners without first waiting for the mock tool server. It now
-  waits for all five services.
-- Two rehearsal probes could wait for ever where they should have failed. They
-  now give up after 15 seconds.
-
-### Proven, and how
-
-- On AWS, on 2026-12-06, with two Macs behind one host: both users signed in at
-  the same time, each through their own Mac's tunnel, and the MCP gateway's
-  audit lines named each user's own identity. The users then swapped Macs and
-  it still worked. A model token was accepted with the key it was issued to and
-  refused with another. The second Mac was refused from an address that was
-  not allowed and let in after the address was changed. On the real image both
-  removed services were gone
-  ([record](workflow/releases/0.7.0/two-mac-live-run/outcome.md)).
-- The same run did part of a check owed since 0.2.0: from a second Mac, none of
-  the first Mac's tunnel ports could be reached, while a listener opened on
-  purpose as a control could.
-
-### Still open, and said so
-
-- **A key belongs to a Mac, not to a person.** Either user can sign in on
-  either Mac, and the gateways do not know which Mac a request came from. The
-  SSH server's log is the only record of which key opened a tunnel.
-- A firewall rule is about an address, not about a Mac: anything behind an
-  allowed address can reach port 22, where it still needs a tunnel key.
-- The second user's extra tool, `lab_add`, was seen listed in the live runs and
-  never called there: the mock model asks only for `lab_echo`. The call, and the
-  first user's refusal, are covered by offline tests.
-- That every model token carried its user's identity was seen for one token and
-  is otherwise held by offline tests: the model gateway logs no identity.
-- Two users signing in at the same moment on one Mac is not possible: every
-  broker waits for Keycloak's answer on the same local port.
-- The second-device check for the local lab's own services, with no AWS host,
-  is still not done.
-
-## 0.6.0 — The AWS host is hardened, and proven that way on AWS
-
-Everything 0.5.0's checks found weak about the AWS host is closed or stated: the
-Mac's SSH key can now only open tunnels, the AWS user that creates the host can no
-longer make itself more powerful, and the host's set-up is rehearsed in a container
-on every change. Two defects in the gateways are fixed. All of it was run on AWS
-on 2026-12-04.
-
-### For someone running the lab
-
-- **The quickstart is unchanged,** and existing lab folders keep working. No
-  dependency changed, and the Secure Enclave signer does not need rebuilding.
-- **The AWS procedure changed; follow [`deploy/aws`](deploy/aws/README.md) from
-  the top.** Delete a stack made with 0.5.0 before updating. The template takes
-  different parameters: the one SSH key is replaced by a tunnel key and an
-  optional administrator's key. The certificate files are now fetched through
-  the tunnel, not copied with `scp`.
-- **If you made the lab's AWS user for 0.5.0,** an administrator creates one more
-  policy, `secure-claude-lab-host-boundary`, and replaces the user's policy with
-  the current file. The template fails without the first. The README's section
-  "A user made for the lab" has the steps.
-- **A streamed Bedrock reply now names the stop sequence it matched,** when the
-  request gave exactly one. Before, `stop_sequence` was `null` in a stream. With
-  several stop sequences it is still `null`: Bedrock's streaming API does not say
-  which matched.
-- **Some failures are logged under different names.** If you search logs:
-  - A broken connection to the authorization server is 503 `trust_unavailable`
-    on both gateways. One kind of it was logged `replay_unavailable` before.
-  - A broken connection to the model server is 502 `mock_failed` or
-    `bedrock_failed`, or 504 with `_timeout`. One kind of it was logged
-    `client_disconnected` before.
-  - An error nobody planned for now writes an audit line everywhere:
-    `request_failed` in the MCP gateway, `mcp_request_failed` and
-    `invocation_failed` in the broker, `exchange_failed` in the authorization
-    server. Before, only the model path wrote one.
-- **One change in what is accepted.** When the authorization server cannot be
-  reached, a gateway keeps using the signing keys it has already checked until
-  they expire. That was already so for most connection errors and is now so for
-  all of them. No token is accepted that a healthy connection would refuse.
-
-### What is new
-
-- **A tunnel-only SSH key for the AWS host.** The Mac's key signs in as a user
-  with no shell and can forward five loopback ports on the host: the four
-  services and a small one that hands out the public certificate files. It
-  cannot run a command, open a terminal, reach another port or open a port back
-  toward the Mac. The limits are set twice, on the key and in the SSH server's
-  settings, and are in force before the key is. Controlling the Mac during a
-  session no longer means controlling the host.
-- **No administrator's key unless you ask.** By default nobody can sign in to the
-  host as an administrator. Looking at the host, the switch to Bedrock and
-  reading why a creation failed need one, and the README says how to give it.
-- **A ceiling on what the lab's AWS user can create.** The host's role carries a
-  permissions boundary that allows calling Bedrock models and nothing else, and
-  the user may only create a role that carries it. Its EC2 permissions that
-  change something work only through the lab's own stack, a firewall rule only
-  on a group tagged for the lab, and only the lab's two instance sizes start.
-  [What moves to AWS and what stays](docs/concepts/servers-on-aws.md) has a
-  diagram of the two layers.
-- **A rehearsal of the host's set-up.** `bash deploy/aws/rehearse.sh` runs the
-  host's scripts in an Amazon Linux container and makes about 290 checks: who
-  owns which key, what listens where, the tunnel key's limits against a real SSH
-  server, and the rule that keeps the AWS role to the gateway. It needs Docker
-  and no AWS, and continuous integration runs it on every pull request.
-
-### Fixed
-
-- A streamed Bedrock reply did not name the matched stop sequence, so
-  `lab_invoke.py --stop-sequence-check` failed against live Bedrock. It now
-  passes there.
-- Three kinds of failure were logged under a wrong name or not at all; see the
-  list above. None was ever logged as a success.
-
-### Proven, and how
-
-- On AWS, on 2026-12-04: a stack whose role had no ceiling was refused; two hosts
-  were created and deleted by the lab's user; the tunnel key's refusals; the
-  broker's run through the tunnels; the README's command for a changed address;
-  and the stop-sequence check against Bedrock
-  ([record](workflow/releases/0.6.0/aws-hardening-live-run/outcome.md)).
-- That run found one fault in the new permissions, fixed in this release: a
-  stack whose role was refused could not roll back.
-
-### Still open, and said so
-
-- Someone holding the lab AWS user's key can still run hosts of their own design
-  in the account's existing networks, call any Bedrock model at your expense, and
-  leave behind a role, limited to Bedrock, that outlives the key. Keep the key
-  inactive between sessions.
-- EC2 Instance Connect and the Systems Manager agent are installed on the host
-  and had no effect there. They are not removed.
-- An error nobody planned for is still answered with a bare 500 and no request
-  ID, though it is now logged.
-
-## 0.5.0 — The server side runs on AWS, and failures are reported truthfully
-
-The whole server side of the lab can now run on one short-lived AWS host, with only
-Claude Code, the broker and the signer on the Mac. Three defects in how failures
-were reported are fixed, and one question open since 0.1.0 about live Bedrock is
-answered.
-
-### For someone running the lab
-
-- **The quickstart is unchanged,** and existing lab folders keep working. No
-  runtime dependency changed. `uv sync` installs one new package used only by a
-  test, `pyyaml`.
-- **The broker's exit code now tells you about tool calls.** In MCP mode, if a
-  tool call fails or is refused, the broker prints `A tool call failed or was
-  refused` and exits with code 1. Before, it exited with 0 because Claude Code
-  reports such a turn as a success. A script that ran the broker and ignored a
-  failed tool call will now see the failure.
-- **A stopped signer gives a proper error.** With `--secure-signer`, if the helper
-  dies or refuses during a request, the broker answers 503 with a request ID and
-  logs `signer_unavailable`. Before, it answered a bare 500, and on the model path
-  logged `invocation_succeeded`.
-- **Some log lines have new names.** A broken connection from the MCP gateway to
-  the tool server is now 502 `upstream_failed`; it could be 503
-  `replay_unavailable` before. An error nobody planned for on the model path is
-  logged as `invocation_failed`, never as a success. If you search logs for the old
-  names in these cases, search for the new ones.
-- **The Secure Enclave signer does not need rebuilding.** Its code did not change.
-
-### What is new
-
-- **The server side on one AWS host.** [`deploy/aws`](deploy/aws/README.md) holds a
-  CloudFormation template, the script the host runs to set itself up, and the
-  steps for the Mac. One command creates a host running Keycloak, the
-  authorization server, both gateways and the two mocks, each on the host's own
-  loopback; SSH tunnels make the same addresses work on the Mac, so no component
-  code differs. Private keys are created where they are used and never copied.
-  One command removes everything. It costs about 5 cents an hour.
-  [What moves to AWS and what stays](docs/concepts/servers-on-aws.md) explains it
-  with a diagram.
-- **Amazon Bedrock on that host.** `deploy/aws/use-bedrock.sh` switches the host's
-  LLM gateway from the mock model to Bedrock, using the host's own role.
-- **A probe for stop sequences.** `lab_invoke.py --stop-sequence-check` asks the
-  model to count and to stop at a digit, plainly and as a stream, and prints what
-  each reply said about stopping.
-- **A page on failures.** [When a request fails](docs/concepts/when-a-request-fails.md)
-  explains the rule every service follows: a vague reply, an exact log line, and a
-  request ID that joins them.
-- **The README's architecture diagram** now shows every part built so far and the
-  secret each one holds, and the README has a short explainer video.
-
-### What was found out
-
-- **A streamed Bedrock reply does not say which stop sequence matched.** Checked
-  live with Claude Haiku 4.5: an ordinary reply names the matched sequence and the
-  gateway passes it on; a streamed reply says only that one matched, so the
-  gateway returns `stop_sequence: null`. The adapter is unchanged; a fix is on the
-  backlog. Until then the new probe ends in `stop_sequence_check_failed` against
-  live Bedrock.
-
-### What it does not do yet
-
-- **On AWS, one host holds everything.** The token signing key, the sign-in
-  service and the AWS role share one machine, and the Mac holds that machine's
-  administrator SSH key for the session. Splitting the host in two and giving the
-  Mac a tunnel-only key are on the backlog.
-- **The AWS user for the lab is powerful.** To create the host's role it must be
-  allowed to create roles. Keep its key only while you use it.
-- **A restarted AWS host is not usable.** Its protections come back, but Keycloak
-  does not. Delete the stack and create a new one.
-- **A broken connection to the authorization server** can still be logged under
-  the replay store's name, and some unplanned errors outside the model path still
-  write no log line. None is logged as a success.
-- The three checks deferred since 0.2.0 remain deferred, and the lab is still for
-  synthetic identities only.
-
-### For someone reading or changing the code
-
-- `components/broker/broker.py`: one function, `sign`, is where both paths ask for
-  a proof; the `/mcp` handler notes how each tool call ends in
-  `Session.tool_failed`.
-- `components/gateway/gateway.py`: `Invocation.__call__` no longer assumes success
-  for an error it does not know.
-- `components/gateway/mcp_gateway.py`: `forward` maps operating-system and runtime
-  errors from the tool-server call to `upstream_failed`.
-- `tools/tests/test_deploy_template.py` holds the AWS template to its rules without
-  AWS. It pins the start-up script whole, so a change to it changes the test too.
-- New pitfalls in `workflow/PROJECT.md` from the AWS work, and the test counts in
-  the READMEs are current: gateway 221, broker 127 and 15 hardware tests, tools 65.
-
-## 0.4.0 — Claude Code really calls a tool, also with the hardware key
-
-This release finishes MCP in the local lab. Claude Code, started by the broker, now
-calls a tool through the MCP gateway and prints its result, and it can do so with
-every proof signed inside the Secure Enclave. The unprotected Bearer mode is no
-longer what a service runs in when options are left out.
-
-### For someone running the lab
-
-- **Bearer mode must now be asked for by name.** A command that starts the
-  authorization server (with an exchange policy) or the model gateway without the
-  DPoP options now fails with a message naming the two choices. Add
-  `--allow-bearer` to run in Bearer mode as before. Giving both is refused too.
-- **Shortened option names are no longer accepted** by `gateway.py` and
-  `app.py serve`, for example `--dpop-nonce` in place of `--dpop-nonce-key`. No
-  documented command used one.
-- **The quickstart is unchanged.** It uses DPoP, and every DPoP command works as
-  before. No dependency changed, so `uv sync` has nothing new to install.
-- **Existing lab folders keep working.** Keys, certificates and policies are read
-  as before. Lab certificates still last seven days.
-- **If you built the Secure Enclave signer, build it again** to use it with MCP
-  mode. A signer built from 0.3.0 does not sign for the MCP gateway's address,
-  and the session ends when the broker asks it to.
-- **In MCP mode the broker's run now ends differently.** Claude Code calls
-  `lab_echo`, and the last line is `MOCK_TOOL_OK — lab_echo returned:` followed by
-  the tool's result, where 0.3.0 printed `MOCK_OK`.
-
-### What is new
-
-- **Claude Code calls a tool.** The mock model follows a small script: offered
-  `lab_echo`, it asks for it once, and when shown the result it repeats it. So
-  the real Claude Code calls the tool through the broker and the MCP gateway,
-  under the signed-in user's identity, and the MCP gateway's log says who called
-  which tool. If the call is refused or fails, the reply says `MOCK_TOOL_FAILED`.
-- **MCP mode with the hardware key.** The Secure Enclave signer signs for the MCP
-  gateway's address as well as the authorization server's and the model
-  gateway's, and the broker accepts `--mcp-gateway-ca` together with
-  `--secure-signer`. The signer still refuses every address not on its list of
-  three.
-- **A tool list that comes in pages is filtered as one list.** The MCP gateway
-  fetches every page from the tool server, joins them, removes the tools the user
-  is not allowed, and returns one list. Before, each page was filtered on its
-  own, so an empty page with a next-page marker told a caller that hidden tools
-  existed.
-- **Each service must be told its mode.** DPoP options for DPoP,
-  `--allow-bearer` for Bearer, and no start without a choice. Bearer mode stays
-  as the lab's "without the protection" comparison.
-
-### What it does not do yet
-
-- **No model chooses a tool.** The call is scripted in the mock model. The
-  Bedrock backend is text only.
-- **A failed tool call does not fail the run.** The broker prints the
-  `MOCK_TOOL_FAILED` reply but exits with code 0.
-- **A signer that dies mid-request is reported badly.** The broker answers 500
-  and the session ends, so nothing gets through, but the log line is missing or
-  wrong.
-- **Tools only, from one tool server.** A tool list of more than 20 pages or
-  1 MB is refused. A request that asks for a particular page is refused.
-- **An ordinary MCP client cannot use the gateway directly.** It needs the broker.
-
-### For someone reading or changing the code
-
-- **New diagrams:** how a tool call works and the hardware key's three addresses,
-  in [From Claude Code to a tool server](docs/concepts/claude-code-to-tool-server.md);
-  a paged tool list, in [MCP gateway](docs/concepts/mcp-gateway.md); and the
-  start-up choice of mode, in [Tokens and modes](docs/concepts/tokens-and-modes.md).
-- **`create_app()` in the authorization server and the model gateway takes
-  `allow_bearer`.** Code that builds either service without DPoP values must pass
-  `allow_bearer=True`.
-- **The signer's address list is a table** that says, per address, whether the
-  proof carries a token's hash.
-- **Each task's record lists the checks that were broken on purpose** to show a
-  test notices: 15 for the mode choice, 9 for the signer.
-
-## 0.3.0 — MCP tools for Claude Code, under the same protections as model calls
-
-The lab now covers MCP. Claude Code, started by the broker, lists the tools the
-signed-in user is allowed and no others, and never holds a credential that works
-anywhere but on this Mac for this session. Model calls behave as before.
-
-### For someone running the lab
-
-- **After updating, run `uv sync` again.** One dependency was added, the official
-  MCP software kit, used only by the mock tool server.
-- **The quickstart is unchanged.** MCP is an optional next step with its own
-  instructions, in the [MCP gateway README](components/gateway/README-mcp.md). It
-  adds two services, on ports 8083 and 8767.
-- **Existing lab folders keep working.** An exchange policy written before this
-  release issues model tokens exactly as before, and no MCP tokens until a list of
-  users is added to it.
-- **A one-command check for Claude Code updates.** In `components/gateway`,
-  `uv run python manual_claude_check.py --mcp` runs the installed Claude Code
-  through the whole MCP path with no Keycloak and no browser.
-
-### What is new
-
-- **A mock MCP tool server** with two harmless tools, built with the official MCP
-  software kit so the gateway is tested against an independent implementation.
-- **MCP tokens.** The authorization server issues a second kind of token, for the
-  MCP gateway only, from the same sign-in. A model token is refused by the MCP
-  gateway and an MCP token by the LLM gateway. MCP tokens are issued only bound to
-  a key, never as plain bearer tokens.
-- **An MCP gateway.** It checks the token and a fresh proof on every request,
-  requires the request's headers to agree with its body, shows each user only the
-  tools a policy file allows them, and refuses any other tool exactly as it
-  refuses one that does not exist. It forwards requests it builds itself, with its
-  own credential, so the user's token never reaches a tool server.
-- **MCP mode in the broker.** With one more option the broker also acts as Claude
-  Code's MCP server on loopback and relays to the MCP gateway. Claude Code is given
-  only the session secret, as before.
-- **Client assertions follow RFC 10070,** published in November 2026: they state
-  their type. Assertions without a type are still accepted, as the RFC advises.
-
-### What it does not do yet
-
-- **Claude Code lists tools but does not call one.** No model in the lab asks for
-  a tool. The lab's test client does call one through the gateway.
-- **MCP mode works with the software DPoP key only.** The Secure Enclave signer
-  does not yet sign for the MCP gateway's address, and the broker refuses the
-  combination.
-- **Tools only, from one tool server.** Prompts, resources, streamed replies and
-  requests for user input are refused.
-- **An ordinary MCP client cannot use the gateway directly.** It needs the broker.
-
-### For someone reading or changing the code
-
-- **Three pages explain MCP in diagrams:** the shape of a request, the gateway's
-  checks in order, and the whole path from Claude Code to a tool server. A fourth
-  explains tokens and the two modes.
-- **Security checks are shown to be tested.** A task that adds one now breaks it on
-  purpose and confirms a test fails; the lists are in each task's record.
-- **The LLM gateway's token and scope checks take the audience and scope as
-  parameters,** so both gateways run the same code.
-- **The broker's local checks are one function,** used by both the model path and
-  the MCP path.
-
-## 0.2.0 — guardrails, and the next two steps thought through
-
-No change to how the lab behaves. This release adds checks that keep the project
-honest, removes a structural shortcut, and records the designs for what comes next.
-
-### For someone running the lab
-
-- **After updating, run `uv sync` again.** Components now find each other through
-  the project's installed environment instead of changing the import path at run
-  time. Every documented command is unchanged.
-- **If you copied only the `gateway` and `oauth-as` folders to another machine**, as
-  the original live Bedrock run did, that no longer works on its own. Clone the
-  repository there and run `uv sync --locked --no-dev`, or start the gateway with
-  `PYTHONPATH=../oauth-as`.
-- **The cost of the live Bedrock run is now on record:** about $0.04, with nothing
-  left billing.
-
-### For someone reading or changing the code
-
-- **Continuous integration checks the documentation.** A broken link, a link to a
-  missing heading, a comment line in a shell block (which the default macOS shell
-  rejects when pasted) or a link to a source line number fails the build.
-- **Continuous integration lints the Python code** with a small rule set: syntax
-  errors, undefined names and unused imports.
-- **Tests guard the import path.** They fail if an installed package would shadow
-  one of the lab's own modules.
-- **The build tool is pinned**, like every other dependency.
-
-### Designs recorded, not yet built
-
-- **Identity services on AWS.** Keycloak, the authorization server and the gateway
-  on one AWS host reached by tunnels first, then split onto separate hosts. The
-  token-signing key stays a file.
-- **An MCP gateway.** Claude Code will reach MCP tool servers through the local
-  broker, with its own DPoP-bound tokens and rules per tool, targeting revision
-  2026-07-28 of the MCP specification.
-
-The reasoning for each is in `workflow/decisions/`.
-
-### Still open
-
-Three checks planned for this release moved to the next one: reachability from a
-second device, a gateway call with a debugger-recovered token, and signing during
-screen lock.
-
-## 0.1.0 — first public release
-
-The complete synthetic lab, published as a reference implementation.
-
-### For someone running the lab
-
-- **The whole path works end to end.** Claude Code talks to a local credential
-  broker, which signs the user in through Keycloak, exchanges the ID token at a
-  separate authorization server for a DPoP-bound gateway token, and calls the LLM
-  gateway with a fresh proof per request. The gateway forwards to a mock model or to
-  Amazon Bedrock.
-- **The DPoP key can live in Apple's Secure Enclave**, where it cannot be copied.
-- **One quickstart page** takes a fresh clone to a working lab in about ten minutes.
-- **One environment.** `uv sync` at the repository root installs everything.
-- **Lab keys live outside the repository**, under `~/secure-claude-lab`.
-
-### Behavior worth knowing about
-
-- The gateway sends an `error` event when a streaming response fails part-way,
-  instead of ending the stream as if it had completed.
-- The authorization server accepts only its own issuer identifier as the audience of
-  a client assertion, following the update to RFC 7523 now in draft.
-- The mock model refuses to start without `MOCK_LLM_TOKEN`.
-- The Bedrock adapter returns the matched stop sequence. This is covered by offline
-  tests only.
-
-### For someone reading the code
-
-- Offline test suites for all five components run in continuous integration on
-  Python 3.12 and 3.14, with a secret scan.
-- Design specs and verification records for all eight components are under `docs/`,
-  indexed in `docs/README.md`.
-- A glossary, a request walkthrough and two code walkthroughs explain how the parts
-  fit together.
-
-### Known limits
-
-This is a lab, not a product. The root README lists the limits and the checks that
-were planned but not completed.

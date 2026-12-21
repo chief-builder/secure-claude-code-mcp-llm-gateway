@@ -35,7 +35,7 @@ Planned on 2026-12-19 · Theme: documentation a new reader can enter, and that s
 | component-pages-trimmed | Documentation | shipped | [outcome](releases/0.19.0/component-pages-trimmed/outcome.md) |
 | messages-and-what-to-do | Local credential broker; MCP gateway | shipped | [outcome](releases/0.19.0/messages-and-what-to-do/outcome.md) |
 | walkthroughs-today | Documentation | shipped | [outcome](releases/0.19.0/walkthroughs-today/outcome.md) |
-| changelog-dates | Documentation | backlog | — |
+| changelog-dates | Documentation | shipped | [outcome](releases/0.19.0/changelog-dates/outcome.md) |
 | lab-to-deployment-page | Documentation | shipped | [outcome](releases/0.19.0/lab-to-deployment-page/outcome.md) |
 
 What each task is. All thirteen come from [the review of the documentation and the
