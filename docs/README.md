@@ -85,17 +85,19 @@ on the one before.
 
 ## Watch
 
-Videos and slides. Select a video, then **View raw**, to download it.
+Videos and slides. Select a video, then **View raw**, to download it. The videos
+describe release 0.19.0. Each has [a transcript](media/transcripts/), and
+[one page lists every fact they state](media/video-facts.md) with its source.
 
 | Document | What it covers |
 |---|---|
 | [The idea in three minutes](media/secure-claude-code-explainer.mp4) | A video (3 minutes 22 seconds) that follows a thief who copies a token: what stops the thief, and where the protection ends |
 | [An overview](media/secure-claude-code-overview.mp4) | A video (1 minute 54 seconds) of the three ideas behind the lab, for someone new to the subject |
 | [Watch it run](media/secure-claude-code-watch-it-run.mp4) | A video (2 minutes 54 seconds) of that recorded run, narrated over its screenshots |
-| [Two people, one gate](media/secure-claude-code-two-people-one-gate.mp4) | A video (1 minute 42 seconds) of how each of two users gets only their own tools, in plain language |
-| [How do you know it works?](media/secure-claude-code-how-do-you-know.mp4) | A video (2 minutes 30 seconds) of how the lab tests its own checks with property tests and model checking, what they found, and what a pass does not prove |
-| [For architects](media/secure-claude-code-for-architects.mp4) | A video (3 minutes 29 seconds) of the token exchange, the proof on every request, key custody, and what a thief would need |
-| [For product and risk managers](media/secure-claude-code-for-product-and-risk.mp4) | A video (2 minutes 38 seconds) of the controls, the evidence, the residual risk and the status |
+| [Two people, one gate](media/secure-claude-code-two-people-one-gate.mp4) | A video (2 minutes 6 seconds) of how each of two users gets only their own tools, in plain language |
+| [How do you know it works?](media/secure-claude-code-how-do-you-know.mp4) | A video (2 minutes 31 seconds) of how the lab tests its own checks with property tests and model checking, what they found, and what a pass does not prove |
+| [For architects](media/secure-claude-code-for-architects.mp4) | A video (3 minutes 49 seconds) of the token exchange, the proof on every request, key custody, and what a thief would need |
+| [For product and risk managers](media/secure-claude-code-for-product-and-risk.mp4) | A video (3 minutes 5 seconds) of the controls, the evidence, the residual risk and the status |
 | [The recorded run, as slides](media/secure-claude-code-deck.pdf) | Sixteen slides (PDF) of one run of that demo on 2026-12-08: the sign-in, the two sessions, a stolen token refused five ways, the Secure Enclave key, and the limits. The screenshots are from that day; the wording was brought up to date on 2026-12-11 |
 
 ## Evidence
