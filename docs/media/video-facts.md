@@ -16,7 +16,7 @@ screen" means only the picture shows it.
 | The DPoP key can be held in a Mac's Secure Enclave or a Windows laptop's TPM | Spoken: architects, product and risk. On screen: film credits | [Glossary: signing helper](../glossary.md#signing-helper) |
 | Each DPoP proof is good for one request | Spoken: film, overview, architects | [Glossary: replay protection](../glossary.md#replay-protection) |
 | Only the model gateway's host holds AWS credentials | Spoken: film, overview, architects, product and risk | [Glossary: model gateway](../glossary.md#model-gateway) |
-| The exchange client's key is still a file on the laptop | Spoken: film, architects, product and risk | [Glossary: exchange client](../glossary.md#exchange-client) |
+| The exchange client's key is still a file on the laptop | Spoken: film, architects, product and risk, keys in hardware | [Glossary: exchange client](../glossary.md#exchange-client) |
 
 ## The idea in three minutes
 
@@ -73,3 +73,15 @@ screen" means only the picture shows it.
 | What a tool returns goes to the model without being inspected | Spoken and on screen | [Threat model](../threat-model.md#what-the-lab-does-not-defend-against) |
 | The threat model names the test behind each defence | Spoken and on screen | [Threat model](../threat-model.md) |
 | Planned: identity services on a host of their own | Spoken and on screen | [`PRODUCT.md`](../../workflow/PRODUCT.md) |
+
+## Keys held in hardware: Mac and Windows
+
+| Fact | Where | Source |
+|---|---|---|
+| A debugger read the lab's own software DPoP key out of a process | Spoken and on screen | [Debugger extraction record](../component-06/debugger-extraction-verification.md) |
+| The signing helper answers three questions, and none returns the private key | Spoken and on screen | [The signing helper](../concepts/signing-helper.md) |
+| The helper writes the whole proof, and only for four addresses built into it | Spoken and on screen | [The signing helper](../concepts/signing-helper.md) |
+| One refused request ends the helper and its key; a locked screen ends the session; a key is used for one session | Spoken and on screen | [The signing helper](../concepts/signing-helper.md) |
+| On a Mac the key has no name; on Windows it has a name and a random secret that only the helper holds, and the helper deletes it at the end | Spoken and on screen | [The signing helper](../concepts/signing-helper.md); [The laptop side on Windows](../concepts/windows-laptop.md) |
+| No server can tell a hardware key from a software one; both helpers are unsigned local builds | Spoken and on screen | [The signing helper](../concepts/signing-helper.md) |
+| The real helpers were run on one Mac and one Windows 11 laptop; the screen lock was tried by hand | Spoken and on screen | [The signing helper](../concepts/signing-helper.md) |

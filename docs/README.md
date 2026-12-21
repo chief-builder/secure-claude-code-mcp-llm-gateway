@@ -98,6 +98,7 @@ describe release 0.19.0. Each has [a transcript](media/transcripts/), and
 | [How do you know it works?](media/secure-claude-code-how-do-you-know.mp4) | A video (2 minutes 31 seconds) of how the lab tests its own checks with property tests and model checking, what they found, and what a pass does not prove |
 | [For architects](media/secure-claude-code-for-architects.mp4) | A video (3 minutes 49 seconds) of the token exchange, the proof on every request, key custody, and what a thief would need |
 | [For product and risk managers](media/secure-claude-code-for-product-and-risk.mp4) | A video (3 minutes 5 seconds) of the controls, the evidence, the residual risk and the status |
+| [Keys held in hardware: Mac and Windows](media/secure-claude-code-keys-in-hardware.mp4) | A video (2 minutes 43 seconds) of how the session key is kept in a Mac's Secure Enclave or a Windows laptop's TPM, what the signing helper will sign, and what hardware does not give you |
 | [The recorded run, as slides](media/secure-claude-code-deck.pdf) | Sixteen slides (PDF) of one run of that demo on 2026-12-08: the sign-in, the two sessions, a stolen token refused five ways, the Secure Enclave key, and the limits. The screenshots are from that day; the wording was brought up to date on 2026-12-11 |
 
 ## Evidence
