@@ -91,6 +91,7 @@ describe release 0.19.0. Each has [a transcript](media/transcripts/), and
 
 | Document | What it covers |
 |---|---|
+| [The whole lab in one picture](media/secure-claude-code-the-whole-lab.mp4) | A video (2 minutes 55 seconds) of every part of the lab, where each runs, how a sign-in, a model request and a tool call travel between them, and who holds which secret |
 | [The idea in three minutes](media/secure-claude-code-explainer.mp4) | A video (3 minutes 22 seconds) that follows a thief who copies a token: what stops the thief, and where the protection ends |
 | [An overview](media/secure-claude-code-overview.mp4) | A video (1 minute 54 seconds) of the three ideas behind the lab, for someone new to the subject |
 | [Watch it run](media/secure-claude-code-watch-it-run.mp4) | A video (2 minutes 54 seconds) of that recorded run, narrated over its screenshots |

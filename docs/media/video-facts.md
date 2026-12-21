@@ -11,7 +11,7 @@ screen" means only the picture shows it.
 
 | Fact | Where | Source |
 |---|---|---|
-| An access token lasts five minutes | Spoken: film, overview, architects, product and risk, run | [Glossary: access token](../glossary.md#access-token) |
+| An access token lasts five minutes | Spoken: film, overview, architects, product and risk, run, the whole lab | [Glossary: access token](../glossary.md#access-token) |
 | An interactive session is renewed for up to one hour | Spoken: architects, product and risk, run. On screen: film credits | [Glossary: fixed prompt and interactive session](../glossary.md#fixed-prompt-and-interactive-session) |
 | The DPoP key can be held in a Mac's Secure Enclave or a Windows laptop's TPM | Spoken: architects, product and risk. On screen: film credits | [Glossary: signing helper](../glossary.md#signing-helper) |
 | Each DPoP proof is good for one request | Spoken: film, overview, architects | [Glossary: replay protection](../glossary.md#replay-protection) |
@@ -85,3 +85,14 @@ screen" means only the picture shows it.
 | On a Mac the key has no name; on Windows it has a name and a random secret that only the helper holds, and the helper deletes it at the end | Spoken and on screen | [The signing helper](../concepts/signing-helper.md); [The laptop side on Windows](../concepts/windows-laptop.md) |
 | No server can tell a hardware key from a software one; both helpers are unsigned local builds | Spoken and on screen | [The signing helper](../concepts/signing-helper.md) |
 | The real helpers were run on one Mac and one Windows 11 laptop; the screen lock was tried by hand | Spoken and on screen | [The signing helper](../concepts/signing-helper.md) |
+
+## The whole lab in one picture
+
+| Fact | Where | Source |
+|---|---|---|
+| The lab has twelve parts in three places: four on the laptop, six on the server side (one Mac, or one AWS host), two outside | Spoken and on screen | [The whole lab in one picture](../concepts/the-whole-lab.md) |
+| Amazon Bedrock and GitHub's tool server are optional, and are the only connections out of the lab | Spoken and on screen | [The whole lab in one picture](../concepts/the-whole-lab.md) |
+| On the laptop and the server side, every service listens on its own machine only | On screen | [The whole lab in one picture](../concepts/the-whole-lab.md) |
+| The sign-in ends with two tokens, one for each gateway | Spoken and on screen | [The whole lab in one picture](../concepts/the-whole-lab.md) |
+| Who holds what: Claude Code a session secret; the broker the two tokens, its client key and, in a typed session, a refresh token; the signing helper the private key; the model gateway's side the AWS credentials; the MCP gateway the tool servers' secrets and the tool policy | Spoken and on screen | [The whole lab in one picture](../concepts/the-whole-lab.md#who-holds-what) |
+| Each token works at one gateway only | Spoken and on screen | [The whole lab in one picture](../concepts/the-whole-lab.md#who-holds-what) |
