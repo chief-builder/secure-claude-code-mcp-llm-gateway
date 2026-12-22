@@ -109,3 +109,19 @@ screen" means only the picture shows it.
 | Reaching every laptop: one signed installer, the hardware key as the rule, enforcement on the servers; roll out in rings; Claude Code's managed settings | Spoken and on screen | [From this lab to a real deployment](../from-lab-to-deployment.md#reaching-every-laptop) |
 | Not answered: load, the five minutes a disabled person keeps, an unlocked laptop, spending and prompt rules; images, thinking and prompt caching | Spoken and on screen | [From this lab to a real deployment](../from-lab-to-deployment.md#what-the-lab-does-not-answer) |
 | An order of work in six steps | Spoken and on screen | [From this lab to a real deployment](../from-lab-to-deployment.md#a-reasonable-order-of-work) |
+
+## A tool server the lab did not write
+
+| Fact | Where | Source |
+|---|---|---|
+| The MCP gateway stands in front of the lab's mock tool server and GitHub's, and the coding tool sees one address and one list | Spoken and on screen | [Two tool servers behind one gateway](../concepts/two-tool-servers.md) |
+| Every secret for a tool server stays at the gateway; it holds one GitHub token for each person, each reading public repositories only | Spoken and on screen | [Two tool servers behind one gateway](../concepts/two-tool-servers.md#who-holds-what) |
+| A policy file says which server each tool comes from: two from the mock and three from GitHub's; the gateway does not start if a tool is listed under both servers or neither, or a person has no GitHub token; the two server addresses are in the code | Spoken and on screen | [Two tool servers behind one gateway](../concepts/two-tool-servers.md#the-policy-names-an-owner-for-every-tool) |
+| Both servers are asked at once; GitHub's offers 29 tools and the 26 the policy does not name are dropped; a tool counts only when it comes from the server the policy names for it | Spoken and on screen | [Two tool servers behind one gateway](../concepts/two-tool-servers.md#one-list-from-two-servers) |
+| For a call the person's rule comes first, then the gateway looks up which server the tool comes from and the call goes there with that person's GitHub token | Spoken and on screen | [Two tool servers behind one gateway](../concepts/two-tool-servers.md#one-call) |
+| The GitHub token is chosen by the identity the authorization server signed into the MCP token; in the lab it is a file for each person | Spoken and on screen | [Add GitHub's tool server](../../components/gateway/README-mcp.md#add-githubs-tool-server) |
+| For thousands of people: each person's own consent, kept in a secrets manager. Advice, not built or tested in the lab | Spoken and on screen | [From this lab to a real deployment](../from-lab-to-deployment.md) |
+| Sent to GitHub: the GitHub token, the tool's name and arguments. Not sent: the lab's token, the proof, the person's name. A model wrote the arguments | Spoken and on screen | [Two tool servers behind one gateway](../concepts/two-tool-servers.md#what-leaves-the-lab) |
+| The gateway accepts exactly one event holding one complete result, and refuses a progress message, a second event or a request for input | Spoken and on screen | [Two tool servers behind one gateway](../concepts/two-tool-servers.md#reading-githubs-reply) |
+| If GitHub does not answer the person keeps the lab's tools and the failure is logged; if neither answers the request fails; a refused GitHub token costs only that person GitHub's tools | Spoken and on screen | [Two tool servers behind one gateway](../concepts/two-tool-servers.md#when-one-server-fails) |
+| Limits: a reply is checked for shape, not words; the gateway cannot check how narrow a token is; these are the only real secrets the lab holds | Spoken and on screen | [Limitations](../limitations.md) |
