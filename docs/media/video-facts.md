@@ -96,3 +96,16 @@ screen" means only the picture shows it.
 | The sign-in ends with two tokens, one for each gateway | Spoken and on screen | [The whole lab in one picture](../concepts/the-whole-lab.md) |
 | Who holds what: Claude Code a session secret; the broker the two tokens, its client key and, in a typed session, a refresh token; the signing helper the private key; the model gateway's side the AWS credentials; the MCP gateway the tool servers' secrets and the tool policy | Spoken and on screen | [The whole lab in one picture](../concepts/the-whole-lab.md#who-holds-what) |
 | Each token works at one gateway only | Spoken and on screen | [The whole lab in one picture](../concepts/the-whole-lab.md#who-holds-what) |
+
+## From lab to deployment
+
+| Fact | Where | Source |
+|---|---|---|
+| The video is advice, not a tested procedure; nothing about a larger deployment was built or run in the project | Spoken and on screen | [From this lab to a real deployment](../from-lab-to-deployment.md) |
+| Five rules to keep, each resting on a published standard. On screen: RFC 9068, RFC 9449, RFC 7638, RFC 8693 and revision 2026-07-28 of the Model Context Protocol | Spoken and on screen | [From this lab to a real deployment](../from-lab-to-deployment.md#what-to-keep-five-rules) |
+| What to replace: Keycloak and its two users, the lab's authorization server and its key file, the exchange client's key file, the single gateway process, the local record of used proofs, terminal logs, the tool policy file, the per-user GitHub tokens in a folder | Spoken and on screen | [From this lab to a real deployment](../from-lab-to-deployment.md#what-to-replace) |
+| Also to replace: seven-day certificates with an authority for each service; no server asks the laptop for a certificate | Spoken and on screen | [From this lab to a real deployment](../from-lab-to-deployment.md#what-to-replace) |
+| The exchange client's key on the laptop is the lab's first listed limitation | Spoken and on screen | [Known limitations](../limitations.md#who-can-get-a-key-or-a-token) |
+| Reaching every laptop: one signed installer, the hardware key as the rule, enforcement on the servers; roll out in rings; Claude Code's managed settings | Spoken and on screen | [From this lab to a real deployment](../from-lab-to-deployment.md#reaching-every-laptop) |
+| Not answered: load, the five minutes a disabled person keeps, an unlocked laptop, spending and prompt rules; images, thinking and prompt caching | Spoken and on screen | [From this lab to a real deployment](../from-lab-to-deployment.md#what-the-lab-does-not-answer) |
+| An order of work in six steps | Spoken and on screen | [From this lab to a real deployment](../from-lab-to-deployment.md#a-reasonable-order-of-work) |
