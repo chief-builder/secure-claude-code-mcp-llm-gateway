@@ -125,3 +125,19 @@ screen" means only the picture shows it.
 | The gateway accepts exactly one event holding one complete result, and refuses a progress message, a second event or a request for input | Spoken and on screen | [Two tool servers behind one gateway](../concepts/two-tool-servers.md#reading-githubs-reply) |
 | If GitHub does not answer the person keeps the lab's tools and the failure is logged; if neither answers the request fails; a refused GitHub token costs only that person GitHub's tools | Spoken and on screen | [Two tool servers behind one gateway](../concepts/two-tool-servers.md#when-one-server-fails) |
 | Limits: a reply is checked for shape, not words; the gateway cannot check how narrow a token is; these are the only real secrets the lab holds | Spoken and on screen | [Limitations](../limitations.md) |
+
+## When something goes wrong
+
+| Fact | Where | Source |
+|---|---|---|
+| When a service cannot serve a request it does the same three things: it stops, so a request that fails a check goes no further; it keeps the reply vague on purpose; and it makes the log exact | Spoken and on screen | [When a request fails](../concepts/when-a-request-fails.md#the-rule) |
+| The reply carries a status code, a fixed short message and a request ID, and does not say which check failed | Spoken and on screen | [When a request fails](../concepts/when-a-request-fails.md#what-a-failed-reply-looks-like) |
+| The log has one line with a precise event name and the same request ID, and never holds a token, a key or a prompt | Spoken and on screen | [When a request fails](../concepts/when-a-request-fails.md#the-rule) |
+| 401 no valid credential; 403 valid but not allowed; 502 the service behind this one gave a bad answer, or none; 503 something the service depends on is unavailable; 504 the service behind this one took too long to answer | Spoken and on screen | [When a request fails](../concepts/when-a-request-fails.md#what-a-failed-reply-looks-like) |
+| The first request of a session is answered with a 401 and a nonce, and the broker repeats it with a fresh proof: normal operation | Spoken and on screen | [When a request fails](../concepts/when-a-request-fails.md#what-a-failed-reply-looks-like) |
+| When a gateway refuses the broker's credential the broker answers 502, and none of the gateway's headers reach the coding tool | Spoken and on screen | [When a request fails](../concepts/when-a-request-fails.md#who-can-fix-it) |
+| The MCP gateway answers a problem with the message as a JSON-RPC error with the caller's call ID; a missing credential gets a 401 with a challenge header naming the scope and the metadata address; a tool that ran and failed comes back as a result marked as an error. On screen: JSON-RPC 2.0, RFC 9449, RFC 9728, MCP | Spoken and on screen | [`mcp_gateway.py`](../../components/gateway/mcp_gateway.py) |
+| A tool that does not exist and a tool the person may not use get the same answer | Spoken and on screen | [Threat model](../threat-model.md) |
+| When the signing helper stops: the session is marked over, nothing is sent to the gateway, the coding tool gets a 503 and a request ID, the log says `signer_unavailable`, and the broker stops the coding tool and says why | Spoken and on screen | [When a request fails](../concepts/when-a-request-fails.md#a-worked-example-the-signer-stops) |
+| To find the reason: take the request ID from the reply, search that service's output, read the event name; the broker's line also carries the gateway's own ID | Spoken and on screen | [When a request fails](../concepts/when-a-request-fails.md#finding-out-what-happened) |
+| Limits: an unplanned error is a plain 500 with no request ID in the reply; a reply that fails after it has started to stream has no ID in the reply either; for both, the log line is found by the time it happened; logs stay on each service's terminal | Spoken and on screen | [When a request fails](../concepts/when-a-request-fails.md#limits) |
