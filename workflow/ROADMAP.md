@@ -23,7 +23,7 @@ Planned on 2026-12-23 · Theme: identity services and the gateways on separate A
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| scripts-say-model-gateway | Documentation | backlog | |
+| scripts-say-model-gateway | Documentation | shipped | [outcome](releases/0.20.0/scripts-say-model-gateway/outcome.md) |
 | host-setup-by-role | Hosted identity services | backlog | |
 | two-host-stack | Hosted identity services | backlog | |
 | windows-page-host-address | Hosted identity services | backlog | |

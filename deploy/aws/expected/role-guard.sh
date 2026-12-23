@@ -1,5 +1,5 @@
 #!/bin/bash
-# Keep the AWS role's credentials to the LLM gateway's user and root. Safe to run twice.
+# Keep the AWS role's credentials to the model gateway's user and root. Safe to run twice.
 set -euo pipefail
 METADATA=169.254.169.254
 rule() { iptables -C "$@" 2>/dev/null || iptables -A "$@"; }

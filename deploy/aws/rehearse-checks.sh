@@ -311,7 +311,7 @@ for _ in $(seq 1 20); do
   sleep 1
 done
 check "the mock model answers" up http://127.0.0.1:8765/health
-check "the LLM gateway answers with its own certificate" up --cacert "$LAB/public/gateway-ca.pem" https://127.0.0.1:8082/health
+check "the model gateway answers with its own certificate" up --cacert "$LAB/public/gateway-ca.pem" https://127.0.0.1:8082/health
 check "the MCP gateway answers with its own certificate" up --cacert "$LAB/public/mcp-ca.pem" https://127.0.0.1:8083/health
 check "listeners are exactly five, all on 127.0.0.1" test "$(ss -ltnH | awk '{print $4}' | sort | tr '\n' ' ')" \
   = "127.0.0.1:8082 127.0.0.1:8083 127.0.0.1:8090 127.0.0.1:8765 127.0.0.1:8767 "
@@ -485,7 +485,7 @@ limits() {
 tunnel_checks() {
   local with="$1"
   check "$with: the tunnel key forwards to the public folder's port" reaches "$KEY" 8090
-  check "$with: and to the LLM gateway's" reaches "$KEY" 8082 https
+  check "$with: and to the model gateway's" reaches "$KEY" 8082 https
   refuse "$with: no forward to the mock model, a port not on the list" reaches "$KEY" 8765
   refuse "$with: no forward to the tool server either" reaches "$KEY" 8767
   refuse "$with: no way through to the SSH server itself" reaches_ssh_server

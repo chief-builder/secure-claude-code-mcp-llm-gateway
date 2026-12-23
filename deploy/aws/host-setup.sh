@@ -318,13 +318,13 @@ PY
   unset value
 }
 
-# Only the LLM gateway's user, and root, may ask for the role's credentials. The
+# Only the model gateway's user, and root, may ask for the role's credentials. The
 # rules live in a script of their own, so the same lines run now and at every boot:
 # firewall rules made by hand do not survive a restart.
 write_role_guard() {
   cat > "$LAB/role-guard.sh" <<'GUARD'
 #!/bin/bash
-# Keep the AWS role's credentials to the LLM gateway's user and root. Safe to run twice.
+# Keep the AWS role's credentials to the model gateway's user and root. Safe to run twice.
 set -euo pipefail
 METADATA=169.254.169.254
 rule() { iptables -C "$@" 2>/dev/null || iptables -A "$@"; }
@@ -456,7 +456,7 @@ start_services() {
   wait_for "the mock model" fetch http://127.0.0.1:8765/health
   wait_for "the authorization server" fetch --cacert "$PUBLIC/as-ca.pem" \
     https://127.0.0.1:8081/.well-known/oauth-authorization-server
-  wait_for "the LLM gateway" fetch --cacert "$PUBLIC/gateway-ca.pem" https://127.0.0.1:8082/health
+  wait_for "the model gateway" fetch --cacert "$PUBLIC/gateway-ca.pem" https://127.0.0.1:8082/health
   wait_for "the MCP gateway" fetch --cacert "$PUBLIC/mcp-ca.pem" https://127.0.0.1:8083/health
   wait_for "the mock tool server" sh -c 'ss -ltn | grep -q "127.0.0.1:8767 "'
   wait_for "the public folder's server" fetch http://127.0.0.1:8090/as-ca.pem

@@ -373,7 +373,7 @@ def test_refuses_a_missing_wrong_or_replayed_proof(lab):
         no_proof = await client.post("/mcp", json=body, headers=credential)
         assert (no_proof.status_code, no_proof.headers["www-authenticate"]) == (401, invalid)
 
-        # A proof made for the LLM gateway's address, or for no token, or by another key.
+        # A proof made for the model gateway's address, or for no token, or by another key.
         lab.signer.nonces[GATEWAY] = lab.signer.nonces[MCP_RESOURCE]
         other = ProofClient()
         other.nonces = dict(lab.signer.nonces)
