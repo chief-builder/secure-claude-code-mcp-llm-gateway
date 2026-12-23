@@ -146,8 +146,8 @@ The rehearsal takes about four minutes today; expect about seven.
       alone.
 - [ ] After `gateway prepare`: no authorization-server user, signing key,
       Keycloak folder or Docker package exists; the public folder holds exactly
-      `gateway-ca.pem` and `mcp-ca.pem`; the given `as-ca.pem` is where the
-      gateways' units name it.
+      `as-ca.pem`, as given, `gateway-ca.pem` and `mcp-ca.pem`; the units name
+      that `as-ca.pem`.
 - [ ] A link key that is not one plain SSH public key, and an `AS_CA` that is not
       one certificate or that holds a private key, are each refused before
       anything is made.

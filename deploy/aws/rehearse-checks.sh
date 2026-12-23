@@ -101,6 +101,11 @@ check "a misspelt word" usage_only env CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/a
 check "the word written as an option" usage_only env CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/aws/host-setup.sh --prepare
 check "a second word" usage_only env CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/aws/host-setup.sh prepare prepare
 check "an empty word" usage_only env CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/aws/host-setup.sh ""
+check "a misspelt role" usage_only env CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/aws/host-setup.sh gateways prepare
+check "the two words in the wrong order" usage_only env CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/aws/host-setup.sh prepare identity
+check "a role given twice" usage_only env CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/aws/host-setup.sh identity identity
+check "two roles" usage_only env CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/aws/host-setup.sh identity gateway
+check "a third word" usage_only env CLIENT_PUBLIC_KEY="$CLIENT" bash deploy/aws/host-setup.sh gateway prepare prepare
 echo "--- a private key given as the client key is refused, before anything is made"
 for field in d p q dp dq qi; do
   private="$(printf '{"keys":[{"kty":"RSA","n":"AQAB","e":"AQAB", "%s" : "AQAB"}]}' "$field" | base64 -w0)"
@@ -270,8 +275,10 @@ echo "--- the parts of set-up a container cannot run, read as text"
 script="$REPO/deploy/aws/host-setup.sh"
 line_of() { grep -n -- "$1" "$script" | head -n 1 | cut -d: -f1; }
 check "start_services applies the rule before it starts Keycloak" test \
-  "$(sed -n '/^start_services()/,/^}/p' "$script" | grep -n -E '^  restrict_role$|docker compose up' | cut -d: -f2 | tr -s ' \n' ' ' | cut -c1-16)" \
-  = " restrict_role ("
+  "$(sed -n '/^start_services()/,/^}/p' "$script" | grep -n -E '^  restrict_role$|^    start_keycloak$' | cut -d: -f2 | tr -s ' \n' ' ')" \
+  = " restrict_role start_keycloak "
+check "and Keycloak is started nowhere else" test \
+  "$(grep -c 'docker compose up' "$script"):$(sed -n '/^start_keycloak()/,/^}/p' "$script" | grep -c 'docker compose up')" = 1:1
 check "restrict_role runs the rule script and enables it for every boot" sh -c \
   "sed -n '/^restrict_role()/,/^}/p' '$script' | grep -qx '  bash \"\$LAB/role-guard.sh\"' && \
    sed -n '/^restrict_role()/,/^}/p' '$script' | grep -qx '  systemctl enable --quiet lab-role-guard'"

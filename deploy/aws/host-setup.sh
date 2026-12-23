@@ -1,19 +1,28 @@
 #!/bin/bash
-# Set up the lab's server side on one Amazon Linux 2023 host. Run once, as root,
-# from the cloned repository, by the start-up script in template.yaml.
+# Set up the lab's server side on Amazon Linux 2023: all of it on one host, or one
+# of the two roles of decision 0007 on a host of its own. Run once, as root, from
+# the cloned repository, by the start-up script in template.yaml.
 #
-#   bash deploy/aws/host-setup.sh            everything
+#   bash deploy/aws/host-setup.sh            everything on one host
 #   (CLIENT_PUBLIC_KEY and TUNNEL_PUBLIC_KEY must be set; both are public keys.
 #   CLIENT_PUBLIC_KEY_2 and TUNNEL_PUBLIC_KEY_2 are a second Mac's: both or neither)
-#   bash deploy/aws/host-setup.sh prepare    only the steps that need no AWS, no
-#                                            Docker daemon and no systemd, for a
-#                                            rehearsal in a container
+#   bash deploy/aws/host-setup.sh identity   Keycloak and the authorization server,
+#                                            with the signing key. Made first.
+#   (the same keys, and GATEWAY_ADDRESS: the private address the gateway host will have)
+#   bash deploy/aws/host-setup.sh gateway    the two gateways and the two mocks. Made second.
+#   (TUNNEL_PUBLIC_KEY, a second Mac's TUNNEL_PUBLIC_KEY_2 if there is one, and the
+#   identity host's two public pieces: LINK_PUBLIC_KEY, its SSH key for the tunnel
+#   between the hosts, and AS_CA, the base64 of its file as-ca.pem)
+#   A last word, prepare, runs only the steps that need no AWS, no Docker daemon
+#   and no systemd, for a rehearsal in a container.
 #
 # Rules this script keeps:
 # - A private key is created by the user that will read it, in a folder only that
 #   user can open, and is never moved or copied.
 # - Nothing secret is printed. The start-up log is readable through the AWS console.
 # - Every service listens on 127.0.0.1 only, with the same command as its README.
+# - Between two hosts only public pieces pass, and only from the identity host to
+#   the gateway host. The gateway host holds nothing that opens the identity host.
 set -euo pipefail
 umask 077
 
@@ -21,12 +30,14 @@ LAB=/opt/lab
 REPO="$LAB/repo"
 PUBLIC="$LAB/public"
 PYTHON="$REPO/.venv/bin/python"
-# No word, or the one word this script knows. Anything else is a mistake, and a
-# mistaken word must not run the whole set-up.
-case "$#:${1:-}" in
-  0:) MODE=all ;;
-  1:prepare) MODE=prepare ;;
-  *) echo "Usage, as root: bash host-setup.sh [prepare]" >&2; exit 1 ;;
+# No word, or the words this script knows, in this order. Anything else is a
+# mistake, and a mistaken word must not run the whole set-up.
+case "$#:${1:-}:${2:-}" in
+  0::) ROLE=all MODE=all ;;
+  1:prepare:) ROLE=all MODE=prepare ;;
+  1:identity:|1:gateway:) ROLE="$1" MODE=all ;;
+  2:identity:prepare|2:gateway:prepare) ROLE="$1" MODE=prepare ;;
+  *) echo "Usage, as root: bash host-setup.sh [identity|gateway] [prepare]" >&2; exit 1 ;;
 esac
 
 # Pinned downloads, each checked against the checksum its publisher lists.
@@ -54,7 +65,23 @@ KEYCLOAK_SUBJECT_2=4c1f0e52-7b3a-4d86-9e2f-6a8d5c3b1f70
 GATEWAY_SUBJECT_2=synthetic-gateway-subject-02
 
 # One user per service. Keycloak runs in a container and is handled separately.
-SERVICES="as gateway mcp model tools"
+# Which services this host runs, and which loopback ports a laptop's tunnel key
+# may forward to, follow from the role.
+case "$ROLE" in
+  all) SERVICES="as gateway mcp model tools" TUNNEL_PORTS="8080 8081 8082 8083 8090" ;;
+  identity) SERVICES="as" TUNNEL_PORTS="8080 8081 8090" ;;
+  gateway) SERVICES="gateway mcp model tools" TUNNEL_PORTS="8082 8083 8090" ;;
+esac
+# has NAME: this host runs that service.
+has() {
+  case " $SERVICES " in
+    *" $1 "*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+# The tunnel between the two hosts: the gateway host's SSH server listens on this
+# loopback port, and what connects to it comes out at the authorization server.
+LINK_PORT=8081
 
 say() { echo "host-setup: $*"; }
 
@@ -75,16 +102,26 @@ fetch_checked() {
 
 install_software() {
   say "installing packages"
-  dnf install -y -q docker git openssl tar gzip shadow-utils util-linux iptables-nft openssh-server
+  local packages="git openssl tar gzip shadow-utils util-linux iptables-nft openssh-server"
+  if has as; then
+    packages="docker $packages"
+  fi
+  if [ "$ROLE" = identity ]; then
+    packages="$packages openssh-clients"
+  fi
+  # shellcheck disable=SC2086  # a list of package names, on purpose
+  dnf install -y -q $packages
   local work
   work="$(mktemp -d)"
   fetch_checked "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/$UV_FILE.tar.gz" \
     "$UV_SHA256" "$work/uv.tar.gz"
   tar -xzf "$work/uv.tar.gz" -C "$work"
   install -m 755 "$work/$UV_FILE/uv" /usr/local/bin/uv
-  fetch_checked "https://github.com/docker/compose/releases/download/$COMPOSE_VERSION/$COMPOSE_FILE" \
-    "$COMPOSE_SHA256" "$work/docker-compose"
-  install -D -m 755 "$work/docker-compose" /usr/local/lib/docker/cli-plugins/docker-compose
+  if has as; then
+    fetch_checked "https://github.com/docker/compose/releases/download/$COMPOSE_VERSION/$COMPOSE_FILE" \
+      "$COMPOSE_SHA256" "$work/docker-compose"
+    install -D -m 755 "$work/docker-compose" /usr/local/lib/docker/cli-plugins/docker-compose
+  fi
   rm -rf "$work"
 
   say "installing the lab's Python environment from the lock file"
@@ -143,8 +180,6 @@ create_users() {
 # The Mac's way in: a user that can forward the lab's loopback ports and do nothing
 # else. The limits are set twice, on the key and in the SSH server's settings, so
 # that one mistake in either does not open a shell or a way to other ports.
-TUNNEL_PORTS="8080 8081 8082 8083 8090"
-
 create_tunnel_user() {
   say "creating the tunnel-only user"
   useradd --system --home-dir "$LAB/tunnel" --create-home --shell /sbin/nologin lab-tunnel
@@ -216,6 +251,82 @@ CONF
   done > "$LAB/tunnel/.ssh/authorized_keys"
 }
 
+# The tunnel between the two hosts, at the identity host's end. A user of its own
+# makes an SSH key, and the private half stays in that user's folder. The public
+# half goes to the public folder: it is one of the two pieces the gateway host is given.
+create_link_key() {
+  say "creating the key for the tunnel to the gateway host"
+  useradd --system --home-dir "$LAB/link" --create-home --shell /sbin/nologin lab-link
+  chmod 700 "$LAB/link"
+  as_user link "$LAB/link" mkdir -m 700 .ssh
+  as_user link "$LAB/link" ssh-keygen -q -t ed25519 -N "" -C lab-link -f .ssh/link.key
+  install -m 644 "$LAB/link/.ssh/link.key.pub" "$PUBLIC/link-key.pub"
+}
+
+# The same tunnel at the gateway host's end: a user that accepts the identity host's
+# key for one thing, a listener on one loopback port. As for a laptop's tunnel key,
+# the limits are set twice, on the key and in the SSH server's settings.
+create_link_user() {
+  say "creating the user that accepts the tunnel from the identity host"
+  useradd --system --home-dir "$LAB/link" --create-home --shell /sbin/nologin lab-link
+  chmod 700 "$LAB/link"
+  cat > /etc/ssh/sshd_config.d/61-lab-link.conf <<CONF
+# Written by deploy/aws/host-setup.sh. The identity host's key may ask for one
+# listener, on one loopback port, and nothing else.
+Match User lab-link
+    AuthenticationMethods publickey
+    AllowTcpForwarding remote
+    PermitListen 127.0.0.1:$LINK_PORT
+    PermitOpen none
+    GatewayPorts no
+    PermitTTY no
+    PermitTunnel no
+    X11Forwarding no
+    AllowAgentForwarding no
+    AllowStreamLocalForwarding no
+    ForceCommand /sbin/nologin
+CONF
+  chmod 644 /etc/ssh/sshd_config.d/61-lab-link.conf
+  sshd -t
+  # As for the tunnel user: what the server would really apply, before the key exists.
+  local effective wanted
+  effective="$(sshd -T -C user=lab-link,host=localhost,addr=127.0.0.1)"
+  for wanted in "allowtcpforwarding remote" "permitlisten 127.0.0.1:$LINK_PORT" "permitopen none" \
+      "gatewayports no" "permittty no" "allowstreamlocalforwarding no" "allowagentforwarding no" \
+      "forcecommand /sbin/nologin" "authorizedkeyscommand none"; do
+    if ! printf '%s\n' "$effective" | grep -qx "$wanted"; then
+      echo "The SSH server would not apply '$wanted' to the link user" >&2
+      exit 1
+    fi
+  done
+  if [ "$MODE" != prepare ]; then
+    systemctl reload sshd
+  fi
+  install -d -m 700 -o lab-link -g lab-link "$LAB/link/.ssh"
+  install -m 600 -o lab-link -g lab-link /dev/null "$LAB/link/.ssh/authorized_keys"
+  # On the key: no terminal, no agent, no command but one that does nothing, a
+  # listener on the one port only, and forwarding allowed only to a port nothing
+  # listens on, which is how a key says "no forwarding out".
+  # shellcheck disable=SC2153  # set by the caller, checked at the bottom of this file
+  printf '%s %s\n' \
+    "restrict,port-forwarding,command=\"/sbin/nologin\",permitlisten=\"127.0.0.1:$LINK_PORT\",permitopen=\"127.0.0.1:1\"" \
+    "$LINK_PUBLIC_KEY" > "$LAB/link/.ssh/authorized_keys"
+}
+
+# The other piece the gateway host is given: the certificate authority that the
+# authorization server's certificate is checked against. Public, and put where the
+# gateways' units name it.
+install_as_ca() {
+  # shellcheck disable=SC2153  # set by the caller, checked at the bottom of this file
+  printf '%s' "$AS_CA" | base64 --decode > "$PUBLIC/as-ca.pem"
+  chmod 644 "$PUBLIC/as-ca.pem"
+  # Its form was held before anything was made. This asks that it reads as a certificate.
+  if ! openssl x509 -in "$PUBLIC/as-ca.pem" -noout 2> /dev/null; then
+    echo "The AS_CA parameter is not a certificate" >&2
+    exit 1
+  fi
+}
+
 random_secret() {
   "$PYTHON" -c 'import secrets; print(secrets.token_urlsafe(32))'
 }
@@ -230,12 +341,22 @@ give_secret() {
 create_keys_and_policies() {
   say "creating keys and certificates, each as the user that will read them"
   local name
-  # Certificates for the three HTTPS services. make-lab-tls.sh deletes each CA's private key.
+  # Certificates for the HTTPS services here. make-lab-tls.sh deletes each CA's private key.
   for name in as gateway mcp; do
-    as_user "$name" "$REPO" sh components/oauth-lab/make-lab-tls.sh "$LAB/$name/tls" 2>/dev/null
-    install -m 644 "$LAB/$name/tls/ca.pem" "$PUBLIC/$name-ca.pem"
+    if has "$name"; then
+      as_user "$name" "$REPO" sh components/oauth-lab/make-lab-tls.sh "$LAB/$name/tls" 2>/dev/null
+      install -m 644 "$LAB/$name/tls/ca.pem" "$PUBLIC/$name-ca.pem"
+    fi
   done
+  if has as; then
+    create_identity_keys
+  fi
+  if has gateway; then
+    create_gateway_keys
+  fi
+}
 
+create_identity_keys() {
   # Keycloak's container runs as numeric user 1000, which on this host is the
   # administrator account. That account can become root anyway, so it owns the
   # certificate the container must read.
@@ -295,7 +416,10 @@ Path(sys.argv[1]).write_text(json.dumps({
     "mcp_subjects": sys.argv[2::2],
 }))
 PY
+}
 
+create_gateway_keys() {
+  local name
   # The two gateways: a nonce key and a folder for used proofs each.
   for name in gateway mcp; do
     as_user "$name" "$REPO" mkdir -m 700 "$LAB/$name/dpop"
@@ -320,28 +444,46 @@ PY
 
 # Only the model gateway's user, and root, may ask for the role's credentials. The
 # rules live in a script of their own, so the same lines run now and at every boot:
-# firewall rules made by hand do not survive a restart.
+# firewall rules made by hand do not survive a restart. A host without a model
+# gateway has no role; there the same address, which also hands out the host's
+# start-up data, is kept to root.
 write_role_guard() {
-  cat > "$LAB/role-guard.sh" <<'GUARD'
-#!/bin/bash
-# Keep the AWS role's credentials to the model gateway's user and root. Safe to run twice.
+  local purpose="keep the AWS role to the gateway" before="" name
+  for name in $SERVICES; do
+    before="$before lab-$name.service"
+  done
+  {
+    echo '#!/bin/bash'
+    if has gateway; then
+      echo "# Keep the AWS role's credentials to the model gateway's user and root. Safe to run twice."
+    else
+      purpose="keep the metadata address to root"
+      echo "# This host has no AWS role. Keep the address that would hand one out to root. Safe to run twice."
+    fi
+    cat <<'GUARD'
 set -euo pipefail
 METADATA=169.254.169.254
 rule() { iptables -C "$@" 2>/dev/null || iptables -A "$@"; }
 rule OUTPUT -d "$METADATA" -m owner --uid-owner 0 -j ACCEPT
-rule OUTPUT -d "$METADATA" -m owner --uid-owner lab-gateway -j ACCEPT
+GUARD
+    if has gateway; then
+      # shellcheck disable=SC2016  # written into the rule script as it stands
+      echo 'rule OUTPUT -d "$METADATA" -m owner --uid-owner lab-gateway -j ACCEPT'
+    fi
+    cat <<'GUARD'
 rule OUTPUT -d "$METADATA" -j REJECT
 # Containers are already kept out by the one-hop limit; this says so twice.
 if iptables -L DOCKER-USER > /dev/null 2>&1; then
   iptables -C DOCKER-USER -d "$METADATA" -j REJECT 2>/dev/null || iptables -I DOCKER-USER -d "$METADATA" -j REJECT
 fi
 GUARD
+  } > "$LAB/role-guard.sh"
   chmod 700 "$LAB/role-guard.sh"
   cat > /etc/systemd/system/lab-role-guard.service <<UNIT
 [Unit]
-Description=Secure Claude Code lab: keep the AWS role to the gateway, and power off after 3 hours
+Description=Secure Claude Code lab: $purpose, and power off after 3 hours
 After=docker.service
-Before=lab-as.service lab-gateway.service lab-mcp.service lab-model.service lab-tools.service
+Before=${before# }
 
 [Service]
 Type=oneshot
@@ -414,62 +556,130 @@ wait_for() {
 
 fetch() { curl --fail --silent --max-time 5 "$@"; }
 
+# The identity host's end of the tunnel, as a service that dials the gateway host
+# and dials again whenever the connection ends: before the gateway host exists,
+# and after any break. The gateway host's own SSH key is recorded at the first
+# contact and a different one is refused after that; the identity host is made
+# first and cannot be told it. See docs/limitations.md.
+write_link_unit() {
+  # shellcheck disable=SC2153  # set by the caller, checked at the bottom of this file
+  cat > /etc/systemd/system/lab-link.service <<UNIT
+[Unit]
+Description=Secure Claude Code lab: the tunnel that offers the authorization server's port to the gateway host
+After=network-online.target lab-as.service
+
+[Service]
+User=lab-link
+ExecStart=/usr/bin/ssh -N -F none -i $LAB/link/.ssh/link.key -R 127.0.0.1:$LINK_PORT:127.0.0.1:$LINK_PORT -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ConnectTimeout=10 -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$LAB/link/.ssh/known_hosts lab-link@$GATEWAY_ADDRESS
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+}
+
 # One systemd unit per service, with the command its README gives.
 write_units() {
   say "writing the service units"
   install -d -m 755 /etc/systemd/system
   local oauth="$REPO/components/oauth-as" gateway="$REPO/components/gateway"
-  unit as "$oauth" "$PYTHON" app.py serve --key-dir "$LAB/as/keys" \
-    --upstream-ca "$PUBLIC/keycloak-ca.pem" --tls-cert "$LAB/as/tls/server.pem" \
-    --tls-key "$LAB/as/tls/server.key" --exchange-policy "$LAB/as/exchange-policy.json" \
-    --dpop-nonce-key "$LAB/as/keys/dpop-nonce.key"
-  unit model "$gateway" "$PYTHON" -m uvicorn app.main:app --app-dir ../mock-llm \
-    --host 127.0.0.1 --port 8765 --no-access-log
-  unit gateway "$gateway" "$PYTHON" gateway.py --as-ca "$PUBLIC/as-ca.pem" \
-    --tls-cert "$LAB/gateway/tls/server.pem" --tls-key "$LAB/gateway/tls/server.key" \
-    --dpop-nonce-key "$LAB/gateway/dpop/nonce.key" --dpop-replay-dir "$LAB/gateway/dpop"
-  unit tools "$REPO/components/mock-mcp" "$PYTHON" mock_mcp.py
-  unit mcp "$gateway" "$PYTHON" mcp_gateway.py --as-ca "$PUBLIC/as-ca.pem" \
-    --tls-cert "$LAB/mcp/tls/server.pem" --tls-key "$LAB/mcp/tls/server.key" \
-    --dpop-nonce-key "$LAB/mcp/dpop/nonce.key" --dpop-replay-dir "$LAB/mcp/dpop" \
-    --tool-policy "$LAB/mcp/tool-policy.json"
+  if has as; then
+    unit as "$oauth" "$PYTHON" app.py serve --key-dir "$LAB/as/keys" \
+      --upstream-ca "$PUBLIC/keycloak-ca.pem" --tls-cert "$LAB/as/tls/server.pem" \
+      --tls-key "$LAB/as/tls/server.key" --exchange-policy "$LAB/as/exchange-policy.json" \
+      --dpop-nonce-key "$LAB/as/keys/dpop-nonce.key"
+  fi
+  if has gateway; then
+    unit model "$gateway" "$PYTHON" -m uvicorn app.main:app --app-dir ../mock-llm \
+      --host 127.0.0.1 --port 8765 --no-access-log
+    unit gateway "$gateway" "$PYTHON" gateway.py --as-ca "$PUBLIC/as-ca.pem" \
+      --tls-cert "$LAB/gateway/tls/server.pem" --tls-key "$LAB/gateway/tls/server.key" \
+      --dpop-nonce-key "$LAB/gateway/dpop/nonce.key" --dpop-replay-dir "$LAB/gateway/dpop"
+    unit tools "$REPO/components/mock-mcp" "$PYTHON" mock_mcp.py
+    unit mcp "$gateway" "$PYTHON" mcp_gateway.py --as-ca "$PUBLIC/as-ca.pem" \
+      --tls-cert "$LAB/mcp/tls/server.pem" --tls-key "$LAB/mcp/tls/server.key" \
+      --dpop-nonce-key "$LAB/mcp/dpop/nonce.key" --dpop-replay-dir "$LAB/mcp/dpop" \
+      --tool-policy "$LAB/mcp/tool-policy.json"
+  fi
   unit public "$PUBLIC" "$PYTHON" -m http.server 8090 --bind 127.0.0.1 --directory "$PUBLIC"
+  if [ "$ROLE" = identity ]; then
+    write_link_unit
+  fi
   write_role_guard
 }
 
-start_services() {
+start_keycloak() {
   say "starting Keycloak"
-  systemctl enable --now --quiet docker
-  restrict_role
   (cd "$REPO/components/oauth-lab" && LAB_TLS_DIR="$LAB/keycloak/tls" docker compose up --detach --quiet-pull)
   wait_for "Keycloak" fetch --cacert "$PUBLIC/keycloak-ca.pem" \
     https://127.0.0.1:8080/realms/claude-security-lab/.well-known/openid-configuration
+}
 
-  say "starting the six services"
+start_services() {
+  # Docker first, where there is one: the rule script also closes Docker's own chain.
+  if has as; then
+    systemctl enable --now --quiet docker
+  fi
+  restrict_role
+  if has as; then
+    start_keycloak
+  fi
+
+  say "starting the lab's services"
   systemctl daemon-reload
   local name
-  for name in as model gateway tools mcp public; do
-    systemctl enable --now --quiet "lab-$name"
+  for name in as model gateway tools mcp; do
+    if has "$name"; then
+      systemctl enable --now --quiet "lab-$name"
+    fi
   done
+  systemctl enable --now --quiet lab-public
+  if [ "$ROLE" = identity ]; then
+    # Not waited for: the gateway host it dials does not exist yet.
+    systemctl enable --now --quiet lab-link
+  fi
 
   # The health checks of docs/quickstart.md and components/gateway/README-mcp.md.
-  wait_for "the mock model" fetch http://127.0.0.1:8765/health
-  wait_for "the authorization server" fetch --cacert "$PUBLIC/as-ca.pem" \
-    https://127.0.0.1:8081/.well-known/oauth-authorization-server
-  wait_for "the model gateway" fetch --cacert "$PUBLIC/gateway-ca.pem" https://127.0.0.1:8082/health
-  wait_for "the MCP gateway" fetch --cacert "$PUBLIC/mcp-ca.pem" https://127.0.0.1:8083/health
-  wait_for "the mock tool server" sh -c 'ss -ltn | grep -q "127.0.0.1:8767 "'
+  if has as; then
+    wait_for "the authorization server" fetch --cacert "$PUBLIC/as-ca.pem" \
+      https://127.0.0.1:8081/.well-known/oauth-authorization-server
+  fi
+  if [ "$ROLE" = gateway ]; then
+    # The gateways are of no use until they can fetch the public keys, so this
+    # host is not ready before one fetch through the tunnel has worked.
+    wait_for "the authorization server, through the tunnel from the identity host" \
+      fetch --cacert "$PUBLIC/as-ca.pem" https://127.0.0.1:$LINK_PORT/.well-known/oauth-authorization-server
+  fi
+  if has gateway; then
+    wait_for "the mock model" fetch http://127.0.0.1:8765/health
+    wait_for "the model gateway" fetch --cacert "$PUBLIC/gateway-ca.pem" https://127.0.0.1:8082/health
+    wait_for "the MCP gateway" fetch --cacert "$PUBLIC/mcp-ca.pem" https://127.0.0.1:8083/health
+    wait_for "the mock tool server" sh -c 'ss -ltn | grep -q "127.0.0.1:8767 "'
+  fi
   wait_for "the public folder's server" fetch http://127.0.0.1:8090/as-ca.pem
   date --utc +%FT%TZ > "$PUBLIC/ready"
   chmod 644 "$PUBLIC/ready"
-  say "Keycloak and the six services are up"
+  case "$ROLE" in
+    all) say "Keycloak and the six services are up" ;;
+    identity) say "Keycloak, the authorization server and the public folder's server are up" ;;
+    gateway) say "the two gateways, the two mocks and the public folder's server are up, and the keys can be fetched" ;;
+  esac
 }
 
 if [ "$(id -u)" != 0 ]; then
   echo "Run as root" >&2
   exit 1
 fi
-: "${CLIENT_PUBLIC_KEY:?Set CLIENT_PUBLIC_KEY to the base64 of the public client key file}"
+if has as; then
+  : "${CLIENT_PUBLIC_KEY:?Set CLIENT_PUBLIC_KEY to the base64 of the public client key file}"
+else
+  # A gateway host registers no client key. One given by mistake is not looked at.
+  CLIENT_PUBLIC_KEY="" CLIENT_PUBLIC_KEY_2=""
+fi
 : "${TUNNEL_PUBLIC_KEY:?Set TUNNEL_PUBLIC_KEY to the public SSH key for the tunnels}"
 # It is written into a file the SSH server reads as options, so its form is held exactly.
 # The whole value is matched, not each line: a second line would be a second key with no limits on it.
@@ -480,7 +690,7 @@ if ! [[ "$TUNNEL_PUBLIC_KEY" =~ $tunnel_key_form ]]; then
 fi
 # A first, quick refusal, before anything is installed or created. The fuller check
 # is in create_keys_and_policies.
-if printf '%s' "$CLIENT_PUBLIC_KEY" | base64 --decode 2> /dev/null | grep -Eq '"(d|p|q|dp|dq|qi)"[[:space:]]*:'; then
+if has as && printf '%s' "$CLIENT_PUBLIC_KEY" | base64 --decode 2> /dev/null | grep -Eq '"(d|p|q|dp|dq|qi)"[[:space:]]*:'; then
   echo "The client key parameter holds a private key" >&2
   exit 1
 fi
@@ -488,7 +698,7 @@ fi
 # same form as the first Mac's.
 : "${TUNNEL_PUBLIC_KEY_2:=}" "${CLIENT_PUBLIC_KEY_2:=}"
 if [ -n "$TUNNEL_PUBLIC_KEY_2$CLIENT_PUBLIC_KEY_2" ]; then
-  if [ -z "$TUNNEL_PUBLIC_KEY_2" ] || [ -z "$CLIENT_PUBLIC_KEY_2" ]; then
+  if has as && { [ -z "$TUNNEL_PUBLIC_KEY_2" ] || [ -z "$CLIENT_PUBLIC_KEY_2" ]; }; then
     echo "A second Mac needs both its tunnel key and its client key" >&2
     exit 1
   fi
@@ -502,6 +712,8 @@ if [ -n "$TUNNEL_PUBLIC_KEY_2$CLIENT_PUBLIC_KEY_2" ]; then
     echo "The two Macs' tunnel keys are the same key" >&2
     exit 1
   fi
+fi
+if [ -n "$CLIENT_PUBLIC_KEY_2" ]; then
   if printf '%s' "$CLIENT_PUBLIC_KEY_2" | base64 --decode 2> /dev/null | grep -Eq '"(d|p|q|dp|dq|qi)"[[:space:]]*:'; then
     echo "The second client key parameter holds a private key" >&2
     exit 1
@@ -531,10 +743,49 @@ if len({key.get("kid") for key in keys}) != len(keys) or len({key.get("n") for k
     raise SystemExit("The two Macs' client keys are the same key, or have the same key ID")
 PY
 fi
+# What a host of one role is given besides: each is written into a file a program
+# reads, so its form is held exactly, before anything is installed or created.
+if [ "$ROLE" = identity ]; then
+  : "${GATEWAY_ADDRESS:?Set GATEWAY_ADDRESS to the private IPv4 address the gateway host will have}"
+  octet='(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])'
+  address_form="^(10\\.$octet|172\\.(1[6-9]|2[0-9]|3[01])|192\\.168)\\.$octet\\.$octet\$"
+  if ! [[ "$GATEWAY_ADDRESS" =~ $address_form ]]; then
+    echo "The gateway address parameter is not one private IPv4 address" >&2
+    exit 1
+  fi
+fi
+if [ "$ROLE" = gateway ]; then
+  : "${LINK_PUBLIC_KEY:?Set LINK_PUBLIC_KEY to the file link-key.pub of the identity host}"
+  : "${AS_CA:?Set AS_CA to the base64 of the file as-ca.pem of the identity host}"
+  if ! [[ "$LINK_PUBLIC_KEY" =~ $tunnel_key_form ]]; then
+    echo "The link key parameter is not one public SSH key" >&2
+    exit 1
+  fi
+  # One certificate and nothing else: no second one, no key, no other text.
+  python3 - "$AS_CA" <<'PY'
+import base64
+import re
+import sys
+
+try:
+    text = base64.b64decode(sys.argv[1], validate=True).decode("ascii")
+except Exception:
+    text = ""
+if not re.fullmatch(r"-----BEGIN CERTIFICATE-----\n(?:[A-Za-z0-9+/]{1,64}={0,2}\n)+-----END CERTIFICATE-----\n", text):
+    raise SystemExit("The AS_CA parameter is not one certificate")
+PY
+fi
 install_software
 remove_unused_services
 create_users
 create_tunnel_user
+if [ "$ROLE" = identity ]; then
+  create_link_key
+fi
+if [ "$ROLE" = gateway ]; then
+  create_link_user
+  install_as_ca
+fi
 create_keys_and_policies
 write_units
 if [ "$MODE" = prepare ]; then
