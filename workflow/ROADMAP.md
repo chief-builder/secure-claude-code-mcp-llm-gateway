@@ -37,6 +37,7 @@ Planned on 2026-12-19 · Theme: documentation a new reader can enter, and that s
 | walkthroughs-today | Documentation | shipped | [outcome](releases/0.19.0/walkthroughs-today/outcome.md) |
 | changelog-dates | Documentation | shipped | [outcome](releases/0.19.0/changelog-dates/outcome.md) |
 | lab-to-deployment-page | Documentation | shipped | [outcome](releases/0.19.0/lab-to-deployment-page/outcome.md) |
+| videos-at-0.19.0 | Documentation | shipped | [outcome](releases/0.19.0/videos-at-0.19.0/outcome.md) |
 
 What each task is. All thirteen come from [the review of the documentation and the
 videos](releases/0.19.0/docs-and-videos-review/report.md) of 2026-12-19, which the owner asked for after 0.18.0 shipped; its
@@ -60,6 +61,7 @@ this release: the owner hands them to other work.
 - **walkthroughs-today** — The authorization server's and the gateway's code walkthroughs name the broker as the caller, where they still name an "Integration test client", and show the Bedrock branch. Medium. Review finding D8 (Documentation, filed: 0.19.0)
 - **changelog-dates** — A date and a link to its tag on every release heading of `CHANGELOG.md`, and the older releases moved to an archive file. Small. Review finding D12 (Documentation, filed: 0.19.0)
 - **lab-to-deployment-page** — A page for an organization that wants this design for many people: what to keep, what to replace, how the laptop side reaches every machine, what the lab does not answer. Advice, not a tested procedure. Small. Added on 2026-12-20 at the owner's request, outside the review's thirteen (Documentation, filed: 0.19.0)
+- **videos-at-0.19.0** — The explainer videos brought up to 0.19.0 and seven new ones, a transcript for each, and a page of the facts they state; the videos play on the owner's explainers site and their files leave `docs/media`. The owner's separate work on the review's video findings, brought in on 2026-12-22 after the release was prepared: its changelog line is in its outcome. The files in earlier commits stay in history. Small here. Review findings V2 to V7 (Documentation, filed: 0.19.0)
 
 Left out of 0.19.0 by the owner's choice on 2026-12-19, for a later release: the
 separate hosts below, and what 0.18.0 found and left on the backlog
