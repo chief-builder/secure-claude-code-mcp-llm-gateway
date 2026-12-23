@@ -1,7 +1,7 @@
 # Plan: host-setup-by-role
 
 Consumes: [spec.md](spec.md)
-Status: **draft** — waiting for the owner's approval (the task handles keys)
+Status: **approved** by the owner on 2026-12-23
 
 ## Design summary
 
