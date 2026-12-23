@@ -320,11 +320,6 @@ install_as_ca() {
   # shellcheck disable=SC2153  # set by the caller, checked at the bottom of this file
   printf '%s' "$AS_CA" | base64 --decode > "$PUBLIC/as-ca.pem"
   chmod 644 "$PUBLIC/as-ca.pem"
-  # Its form was held before anything was made. This asks that it reads as a certificate.
-  if ! openssl x509 -in "$PUBLIC/as-ca.pem" -noout 2> /dev/null; then
-    echo "The AS_CA parameter is not a certificate" >&2
-    exit 1
-  fi
 }
 
 random_secret() {
@@ -761,7 +756,10 @@ if [ "$ROLE" = gateway ]; then
     echo "The link key parameter is not one public SSH key" >&2
     exit 1
   fi
-  # One certificate and nothing else: no second one, no key, no other text.
+  # One certificate and nothing else: no second one, no key, no other text. What is
+  # between its two marker lines must at least be one structure of the length it
+  # states, as a certificate is. A gateway reads it in full when it starts, and
+  # set-up fails there if it cannot.
   python3 - "$AS_CA" <<'PY'
 import base64
 import re
@@ -769,9 +767,13 @@ import sys
 
 try:
     text = base64.b64decode(sys.argv[1], validate=True).decode("ascii")
+    inside = re.fullmatch(
+        r"-----BEGIN CERTIFICATE-----\n((?:[A-Za-z0-9+/]{1,64}={0,2}\n)+)-----END CERTIFICATE-----\n", text)
+    der = base64.b64decode(inside[1].replace("\n", ""), validate=True)
+    one = der[:2] == b"\x30\x82" and int.from_bytes(der[2:4], "big") == len(der) - 4 and der[4] == 0x30
 except Exception:
-    text = ""
-if not re.fullmatch(r"-----BEGIN CERTIFICATE-----\n(?:[A-Za-z0-9+/]{1,64}={0,2}\n)+-----END CERTIFICATE-----\n", text):
+    one = False
+if not one:
     raise SystemExit("The AS_CA parameter is not one certificate")
 PY
 fi

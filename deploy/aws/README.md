@@ -53,11 +53,11 @@ this folder.
 | File | What it is |
 |---|---|
 | [`template.yaml`](template.yaml) | The CloudFormation template: the host, its firewall rule, its AWS role, and a key pair only when an administrator's key is given |
-| [`host-setup.sh`](host-setup.sh) | What the host runs once at first start to create its keys and start the services |
+| [`host-setup.sh`](host-setup.sh) | What the host runs once at first start to create its keys and start the services. It can also set up one of [two roles](#the-two-roles-of-the-set-up-script), which no stack uses yet |
 | [`use-bedrock.sh`](use-bedrock.sh) | Run on the host to switch the model gateway from the mock model to Amazon Bedrock, with or without tool use |
 | [`operator-policy.json`](operator-policy.json) | The AWS permissions the person running these steps needs |
 | [`host-boundary.json`](host-boundary.json) | The most the host's AWS role may ever do, whatever its own policy says |
-| [`rehearse.sh`](rehearse.sh), [`rehearse-checks.sh`](rehearse-checks.sh) | A rehearsal of the host's set-up in a local container, with the rules it must keep |
+| [`rehearse.sh`](rehearse.sh), [`rehearse-checks.sh`](rehearse-checks.sh), [`rehearse-pair-checks.sh`](rehearse-pair-checks.sh) | A rehearsal of the host's set-up in local containers, with the rules it must keep: one host, and the two roles together |
 
 ## Before you start
 
@@ -487,7 +487,7 @@ hours. Nobody watched it happen.
   server key are created on the host, each by the user that reads it, and never
   leave. The broker's client key and the DPoP key are created on the Mac and never
   leave. Only public halves and public certificates cross.
-- **One user per service.** A service cannot read another's keys. Only the LLM
+- **One user per service.** A service cannot read another's keys. Only the model
   gateway's user, and root, can ask AWS for the host's role; the others are refused
   by a firewall rule on the host. The rule is put back at every start of the host.
 - **Not supported: a host that was restarted.** After a restart the firewall rule
@@ -522,3 +522,54 @@ hours. Nobody watched it happen.
   a live host on 2026-12-06: neither package installed, no agent running, and
   the SSH server asking no program for keys.
 - **Synthetic identities only**, as everywhere in this lab.
+
+## The two roles of the set-up script
+
+The steps on this page make one host, and that host holds the token signing key,
+the sign-in service and the AWS role together.
+[Decision 0007](../../workflow/decisions/0007-two-aws-hosts-joined-by-one-tunnel.md)
+splits it in two. Since 0.20.0 the set-up script can set up either half, and the
+rehearsal runs the two together in containers. No stack makes two hosts yet, and
+none of this has run on AWS: the template still calls the script with no role.
+
+| Command | The host it sets up | What it is given |
+|---|---|---|
+| `host-setup.sh identity` | Keycloak, the authorization server and the signing key. Made first | Each laptop's two public keys, and the private address the gateway host will have |
+| `host-setup.sh gateway` | The two gateways and the two mocks, with the AWS role. Made second | Each laptop's tunnel key, and the identity host's two public pieces |
+| `host-setup.sh` | Everything on one host, as the steps above use it | Each laptop's two public keys |
+
+The gateways need one thing from the identity host: the authorization server's
+public keys, which they fetch from `https://127.0.0.1:8081`. Between two hosts
+that fetch goes through an SSH tunnel, and the hosts come to trust each other
+without anyone signing in to either:
+
+- The identity host makes an SSH key of its own, as a user called `lab-link`.
+  The private half never leaves that user's folder.
+- Two public pieces go to the gateway host: that key's public half, and the
+  certificate authority for the authorization server's certificate. Nothing
+  goes the other way, and nothing private goes either way.
+- The gateway host accepts the key for one thing: a listener on its loopback
+  port 8081. The key cannot open another port, forward anywhere, run a command
+  or get a terminal. As for a laptop's key, the limits are set on the key and
+  in the SSH server's settings, and either alone refuses all of it.
+- The identity host dials out and offers its own port 8081 through that
+  listener. The gateways still check the authorization server's certificate
+  inside the tunnel, so something else that took the port could stop the fetch
+  but could not pass off its own keys.
+- The gateway host holds nothing that opens the identity host.
+
+One limit is known. The identity host is made first, so it cannot be told the
+gateway host's SSH key; it records the key at the first contact and refuses a
+different one afterwards. A machine that answered at the gateway host's address
+before the real one would be offered the authorization server's port, the port
+a laptop's tunnel key already reaches. It would get no key and no token.
+
+The rehearsal holds all of this with two containers on a network of their own:
+what each host has and does not have, each limit of the link key with the other
+removed, the gateways answering a made-up token with "invalid" (401) while the
+tunnel is up and "cannot check tokens now" (503, `trust_unavailable`) once it
+is down and the keys they kept have run out, and the tunnel refused when the
+gateway host's SSH key changes. Keycloak cannot run in a container, so a
+stand-in answers the two questions the authorization server asks it at start.
+[The picture](../../docs/concepts/servers-on-aws.md#two-hosts-joined-by-one-tunnel)
+is on the concept page.

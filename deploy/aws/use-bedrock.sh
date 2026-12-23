@@ -51,6 +51,11 @@ for value in "$@"; do
     prepare|tool-use|-*) usage ;;
   esac
 done
+# On a host set up as an identity host there is no gateway to switch.
+if ! id lab-gateway > /dev/null 2>&1; then
+  echo "This host has no model gateway" >&2
+  exit 1
+fi
 MODEL_ID="$1"
 FOUNDATION_MODEL="$2"
 shift 2

@@ -1,0 +1,13 @@
+[Unit]
+Description=Secure Claude Code lab: keep the metadata address to root, and power off after 3 hours
+After=docker.service
+Before=lab-as.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash /opt/lab/role-guard.sh
+ExecStart=/usr/sbin/shutdown -h +180
+
+[Install]
+WantedBy=multi-user.target
