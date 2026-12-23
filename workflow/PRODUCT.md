@@ -107,7 +107,7 @@ can judge what the lab's tests do and do not show.
 
 ### Documentation
 
-Documentation — done in 0.19.0: a one-page quickstart, task-based component READMEs with tables of their options, a glossary, an index in four parts with a reading order, explanation pages with one picture of the whole lab, a threat-model page, a page of each service's messages, and a page on taking the design to a real deployment. [A review](releases/0.19.0/docs-and-videos-review/report.md) of 2026-12-19 found the pages accurate but hard to enter, with a batch of stale facts; release 0.19.0 acted on its thirteen findings. Its recommendations for the videos were handed to other work.
+Documentation — done in 0.19.0: a one-page quickstart, task-based component READMEs with tables of their options, a glossary, an index in four parts with a reading order, explanation pages with one picture of the whole lab, a threat-model page, a page of each service's messages, and a page on taking the design to a real deployment. [A review](releases/0.19.0/docs-and-videos-review/report.md) of 2026-12-19 found the pages accurate but hard to enter, with a batch of stale facts; release 0.19.0 acted on its thirteen findings. The videos were made again for 0.19.0 and seven added; they play on the owner's explainers site, with a transcript of each and a page of the facts they state in `docs/media`.
 
 ## Not this
 

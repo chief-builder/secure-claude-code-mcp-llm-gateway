@@ -4,15 +4,16 @@ What changed in each release, for someone using the lab. Newest first.
 Each heading has the date the release was tagged. Releases before 0.10.0 are in
 [`CHANGELOG-archive.md`](CHANGELOG-archive.md).
 
-## 0.19.0 (2026-12-20) — Pages a new reader can enter, and that say what is true today
+## 0.19.0 (2026-12-22) — Pages a new reader can enter, and that say what is true today
 
 Tag: [`v0.19.0`](https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway/releases/tag/v0.19.0)
 
 A documentation release. A review of every page found them accurate but hard to
 enter, with a batch of stale facts
 ([the review](workflow/releases/0.19.0/docs-and-videos-review/report.md)); its
-thirteen findings were each acted on, and one page was added at the owner's
-request. No component's code changed
+thirteen findings about the pages were each acted on, one page was added at the
+owner's request, and the explainer videos were made again for this release. No
+component's code changed
 ([record](workflow/releases/0.19.0/release-record.md)).
 
 ### For someone running the lab
@@ -78,6 +79,19 @@ request. No component's code changed
   a step the 0.18.0 live run wrote by hand. Not yet run in the form the page
   gives.
 
+### Videos
+
+- **Fourteen explainer videos where there were seven**, all describing 0.19.0:
+  the seven older ones made again, and seven new ones. They play on
+  <https://chief-builder.github.io/explainers/secure-claude-code/> and are no
+  longer files in this repository; the
+  [Watch section of the index](docs/README.md) links to each.
+- **A transcript for every video**, in
+  [`docs/media/transcripts`](docs/media/transcripts), and
+  [one page of the facts the videos state](docs/media/video-facts.md), each
+  with the page that backs it. The videos were not watched against their
+  transcripts for this release.
+
 ### Changed pages
 
 - **The README** says who it is for and where to start, points to the index
@@ -104,8 +118,8 @@ request. No component's code changed
 
 ### Known and not fixed
 
-- The review's recommendations for the explainer videos are not in this
-  release.
+- The video files of earlier releases are still in this repository's history,
+  so a clone is no smaller. The videos' source is not in this repository.
 - Filed on the [roadmap](workflow/ROADMAP.md#backlog) and not done: entries
   in the list of deliberate mistakes for the controls the threat model names
   without one; the AWS host's scripts, which still say "LLM gateway"; and a

@@ -4,10 +4,12 @@ What was decided, what proved this release, and how to undo it.
 
 Status: waiting for ship approval
 
-**Scope.** Fourteen tasks, all shipped; nothing slipped. The owner chose thirteen
+**Scope.** Fifteen tasks, all shipped; nothing slipped. The owner chose thirteen
 of them and their order on 2026-12-19, from
 [the review of the documentation](docs-and-videos-review/report.md), and added
-the fourteenth, `lab-to-deployment-page`, on 2026-12-20. The owner has not yet
+the fourteenth, `lab-to-deployment-page`, on 2026-12-20. The fifteenth,
+`videos-at-0.19.0`, is the owner's own work on the videos, merged on 2026-12-22
+on the owner's word after this release was prepared. The owner has not yet
 confirmed this final scope: it is put to them together with the ship approval.
 
 | Task | How it ended | Pull request |
@@ -26,10 +28,12 @@ confirmed this final scope: it is put to them together with the ship approval.
 | `messages-and-what-to-do` | shipped | 157 |
 | `walkthroughs-today` | shipped | 158 |
 | `changelog-dates` | shipped | 159 |
+| `videos-at-0.19.0` | shipped | 161 |
 
 Left out by the owner's choice on 2026-12-19, for a later release: the separate
-hosts, the three backlog lines 0.18.0 left, and the review's recommendations for
-the videos.
+hosts and the three backlog lines 0.18.0 left. The review's recommendations for
+the videos were left out on that day too; the owner then did that work apart
+from the plan, and it came in as the fifteenth task.
 
 **Verification.** On 2026-12-20, on `main` at `f6d8b25` (the merge of pull request
 159). The release branch adds this record, the changelog section, the version
@@ -64,6 +68,15 @@ Rerun for this release, all offline:
   Python 3.12 and 3.14, the two Windows jobs with their two lists of deliberate
   mistakes, the host rehearsal, lint, the docs check, the secret scan, and the
   job that runs the three offline checks with the newest Claude Code.
+
+Added on 2026-12-22, after pull request 161 (`videos-at-0.19.0`) was merged into
+`main` as `55360de` and `main` was merged into the release branch. Compared with
+`f6d8b25`, that pull request changes the two README files, the roadmap, adds 14
+transcripts, the page of video facts and its outcome page, and deletes the seven
+`.mp4` files; no code, test, script or command. Rerun on the release branch with
+it in: the docs check (0 problems), lint (passed) and the tools suite (188
+passed). The other six suites were not run again: nothing they read changed.
+All 17 check lines of pull request 161 passed before its merge.
 
 Done in the tasks and not repeated here:
 
@@ -101,6 +114,10 @@ Not verified for this release:
 - `docs/from-lab-to-deployment.md`: advice; nothing it says about a larger
   deployment was built or run.
 - How `CHANGELOG.md` and `CHANGELOG-archive.md` look on GitHub.
+- The videos: none was watched for this release, so that each transcript matches
+  its video, and that the page of video facts is right beyond the two counts
+  its task compared, rests on the owner's work. The site they play on is a
+  separate repository; its 15 linked addresses answered on 2026-12-22.
 - Everything 0.18.0's record lists as not verified, GitHub's real server on
   `main`, the second user in a live run, the TLA+ models and the two checks
   deferred from 0.2.0 among them.
@@ -112,7 +129,9 @@ quickstart, the MCP guide or the guide for other addresses. A lab folder made
 with 0.18.0 is used as it is, and a signing helper built under 0.18.0 needs no
 rebuild. No compatibility break.
 
-What someone might notice: the AWS guide is five pages where it was one, so a
+What someone might notice: the videos are no longer files under `docs/media`,
+so a saved link to one of them no longer works, and the pages link to the site
+instead; the AWS guide is five pages where it was one, so a
 saved link to one of its sections may point at the wrong page; and step 2's
 block for the model permissions is different text, which matters to someone who
 kept a copy of the blocks.
@@ -128,10 +147,10 @@ is a correction and a new release.
 **Ship.** Not yet approved. The release pull request waits for the owner's word
 to merge; the tag `v0.19.0` goes on the merge commit after continuous
 integration passes on it, and the GitHub release is published with the 0.19.0
-changelog section. The changelog's heading says 2026-12-20: if the tag is made
+changelog section. The changelog's heading says 2026-12-22: if the tag is made
 on another day, the heading is corrected first.
 
-**Hygiene pass, before the ship.** The roadmap's fourteen rows read shipped, and
+**Hygiene pass, before the ship.** The roadmap's fifteen rows read shipped, and
 its current-release section is left as it is until the next release is planned.
 The eight accepted decisions were listed; none was opened, since this release
 changed no code or boundary they describe. `workflow/PROJECT.md` was kept
@@ -141,8 +160,9 @@ now reads done. The backlog gained three lines during the tasks
 (`threat-model-missing-mistakes`, `scripts-say-model-gateway`,
 `windows-page-host-address`) and lost one, `aws-change-models-step`, taken into
 a task; none was dropped or merged here. No task folder holds a `notes.md`. The
-fourteen task branches are already deleted; the release branch is deleted after
-the merge.
+fifteen task branches are already deleted; the release branch is deleted after
+the merge. One local branch is left for the owner to delete,
+`videos-at-0.19.0-with-video-files`, a backup that is never pushed.
 
 ## Next action
 
