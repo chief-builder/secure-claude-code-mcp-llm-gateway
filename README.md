@@ -39,11 +39,11 @@ lab can hold.
 Follow a thief who copies a token. The video shows what stops the thief,
 where the protection ends and which standards the story illustrates.
 
-[![A night street with a house, a thief's room and a guarded gate, under the title Secure Claude Code – MCP & LLM Gateway. Select to get the video.](docs/media/secure-claude-code-explainer-poster.jpg)](docs/media/secure-claude-code-explainer.mp4)
+[![A night street with a house, a thief's room and a guarded gate, under the title Secure Claude Code – MCP & LLM Gateway. Select to watch the video.](docs/media/secure-claude-code-explainer-poster.jpg)](https://chief-builder.github.io/explainers/secure-claude-code/the-idea-in-three-minutes/)
 
-Select the picture, then **View raw** to download the video
-(3 minutes 22 seconds, about 8 MB, with captions and narration).
-The [documentation index](docs/README.md#watch) lists six more videos.
+Select the picture to watch the video
+(3 minutes 22 seconds, with captions and narration).
+The [documentation index](docs/README.md#watch) lists thirteen more videos.
 
 [Sixteen slides](docs/media/secure-claude-code-deck.pdf) show a real run on
 2026-12-08 with Amazon Bedrock, the model service from Amazon Web Services
