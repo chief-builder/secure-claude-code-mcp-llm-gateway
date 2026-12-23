@@ -17,62 +17,40 @@ whose laptops are mostly Macs with a few Windows machines, and for one where it 
 the other way round. It will not become a production
 gateway, and it will not handle real identities or data.
 
-## Current release: 0.19.0
+## Current release: 0.20.0
 
-Planned on 2026-12-19 · Theme: documentation a new reader can enter, and that says what is true today
+Planned on 2026-12-23 · Theme: identity services and the gateways on separate AWS hosts
 
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
-| docs-stale-facts | Documentation | shipped | [outcome](releases/0.19.0/docs-stale-facts/outcome.md) |
-| one-name-and-glossary | Documentation | shipped | [outcome](releases/0.19.0/one-name-and-glossary/outcome.md) |
-| aws-guide-region-and-models | Hosted identity services | shipped | [outcome](releases/0.19.0/aws-guide-region-and-models/outcome.md) |
-| aws-guide-reorder | Hosted identity services | shipped | [outcome](releases/0.19.0/aws-guide-reorder/outcome.md) |
-| lab-big-picture | Documentation | shipped | [outcome](releases/0.19.0/lab-big-picture/outcome.md) |
-| docs-front-door | Documentation | shipped | [outcome](releases/0.19.0/docs-front-door/outcome.md) |
-| limitations-by-importance | Documentation | shipped | [outcome](releases/0.19.0/limitations-by-importance/outcome.md) |
-| threat-model-page | Verification evidence | shipped | [outcome](releases/0.19.0/threat-model-page/outcome.md) |
-| missing-concept-pages | Sender-constrained access; Gateway and inference | shipped | [outcome](releases/0.19.0/missing-concept-pages/outcome.md) |
-| component-pages-trimmed | Documentation | shipped | [outcome](releases/0.19.0/component-pages-trimmed/outcome.md) |
-| messages-and-what-to-do | Local credential broker; MCP gateway | shipped | [outcome](releases/0.19.0/messages-and-what-to-do/outcome.md) |
-| walkthroughs-today | Documentation | shipped | [outcome](releases/0.19.0/walkthroughs-today/outcome.md) |
-| changelog-dates | Documentation | shipped | [outcome](releases/0.19.0/changelog-dates/outcome.md) |
-| lab-to-deployment-page | Documentation | shipped | [outcome](releases/0.19.0/lab-to-deployment-page/outcome.md) |
-| videos-at-0.19.0 | Documentation | shipped | [outcome](releases/0.19.0/videos-at-0.19.0/outcome.md) |
+| scripts-say-model-gateway | Documentation | backlog | |
+| host-setup-by-role | Hosted identity services | backlog | |
+| two-host-stack | Hosted identity services | backlog | |
+| windows-page-host-address | Hosted identity services | backlog | |
+| two-host-live-run | Hosted identity services | backlog | |
 
-What each task is. All thirteen come from [the review of the documentation and the
-videos](releases/0.19.0/docs-and-videos-review/report.md) of 2026-12-19, which the owner asked for after 0.18.0 shipped; its
-findings are numbered D1 to D13 there, and each line below names its own. The owner
-chose all of them and their order on 2026-12-19. They are done one after another, in
-the table's order: most of them change the same pages. The release changes no
-component's code. The review's recommendations for the explainer videos are not in
-this release: the owner hands them to other work.
+What each task is. The three host tasks build what
+[decision 0007](decisions/0007-two-aws-hosts-joined-by-one-tunnel.md) says; it is the
+one capability `workflow/PRODUCT.md` still lists as planned, and it was left out of
+0.18.0 and 0.19.0. The two small tasks change files the host tasks change. The owner
+chose this scope on 2026-12-23. They are done one after another, in the table's
+order. The live run is also the first time the AWS guide's changes of 0.19.0 (the
+model permissions built from the Region, the step for changing a running host's
+models) are run on AWS.
 
-- **docs-stale-facts** — Correct the sixteen checked errors the review lists, among them the README's count of limits, a sentence of the 0.18.0 changelog, the gateway README's "fixed in code", the broker README's missing Windows parts and three diagrams that no longer match the code or their own text; and move what is history out of current pages. Wording only. Small. First, because it corrects what is plainly wrong. Review finding D1, D13 (Documentation, filed: 0.19.0)
-- **one-name-and-glossary** — One name for the model gateway in every page and diagram, where three are used now, and the glossary entries the README's terms lack (about ten). Small to medium. Second, so that every page and diagram written after it uses the settled names. Review finding D6 (Documentation, filed: 0.19.0)
-- **aws-guide-region-and-models** — The AWS guide assumes Region `us-east-1` without saying so: a host made elsewhere gets model permissions for the wrong Region and every Bedrock call is refused. Found by reading the scripts, not on a failed host, so the task first shows it. The guide states the Region it needs or builds the permissions from it; gains the step for changing which models a running host may call, which the 0.18.0 live run wrote by hand (the backlog line `aws-change-models-step`, taken in here); and the Windows page gains the Bedrock command and the power-off. It changes a documented procedure: verifier pass and host rehearsal. Medium. Review finding D2 (Hosted identity services, filed: 0.19.0)
-- **aws-guide-reorder** — The AWS guide in the order it is used, with the lab's AWS user, Bedrock, the second machine and the maintainer's section on pages of their own. Blocks are found by their text, not their place, by whoever runs them afterwards. Medium. After `aws-guide-region-and-models`, which changes the same page. Review finding D2 (Hosted identity services, filed: 0.19.0)
-- **lab-big-picture** — The whole-lab diagram redrawn with GitHub's server, the browser and the trust boundaries, linked from the index, and one "who holds what" diagram that the other pages point to. Medium. Before the front door, which links to it, and the threat-model page, which builds on its boundaries. Review finding D7 (Documentation, filed: 0.19.0)
-- **docs-front-door** — The README says who it is for and where to start, loses what repeats the index, and holds each limitation to one line; the index is split into Run, Understand, Watch and Evidence, with a reading order and links to the MCP, AWS and Windows guides; the quickstart's last section points onward. Medium. Review finding D4 (Documentation, filed: 0.19.0)
-- **limitations-by-importance** — The limitations grouped, security first, where they are now in the order they were found; the same groups in the README. Medium. Straight after `docs-front-door`: both rewrite the README's list. Review finding D5 (Documentation, filed: 0.19.0)
-- **threat-model-page** — One page that names the attackers, the control that stops each with a link to its test, and what is out of scope, with a trust-boundary diagram; the three thief tables and the README's section point to it. `workflow/PRODUCT.md` promises architects such a page and its pieces are in six places. Large. Its statements about controls are checked against the code and the tests by a verifier. Review finding D3 (Verification evidence, filed: 0.19.0)
-- **missing-concept-pages** — Concept pages, each with a diagram, for three things that have none: the signing helper, text streaming on Bedrock, and the replay stores. Medium each; may be done as three pull requests. Review finding D11 (Sender-constrained access; Gateway and inference, filed: 0.19.0)
-- **component-pages-trimmed** — The broker's and the MCP gateway's READMEs lose what a concept page already says, repeated limits are merged, and each README gets a table of its options. Medium. Review finding D9 (Documentation, filed: 0.19.0)
-- **messages-and-what-to-do** — One page of each service's messages with what to do about each, apart from the evidence tables; only the broker has one today. It describes the messages as they are: the backlog line `mcp-gateway-start-says-which` would change one of them and is not in this release. Medium. Review finding D10 (Local credential broker; MCP gateway, filed: 0.19.0)
-- **walkthroughs-today** — The authorization server's and the gateway's code walkthroughs name the broker as the caller, where they still name an "Integration test client", and show the Bedrock branch. Medium. Review finding D8 (Documentation, filed: 0.19.0)
-- **changelog-dates** — A date and a link to its tag on every release heading of `CHANGELOG.md`, and the older releases moved to an archive file. Small. Review finding D12 (Documentation, filed: 0.19.0)
-- **lab-to-deployment-page** — A page for an organization that wants this design for many people: what to keep, what to replace, how the laptop side reaches every machine, what the lab does not answer. Advice, not a tested procedure. Small. Added on 2026-12-20 at the owner's request, outside the review's thirteen (Documentation, filed: 0.19.0)
-- **videos-at-0.19.0** — The explainer videos brought up to 0.19.0 and seven new ones, a transcript for each, and a page of the facts they state; the videos play on the owner's explainers site and their files leave `docs/media`. The owner's separate work on the review's video findings, brought in on 2026-12-22 after the release was prepared: its changelog line is in its outcome. The files in earlier commits stay in history. Small here. Review findings V2 to V7 (Documentation, filed: 0.19.0)
+- **scripts-say-model-gateway** — The host's scripts under `deploy/aws` and two comments in `mcp_gateway.py` still say "LLM gateway" where the pages now say "model gateway"; one is a line of the host's set-up log. Small; needs the host rehearsal. First, so that the set-up script is split with the settled name in it. (Documentation, filed: 0.19.0)
+- **host-setup-by-role** — `deploy/aws/host-setup.sh` sets up an identity host (Keycloak, the authorization server, the signing key) or a gateway host (both gateways, both mocks, the rule that keeps the AWS role to the gateway), and the rehearsal runs both in containers with the SSH tunnel between them and a gateway fetching the public keys through it. Its plan settles how the hosts come to trust each other with nobody signed in to either, and needs approval: it handles keys. No AWS needed (Hosted identity services, filed: 0.16.0)
+- **two-host-stack** — The template makes both hosts in one stack, the second after the first, and carries the first one's public pieces to the second; the operator policy and the security groups follow; the laptop's instructions for Mac and Windows name two addresses. Whether a stack can carry those pieces has not been tried on AWS, so this task starts with that trial, and the owner runs it (Hosted identity services, filed: 0.16.0)
+- **windows-page-host-address** — Step 3 of `deploy/aws/README-windows.md` has the word `HOST-ADDRESS` to replace by hand, the kind of placeholder that gets run as written. Small; needs the Windows laptop to try. After `two-host-stack`, which changes the addresses that page names. Review finding D2 (Hosted identity services, filed: 0.19.0)
+- **two-host-live-run** — The documented flow end to end on the two hosts with a real model, the limitation "one host holds everything" in `docs/limitations.md` replaced by what remains (the AWS user that makes the stack reaches both hosts), and the diagram under `docs/concepts/` redrawn (Hosted identity services, filed: 0.16.0)
 
-Left out of 0.19.0 by the owner's choice on 2026-12-19, for a later release: the
-separate hosts below, and what 0.18.0 found and left on the backlog
-(`bedrock-quiet-reply-ended`, `bedrock-refusal-says-which`, `mcp-gateway-start-says-which`).
+Left out of 0.20.0 by the owner's choice on 2026-12-23, and still on the backlog:
+what 0.18.0's live run found (`bedrock-quiet-reply-ended`,
+`bedrock-refusal-says-which`, `mcp-gateway-start-says-which`),
+`broker-gateway-status-lost` and `threat-model-missing-mistakes`.
 
 Tentative for a later release:
 
-- Build separate hosts as [decision 0007](decisions/0007-two-aws-hosts-joined-by-one-tunnel.md) says, in three tasks (Hosted identity services):
-  - **host-setup-by-role** — `deploy/aws/host-setup.sh` sets up an identity host (Keycloak, the authorization server, the signing key) or a gateway host (both gateways, both mocks, the rule that keeps the AWS role to the gateway), and the rehearsal runs both in containers with the SSH tunnel between them and a gateway fetching the public keys through it. Its plan settles how the hosts come to trust each other with nobody signed in to either, and needs approval: it handles keys. No AWS needed
-  - **two-host-stack** — the template makes both hosts in one stack, the second after the first, and carries the first one's public pieces to the second; the operator policy and the security groups follow; the laptop's instructions for Mac and Windows name two addresses. Whether a stack can carry those pieces has not been tried on AWS, so this task starts with that trial, and the owner runs it
-  - **two-host-live-run** — the documented flow end to end on the two hosts with a real model, the limitation "one host holds everything" in `docs/limitations.md` replaced by what remains (the AWS user that makes the stack reaches both hosts), and the diagram under `docs/concepts/` redrawn
 - Two checks slipped from 0.2.0 because the owner will do them later, left out of every release since by the owner's choice, last confirmed on 2026-12-01: a gateway call with a debugger-recovered token and software key, and the operating system refusing to sign during screen lock. The third, reachability from a second device, was done in 0.7.0's live run for the arrangement on AWS; its local-lab half is on the backlog (Sender-constrained access)
 
 ## Backlog
@@ -86,7 +64,6 @@ pruned without guilt.
 - Two loose ends in the broker's helper client (`components/broker/hardware_signer.py`), neither reachable today. A request too large to send raises "Hardware signer unavailable" and leaves the helper open and usable; nothing can send one, because a nonce is at most 256 characters and a token is short. A proof from the helper is checked only for being a string of at most 8,192 characters, so one that is not a proof fails later, when it is sent. Key-handling code, so a plan needs approval. The first was shown by a run on 2026-12-15 in `broker-failure-map`; the broker would then say that the helper stopped or answered wrongly, which would not be true. Found by the verifier of `signer-invalid-json-close` (Sender-constrained access, filed: 0.11.0)
 - A proof being made for a caller who has left is not stopped, and the Secure Enclave helper makes one proof at a time, so later proofs wait behind it: 7.7 seconds in a trial with a helper that took 2 seconds and three callers who left. Needs a helper that answers slowly but correctly; one that does not answer is closed after five seconds. Two possible cures: hold a request until its proof is done, or let the helper be told to give up one proof. Key-handling code, so a plan needs approval. New with `hardware-proof-nonblocking`, found by its verifier (Local credential broker, filed: 0.11.0)
 - Add a type checker; the linter added in 0.2.0 covers names and imports only (Gateway and inference, filed: 0.2.0)
-- Accept an IPv6 host in the addresses file, with one spelling per address; today the file takes a DNS name or an IPv4 address because every listener is on `127.0.0.1`. Tied to the separate-hosts work by the owner on 2026-12-11 and untied on 2026-12-14: with a tunnel between the hosts no address changes ([decision 0007](decisions/0007-two-aws-hosts-joined-by-one-tunnel.md)), so nothing needs it yet (Hosted identity services, filed: 0.12.0)
 - Turn the components into real packages so a service can be deployed without the whole repository; the units are the identity host and the gateway host. Not part of the split (decision 0007): each host clones the repository and starts only its own services, and the gateway imports the authorization server's checking code either way (Hosted identity services, filed: 0.2.0)
 - A small exchange service next to the authorization server that holds the exchange client's key, so laptops stop holding a long-lived application credential; the broker would send it the ID token and DPoP proof and get the bound token back. Low priority by the owner's choice; needs shaping first, including how the service decides a laptop may ask (Sign-in and token issuance, filed: 0.2.0)
 - Compare the token flow with MCP's Enterprise-Managed Authorization extension and decide whether to offer it alongside. It decides at the identity provider and takes two token requests where ours takes one; the IETF draft under it allows DPoP-bound grants and tokens, so it need not mean bearer tokens. Keycloak can accept such grants only experimentally and cannot issue them (MCP gateway, filed: 0.2.0)
@@ -121,8 +98,6 @@ pruned without guilt.
 - **windows-broker-loose-ends** — What `windows-broker-software-key` left on Windows, none of it breaking a run: the session's folder may stay in the temporary folder when the person signs out or shuts down during a session (Windows does not tell the broker); the model is told the user name inside the session folder's path (a folder outside the user's profile would avoid it); keys typed while a session stops can reach the PowerShell prompt; the thread reading Claude Code's report does not slow a child that floods its output; a fixed prompt with `--text-only` against a host from Windows was missing and ran on 2026-12-13, in the live run of `windows-tpm-helper`. Capability: Windows laptops. Filed in 0.14.0.
 - **departure-hidden-by-extra-bytes** — A caller of the broker who sends anything after a request's body (a stray line end, the start of a second request) and then closes is not noticed: the web server stops reading that connection and reports no close, so the request is still sent with the session's token. True of model and MCP requests alike; needs the session secret; Claude Code does not do it. Shown by the verifier of `mcp-departed-caller` (Local credential broker, filed: 0.12.0)
 - **threat-model-missing-mistakes** — Entries in the list of deliberate mistakes for the controls the threat model names without one (built-in tools off, the variables Claude Code gets, who may have an MCP token, one use of a client statement and of an ID token, the host's role for Bedrock), and a test that searches the MCP gateway's replies and logs for a GitHub token. Also two gaps the verifier of `missing-concept-pages` found: no test sends more than four stop sequences, and none shows a replay store that is not private being refused. Medium. Found by the verifier of `threat-model-page` (Verification evidence, filed: 0.19.0)
-- **scripts-say-model-gateway** — The host's scripts under `deploy/aws` and two comments in `mcp_gateway.py` still say "LLM gateway" where the pages now say "model gateway"; one is a line of the host's set-up log. Small; needs the host rehearsal. (Documentation, filed: 0.19.0)
-- **windows-page-host-address** — Step 3 of `deploy/aws/README-windows.md` has the word `HOST-ADDRESS` to replace by hand, the kind of placeholder that gets run as written. Small; needs the Windows laptop to try. Review finding D2 (Hosted identity services, filed: 0.19.0)
 
 ## Debt register
 
