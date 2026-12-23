@@ -1,5 +1,5 @@
 #!/bin/bash
-# Switch the LLM gateway on the lab's AWS host from the mock model to Amazon Bedrock.
+# Switch the model gateway on the lab's AWS host from the mock model to Amazon Bedrock.
 # Run on the host, as root, after host-setup.sh has finished.
 #
 #   bash deploy/aws/use-bedrock.sh [tool-use] MODEL_ID FOUNDATION_MODEL REGION [REGION...]

@@ -24,7 +24,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, Response
 
-# The token, proof and replay checks are the LLM gateway's own, not copies of them.
+# The token, proof and replay checks are the model gateway's own, not copies of them.
 import lab_addresses
 from dpop import InvalidProof, NonceRequired, Verifier, nonce_key
 from exchange import ReplayStore
@@ -458,7 +458,7 @@ async def forward(clients, credential, owners, method, params, allowed, failed):
 def refusal(failure, request_id):
     headers = {"request-id": request_id, "cache-control": "no-store"}
     if failure.challenge:
-        # The LLM gateway's challenge for this kind of refusal, plus the scope to ask
+        # The model gateway's challenge for this kind of refusal, plus the scope to ask
         # for and where to find the metadata, as the MCP specification asks.
         challenge = failure.challenge + ("," if " " in failure.challenge else "")
         if "scope=" not in challenge:
