@@ -2,7 +2,7 @@
 
 What was decided, what proved this release, and how to undo it.
 
-Status: waiting for ship approval
+Status: shipped on 2026-12-22
 
 **Scope.** Fifteen tasks, all shipped; nothing slipped. The owner chose thirteen
 of them and their order on 2026-12-19, from
@@ -11,6 +11,7 @@ the fourteenth, `lab-to-deployment-page`, on 2026-12-20. The fifteenth,
 `videos-at-0.19.0`, is the owner's own work on the videos, merged on 2026-12-22
 on the owner's word after this release was prepared. The owner has not yet
 confirmed this final scope: it is put to them together with the ship approval.
+The owner confirmed it on 2026-12-22, with the ship.
 
 | Task | How it ended | Pull request |
 |---|---|---|
@@ -144,11 +145,14 @@ AWS block that gives a role more than it should, or a secret or local detail
 found in the tagged history. For a wrong statement on a page, the normal course
 is a correction and a new release.
 
-**Ship.** Not yet approved. The release pull request waits for the owner's word
-to merge; the tag `v0.19.0` goes on the merge commit after continuous
-integration passes on it, and the GitHub release is published with the 0.19.0
-changelog section. The changelog's heading says 2026-12-22: if the tag is made
-on another day, the heading is corrected first.
+**Ship.** Approved by the owner on 2026-12-22 ("Ship 0.19.0"): the scope of
+fifteen tasks, the merge, the tag and the publication. Pull request 160 was
+merged into `main` as `5684863` with all 17 check lines passing on `ff46887`.
+Continuous integration then passed on the merge commit, all nine jobs, and the
+annotated tag `v0.19.0` was put on it and pushed the same day. The
+[GitHub release](https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway/releases/tag/v0.19.0)
+is published with the 0.19.0 changelog section, its links pointed at the tag.
+The branch `release-0.19.0` is deleted.
 
 **Hygiene pass, before the ship.** The roadmap's fifteen rows read shipped, and
 its current-release section is left as it is until the next release is planned.
@@ -166,7 +170,6 @@ the merge. One local branch is left for the owner to delete,
 
 ## Next action
 
-The owner approves the scope and the ship, and says to merge the release pull
-request. Then: tag `v0.19.0` on the merge commit once continuous integration
-passes on it, publish the GitHub release, set this record to shipped, and delete
-the branch `release-0.19.0`.
+None. The release is shipped. The next release is planned with the
+plan-release playbook; the roadmap's current-release section stays as it is
+until then.
