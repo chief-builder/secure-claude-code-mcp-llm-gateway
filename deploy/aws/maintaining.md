@@ -4,9 +4,12 @@ For whoever changes a file in this folder. To run the lab on AWS, see [the guide
 
 The rules the host keeps are checked without AWS by a rehearsal. It runs
 `host-setup.sh` and `use-bedrock.sh` in an Amazon Linux 2023 container, as root, up
-to the point where a real host is needed, and then makes about 325 checks. It does this twice, once as one Mac and once
-with a second Mac's keys, where it makes about 365. It needs
-Docker and takes a few minutes:
+to the point where a real host is needed, and then makes about 330 checks. It does this twice, once as one Mac and once
+with a second Mac's keys, where it makes about 375. A third run sets up two
+containers as [the two roles](README.md#the-two-roles-of-the-set-up-script), an
+identity host and a gateway host, joins them with their tunnel and makes about
+625 checks. It needs Docker and takes about thirteen minutes;
+[the concept page](../../docs/concepts/host-rehearsal.md) explains how it works:
 
 ```sh
 bash deploy/aws/rehearse.sh
@@ -47,9 +50,17 @@ What it holds:
   compared, also after being run twice and after a clean slate.
 - **Refusals.** A client key file holding a private key, and bad input to the
   switch to Bedrock, stop the scripts before anything is made.
+- **The two roles.** What an identity host and a gateway host each have and do
+  not have; the gateway address, the link key and the certificate authority each
+  refused in a wrong form before anything is made; the key for the tunnel
+  between the hosts probed like a laptop's key, with each limit alone and with
+  neither; nothing secret of the identity host on the gateway host; and the
+  gateways' answers to a made-up token with the tunnel up, down and up again.
+  The real authorization server runs here, with a stand-in for Keycloak.
 
-What it cannot show is what only a live host has: Keycloak and the authorization
-server starting, `systemd` running the units, the role's credentials really being
+What it cannot show is what only a live host has: Keycloak starting, the
+authorization server starting on one host (it does start in the third run),
+`systemd` running the units and starting the tunnel again, the role's credentials really being
 refused, the stack's success signal, and Bedrock. Those parts of the script are
 read as text for a few fixed lines, which is weaker. A change to them still needs
 a live run.

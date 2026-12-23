@@ -28,7 +28,7 @@ line of reason, and the human says yes.
 - Lint: `uv run ruff check` (a small rule set; no formatter, no type checker)
 - Windows: nothing here runs Windows code. The `test-windows` job in CI runs the broker's suite, `components/oauth-as/tests/test_windows_private.py`, the signing helper's tests against its software-store variant, and the two Windows lists of deliberate mistakes (`mutants-windows.toml` and `mutants-tpm.toml` under `workflow/verification/properties/`; every entry of the second but `W-TPM-9`, which needs a TPM) on every push; push the task branch and read that job. What needs a TPM runs only on the owner's Windows laptop, with `SECURE_SIGNER_TEST_BINARY` set
 - Docs check: `uv run python tools/check_docs.py` (links, heading anchors, shell blocks)
-- AWS host rehearsal: `bash deploy/aws/rehearse.sh` (needs Docker; about four minutes; run after any change under `deploy/aws` or to a service's command line), and `shellcheck deploy/aws/*.sh`
+- AWS host rehearsal: `bash deploy/aws/rehearse.sh` (needs Docker; about thirteen minutes on this Mac, the last five of them two containers set up as the two hosts; run after any change under `deploy/aws` or to a service's command line), and `shellcheck deploy/aws/*.sh`
 - Run locally: follow `docs/quickstart.md`; `components/gateway/README-mcp.md` adds the tools
 - Version lives in: `pyproject.toml`, field `version`
 
