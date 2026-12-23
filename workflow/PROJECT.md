@@ -443,6 +443,20 @@ joined by dashes and share one name; decision records are
   goes into a stack, the owner sends it one word in the console. Three listed
   models were refused in `real-model-long-session`, and a second host was made
   for one of them.
+- A container on a Docker network of its own has Docker's name service listening
+  at `127.0.0.11`, and two networks cannot be given the same range. A check of
+  "every listener" leaves that address out, and a script that makes a network
+  lets Docker choose its range. Both found in `host-setup-by-role`, the second
+  when two rehearsals ran at once.
+- A gateway that failed to fetch the public keys waits 5 seconds before it tries
+  again, and keeps fetched keys for 60. A check of "the keys can be fetched now"
+  waits 6 seconds after the way opens and 65 after it closes.
+- A test's wrong input must be wrong for one reason only, and that reason is
+  tried by hand first. A "certificate another one signed" made with the
+  authority's own key and name was a certificate that signs itself, and the
+  correct check accepted it. The SSH client also refuses to forward after a
+  changed host key even with host-key checking off, so turning checking off was
+  a deliberate mistake nothing could catch. Both in `host-setup-by-role`.
 - A live run that needs the owner twice with a break between does not fit one
   host: it powers itself off three hours after it starts and cannot be started
   again. Plan each sitting as its own host, and save the host's logs before any

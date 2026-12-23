@@ -201,6 +201,7 @@ if [ "$ROLE" = identity ]; then
   refuse "a public address" identity 8.8.8.8
   refuse "a name" identity gateway.internal
   refuse "an address with a number over 255" identity 10.0.0.256
+  refuse "an address with a leading zero, which is a name to the SSH client" identity 10.08.1.1
   refuse "an address with an SSH option after it" identity "10.0.0.5 -oProxyCommand=id"
   refuse "an address with a user in front of it" identity "root@10.0.0.5"
   refuse "two addresses on two lines" identity "$(printf '10.0.0.5\n10.0.0.6')"
@@ -234,6 +235,24 @@ if [ "$ROLE" = gateway ]; then
     "$(printf -- '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n' | base64 -w0)"
   refuse "a certificate cut short" gateway "$LINK_PUBLIC_KEY" \
     "$( (head -n 5 "$work/throwaway.pem"; echo '-----END CERTIFICATE-----') | base64 -w0)"
+  # Four things with a certificate's outline that are not a certificate authority.
+  relabelled() { sed -e '1s/.*/-----BEGIN CERTIFICATE-----/' -e '$s/.*/-----END CERTIFICATE-----/' "$1" | base64 -w0; }
+  openssl req -new -key "$work/throwaway.key" -subj /CN=throwaway -out "$work/throwaway.csr" 2> /dev/null
+  openssl rsa -in "$work/throwaway.key" -pubout -out "$work/throwaway.pub.pem" 2> /dev/null
+  # A key of its own and the authority's name: only the signature tells it from one that signs itself.
+  openssl req -new -newkey rsa:2048 -nodes -keyout "$work/throwaway-leaf.key" -subj /CN=throwaway \
+    -out "$work/throwaway-leaf.csr" 2> /dev/null
+  openssl x509 -req -in "$work/throwaway-leaf.csr" -CA "$work/throwaway.pem" -CAkey "$work/throwaway.key" \
+    -CAcreateserial -days 1 -out "$work/throwaway-leaf.pem" 2> /dev/null
+  # The same certificate with one letter of its fourth line changed.
+  awk 'NR == 4 { c = substr($0, 10, 1); $0 = substr($0, 1, 9) (c == "A" ? "B" : "A") substr($0, 11) } { print }' \
+    "$work/throwaway.pem" > "$work/throwaway-damaged.pem"
+  check "the four are made, and the damaged one differs from the good one" sh -c \
+    "test -s '$work/throwaway.csr' -a -s '$work/throwaway.pub.pem' -a -s '$work/throwaway-leaf.pem' && ! cmp -s '$work/throwaway.pem' '$work/throwaway-damaged.pem'"
+  refuse "a certificate request called a certificate" gateway "$LINK_PUBLIC_KEY" "$(relabelled "$work/throwaway.csr")"
+  refuse "a public key called a certificate" gateway "$LINK_PUBLIC_KEY" "$(relabelled "$work/throwaway.pub.pem")"
+  refuse "a certificate that another one signed, as a server's is" gateway "$LINK_PUBLIC_KEY" "$(base64 -w0 "$work/throwaway-leaf.pem")"
+  refuse "a certificate with one damaged letter" gateway "$LINK_PUBLIC_KEY" "$(base64 -w0 "$work/throwaway-damaged.pem")"
   refuse "none of those created a user, a folder or an environment" sh -c \
     "id lab-gateway || id lab-link || id lab-tunnel || test -e '$LAB/gateway' || test -e '$LAB/link' || test -e '$LAB/public' || test -e '$REPO/.venv'"
 fi
@@ -393,7 +412,15 @@ echo "--- the generated units and the rule script are exactly the expected ones"
 # Any change to a service's command line, user or protections shows up here as a difference.
 # To accept a change on purpose, change the file under deploy/aws/expected with it.
 for name in $UNITS; do
-  same "lab-$name.service" "/etc/systemd/system/lab-$name.service" "$(expected_for "lab-$name.service")"
+  generated="/etc/systemd/system/lab-$name.service"
+  if [ "$name" = link ]; then
+    # The one thing in a unit that differs from run to run: the address the tunnel dials.
+    check "the tunnel's unit dials the address that was given, and it is the last word of its command" test \
+      "$(sed -n 's/^ExecStart=//p' "$generated" | awk '{print $NF}')" = "lab-link@$GATEWAY_ADDRESS"
+    sed "s|lab-link@$GATEWAY_ADDRESS\$|lab-link@<the gateway address>|" "$generated" > "$work/lab-link.service"
+    generated="$work/lab-link.service"
+  fi
+  same "lab-$name.service" "$generated" "$(expected_for "lab-$name.service")"
 done
 same "role-guard.sh" "$LAB/role-guard.sh" "$(expected_for role-guard.sh)"
 check "no other lab unit and no drop-in exists" test \
@@ -891,6 +918,9 @@ if [ "$ROLE" = gateway ]; then
   link_limits no yes /bin/bash
   link_checks "the server's settings alone, and a shell"
   refuse "the server's settings alone, and a shell: no socket file made on the host" socket_back
+  # One thing only the server's settings stop, as for a laptop's key: see the README.
+  link_limits yes no /sbin/nologin
+  check "known: the link key's options alone do not stop a socket file being made" socket_back
 
   link_limits yes yes /sbin/nologin
   stop_ssh

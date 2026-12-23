@@ -263,7 +263,9 @@ sequenceDiagram
 What the tunnel's key can do is held in two places on the gateway host, on the
 key and in the SSH server's settings, as for a laptop's key. The rehearsal
 removes each in turn and shows the other still refuses everything but the one
-listener.
+listener, with one exception it also shows: the key's options alone do not stop
+its holder making a socket file on the gateway host, which nothing listens for.
+The server's settings do.
 
 | | Identity host | Gateway host |
 |---|---|---|

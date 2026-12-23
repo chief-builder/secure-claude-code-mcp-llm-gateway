@@ -555,7 +555,7 @@ fetch() { curl --fail --silent --max-time 5 "$@"; }
 # and dials again whenever the connection ends: before the gateway host exists,
 # and after any break. The gateway host's own SSH key is recorded at the first
 # contact and a different one is refused after that; the identity host is made
-# first and cannot be told it. See docs/limitations.md.
+# first and cannot be told it. See "The two roles of the set-up script" in README.md.
 write_link_unit() {
   # shellcheck disable=SC2153  # set by the caller, checked at the bottom of this file
   cat > /etc/systemd/system/lab-link.service <<UNIT
@@ -608,7 +608,6 @@ write_units() {
 }
 
 start_keycloak() {
-  say "starting Keycloak"
   (cd "$REPO/components/oauth-lab" && LAB_TLS_DIR="$LAB/keycloak/tls" docker compose up --detach --quiet-pull)
   wait_for "Keycloak" fetch --cacert "$PUBLIC/keycloak-ca.pem" \
     https://127.0.0.1:8080/realms/claude-security-lab/.well-known/openid-configuration
@@ -617,6 +616,7 @@ start_keycloak() {
 start_services() {
   # Docker first, where there is one: the rule script also closes Docker's own chain.
   if has as; then
+    say "starting Keycloak"
     systemctl enable --now --quiet docker
   fi
   restrict_role
@@ -639,6 +639,9 @@ start_services() {
   fi
 
   # The health checks of docs/quickstart.md and components/gateway/README-mcp.md.
+  if has model; then
+    wait_for "the mock model" fetch http://127.0.0.1:8765/health
+  fi
   if has as; then
     wait_for "the authorization server" fetch --cacert "$PUBLIC/as-ca.pem" \
       https://127.0.0.1:8081/.well-known/oauth-authorization-server
@@ -650,7 +653,6 @@ start_services() {
       fetch --cacert "$PUBLIC/as-ca.pem" https://127.0.0.1:$LINK_PORT/.well-known/oauth-authorization-server
   fi
   if has gateway; then
-    wait_for "the mock model" fetch http://127.0.0.1:8765/health
     wait_for "the model gateway" fetch --cacert "$PUBLIC/gateway-ca.pem" https://127.0.0.1:8082/health
     wait_for "the MCP gateway" fetch --cacert "$PUBLIC/mcp-ca.pem" https://127.0.0.1:8083/health
     wait_for "the mock tool server" sh -c 'ss -ltn | grep -q "127.0.0.1:8767 "'
@@ -742,7 +744,7 @@ fi
 # reads, so its form is held exactly, before anything is installed or created.
 if [ "$ROLE" = identity ]; then
   : "${GATEWAY_ADDRESS:?Set GATEWAY_ADDRESS to the private IPv4 address the gateway host will have}"
-  octet='(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])'
+  octet='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
   address_form="^(10\\.$octet|172\\.(1[6-9]|2[0-9]|3[01])|192\\.168)\\.$octet\\.$octet\$"
   if ! [[ "$GATEWAY_ADDRESS" =~ $address_form ]]; then
     echo "The gateway address parameter is not one private IPv4 address" >&2
@@ -758,8 +760,7 @@ if [ "$ROLE" = gateway ]; then
   fi
   # One certificate and nothing else: no second one, no key, no other text. What is
   # between its two marker lines must at least be one structure of the length it
-  # states, as a certificate is. A gateway reads it in full when it starts, and
-  # set-up fails there if it cannot.
+  # states, as a certificate is. Then openssl reads it in full.
   python3 - "$AS_CA" <<'PY'
 import base64
 import re
@@ -776,6 +777,21 @@ except Exception:
 if not one:
     raise SystemExit("The AS_CA parameter is not one certificate")
 PY
+  # A certificate authority of the lab signs itself, so it must vouch for itself:
+  # that refuses a certificate request, a public key, a server's own certificate
+  # and a certificate with a damaged byte, each of which has the right outline.
+  # Its own signature is checked too, which openssl does not do unasked for a
+  # certificate it was told to trust.
+  # Amazon's image has openssl; where it is missing it is installed for this.
+  command -v openssl > /dev/null || dnf install -y -q openssl
+  given_ca="$(mktemp)"
+  printf '%s' "$AS_CA" | base64 --decode > "$given_ca"
+  if ! openssl verify -x509_strict -check_ss_sig -CAfile "$given_ca" "$given_ca" > /dev/null 2>&1; then
+    rm -f "$given_ca"
+    echo "The AS_CA parameter is not a certificate authority that signs itself" >&2
+    exit 1
+  fi
+  rm -f "$given_ca"
 fi
 install_software
 remove_unused_services

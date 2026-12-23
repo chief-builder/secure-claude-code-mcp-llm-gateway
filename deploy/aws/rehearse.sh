@@ -38,7 +38,6 @@ echo "=== rehearsal with two hosts: identity, then gateway"
 NETWORK="lab-rehearsal-$$"
 IDENTITY="lab-rehearsal-identity-$$"
 GATEWAY="lab-rehearsal-gateway-$$"
-GATEWAY_ADDRESS=10.89.250.3
 CHECKS=/opt/lab/repo/deploy/aws
 # Both containers end by themselves after an hour, and are removed when this
 # script ends, however it ends.
@@ -47,11 +46,13 @@ remove() {
   docker network rm "$NETWORK" > /dev/null || true
 }
 trap remove EXIT
-docker network create --subnet 10.89.250.0/29 "$NETWORK" > /dev/null
-docker run --detach --name "$IDENTITY" --network "$NETWORK" --ip 10.89.250.2 --cap-add NET_ADMIN \
-  amazonlinux:2023 sleep 3600 > /dev/null
-docker run --detach --name "$GATEWAY" --network "$NETWORK" --ip "$GATEWAY_ADDRESS" --cap-add NET_ADMIN \
-  amazonlinux:2023 sleep 3600 > /dev/null
+# Docker chooses the network's range, so two rehearsals on one machine do not
+# collide. The gateway container exists before the identity host is set up, as an
+# address does on AWS: the identity host is told where the gateway host will be.
+docker network create "$NETWORK" > /dev/null
+docker run --detach --name "$IDENTITY" --network "$NETWORK" --cap-add NET_ADMIN amazonlinux:2023 sleep 3600 > /dev/null
+docker run --detach --name "$GATEWAY" --network "$NETWORK" --cap-add NET_ADMIN amazonlinux:2023 sleep 3600 > /dev/null
+GATEWAY_ADDRESS="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$GATEWAY")"
 tree | docker exec -i "$IDENTITY" bash -c "$UNPACK"
 tree | docker exec -i "$GATEWAY" bash -c "$UNPACK"
 # must "what must be true" command...: a check made from out here. The first that fails ends the rehearsal.
@@ -75,8 +76,9 @@ docker exec -e REHEARSE_ROLE=identity -e REHEARSE_GATEWAY_ADDRESS="$GATEWAY_ADDR
 echo "--- the gateway host, made second and given the identity host's two public pieces"
 LINK_PUBLIC_KEY="$(docker exec "$IDENTITY" cat /opt/lab/public/link-key.pub)"
 AS_CA="$(docker exec "$IDENTITY" base64 -w0 /opt/lab/public/as-ca.pem)"
-docker exec -e REHEARSE_ROLE=gateway -e LINK_PUBLIC_KEY="$LINK_PUBLIC_KEY" -e AS_CA="$AS_CA" "$GATEWAY" \
-  bash "$CHECKS/rehearse-checks.sh"
+# With a second laptop's tunnel key, and no client key for it: a gateway host registers none.
+docker exec -e REHEARSE_ROLE=gateway -e REHEARSE_MACS=2 -e LINK_PUBLIC_KEY="$LINK_PUBLIC_KEY" -e AS_CA="$AS_CA" \
+  "$GATEWAY" bash "$CHECKS/rehearse-checks.sh"
 
 echo "--- the two together: nothing secret crossed"
 docker exec "$IDENTITY" cat /root/rehearsal/secret-sums | docker exec -i "$GATEWAY" sh -c 'cat > /root/rehearsal/identity-sums'
@@ -117,6 +119,15 @@ echo "--- the two together: another machine at the gateway host's address"
 link_down
 # The same address with a different SSH key is what an impostor would be.
 docker exec "$GATEWAY" sh -c 'pkill -x sshd; sleep 1; rm /etc/ssh/ssh_host_*; ssh-keygen -A > /dev/null; /usr/sbin/sshd'
+# First that the machine is there and would take the link key: the same command,
+# made to forget the key it recorded, gets through. Without this, a server that
+# never started would look like a refusal.
+RECORDED="$LINK_COMMAND"
+LINK_COMMAND="${RECORDED/UserKnownHostsFile=\/opt\/lab\/link\/.ssh\/known_hosts/UserKnownHostsFile=\/dev\/null}"
+must "the forgetful command differs from the unit's" test "$LINK_COMMAND" != "$RECORDED"
+must "control: forgetting the recorded key, the same command opens the tunnel to the new machine" link_up
+link_down
+LINK_COMMAND="$RECORDED"
 if link_up; then
   echo "FAILED  the tunnel opened to a machine with a different SSH key"
   echo "REHEARSAL FAILED"

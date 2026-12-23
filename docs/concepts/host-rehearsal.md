@@ -83,7 +83,10 @@ also fails when it did the wrong thing first and stumbled later. After each
 group of bad inputs the rehearsal looks for a user, a folder or an installed
 environment, and there must be none. This caught a real fault while the two
 roles were built: a hollow certificate got past a first check and was refused
-only after everything had been installed.
+only after everything had been installed. The independent review then found
+more of the kind, a certificate request and a public key given a certificate's
+label. The script now asks that the certificate authority vouches for itself,
+before it makes anything, and the rehearsal gives it each of those.
 
 **Whole files, not lines.** Each generated unit, SSH setting and key option is
 compared with a copy in `deploy/aws/expected/`. A change to a command line or a
@@ -113,7 +116,8 @@ sequenceDiagram
     I->>G: the tunnel again
     G->>G: made-up token → 401
     Note over G: the SSH server is given a new key,<br/>as another machine at this address would have
-    I--xG: the tunnel is refused, and nothing listens
+    I->>G: control: told to forget the recorded key,<br/>the same command gets through
+    I--xG: with the recorded key, the tunnel is refused,<br/>and nothing listens
 ```
 
 Before any of that, the rehearsal looks on the gateway container for the

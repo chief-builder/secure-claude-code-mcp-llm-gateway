@@ -547,11 +547,15 @@ without anyone signing in to either:
   The private half never leaves that user's folder.
 - Two public pieces go to the gateway host: that key's public half, and the
   certificate authority for the authorization server's certificate. Nothing
-  goes the other way, and nothing private goes either way.
+  goes the other way, and nothing private goes either way. The gateway host
+  takes each only in its exact form, before it makes anything: one plain SSH
+  public key, and one certificate that signs itself.
 - The gateway host accepts the key for one thing: a listener on its loopback
   port 8081. The key cannot open another port, forward anywhere, run a command
   or get a terminal. As for a laptop's key, the limits are set on the key and
-  in the SSH server's settings, and either alone refuses all of it.
+  in the SSH server's settings, and either alone refuses all of it, with the
+  same one exception: only the server's settings stop the key's holder making
+  a socket file in a folder that user can write. Nothing listens for such a file.
 - The identity host dials out and offers its own port 8081 through that
   listener. The gateways still check the authorization server's certificate
   inside the tunnel, so something else that took the port could stop the fetch

@@ -8,7 +8,7 @@ to the point where a real host is needed, and then makes about 330 checks. It do
 with a second Mac's keys, where it makes about 375. A third run sets up two
 containers as [the two roles](README.md#the-two-roles-of-the-set-up-script), an
 identity host and a gateway host, joins them with their tunnel and makes about
-625 checks. It needs Docker and takes about thirteen minutes;
+665 checks. It needs Docker and takes about a quarter of an hour, and two can run on one machine at once;
 [the concept page](../../docs/concepts/host-rehearsal.md) explains how it works:
 
 ```sh

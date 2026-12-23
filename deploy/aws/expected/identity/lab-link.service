@@ -4,7 +4,7 @@ After=network-online.target lab-as.service
 
 [Service]
 User=lab-link
-ExecStart=/usr/bin/ssh -N -F none -i /opt/lab/link/.ssh/link.key -R 127.0.0.1:8081:127.0.0.1:8081 -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ConnectTimeout=10 -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/lab/link/.ssh/known_hosts lab-link@10.89.250.3
+ExecStart=/usr/bin/ssh -N -F none -i /opt/lab/link/.ssh/link.key -R 127.0.0.1:8081:127.0.0.1:8081 -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ConnectTimeout=10 -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/opt/lab/link/.ssh/known_hosts lab-link@<the gateway address>
 Restart=always
 RestartSec=10
 NoNewPrivileges=yes
