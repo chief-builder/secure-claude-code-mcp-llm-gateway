@@ -1,6 +1,6 @@
 # Transcript: The whole lab in one picture
 
-The narration of [`secure-claude-code-the-whole-lab.mp4`](../secure-claude-code-the-whole-lab.mp4), word for word. It describes release 0.19.0.
+The narration of [the video](https://chief-builder.github.io/explainers/secure-claude-code/the-whole-lab/), word for word. It describes release 0.19.0.
 
 Every other video shows one part of this lab. This one shows all of it: every part, where it runs, and who holds which secret.
 

@@ -1,6 +1,6 @@
 # Transcript: The idea in three minutes
 
-The narration of [`secure-claude-code-explainer.mp4`](../secure-claude-code-explainer.mp4), word for word. It describes release 0.19.0.
+The narration of [the video](https://chief-builder.github.io/explainers/secure-claude-code/the-idea-in-three-minutes/), word for word. It describes release 0.19.0.
 
 Two fourteen in the morning. The house is asleep. On the kitchen table, a laptop still glows. Earlier today, its owner used an AI assistant to write code. To do that, the assistant needed a pass: a small secret file that says, let me in.
 

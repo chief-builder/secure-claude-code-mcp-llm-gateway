@@ -1,6 +1,6 @@
 # Transcript: Who could attack this, and what stops them
 
-The narration of [`secure-claude-code-who-could-attack-this.mp4`](../secure-claude-code-who-could-attack-this.mp4), word for word. It describes release 0.19.0.
+The narration of [the video](https://chief-builder.github.io/explainers/secure-claude-code/who-could-attack-this/), word for word. It describes release 0.19.0.
 
 This video goes through the lab one attacker at a time. For each one: what they try, and what stops them. Then, what the lab does not stop.
 

@@ -1,6 +1,6 @@
 # Transcript: Watch it run
 
-The narration of [`secure-claude-code-watch-it-run.mp4`](../secure-claude-code-watch-it-run.mp4), word for word. It describes release 0.19.0.
+The narration of [the video](https://chief-builder.github.io/explainers/secure-claude-code/watch-it-run/), word for word. It describes release 0.19.0.
 
 This is a recorded run, from early December. Claude Code on a Mac, working with a real model on Amazon Bedrock, while holding no cloud key, and no gateway token. Here is what happened, screen by screen.
 

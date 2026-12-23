@@ -1,6 +1,6 @@
 # Transcript: How do you know it works?
 
-The narration of [`secure-claude-code-how-do-you-know.mp4`](../secure-claude-code-how-do-you-know.mp4), word for word. It describes release 0.19.0.
+The narration of [the video](https://chief-builder.github.io/explainers/secure-claude-code/how-do-you-know-it-works/), word for word. It describes release 0.19.0.
 
 Every security project says that its own checks work. But how do you know? That is the fair question. This lab gives three answers, and then it says what those answers do not prove.
 

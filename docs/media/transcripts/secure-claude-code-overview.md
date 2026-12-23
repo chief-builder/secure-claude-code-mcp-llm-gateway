@@ -1,6 +1,6 @@
 # Transcript: An overview
 
-The narration of [`secure-claude-code-overview.mp4`](../secure-claude-code-overview.mp4), word for word. It describes release 0.19.0.
+The narration of [the video](https://chief-builder.github.io/explainers/secure-claude-code/an-overview/), word for word. It describes release 0.19.0.
 
 AI coding assistants like Claude Code are remarkable. But to do their job, they need access: to your company's AI models, and to its tools.
 

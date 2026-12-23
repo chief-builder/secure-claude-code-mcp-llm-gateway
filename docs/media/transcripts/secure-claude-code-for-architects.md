@@ -1,6 +1,6 @@
 # Transcript: For architects
 
-The narration of [`secure-claude-code-for-architects.mp4`](../secure-claude-code-for-architects.mp4), word for word. It describes release 0.19.0.
+The narration of [the video](https://chief-builder.github.io/explainers/secure-claude-code/for-architects/), word for word. It describes release 0.19.0.
 
 Claude Code needs credentials to reach models and tools. The usual answer is a bearer token, or a cloud key, on the developer's laptop. A bearer token works for whoever holds it, so the gateway cannot tell the owner from a thief.
 

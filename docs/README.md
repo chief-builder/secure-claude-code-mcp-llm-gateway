@@ -85,26 +85,28 @@ on the one before.
 
 ## Watch
 
-Videos and slides. Select a video, then **View raw**, to download it. The videos
-describe release 0.19.0. Each has [a transcript](media/transcripts/), and
+Videos and slides. A video opens on the
+[chief-builder explainers site](https://chief-builder.github.io/explainers/secure-claude-code/),
+where it plays with its transcript beside it. The videos describe release 0.19.0.
+Each has [a transcript](media/transcripts/) here too, and
 [one page lists every fact they state](media/video-facts.md) with its source.
 
 | Document | What it covers |
 |---|---|
-| [The whole lab in one picture](media/secure-claude-code-the-whole-lab.mp4) | A video (2 minutes 55 seconds) of every part of the lab, where each runs, how a sign-in, a model request and a tool call travel between them, and who holds which secret |
-| [The idea in three minutes](media/secure-claude-code-explainer.mp4) | A video (3 minutes 22 seconds) that follows a thief who copies a token: what stops the thief, and where the protection ends |
-| [An overview](media/secure-claude-code-overview.mp4) | A video (1 minute 54 seconds) of the three ideas behind the lab, for someone new to the subject |
-| [Watch it run](media/secure-claude-code-watch-it-run.mp4) | A video (2 minutes 54 seconds) of that recorded run, narrated over its screenshots |
-| [Two people, one gate](media/secure-claude-code-two-people-one-gate.mp4) | A video (2 minutes 6 seconds) of how each of two users gets only their own tools, in plain language |
-| [A tool server the lab did not write](media/secure-claude-code-a-tool-server-the-lab-did-not-write.mp4) | A video (3 minutes 43 seconds) of how the MCP gateway stands in front of GitHub's tool server: who holds which secret, how one list is made from two servers, which GitHub token a call uses, what leaves the lab, and the limits |
-| [When something goes wrong](media/secure-claude-code-when-something-goes-wrong.mp4) | A video (3 minutes 57 seconds) of how a refusal or a breakdown is reported: a vague reply, an exact log, what each status means, the MCP gateway's own error formats, and how to find the reason from a request ID |
-| [Who could attack this, and what stops them](media/secure-claude-code-who-could-attack-this.mp4) | A video (4 minutes 9 seconds) of the threat model, one attacker at a time: what each of eight attackers tries, what stops them, what remains, and what the lab does not stop |
-| [Does it still work with today's Claude Code?](media/secure-claude-code-todays-claude-code.mp4) | A video (2 minutes 57 seconds) of the daily check that tries the newest Claude Code against the broker: what the broker depends on, the three checks, how the check was itself tested, and what a green run does not tell you |
-| [How do you know it works?](media/secure-claude-code-how-do-you-know.mp4) | A video (2 minutes 31 seconds) of how the lab tests its own checks with property tests and model checking, what they found, and what a pass does not prove |
-| [For architects](media/secure-claude-code-for-architects.mp4) | A video (3 minutes 49 seconds) of the token exchange, the proof on every request, key custody, and what a thief would need |
-| [For product and risk managers](media/secure-claude-code-for-product-and-risk.mp4) | A video (3 minutes 5 seconds) of the controls, the evidence, the residual risk and the status |
-| [From lab to deployment](media/secure-claude-code-from-lab-to-deployment.mp4) | A video (3 minutes 39 seconds) of the five rules to keep, the parts to replace, how to reach every laptop and what the lab does not answer. Advice, not a tested procedure |
-| [Keys held in hardware: Mac and Windows](media/secure-claude-code-keys-in-hardware.mp4) | A video (2 minutes 43 seconds) of how the session key is kept in a Mac's Secure Enclave or a Windows laptop's TPM, what the signing helper will sign, and what hardware does not give you |
+| [The whole lab in one picture](https://chief-builder.github.io/explainers/secure-claude-code/the-whole-lab/) | A video (2 minutes 55 seconds) of every part of the lab, where each runs, how a sign-in, a model request and a tool call travel between them, and who holds which secret |
+| [The idea in three minutes](https://chief-builder.github.io/explainers/secure-claude-code/the-idea-in-three-minutes/) | A video (3 minutes 22 seconds) that follows a thief who copies a token: what stops the thief, and where the protection ends |
+| [An overview](https://chief-builder.github.io/explainers/secure-claude-code/an-overview/) | A video (1 minute 54 seconds) of the three ideas behind the lab, for someone new to the subject |
+| [Watch it run](https://chief-builder.github.io/explainers/secure-claude-code/watch-it-run/) | A video (2 minutes 54 seconds) of that recorded run, narrated over its screenshots |
+| [Two people, one gate](https://chief-builder.github.io/explainers/secure-claude-code/two-people-one-gate/) | A video (2 minutes 6 seconds) of how each of two users gets only their own tools, in plain language |
+| [A tool server the lab did not write](https://chief-builder.github.io/explainers/secure-claude-code/a-tool-server-the-lab-did-not-write/) | A video (3 minutes 43 seconds) of how the MCP gateway stands in front of GitHub's tool server: who holds which secret, how one list is made from two servers, which GitHub token a call uses, what leaves the lab, and the limits |
+| [When something goes wrong](https://chief-builder.github.io/explainers/secure-claude-code/when-something-goes-wrong/) | A video (3 minutes 57 seconds) of how a refusal or a breakdown is reported: a vague reply, an exact log, what each status means, the MCP gateway's own error formats, and how to find the reason from a request ID |
+| [Who could attack this, and what stops them](https://chief-builder.github.io/explainers/secure-claude-code/who-could-attack-this/) | A video (4 minutes 9 seconds) of the threat model, one attacker at a time: what each of eight attackers tries, what stops them, what remains, and what the lab does not stop |
+| [Does it still work with today's Claude Code?](https://chief-builder.github.io/explainers/secure-claude-code/todays-claude-code/) | A video (2 minutes 57 seconds) of the daily check that tries the newest Claude Code against the broker: what the broker depends on, the three checks, how the check was itself tested, and what a green run does not tell you |
+| [How do you know it works?](https://chief-builder.github.io/explainers/secure-claude-code/how-do-you-know-it-works/) | A video (2 minutes 31 seconds) of how the lab tests its own checks with property tests and model checking, what they found, and what a pass does not prove |
+| [For architects](https://chief-builder.github.io/explainers/secure-claude-code/for-architects/) | A video (3 minutes 49 seconds) of the token exchange, the proof on every request, key custody, and what a thief would need |
+| [For product and risk managers](https://chief-builder.github.io/explainers/secure-claude-code/for-product-and-risk-managers/) | A video (3 minutes 5 seconds) of the controls, the evidence, the residual risk and the status |
+| [From lab to deployment](https://chief-builder.github.io/explainers/secure-claude-code/from-lab-to-deployment/) | A video (3 minutes 39 seconds) of the five rules to keep, the parts to replace, how to reach every laptop and what the lab does not answer. Advice, not a tested procedure |
+| [Keys held in hardware: Mac and Windows](https://chief-builder.github.io/explainers/secure-claude-code/keys-in-hardware/) | A video (2 minutes 43 seconds) of how the session key is kept in a Mac's Secure Enclave or a Windows laptop's TPM, what the signing helper will sign, and what hardware does not give you |
 | [The recorded run, as slides](media/secure-claude-code-deck.pdf) | Sixteen slides (PDF) of one run of that demo on 2026-12-08: the sign-in, the two sessions, a stolen token refused five ways, the Secure Enclave key, and the limits. The screenshots are from that day; the wording was brought up to date on 2026-12-11 |
 
 ## Evidence

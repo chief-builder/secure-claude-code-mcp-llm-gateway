@@ -1,6 +1,6 @@
 # Transcript: From lab to deployment
 
-The narration of [`secure-claude-code-from-lab-to-deployment.mp4`](../secure-claude-code-from-lab-to-deployment.mp4), word for word. It describes release 0.19.0.
+The narration of [the video](https://chief-builder.github.io/explainers/secure-claude-code/from-lab-to-deployment/), word for word. It describes release 0.19.0.
 
 The lab shows a design on one machine, with two test users. An organization with a thousand developers would keep the design, and replace most of the parts. This video says which is which.
 

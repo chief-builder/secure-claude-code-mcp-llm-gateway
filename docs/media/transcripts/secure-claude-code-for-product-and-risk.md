@@ -1,6 +1,6 @@
 # Transcript: For product and risk managers
 
-The narration of [`secure-claude-code-for-product-and-risk.mp4`](../secure-claude-code-for-product-and-risk.mp4), word for word. It describes release 0.19.0.
+The narration of [the video](https://chief-builder.github.io/explainers/secure-claude-code/for-product-and-risk-managers/), word for word. It describes release 0.19.0.
 
 Your developers want AI coding assistants. Your risk register asks a fair question: what credentials end up on their laptops, and what happens when one is stolen?
 

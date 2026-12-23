@@ -1,6 +1,6 @@
 # Transcript: When something goes wrong
 
-The narration of [`secure-claude-code-when-something-goes-wrong.mp4`](../secure-claude-code-when-something-goes-wrong.mp4), word for word. It describes release 0.19.0.
+The narration of [the video](https://chief-builder.github.io/explainers/secure-claude-code/when-something-goes-wrong/), word for word. It describes release 0.19.0.
 
 Most of this lab's code is about saying no. No to a missing token. No to a stale proof. No to a tool a person may not use. This video is about what happens next: how a failure is reported, and how you find the reason.
 

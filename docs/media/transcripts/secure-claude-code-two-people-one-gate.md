@@ -1,6 +1,6 @@
 # Transcript: Two people, one gate
 
-The narration of [`secure-claude-code-two-people-one-gate.mp4`](../secure-claude-code-two-people-one-gate.mp4), word for word. It describes release 0.19.0.
+The narration of [the video](https://chief-builder.github.io/explainers/secure-claude-code/two-people-one-gate/), word for word. It describes release 0.19.0.
 
 Two people. The same AI assistant. One gate, in front of every tool. And yet each of them will see something different. One is a developer. The other is an analyst. Every request their assistant makes goes through that gate.
 

@@ -1,6 +1,6 @@
 # Transcript: Does it still work with today's Claude Code?
 
-The narration of [`secure-claude-code-todays-claude-code.mp4`](../secure-claude-code-todays-claude-code.mp4), word for word. It describes release 0.19.0.
+The narration of [the video](https://chief-builder.github.io/explainers/secure-claude-code/todays-claude-code/), word for word. It describes release 0.19.0.
 
 The lab's code changes only when someone changes it. Claude Code is different. It updates itself, often several times a week. So the lab can break without anyone touching it.
 

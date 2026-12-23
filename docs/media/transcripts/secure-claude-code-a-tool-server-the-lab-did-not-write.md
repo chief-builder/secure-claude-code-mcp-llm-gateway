@@ -1,6 +1,6 @@
 # Transcript: A tool server the lab did not write
 
-The narration of [`secure-claude-code-a-tool-server-the-lab-did-not-write.mp4`](../secure-claude-code-a-tool-server-the-lab-did-not-write.mp4), word for word. It describes release 0.19.0.
+The narration of [the video](https://chief-builder.github.io/explainers/secure-claude-code/a-tool-server-the-lab-did-not-write/), word for word. It describes release 0.19.0.
 
 So far, the lab's tools came from a server the lab wrote. This video adds one it did not write: GitHub's tool server, on the internet. The coding tool still sees one address, and one list of tools.
 

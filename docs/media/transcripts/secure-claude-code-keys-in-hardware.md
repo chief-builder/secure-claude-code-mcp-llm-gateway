@@ -1,6 +1,6 @@
 # Transcript: Keys held in hardware: Mac and Windows
 
-The narration of [`secure-claude-code-keys-in-hardware.mp4`](../secure-claude-code-keys-in-hardware.mp4), word for word. It describes release 0.19.0.
+The narration of [the video](https://chief-builder.github.io/explainers/secure-claude-code/keys-in-hardware/), word for word. It describes release 0.19.0.
 
 A token tied to a key is only as safe as the key. If the key is a number in a program's memory, a debugger can copy it out. The lab tried this on its own software key, and it worked.
 
