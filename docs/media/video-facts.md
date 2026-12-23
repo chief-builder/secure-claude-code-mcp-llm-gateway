@@ -141,3 +141,19 @@ screen" means only the picture shows it.
 | When the signing helper stops: the session is marked over, nothing is sent to the gateway, the coding tool gets a 503 and a request ID, the log says `signer_unavailable`, and the broker stops the coding tool and says why | Spoken and on screen | [When a request fails](../concepts/when-a-request-fails.md#a-worked-example-the-signer-stops) |
 | To find the reason: take the request ID from the reply, search that service's output, read the event name; the broker's line also carries the gateway's own ID | Spoken and on screen | [When a request fails](../concepts/when-a-request-fails.md#finding-out-what-happened) |
 | Limits: an unplanned error is a plain 500 with no request ID in the reply; a reply that fails after it has started to stream has no ID in the reply either; for both, the log line is found by the time it happened; logs stay on each service's terminal | Spoken and on screen | [When a request fails](../concepts/when-a-request-fails.md#limits) |
+
+## Who could attack this, and what stops them
+
+| Fact | Where | Source |
+|---|---|---|
+| Protected: the model and the tools behind the gateways, and the credentials that open them; prompts and replies are not protected, so the lab takes test data only | Spoken and on screen | [Threat model](../threat-model.md#what-is-being-protected) |
+| Three lines a credential does not cross: between the coding tool and the broker, the laptop and the servers, the servers and the outside | Spoken and on screen | [Threat model](../threat-model.md#where-trust-changes) |
+| A copied token alone is refused: the gateway asks for a proof signed by the token's key, accepts only tokens made for it, and a token lasts five minutes | Spoken and on screen | [Threat model](../threat-model.md#someone-who-copied-a-gateway-token) |
+| A captured proof is accepted only once, names its address and its token, and carries a challenge from the gateway that expires | Spoken and on screen | [Threat model](../threat-model.md#someone-who-also-captured-a-proof) |
+| A copied sign-in token cannot be exchanged without a statement signed by the broker's own key; a disabled person keeps access for up to five minutes | Spoken and on screen | [Threat model](../threat-model.md#someone-who-copied-a-sign-in-token) |
+| The model is given no credential, its built-in tools are off, and the gateway refuses a tool the person may not use; the lab does not read what a tool returns | Spoken and on screen | [Threat model](../threat-model.md#the-model-and-text-that-reaches-it) |
+| The gateway decides a person's tools from the name in the signed token, never from the request; the other person's GitHub token is out of reach for the same reason | Spoken and on screen | [Threat model](../threat-model.md#a-lab-user-who-wants-more-than-their-share) |
+| A tool server's unnamed tool is dropped, a reply of an unexpected form is refused, and nothing that names the person is sent to it | Spoken and on screen | [Threat model](../threat-model.md#a-tool-server-that-misbehaves) |
+| Every service listens on its own machine only, the broker checks each server's certificate, and a log never holds a token or a prompt | Spoken and on screen | [Threat model](../threat-model.md#someone-on-the-network) |
+| A hardware key is made inside the chip and cannot be exported; with a software key a debugger can read it | Spoken and on screen | [Threat model](../threat-model.md#someone-who-copies-the-key-to-another-machine) |
+| Not stopped: another program running as you, a changed broker, an attacker who controls a server, and too many requests at once | Spoken and on screen | [Threat model](../threat-model.md#what-the-lab-does-not-defend-against) |
