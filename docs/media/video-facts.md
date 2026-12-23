@@ -157,3 +157,15 @@ screen" means only the picture shows it.
 | Every service listens on its own machine only, the broker checks each server's certificate, and a log never holds a token or a prompt | Spoken and on screen | [Threat model](../threat-model.md#someone-on-the-network) |
 | A hardware key is made inside the chip and cannot be exported; with a software key a debugger can read it | Spoken and on screen | [Threat model](../threat-model.md#someone-who-copies-the-key-to-another-machine) |
 | Not stopped: another program running as you, a changed broker, an attacker who controls a server, and too many requests at once | Spoken and on screen | [Threat model](../threat-model.md#what-the-lab-does-not-defend-against) |
+
+## Does it still work with today's Claude Code?
+
+| Fact | Where | Source |
+|---|---|---|
+| Claude Code updates itself, often several times a week, so the lab can break without anyone touching it | Spoken and on screen | [A new Claude Code release, checked every day](../concepts/claude-code-release-check.md) |
+| The broker depends on five things: the options Claude Code is started with, the variables it is given, the form of its model requests and of its tool requests, and the record of the session it prints; none is promised to stay the same | Spoken and on screen | [A new Claude Code release, checked every day](../concepts/claude-code-release-check.md#why-the-lab-can-break-without-anyone-touching-it) |
+| A job tries the newest Claude Code against the broker every day, on every push or when a person starts it; it installs the newest release, writes down the version, and needs no account and no secret | Spoken and on screen | [A new Claude Code release, checked every day](../concepts/claude-code-release-check.md#what-the-job-does) |
+| Three checks with the real Claude Code and a fixed prompt: text only, tools from both tool servers, and tools through the Bedrock adapter; the step that failed says which path broke | Spoken and on screen | [A new Claude Code release, checked every day](../concepts/claude-code-release-check.md#what-the-job-does) |
+| The broker was broken on purpose twice, with a misspelt option and a wrong name in that record; both times the two tool checks failed and the text check passed, so the text check alone would have missed both | Spoken and on screen | [A new Claude Code release, checked every day](../concepts/claude-code-release-check.md#testing-the-check) |
+| The job is not required for a merge; when it is red, a red main branch means a new release broke something, otherwise the change did | Spoken and on screen | [A new Claude Code release, checked every day](../concepts/claude-code-release-check.md#why-it-is-not-required-for-a-merge) |
+| A green run does not cover a session a person types in, Windows, an option Claude Code quietly ignores, Claude Code's own traffic, or a real model; GitHub can skip a daily run, nothing fails or warns when it does, and the only sign is the date of the last run | Spoken and on screen | [A new Claude Code release, checked every day](../concepts/claude-code-release-check.md#what-a-green-run-does-not-tell-you) |
