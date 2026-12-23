@@ -1,7 +1,7 @@
 # Spec: host-setup-by-role
 
 Consumes: [intent.md](intent.md)
-Status: **draft** — waiting for the owner's approval
+Status: **approved** by the owner on 2026-12-23, with the three recommended answers
 
 ## Behavior
 
