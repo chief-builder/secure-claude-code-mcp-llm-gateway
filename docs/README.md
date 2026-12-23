@@ -60,7 +60,7 @@ on the one before.
 | [A streamed text reply from Bedrock](concepts/bedrock-text-stream.md) | How the gateway turns Bedrock's stream into the form Claude Code expects: one request at a time, naming the stop sequence that matched, and what the caller sees when Bedrock goes quiet or refuses, in diagrams |
 | [A tool call through the Bedrock adapter](concepts/tool-call-on-bedrock.md) | What the gateway changes between Claude Code's form of a tool call and Amazon Bedrock's, and what it refuses, in diagrams |
 | [An interactive session](concepts/interactive-session.md) | A person typing to Claude Code through the broker: what differs from a fixed prompt and the three ways a session ends, in diagrams |
-| [What moves to AWS and what stays](concepts/servers-on-aws.md) | The server side on one AWS host reached by tunnels: why no code changed, where each secret is made, and what got better and worse, with a diagram |
+| [What moves to AWS and what stays](concepts/servers-on-aws.md) | The server side on one AWS host reached by tunnels: why no code changed, where each secret is made, what got better and worse, and the two hosts the set-up script can now make, with diagrams |
 | [The laptop side on Windows](concepts/windows-laptop.md) | The broker and Claude Code on Windows 11: what is the same as on a Mac, what Windows does its own way, and the rule for a private file |
 | [The lab's addresses](concepts/addresses.md) | The six addresses in one file: who reads it, what is compared with an address, and what does not change, with a diagram |
 
@@ -117,6 +117,7 @@ How the lab checks itself, and the record of how it was built.
 |---|---|
 | [Rules checked on generated inputs](concepts/property-tests.md) | How a rule in plain words becomes a test on thousands of generated inputs, how that test is itself tested, and what a pass means, in diagrams |
 | [Every order of events, tried on a model](concepts/model-checking.md) | How timing-dependent code is described as a small model, how a tool tries every order of events in it, and how a result is tied back to the real code, in diagrams |
+| [The hosts' set-up, rehearsed without AWS](concepts/host-rehearsal.md) | What the rehearsal of the AWS hosts runs in containers, how it knows a refusal is real, the two hosts joined by their tunnel, and what a passing run does not tell you, in diagrams |
 | [A new Claude Code release, checked every day](concepts/claude-code-release-check.md) | What the broker depends on in Claude Code, how a daily job tries the newest release against it, how that job was tested, and what a green run does not tell you, in diagrams |
 
 ### How each component was verified

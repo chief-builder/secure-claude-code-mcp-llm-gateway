@@ -28,7 +28,7 @@ line of reason, and the human says yes.
 - Lint: `uv run ruff check` (a small rule set; no formatter, no type checker)
 - Windows: nothing here runs Windows code. The `test-windows` job in CI runs the broker's suite, `components/oauth-as/tests/test_windows_private.py`, the signing helper's tests against its software-store variant, and the two Windows lists of deliberate mistakes (`mutants-windows.toml` and `mutants-tpm.toml` under `workflow/verification/properties/`; every entry of the second but `W-TPM-9`, which needs a TPM) on every push; push the task branch and read that job. What needs a TPM runs only on the owner's Windows laptop, with `SECURE_SIGNER_TEST_BINARY` set
 - Docs check: `uv run python tools/check_docs.py` (links, heading anchors, shell blocks)
-- AWS host rehearsal: `bash deploy/aws/rehearse.sh` (needs Docker; about four minutes; run after any change under `deploy/aws` or to a service's command line), and `shellcheck deploy/aws/*.sh`
+- AWS host rehearsal: `bash deploy/aws/rehearse.sh` (needs Docker; about thirteen minutes on this Mac, the last five of them two containers set up as the two hosts; run after any change under `deploy/aws` or to a service's command line), and `shellcheck deploy/aws/*.sh`
 - Run locally: follow `docs/quickstart.md`; `components/gateway/README-mcp.md` adds the tools
 - Version lives in: `pyproject.toml`, field `version`
 
@@ -443,6 +443,20 @@ joined by dashes and share one name; decision records are
   goes into a stack, the owner sends it one word in the console. Three listed
   models were refused in `real-model-long-session`, and a second host was made
   for one of them.
+- A container on a Docker network of its own has Docker's name service listening
+  at `127.0.0.11`, and two networks cannot be given the same range. A check of
+  "every listener" leaves that address out, and a script that makes a network
+  lets Docker choose its range. Both found in `host-setup-by-role`, the second
+  when two rehearsals ran at once.
+- A gateway that failed to fetch the public keys waits 5 seconds before it tries
+  again, and keeps fetched keys for 60. A check of "the keys can be fetched now"
+  waits 6 seconds after the way opens and 65 after it closes.
+- A test's wrong input must be wrong for one reason only, and that reason is
+  tried by hand first. A "certificate another one signed" made with the
+  authority's own key and name was a certificate that signs itself, and the
+  correct check accepted it. The SSH client also refuses to forward after a
+  changed host key even with host-key checking off, so turning checking off was
+  a deliberate mistake nothing could catch. Both in `host-setup-by-role`.
 - A live run that needs the owner twice with a break between does not fit one
   host: it powers itself off three hours after it starts and cannot be started
   again. Plan each sitting as its own host, and save the host's logs before any

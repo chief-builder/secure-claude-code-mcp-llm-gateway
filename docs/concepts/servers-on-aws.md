@@ -189,9 +189,98 @@ machines: the role was only ever on an AWS host. Here they share one host, toget
 with the sign-in service. Whoever becomes root on that host has all three. Two
 things limit the damage: on the host each service runs as its own user and cannot
 read the others' keys, and the host lives for a few hours and is then deleted, keys
-and all. The next step, decided and not yet built, is to split the identity services and
-the gateways onto separate hosts
+and all. The next step is to split the identity services and the gateways onto
+separate hosts
 ([decision 0007](../../workflow/decisions/0007-two-aws-hosts-joined-by-one-tunnel.md)).
+The set-up script can do that since 0.20.0; [the next section](#two-hosts-joined-by-one-tunnel)
+shows how. No stack makes the two hosts yet.
 
 **Unchanged.** The broker's client key is still a file on the laptop, and
 everything is still synthetic.
+
+## Two hosts, joined by one tunnel
+
+This arrangement is built into the set-up script and rehearsed in containers. It
+has not run on AWS, and the steps in `deploy/aws` still make one host.
+
+The identity host keeps Keycloak, the authorization server and the token signing
+key. The gateway host keeps the two gateways, the two mocks and the AWS role.
+Someone who breaks into a gateway is then no longer on the machine with the
+signing key, and someone who breaks into the identity host finds no AWS role.
+
+The gateways need one thing from the other host: the authorization server's
+public keys, to check a token's signature. They fetch them from
+`https://127.0.0.1:8081`, as they always have. A tunnel between the hosts puts
+the authorization server's port at that address on the gateway host.
+
+```mermaid
+%%{init: {'flowchart': {'wrappingWidth': 260}}}%%
+flowchart LR
+    subgraph ID["Identity host, made first"]
+        KC["Keycloak · 8080"]
+        AS["Authorization server · 8081<br/><i>holds: token signing key</i>"]
+        LK["lab-link<br/><i>holds: an SSH key it made itself;<br/>the private half never leaves</i>"]
+    end
+    subgraph GW["Gateway host, made second"]
+        SSH["SSH server<br/><i>accepts the link key for one thing:<br/>a listener on its loopback port 8081</i>"]
+        P["127.0.0.1:8081<br/>on this host"]
+        LG["Model gateway · 8082<br/><i>may use the AWS role</i>"]
+        MG["MCP gateway · 8083"]
+    end
+    LK ==>|"dials out, and dials again<br/>whenever the connection ends"| SSH
+    SSH --- P
+    LG -->|"fetches the public keys,<br/>checks the certificate"| P
+    MG -->|"the same"| P
+    P -.->|"through the tunnel"| AS
+    AS --> KC
+    classDef identity fill:#1e3a5f,stroke:#60a5fa,color:#fff
+    classDef gateway fill:#14532d,stroke:#4ade80,color:#fff
+    classDef door fill:#7c2d12,stroke:#fb923c,color:#fff
+    class KC,AS,LK identity
+    class LG,MG,P gateway
+    class SSH door
+```
+
+Nobody signs in to either host, so each is given what it needs when it is made.
+Only public pieces pass between them, and only one way.
+
+```mermaid
+sequenceDiagram
+    participant S as Whoever makes the hosts
+    participant I as Identity host
+    participant G as Gateway host
+    S->>I: make it, with the address the gateway host will have
+    I->>I: lab-link makes an SSH key pair
+    I-->>S: two public pieces: the link key's public half,<br/>and the certificate authority for the authorization server
+    S->>G: make it, with those two pieces
+    G->>G: accept the link key for a listener on 127.0.0.1:8081, nothing else
+    I->>G: dial out with the link key (it has been trying since it started)
+    Note over I,G: first contact: the identity host records<br/>the gateway host's SSH key
+    G->>I: a gateway fetches the public keys through the tunnel,<br/>and checks the certificate against the piece it was given
+    Note over G: the gateway host is ready only after one fetch has worked
+```
+
+What the tunnel's key can do is held in two places on the gateway host, on the
+key and in the SSH server's settings, as for a laptop's key. The rehearsal
+removes each in turn and shows the other still refuses everything but the one
+listener, with one exception it also shows: the key's options alone do not stop
+its holder making a socket file on the gateway host, which nothing listens for.
+The server's settings do.
+
+| | Identity host | Gateway host |
+|---|---|---|
+| Runs | Keycloak, the authorization server | The two gateways, the two mocks |
+| Holds | The token signing key, each laptop's public client key, the link's private key | The nonce keys, the stores of used proofs, the tool rules |
+| AWS role | None. The address that would hand one out is kept to root | The model gateway's user, and root |
+| A laptop's tunnel key reaches | Ports 8080, 8081 and 8090 | Ports 8082, 8083 and 8090 |
+| Holds of the other host | Its SSH public key, recorded at first contact | Two public pieces. Nothing that opens the identity host |
+
+If the tunnel is down, the gateways go on with the keys they fetched for up to a
+minute. After that they refuse every request with "trust unavailable", as they do
+today when the authorization server is down, until the tunnel is back.
+
+One limit: the identity host cannot be told the gateway host's SSH key in advance,
+because it is made first. It accepts the key it meets at first contact and refuses
+any other afterwards. A machine that got in first at that address would be offered
+the authorization server's port, which gives tokens only to a registered client
+key together with a sign-in. It would not get a key or a token.

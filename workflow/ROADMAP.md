@@ -24,7 +24,7 @@ Planned on 2026-12-23 · Theme: identity services and the gateways on separate A
 | Task | Capability | Status | Artifacts |
 |------|------------|--------|-----------|
 | scripts-say-model-gateway | Documentation | shipped | [outcome](releases/0.20.0/scripts-say-model-gateway/outcome.md) |
-| host-setup-by-role | Hosted identity services | backlog | |
+| host-setup-by-role | Hosted identity services | shipped | [intent](releases/0.20.0/host-setup-by-role/intent.md) · [spec](releases/0.20.0/host-setup-by-role/spec.md) · [plan](releases/0.20.0/host-setup-by-role/plan.md) · [outcome](releases/0.20.0/host-setup-by-role/outcome.md) |
 | two-host-stack | Hosted identity services | backlog | |
 | windows-page-host-address | Hosted identity services | backlog | |
 | two-host-live-run | Hosted identity services | backlog | |
@@ -61,6 +61,7 @@ being lost in a conversation. Each line ends with the release it was filed in, s
 release planning can tell how long it has waited. Reviewed when planning each release;
 pruned without guilt.
 
+- `host-setup.sh` checks a laptop's tunnel key and the link key by form only, so one with a hollow body (`ssh-ed25519 AAAA`) is accepted; the SSH server ignores the line and set-up fails later, closed. Decode the body and compare its type, for both keys in one change, with rehearsal checks (Hosted identity services, filed: 0.20.0, verifier finding in `host-setup-by-role`)
 - Two loose ends in the broker's helper client (`components/broker/hardware_signer.py`), neither reachable today. A request too large to send raises "Hardware signer unavailable" and leaves the helper open and usable; nothing can send one, because a nonce is at most 256 characters and a token is short. A proof from the helper is checked only for being a string of at most 8,192 characters, so one that is not a proof fails later, when it is sent. Key-handling code, so a plan needs approval. The first was shown by a run on 2026-12-15 in `broker-failure-map`; the broker would then say that the helper stopped or answered wrongly, which would not be true. Found by the verifier of `signer-invalid-json-close` (Sender-constrained access, filed: 0.11.0)
 - A proof being made for a caller who has left is not stopped, and the Secure Enclave helper makes one proof at a time, so later proofs wait behind it: 7.7 seconds in a trial with a helper that took 2 seconds and three callers who left. Needs a helper that answers slowly but correctly; one that does not answer is closed after five seconds. Two possible cures: hold a request until its proof is done, or let the helper be told to give up one proof. Key-handling code, so a plan needs approval. New with `hardware-proof-nonblocking`, found by its verifier (Local credential broker, filed: 0.11.0)
 - Add a type checker; the linter added in 0.2.0 covers names and imports only (Gateway and inference, filed: 0.2.0)
