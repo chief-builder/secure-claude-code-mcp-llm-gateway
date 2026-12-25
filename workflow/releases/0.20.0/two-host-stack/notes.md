@@ -28,7 +28,8 @@ Read in AWS's pages on 2026-12-25, not tried:
 
 ## Next action
 
-Waiting for the owner: the answers to the spec's three questions, and the run of
-`trial/README.md` with its output pasted into the session. Then record the
-result in `trial/README.md`, settle the spec, and write `plan.md`, which needs
+The owner approved the spec on 2026-12-25 with the three recommended answers.
+Waiting for the owner: the run of `trial/README.md` with its output pasted into
+the session. Then record the result in `trial/README.md`, change the spec if
+the result asks for it, and write `plan.md`, which needs
 the owner's approval (trust between the hosts is key handling).

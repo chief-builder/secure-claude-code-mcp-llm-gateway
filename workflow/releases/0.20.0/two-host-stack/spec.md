@@ -1,8 +1,10 @@
 # Spec: two-host-stack
 
 Consumes: [intent.md](intent.md)
-Status: draft — waits for the owner's answers to the three questions at the end
-and for the result of [the trial](trial/README.md), which the owner runs
+Status: **approved** by the owner on 2026-12-25, with the three recommended
+answers. [The trial](trial/README.md), which the owner runs, has not been run
+yet; if it shows that something here does not work on AWS, the spec is changed
+and the change is put to the owner
 
 ## Behavior
 
@@ -144,8 +146,8 @@ task (question 3).
 
 ## Open questions
 
-For the owner, each with a recommendation. The trial is built on the three
-recommended answers; another answer changes the trial before it is run.
+Answered by the owner on 2026-12-25: the recommended answer to each of the
+three. The trial is built on them.
 
 1. **How do the pieces get from the identity host to the gateway host?**
    Recommended: a wait condition, as above. It needs no AWS role on the identity
