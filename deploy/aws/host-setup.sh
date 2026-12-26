@@ -10,9 +10,10 @@
 #                                            with the signing key. Made first.
 #   (the same keys, and GATEWAY_ADDRESS: the private address the gateway host will have)
 #   bash deploy/aws/host-setup.sh gateway    the two gateways and the two mocks. Made second.
-#   (TUNNEL_PUBLIC_KEY, a second Mac's TUNNEL_PUBLIC_KEY_2 if there is one, and the
-#   identity host's two public pieces: LINK_PUBLIC_KEY, its SSH key for the tunnel
-#   between the hosts, and AS_CA, the base64 of its file as-ca.pem)
+#   (TUNNEL_PUBLIC_KEY, a second Mac's TUNNEL_PUBLIC_KEY_2 if there is one, and
+#   IDENTITY_PIECES: the identity host's message as the stack keeps it, in base64.
+#   The message is {"pieces":"KEY|CA"}: the identity host's file link-key.pub, its
+#   SSH key for the tunnel between the hosts, and the base64 of its file as-ca.pem)
 #   A last word, prepare, runs only the steps that need no AWS, no Docker daemon
 #   and no systemd, for a rehearsal in a container.
 #
@@ -752,8 +753,41 @@ if [ "$ROLE" = identity ]; then
   fi
 fi
 if [ "$ROLE" = gateway ]; then
-  : "${LINK_PUBLIC_KEY:?Set LINK_PUBLIC_KEY to the file link-key.pub of the identity host}"
-  : "${AS_CA:?Set AS_CA to the base64 of the file as-ca.pem of the identity host}"
+  : "${IDENTITY_PIECES:?Set IDENTITY_PIECES to the base64 of the message of the identity host}"
+  # The message came from another machine, through the stack. It is base64 here so
+  # that no character of it could act in the start-up script. Held to its exact
+  # form: one name, and a value that is two pieces of plain text with one bar
+  # between them. Each piece is then checked as what it must be.
+  unpacked="$(python3 - "$IDENTITY_PIECES" <<'PY'
+import base64
+import json
+import re
+import sys
+
+
+def once(pairs):
+    names = [name for name, _ in pairs]
+    if len(names) != len(set(names)):
+        raise ValueError("a name twice")
+    return dict(pairs)
+
+
+try:
+    given = json.loads(base64.b64decode(sys.argv[1], validate=True).decode("ascii"), object_pairs_hook=once)
+    value = given["pieces"]
+    key, ca = value.split("|")
+    whole = (list(given) == ["pieces"] and len(value) <= 8000 and bool(key) and bool(ca)
+             and re.fullmatch(r"[ -~]+", value) is not None)
+except Exception:
+    whole = False
+if not whole:
+    raise SystemExit("The identity pieces parameter is not the message of an identity host")
+print(key)
+print(ca)
+PY
+)"
+  LINK_PUBLIC_KEY="${unpacked%%$'\n'*}"
+  AS_CA="${unpacked#*$'\n'}"
   if ! [[ "$LINK_PUBLIC_KEY" =~ $tunnel_key_form ]]; then
     echo "The link key parameter is not one public SSH key" >&2
     exit 1

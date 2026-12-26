@@ -4,8 +4,9 @@
 # REHEARSE_MACS is 1 (the default) or 2: with 2, a second Mac's keys are given too.
 # REHEARSE_ROLE is all (the default: everything on one host), identity or gateway.
 # With a role, the caller gives what a host of that role is given: for identity,
-# REHEARSE_GATEWAY_ADDRESS; for gateway, LINK_PUBLIC_KEY and AS_CA, taken from an
-# identity host. rehearse.sh does this for the two hosts together.
+# REHEARSE_GATEWAY_ADDRESS; for gateway, IDENTITY_PIECES, the message of an
+# identity host as the stack hands it over. rehearse.sh does this for the two
+# hosts together.
 set -uo pipefail
 MACS="${REHEARSE_MACS:-1}"
 ROLE="${REHEARSE_ROLE:-all}"
@@ -209,13 +210,50 @@ if [ "$ROLE" = identity ]; then
     "id lab-as || id lab-link || id lab-tunnel || test -e '$LAB/as' || test -e '$LAB/link' || test -e '$LAB/public' || test -e '$REPO/.venv'"
 fi
 if [ "$ROLE" = gateway ]; then
-  : "${LINK_PUBLIC_KEY:?Give LINK_PUBLIC_KEY, the link-key.pub of an identity host}" "${AS_CA:?Give AS_CA, the base64 of its as-ca.pem}"
-  export LINK_PUBLIC_KEY AS_CA
+  : "${IDENTITY_PIECES:?Give IDENTITY_PIECES, the base64 of the message of an identity host}"
+  export IDENTITY_PIECES
+  # The two pieces in it, for these checks to compare with. Set-up unpacks its own.
+  piece() { printf '%s' "$IDENTITY_PIECES" | base64 --decode | python3 -c 'import json, sys; print(json.load(sys.stdin)["pieces"].split("|")[int(sys.argv[1])])' "$1"; }
+  LINK_PUBLIC_KEY="$(piece 0)"
+  AS_CA="$(piece 1)"
+  # message TEXT: the base64 of that text, which is how the stack hands a message over.
+  message() { printf '%s' "$1" | base64 -w0; }
+  # packed KEY CA: a well-formed message with these two pieces, whatever they hold.
+  packed() { python3 -c 'import base64, json, sys; print(base64.b64encode(json.dumps({"pieces": sys.argv[1] + "|" + sys.argv[2]}, separators=(",", ":")).encode()).decode())' "$1" "$2"; }
+  given() { env IDENTITY_PIECES="$1" bash deploy/aws/host-setup.sh gateway prepare; }
+  echo "--- a message of the wrong form is refused, before anything is made"
+  good="$LINK_PUBLIC_KEY|$AS_CA"
+  check "control: the pieces packed here are the message that was given" test "$(packed "$LINK_PUBLIC_KEY" "$AS_CA")" = "$IDENTITY_PIECES"
+  # Refused, and as a message of the wrong form: the last line it prints is that
+  # refusal's. A later check would refuse most of these too, so a plain refusal
+  # would not show that this one is there.
+  not_a_message() {
+    local out
+    if out="$(given "$1" 2>&1)"; then return 1; fi
+    [ "$(printf '%s\n' "$out" | tail -n 1)" = "The identity pieces parameter is not the message of an identity host" ]
+  }
+  refuse "no message at all" given ""
+  check "a message that is not base64" not_a_message "{\"pieces\":\"$good\"}"
+  check "base64 with a line break in it" not_a_message "$(printf '%s' "$IDENTITY_PIECES" | fold -w 76)"
+  check "base64 of text that is not JSON" not_a_message "$(message "$good")"
+  check "the pieces under another name" not_a_message "$(message "{\"parts\":\"$good\"}")"
+  check "a second name beside the pieces" not_a_message "$(message "{\"pieces\":\"$good\",\"more\":\"x\"}")"
+  check "the pieces twice" not_a_message "$(message "{\"pieces\":\"x|y\",\"pieces\":\"$good\"}")"
+  check "a list in place of the text" not_a_message "$(message "{\"pieces\":[\"$LINK_PUBLIC_KEY\",\"$AS_CA\"]}")"
+  check "the message inside a list" not_a_message "$(message "[{\"pieces\":\"$good\"}]")"
+  check "no bar between the pieces" not_a_message "$(message "{\"pieces\":\"$LINK_PUBLIC_KEY $AS_CA\"}")"
+  check "a third piece" not_a_message "$(message "{\"pieces\":\"$good|$AS_CA\"}")"
+  check "a third piece that is empty" not_a_message "$(message "{\"pieces\":\"$good|\"}")"
+  check "nothing before the bar" not_a_message "$(message "{\"pieces\":\"|$AS_CA\"}")"
+  check "nothing after the bar" not_a_message "$(message "{\"pieces\":\"$LINK_PUBLIC_KEY|\"}")"
+  check "a message of more than 8,000 characters" not_a_message "$(packed "$LINK_PUBLIC_KEY" "$AS_CA$(head -c 8000 /dev/zero | tr '\0' A)")"
+  check "a line break inside the pieces" not_a_message "$(packed "$LINK_PUBLIC_KEY" "$(printf '%s\nx' "$AS_CA")")"
+  check "a tab after the key" not_a_message "$(packed "$(printf '%s\t' "$LINK_PUBLIC_KEY")" "$AS_CA")"
   echo "--- a link key or a certificate authority of the wrong form is refused, before anything is made"
   # A throwaway certificate and key, for what must not be taken as the certificate authority.
   openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=throwaway -keyout "$work/throwaway.key" \
     -out "$work/throwaway.pem" 2> /dev/null
-  gateway() { env LINK_PUBLIC_KEY="$1" AS_CA="$2" bash deploy/aws/host-setup.sh gateway prepare; }
+  gateway() { given "$(packed "$1" "$2")"; }
   link_body="$(printf '%s' "$LINK_PUBLIC_KEY" | cut -d' ' -f2)"
   refuse "no link key at all" gateway "" "$AS_CA"
   refuse "a link key with a quote in its comment" gateway "ssh-ed25519 $link_body a\"b" "$AS_CA"
@@ -380,7 +418,7 @@ if [ "$ROLE" = identity ]; then
 fi
 if [ "$ROLE" = gateway ]; then
   check "as-ca.pem is the certificate authority that was given, byte for byte" sh -c \
-    "printf '%s' \"\$AS_CA\" | base64 --decode | cmp -s - '$LAB/public/as-ca.pem'"
+    "printf '%s' '$AS_CA' | base64 --decode | cmp -s - '$LAB/public/as-ca.pem'"
   check "and everyone may read it, as the gateways' two users must" test "$(stat -c '%a %U' "$LAB/public/as-ca.pem")" = "644 root"
 fi
 refuse "no private key in the public folder" grep -rq "PRIVATE" "$LAB/public"

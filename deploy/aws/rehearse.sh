@@ -73,11 +73,17 @@ echo "--- the identity host, made first"
 docker exec -e REHEARSE_ROLE=identity -e REHEARSE_GATEWAY_ADDRESS="$GATEWAY_ADDRESS" "$IDENTITY" \
   bash "$CHECKS/rehearse-checks.sh"
 
-echo "--- the gateway host, made second and given the identity host's two public pieces"
-LINK_PUBLIC_KEY="$(docker exec "$IDENTITY" cat /opt/lab/public/link-key.pub)"
-AS_CA="$(docker exec "$IDENTITY" base64 -w0 /opt/lab/public/as-ca.pem)"
+echo "--- the gateway host, made second and given the identity host's message"
+# The identity host builds its message with the line its start-up script has in
+# template.yaml (a test holds the two to the same text). The stack keeps the
+# message as JSON under the name it was sent with, and hands that to the gateway
+# host in base64.
+# shellcheck disable=SC2016  # the identity container's shell expands these
+MESSAGE_LINE='pieces="$(cat /opt/lab/public/link-key.pub)|$(base64 -w 0 /opt/lab/public/as-ca.pem)"'
+PIECES="$(docker exec "$IDENTITY" bash -c "$MESSAGE_LINE"'; printf "%s" "$pieces"')"
+IDENTITY_PIECES="$(printf '{"pieces":"%s"}' "$PIECES" | docker exec -i "$IDENTITY" base64 -w 0)"
 # With a second laptop's tunnel key, and no client key for it: a gateway host registers none.
-docker exec -e REHEARSE_ROLE=gateway -e REHEARSE_MACS=2 -e LINK_PUBLIC_KEY="$LINK_PUBLIC_KEY" -e AS_CA="$AS_CA" \
+docker exec -e REHEARSE_ROLE=gateway -e REHEARSE_MACS=2 -e IDENTITY_PIECES="$IDENTITY_PIECES" \
   "$GATEWAY" bash "$CHECKS/rehearse-checks.sh"
 
 echo "--- the two together: nothing secret crossed"
