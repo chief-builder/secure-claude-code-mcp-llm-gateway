@@ -2,9 +2,8 @@
 
 Consumes: [intent.md](intent.md)
 Status: **approved** by the owner on 2026-12-25, with the three recommended
-answers. [The trial](trial/README.md), which the owner runs, has not been run
-yet; if it shows that something here does not work on AWS, the spec is changed
-and the change is put to the owner
+answers. [The trial](trial/README.md#result) was run on 2026-12-26 and showed
+that all of it works on AWS, with no new permission
 
 ## Behavior
 

@@ -1,7 +1,7 @@
 # Trial: can a stack carry public pieces from one host to the next?
 
 Part of the task [two-host-stack](../spec.md). The owner runs it; nothing here
-uses anyone's AWS credentials but theirs. Status: **not yet run**.
+uses anyone's AWS credentials but theirs. Status: **run on 2026-12-26; all four answers are yes** ([result](#result)).
 
 [`template.yaml`](template.yaml) makes two bare hosts and nothing of the lab on
 them. It costs a few cents and takes about five minutes. It answers what the
@@ -124,4 +124,20 @@ the live run's ([two-host-live-run](../../../../ROADMAP.md)).
 
 ## Result
 
-Not yet run.
+Run by the owner on 2026-12-26 in `us-east-1`, as the lab's AWS user, with the
+operator policy as it is on `main`. The stack was created at the first attempt
+and nothing was refused.
+
+| Question | Answer | What showed it |
+|---|---|---|
+| Does the stack carry the pieces? | Yes | The first host sent 1,562 characters; the second was given 1,562 characters with the same checksum (`48c561b1…8f5d03`), under the name `pieces`: an SSH public key and a certificate of 1,472 characters in base64 |
+| Can the second host be given its private address in advance? | Yes | Asked for `172.31.0.200` in the default subnet `172.31.0.0/20`, got it, and has a public address |
+| Does the first host reach the second on the SSH port? | Yes | Reached at the private address on the fourth attempt, by the rule that names the first host's security group |
+| Is the lab's AWS user allowed all of it? | Yes | No permission was added |
+
+What the stack keeps of the message, read from its output `Carried`: JSON text
+with one name, `{"pieces":"ssh-ed25519 … lab-link|…"}`, exactly as sent.
+
+One thing met on the way, not about the trial: the first command was refused
+with `AuthFailure` by EC2 while `aws sts get-caller-identity` accepted the same
+key. Run again a little later, it worked.

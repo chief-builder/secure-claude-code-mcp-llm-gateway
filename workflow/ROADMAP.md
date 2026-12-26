@@ -25,7 +25,7 @@ Planned on 2026-12-23 · Theme: identity services and the gateways on separate A
 |------|------------|--------|-----------|
 | scripts-say-model-gateway | Documentation | shipped | [outcome](releases/0.20.0/scripts-say-model-gateway/outcome.md) |
 | host-setup-by-role | Hosted identity services | shipped | [intent](releases/0.20.0/host-setup-by-role/intent.md) · [spec](releases/0.20.0/host-setup-by-role/spec.md) · [plan](releases/0.20.0/host-setup-by-role/plan.md) · [outcome](releases/0.20.0/host-setup-by-role/outcome.md) |
-| two-host-stack | Hosted identity services | in-progress | [intent](releases/0.20.0/two-host-stack/intent.md) · [spec](releases/0.20.0/two-host-stack/spec.md) · [trial](releases/0.20.0/two-host-stack/trial/README.md) |
+| two-host-stack | Hosted identity services | in-progress | [intent](releases/0.20.0/two-host-stack/intent.md) · [spec](releases/0.20.0/two-host-stack/spec.md) · [plan](releases/0.20.0/two-host-stack/plan.md) · [trial](releases/0.20.0/two-host-stack/trial/README.md) |
 | windows-page-host-address | Hosted identity services | backlog | |
 | two-host-live-run | Hosted identity services | backlog | |
 

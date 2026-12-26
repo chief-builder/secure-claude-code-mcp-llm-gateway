@@ -26,10 +26,12 @@ Read in AWS's pages on 2026-12-25, not tried:
   its own. AWS's page does not say whether such a host still gets a public
   address in a default subnet; the trial asks.
 
+- 2026-12-26. The trial ran and answered yes to all four questions
+  ([result](trial/README.md#result)). The spec stands as approved and the
+  operator policy needs no change.
+
 ## Next action
 
-The owner approved the spec on 2026-12-25 with the three recommended answers.
-Waiting for the owner: the run of `trial/README.md` with its output pasted into
-the session. Then record the result in `trial/README.md`, change the spec if
-the result asks for it, and write `plan.md`, which needs
-the owner's approval (trust between the hosts is key handling).
+`plan.md` is written and waits for the owner's approval; nothing is built
+before it. Also ask the owner to confirm that the trial's stack is deleted and
+the three checks printed nothing. After approval, start at the plan's unit 2.
