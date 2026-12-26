@@ -3,7 +3,7 @@
 Consumes: [intent.md](intent.md)
 Status: **approved** by the owner on 2026-12-25, with the three recommended
 answers. [The trial](trial/README.md#result) was run on 2026-12-26 and showed
-that all of it works on AWS, with no new permission
+that the three things it tried work on AWS, with no new permission
 
 ## Behavior
 
