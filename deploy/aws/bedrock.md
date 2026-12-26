@@ -1,14 +1,14 @@
 # A real model on Amazon Bedrock
 
-Part of [the lab's servers on one AWS host](README.md). The blocks here use `$repo`, `$aws_work` and
-`$host` as that page's steps 1 to 4 set them, in the same terminal.
+Part of [the lab's servers on AWS](README.md). The blocks here use `$repo`, `$aws_work` and
+`$gateway_host` as that page's steps 1 to 4 set them, in the same terminal.
 Do this after that page's step 5 and before its step 6.
 
-Until now the mock model has answered. This switches the model gateway on the host to
-Amazon Bedrock, using the role the stack gave the host. It needs the administrator's
+Until now the mock model has answered. This switches the model gateway on the gateway host to
+Amazon Bedrock, using the role the stack gave that host. Nothing here touches the identity host. It needs the administrator's
 key from [the guide](README.md#1-make-the-sessions-keys-on-the-mac)'s step 1. Each request then costs a
 little: the route allows at most 10,000 output tokens for one reply. Your account must be allowed to
-use the model, and it must be the one you named in `model_arns` in its [step 2](README.md#2-create-the-host); to use
+use the model, and it must be the one you named in `model_arns` in its [step 2](README.md#2-create-the-hosts); to use
 another, first [change which models the host may call](#change-which-models-the-host-may-call).
 
 The script takes, in this order: what the gateway asks Bedrock for (a model ID
@@ -19,14 +19,14 @@ inference profile:
 ```sh
 ssh -i "$aws_work/admin" -o IdentitiesOnly=yes \
   -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
-  "ec2-user@$host" 'sudo bash /opt/lab/repo/deploy/aws/use-bedrock.sh \
+  "ec2-user@$gateway_host" 'sudo bash /opt/lab/repo/deploy/aws/use-bedrock.sh \
     us.anthropic.claude-haiku-4-5-20251001-v1:0 anthropic.claude-haiku-4-5-20251001-v1:0 \
     us-east-1 us-east-2 us-west-2'
 ```
 
 It writes the gateway's routes file as the gateway's own user, restarts that one
 service with `--backend bedrock`, and ends with `the gateway is up with the Bedrock
-backend`. Nothing else on the host changes.
+backend`. Nothing else on the gateway host changes.
 
 Check a real reply, and that a stop sequence is reported, with the gateway's probe.
 It signs in through the browser like the broker does, then asks the model to count
@@ -75,7 +75,7 @@ first. It can be run after the command above, or in its place:
 ```sh
 ssh -i "$aws_work/admin" -o IdentitiesOnly=yes \
   -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
-  "ec2-user@$host" 'sudo bash /opt/lab/repo/deploy/aws/use-bedrock.sh tool-use \
+  "ec2-user@$gateway_host" 'sudo bash /opt/lab/repo/deploy/aws/use-bedrock.sh tool-use \
     us.anthropic.claude-haiku-4-5-20251001-v1:0 anthropic.claude-haiku-4-5-20251001-v1:0 \
     us-east-1 us-east-2 us-west-2'
 ```
@@ -137,10 +137,10 @@ Signed in as `synthetic-analyst`, the first line lists `mcp__lab__lab_add` as
 well, and the model chooses between the two. The browser remembers the first
 user and signs in again without asking: before this run, open
 `https://127.0.0.1:8080/realms/claude-security-lab/protocol/openid-connect/logout`
-and confirm. On the host, the MCP gateway's log
+and confirm. On the gateway host, the MCP gateway's log
 has a `tool_called` line naming the user and the tool, and the gateway's log has
 a `bedrock event=response` line with Bedrock's request ID for each model
-request ([look at the host](README.md#look-at-the-host)).
+request ([look at a host](README.md#look-at-a-host)).
 
 [A tool call through the Bedrock adapter](../../docs/concepts/tool-call-on-bedrock.md)
 shows what the gateway changes on the way to Bedrock and back, and what it
@@ -167,9 +167,9 @@ most one hour after the sign-in
 
 ## Change which models the host may call
 
-The host's role may call only the models named when the stack was created. To
+The gateway host's role may call only the models named when the stack was created. To
 use another model on a running host, name it to the stack and then run the
-switch again. Nothing on the host is replaced or restarted by the first part,
+switch again. Nothing on either host is replaced or restarted by the first part,
 and the 3-hour power-off keeps counting.
 
 Name the new models, in the terminal of the guide's step 2. This is Claude Sonnet 4.6,
@@ -194,7 +194,8 @@ import sys
 from pathlib import Path
 
 kept = ["OwnerAddress", "TunnelPublicKey", "AdminPublicKey", "ClientPublicKey", "Commit", "ImageId",
-        "SecondAddress", "SecondTunnelPublicKey", "SecondClientPublicKey", "Repository", "InstanceType"]
+        "SecondAddress", "SecondTunnelPublicKey", "SecondClientPublicKey", "Repository", "InstanceType",
+        "SubnetId", "GatewayAddress"]
 (Path(sys.argv[1]) / "models.json").unlink(missing_ok=True)
 if not all(re.fullmatch(r"arn:aws:bedrock:[a-z0-9*-]+:(:foundation-model|[0-9]{12}:[a-z-]+)/[\w.:-]+", part) for part in sys.argv[2].split(",")):
     raise SystemExit("Not a list of Bedrock ARNs with a Region and an account: run the block above first")
@@ -223,7 +224,7 @@ Take the Regions from the inference profile's page in the Bedrock console:
 ```sh
 ssh -i "$aws_work/admin" -o IdentitiesOnly=yes \
   -o UserKnownHostsFile="$aws_work/known_hosts" -o StrictHostKeyChecking=yes \
-  "ec2-user@$host" 'sudo bash /opt/lab/repo/deploy/aws/use-bedrock.sh tool-use \
+  "ec2-user@$gateway_host" 'sudo bash /opt/lab/repo/deploy/aws/use-bedrock.sh tool-use \
     us.anthropic.claude-sonnet-4-6 anthropic.claude-sonnet-4-6 \
     us-east-1 us-east-2 us-west-2'
 ```
@@ -234,5 +235,5 @@ The models named before are no longer allowed; to keep them, put their ARNs in
 
 ## When you have finished
 
-The host still runs and still costs money. Go back to the guide and
+Both hosts still run and still cost money. Go back to the guide and
 [delete everything](README.md#6-delete-everything).

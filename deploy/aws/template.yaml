@@ -1,10 +1,15 @@
-# One AWS host that runs the whole server side of the lab, each service on the
-# host's own loopback. Reached from the Mac by SSH tunnels. See README.md here.
+# Two AWS hosts that run the server side of the lab, each service on its host's
+# own loopback (decision 0007). The identity host has Keycloak, the authorization
+# server and the signing key; the gateway host has the two gateways, the two mocks
+# and the role for Bedrock. Reached from a laptop by SSH tunnels. See README.md here.
+#
+# The identity host is made first. When it has set itself up it sends the stack
+# its two public pieces, and the stack gives them to the gateway host.
 #
 # Written without CloudFormation's short tags (!Ref, !Sub) so that an ordinary YAML
 # reader, and the offline test in tools/tests, can load it.
 AWSTemplateFormatVersion: "2010-09-09"
-Description: Secure Claude Code lab - one short-lived host for the identity services and gateways
+Description: Secure Claude Code lab - two short-lived hosts, one for the identity services and one for the gateways
 
 Parameters:
   OwnerAddress:
@@ -13,11 +18,11 @@ Parameters:
     AllowedPattern: '^([0-9]{1,3}\.){3}[0-9]{1,3}/32$'
   TunnelPublicKey:
     Type: String
-    Description: Public half of the SSH key the Mac uses for its tunnels. It can forward five loopback ports and nothing else
+    Description: Public half of the SSH key the Mac uses for its tunnels. On each host it can forward that host's loopback ports and nothing else
     AllowedPattern: '^ssh-ed25519 [A-Za-z0-9+/=]+( [A-Za-z0-9@._-]+)?$'
   AdminPublicKey:
     Type: String
-    Description: Optional. Public half of an SSH key that signs in as the host's administrator. Leave empty and nobody can
+    Description: Optional. Public half of an SSH key that signs in as each host's administrator. Leave empty and nobody can
     Default: ""
     AllowedPattern: '^$|^ssh-ed25519 [A-Za-z0-9+/=]+( [A-Za-z0-9@._-]+)?$'
   ClientPublicKey:
@@ -41,16 +46,16 @@ Parameters:
     AllowedPattern: '^$|^[A-Za-z0-9+/=]{100,3000}$'
   Commit:
     Type: String
-    Description: The repository commit the host clones, as a full 40-character hash
+    Description: The repository commit each host clones, as a full 40-character hash
     AllowedPattern: '^[0-9a-f]{40}$'
   Repository:
     Type: String
-    Description: The public repository the host clones
+    Description: The public repository each host clones
     Default: https://github.com/chief-builder/secure-claude-code-mcp-llm-gateway.git
     AllowedPattern: '^https://github\.com/[A-Za-z0-9._/-]+\.git$'
   ModelArns:
     Type: CommaDelimitedList
-    Description: The Bedrock model or inference-profile ARNs the host's role may call
+    Description: The Bedrock model or inference-profile ARNs the gateway host's role may call
   InstanceType:
     Type: String
     Default: t3.medium
@@ -58,6 +63,13 @@ Parameters:
   ImageId:
     Type: AWS::EC2::Image::Id
     Description: The current Amazon Linux 2023 image for x86_64, looked up by the README's command
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: The default subnet both hosts are made in, looked up by the README's command
+  GatewayAddress:
+    Type: String
+    Description: The address the gateway host is given inside that subnet, worked out by the README's command. The identity host is told it in advance
+    AllowedPattern: '^([0-9]{1,3}\.){3}[0-9]{1,3}$'
 
 Conditions:
   # An administrator's key only when one is given.
@@ -81,13 +93,13 @@ Conditions:
               - Ref: OwnerAddress
 
 Resources:
-  # The only way in: SSH from one address, or from two when a second Mac is named.
-  # Every service listens on loopback, and a Mac's key can only forward to five of
-  # those loopback ports.
-  SecurityGroup:
+  # The only way in to either host: SSH from one address, or from two when a second
+  # Mac is named. Every service listens on loopback, and a Mac's key can only
+  # forward to that host's loopback ports.
+  IdentityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: Secure Claude Code lab host - SSH from the named addresses only
+      GroupDescription: Secure Claude Code lab identity host - SSH from the named addresses only
       SecurityGroupIngress:
         - IpProtocol: tcp
           FromPort: 22
@@ -106,7 +118,38 @@ Resources:
         - Key: project
           Value: secure-claude-lab
 
-  # What the host may do in AWS: call the named Bedrock model. Nothing else.
+  # The gateway host also takes SSH from the identity host, which dials out to it
+  # for the tunnel between the two. The rule names the identity host's group, not
+  # an address.
+  GatewayGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Secure Claude Code lab gateway host - SSH from the named addresses and the identity host only
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp:
+            Ref: OwnerAddress
+        - Fn::If:
+            - HasSecondAddress
+            - IpProtocol: tcp
+              FromPort: 22
+              ToPort: 22
+              CidrIp:
+                Ref: SecondAddress
+            - Ref: AWS::NoValue
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          SourceSecurityGroupId:
+            Fn::GetAtt: [IdentityGroup, GroupId]
+      Tags:
+        - Key: project
+          Value: secure-claude-lab
+
+  # What the gateway host may do in AWS: call the named Bedrock model. Nothing
+  # else. The identity host has no role.
   Role:
     Type: AWS::IAM::Role
     Properties:
@@ -144,7 +187,7 @@ Resources:
         - Ref: Role
 
   # Made from the public half, so the stack owns it and deletes it. Not made at all
-  # when no administrator's key is given: ec2-user then accepts no key.
+  # when no administrator's key is given: ec2-user then accepts no key on either host.
   KeyPair:
     Type: AWS::EC2::KeyPair
     Condition: HasAdminKey
@@ -157,7 +200,118 @@ Resources:
         - Key: project
           Value: secure-claude-lab
 
-  LaunchTemplate:
+  # The identity host: no role, so nothing on it can call AWS.
+  IdentityLaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      # On the launch template itself, so that a leftover one is found by its tag.
+      TagSpecifications:
+        - ResourceType: launch-template
+          Tags:
+            - Key: project
+              Value: secure-claude-lab
+      LaunchTemplateData:
+        ImageId:
+          Ref: ImageId
+        InstanceType:
+          Ref: InstanceType
+        KeyName:
+          Fn::If:
+            - HasAdminKey
+            - Ref: KeyPair
+            - Ref: AWS::NoValue
+        # A shutdown from inside the host stops it; only deleting the stack removes it.
+        InstanceInitiatedShutdownBehavior: stop
+        CreditSpecification:
+          CpuCredits: standard
+        # Start-up data and role credentials only by the token-based method, and not
+        # from inside a container.
+        MetadataOptions:
+          HttpEndpoint: enabled
+          HttpTokens: required
+          HttpPutResponseHopLimit: 1
+        BlockDeviceMappings:
+          - DeviceName: /dev/xvda
+            Ebs:
+              VolumeSize: 16
+              VolumeType: gp3
+              Encrypted: true
+              DeleteOnTermination: true
+        TagSpecifications:
+          - ResourceType: instance
+            Tags:
+              - Key: project
+                Value: secure-claude-lab
+              - Key: Name
+                Value:
+                  Fn::Sub: "${AWS::StackName}-identity"
+          - ResourceType: volume
+            Tags:
+              - Key: project
+                Value: secure-claude-lab
+        # Kept short: clone the commit, then run the script that is in it. Then one
+        # message to the stack: the host's two public pieces when set-up worked and
+        # both are there, a failure when not.
+        UserData:
+          Fn::Base64:
+            Fn::Sub: |
+              #!/bin/bash
+              set -uo pipefail
+              shutdown -h +180
+              (
+                set -e
+                dnf install -y -q git aws-cfn-bootstrap
+                mkdir -p /opt/lab/repo
+                cd /opt/lab/repo
+                git init -q
+                git remote add origin "${Repository}"
+                git fetch -q --depth 1 origin "${Commit}"
+                git checkout -q FETCH_HEAD
+                CLIENT_PUBLIC_KEY="${ClientPublicKey}" TUNNEL_PUBLIC_KEY="${TunnelPublicKey}" \
+                  CLIENT_PUBLIC_KEY_2="${SecondClientPublicKey}" TUNNEL_PUBLIC_KEY_2="${SecondTunnelPublicKey}" \
+                  GATEWAY_ADDRESS="${GatewayAddress}" bash deploy/aws/host-setup.sh identity
+                test -s /opt/lab/public/link-key.pub
+                test -s /opt/lab/public/as-ca.pem
+              )
+              status=$?
+              if [ "$status" = 0 ]; then
+                pieces="$(cat /opt/lab/public/link-key.pub)|$(base64 -w 0 /opt/lab/public/as-ca.pem)"
+                /opt/aws/bin/cfn-signal --id pieces --data "$pieces" '${PiecesHandle}'
+              else
+                /opt/aws/bin/cfn-signal --exit-code "$status" --id pieces '${PiecesHandle}'
+              fi
+  IdentityInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      LaunchTemplate:
+        LaunchTemplateId:
+          Ref: IdentityLaunchTemplate
+        Version:
+          Fn::GetAtt: [IdentityLaunchTemplate, LatestVersionNumber]
+      SubnetId:
+        Ref: SubnetId
+      SecurityGroupIds:
+        - Fn::GetAtt: [IdentityGroup, GroupId]
+
+  # Where the identity host's message arrives. A wait condition is a place in a
+  # stack that waits for one message from a host and keeps it. The message is sent
+  # to the handle's web address, which only the identity host is given.
+  PiecesHandle:
+    Type: AWS::CloudFormation::WaitConditionHandle
+
+  # Complete when the identity host has sent its two public pieces; failed, and the
+  # whole stack with it, when it reports a failure or says nothing for 20 minutes.
+  Pieces:
+    Type: AWS::CloudFormation::WaitCondition
+    DependsOn: IdentityInstance
+    Properties:
+      Handle:
+        Ref: PiecesHandle
+      Timeout: "1200"
+      Count: 1
+
+  # The gateway host: made from the identity host's message, so only after it.
+  GatewayLaunchTemplate:
     Type: AWS::EC2::LaunchTemplate
     Properties:
       # On the launch template itself, so that a leftover one is found by its tag.
@@ -179,13 +333,12 @@ Resources:
         IamInstanceProfile:
           Arn:
             Fn::GetAtt: [InstanceProfile, Arn]
-        SecurityGroupIds:
-          - Fn::GetAtt: [SecurityGroup, GroupId]
         # A shutdown from inside the host stops it; only deleting the stack removes it.
         InstanceInitiatedShutdownBehavior: stop
         CreditSpecification:
           CpuCredits: standard
-        # Role credentials only by the token-based method, and not from inside a container.
+        # Start-up data and role credentials only by the token-based method, and not
+        # from inside a container.
         MetadataOptions:
           HttpEndpoint: enabled
           HttpTokens: required
@@ -204,38 +357,43 @@ Resources:
                 Value: secure-claude-lab
               - Key: Name
                 Value:
-                  Ref: AWS::StackName
+                  Fn::Sub: "${AWS::StackName}-gateway"
           - ResourceType: volume
             Tags:
               - Key: project
                 Value: secure-claude-lab
-        # Kept short: clone the commit, then run the script that is in it. The
-        # script signals the stack, so CREATE_COMPLETE means the services are up.
+        # The same, for the other role. What the identity host sent reaches this script
+        # as base64 made by the stack, so that no character of it can end a quotation
+        # here and run as a command. The script signals the stack, so CREATE_COMPLETE
+        # means the services are up and the keys were fetched through the tunnel.
         UserData:
           Fn::Base64:
-            Fn::Sub: |
-              #!/bin/bash
-              set -uo pipefail
-              shutdown -h +180
-              finish() {
-                /opt/aws/bin/cfn-signal --exit-code "$1" --stack "${AWS::StackName}" --resource Instance --region "${AWS::Region}"
-              }
-              (
-                set -e
-                dnf install -y -q git aws-cfn-bootstrap
-                mkdir -p /opt/lab/repo
-                cd /opt/lab/repo
-                git init -q
-                git remote add origin "${Repository}"
-                git fetch -q --depth 1 origin "${Commit}"
-                git checkout -q FETCH_HEAD
-                CLIENT_PUBLIC_KEY="${ClientPublicKey}" TUNNEL_PUBLIC_KEY="${TunnelPublicKey}" \
-                  CLIENT_PUBLIC_KEY_2="${SecondClientPublicKey}" TUNNEL_PUBLIC_KEY_2="${SecondTunnelPublicKey}" \
-                  bash deploy/aws/host-setup.sh
-              )
-              finish $?
-
-  Instance:
+            Fn::Sub:
+              - |
+                #!/bin/bash
+                set -uo pipefail
+                shutdown -h +180
+                finish() {
+                  /opt/aws/bin/cfn-signal --exit-code "$1" --stack "${AWS::StackName}" --resource GatewayInstance --region "${AWS::Region}"
+                }
+                (
+                  set -e
+                  dnf install -y -q git aws-cfn-bootstrap
+                  mkdir -p /opt/lab/repo
+                  cd /opt/lab/repo
+                  git init -q
+                  git remote add origin "${Repository}"
+                  git fetch -q --depth 1 origin "${Commit}"
+                  git checkout -q FETCH_HEAD
+                  TUNNEL_PUBLIC_KEY="${TunnelPublicKey}" TUNNEL_PUBLIC_KEY_2="${SecondTunnelPublicKey}" \
+                    IDENTITY_PIECES="${IdentityPieces}" bash deploy/aws/host-setup.sh gateway
+                )
+                finish $?
+              - IdentityPieces:
+                  Fn::Base64:
+                    Fn::GetAtt: [Pieces, Data]
+  # At the address the identity host was told, where its tunnel dials.
+  GatewayInstance:
     Type: AWS::EC2::Instance
     CreationPolicy:
       ResourceSignal:
@@ -244,16 +402,30 @@ Resources:
     Properties:
       LaunchTemplate:
         LaunchTemplateId:
-          Ref: LaunchTemplate
+          Ref: GatewayLaunchTemplate
         Version:
-          Fn::GetAtt: [LaunchTemplate, LatestVersionNumber]
+          Fn::GetAtt: [GatewayLaunchTemplate, LatestVersionNumber]
+      SubnetId:
+        Ref: SubnetId
+      PrivateIpAddress:
+        Ref: GatewayAddress
+      SecurityGroupIds:
+        - Fn::GetAtt: [GatewayGroup, GroupId]
 
 Outputs:
-  PublicAddress:
-    Description: The host's public address, for the ssh command
+  IdentityPublicAddress:
+    Description: The identity host's public address, for the ssh command
     Value:
-      Fn::GetAtt: [Instance, PublicIp]
-  InstanceId:
-    Description: The host, for reading its console output
+      Fn::GetAtt: [IdentityInstance, PublicIp]
+  GatewayPublicAddress:
+    Description: The gateway host's public address, for the ssh command
     Value:
-      Ref: Instance
+      Fn::GetAtt: [GatewayInstance, PublicIp]
+  IdentityInstanceId:
+    Description: The identity host, for reading its console output
+    Value:
+      Ref: IdentityInstance
+  GatewayInstanceId:
+    Description: The gateway host, for reading its console output
+    Value:
+      Ref: GatewayInstance
