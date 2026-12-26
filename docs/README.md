@@ -20,8 +20,8 @@ Guides with commands to paste.
 | [Add tools: the MCP gateway](../components/gateway/README-mcp.md) | Start the mock tool server and the MCP gateway, run Claude Code with the tools a user is allowed, and add GitHub's tool server |
 | [A session you type in](../components/broker/README.md#with-a-person-typing) | The broker's `--interactive` option: what you see, how the session is kept alive and the ways it ends |
 | [Run the lab on other addresses](other-addresses.md) | A second lab on `localhost` and six other ports, from a fresh folder to a tool call |
-| [The server side on AWS](../deploy/aws/README.md) | One short-lived AWS host for every service, reached by SSH tunnels: steps 1 to 6, with pages for a real model on Bedrock and a second Mac |
-| [A Windows laptop joining the AWS host](../deploy/aws/README-windows.md) | The broker and Claude Code on Windows 11, from PowerShell |
+| [The server side on AWS](../deploy/aws/README.md) | Two short-lived AWS hosts for the services, reached by SSH tunnels: steps 1 to 6, with pages for a real model on Bedrock and a second Mac |
+| [A Windows laptop joining the AWS hosts](../deploy/aws/README-windows.md) | The broker and Claude Code on Windows 11, from PowerShell |
 | [A demo to record](demo.md) | A script for a five-minute recording with a real model on AWS and both synthetic users |
 
 Each component's own README, linked from the
@@ -60,7 +60,7 @@ on the one before.
 | [A streamed text reply from Bedrock](concepts/bedrock-text-stream.md) | How the gateway turns Bedrock's stream into the form Claude Code expects: one request at a time, naming the stop sequence that matched, and what the caller sees when Bedrock goes quiet or refuses, in diagrams |
 | [A tool call through the Bedrock adapter](concepts/tool-call-on-bedrock.md) | What the gateway changes between Claude Code's form of a tool call and Amazon Bedrock's, and what it refuses, in diagrams |
 | [An interactive session](concepts/interactive-session.md) | A person typing to Claude Code through the broker: what differs from a fixed prompt and the three ways a session ends, in diagrams |
-| [What moves to AWS and what stays](concepts/servers-on-aws.md) | The server side on one AWS host reached by tunnels: why no code changed, where each secret is made, what got better and worse, and the two hosts the set-up script can now make, with diagrams |
+| [What moves to AWS and what stays](concepts/servers-on-aws.md) | The server side on AWS reached by tunnels: why no code changed, where each secret is made, what got better and worse, and the two hosts the stack makes since 0.20.0, with diagrams |
 | [The laptop side on Windows](concepts/windows-laptop.md) | The broker and Claude Code on Windows 11: what is the same as on a Mac, what Windows does its own way, and the rule for a private file |
 | [The lab's addresses](concepts/addresses.md) | The six addresses in one file: who reads it, what is compared with an address, and what does not change, with a diagram |
 

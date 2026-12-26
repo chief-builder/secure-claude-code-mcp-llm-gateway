@@ -3,8 +3,14 @@
 In the local lab every part runs on one Mac. That is easy to try, but it is not how
 a company would run it: there, a laptop holds only the client pieces, and the
 services that issue and check tokens live somewhere the laptop's user cannot reach
-into. This page shows the lab arranged that way, with the whole server side on one
-AWS host. The steps are in [`deploy/aws`](../../deploy/aws/README.md).
+into. This page shows the lab arranged that way, with the whole server side on
+AWS. The steps are in [`deploy/aws`](../../deploy/aws/README.md).
+
+> Since release 0.20.0 those steps make two AWS hosts, not one:
+> [two hosts, joined by one tunnel](#two-hosts-joined-by-one-tunnel), at the end
+> of this page. Two hosts have not run on AWS yet. Until they have, the picture
+> below and the sections after it show the one host that every run so far
+> used, and that release 0.19.0's steps make.
 
 ## The picture
 
@@ -192,16 +198,21 @@ read the others' keys, and the host lives for a few hours and is then deleted, k
 and all. The next step is to split the identity services and the gateways onto
 separate hosts
 ([decision 0007](../../workflow/decisions/0007-two-aws-hosts-joined-by-one-tunnel.md)).
-The set-up script can do that since 0.20.0; [the next section](#two-hosts-joined-by-one-tunnel)
-shows how. No stack makes the two hosts yet.
+Since 0.20.0 the set-up script and the stack do that;
+[the next section](#two-hosts-joined-by-one-tunnel) shows how. It has not run on
+AWS yet.
 
 **Unchanged.** The broker's client key is still a file on the laptop, and
 everything is still synthetic.
 
 ## Two hosts, joined by one tunnel
 
-This arrangement is built into the set-up script and rehearsed in containers. It
-has not run on AWS, and the steps in `deploy/aws` still make one host.
+This is what the steps in `deploy/aws` make since release 0.20.0. The two hosts'
+set-up is rehearsed together in containers, and the way the stack hands one
+host's public pieces to the other was tried on AWS with two bare hosts on
+2026-12-26
+([record](../../workflow/releases/0.20.0/two-host-stack/trial/README.md#result)).
+The lab itself has not run on two AWS hosts yet.
 
 The identity host keeps Keycloak, the authorization server and the token signing
 key. The gateway host keeps the two gateways, the two mocks and the AWS role.
@@ -242,23 +253,42 @@ flowchart LR
 ```
 
 Nobody signs in to either host, so each is given what it needs when it is made.
-Only public pieces pass between them, and only one way.
+Only public pieces pass between them, and only one way. The stack carries them:
+it makes the identity host, waits for one message from it, and makes the
+gateway host from that message.
 
 ```mermaid
 sequenceDiagram
-    participant S as Whoever makes the hosts
+    participant O as The owner's Mac
+    participant S as The stack (CloudFormation)
     participant I as Identity host
     participant G as Gateway host
-    S->>I: make it, with the address the gateway host will have
-    I->>I: lab-link makes an SSH key pair
-    I-->>S: two public pieces: the link key's public half,<br/>and the certificate authority for the authorization server
-    S->>G: make it, with those two pieces
+    O->>S: create, with one private address<br/>chosen for the gateway host
+    S->>I: make it, with that address and a web address<br/>to send one message to
+    I->>I: set-up: lab-link makes an SSH key pair,<br/>the services start
+    I-->>S: one message: the link key's public half and the certificate<br/>authority for the authorization server. Or: set-up failed
+    Note over S: a failure, or 20 minutes of silence,<br/>and the stack removes everything
+    S->>G: make it, at the chosen address, with the message<br/>as base64 in its start-up data
+    G->>G: hold the message to its form, then each piece to its own
     G->>G: accept the link key for a listener on 127.0.0.1:8081, nothing else
     I->>G: dial out with the link key (it has been trying since it started)
     Note over I,G: first contact: the identity host records<br/>the gateway host's SSH key
     G->>I: a gateway fetches the public keys through the tunnel,<br/>and checks the certificate against the piece it was given
     Note over G: the gateway host is ready only after one fetch has worked
+    G-->>S: ready
+    S-->>O: stack complete
 ```
+
+The place in the stack that waits for the identity host's message is a
+[wait condition](../glossary.md#wait-condition). Sending to it needs no AWS
+role, so the identity host still has none. The message is text from another
+machine that ends up in a script run by root, so the stack hands it over as
+base64: letters, digits and three signs, none of which can end a quotation and
+start a command. The gateway host decodes it and refuses anything but one name
+with two pieces of plain text, before it makes anything.
+
+A laptop now opens two tunnels with its one key, one to each host. Each host
+lets that key reach its own services only.
 
 What the tunnel's key can do is held in two places on the gateway host, on the
 key and in the SSH server's settings, as for a laptop's key. The rehearsal
@@ -279,7 +309,9 @@ If the tunnel is down, the gateways go on with the keys they fetched for up to a
 minute. After that they refuse every request with "trust unavailable", as they do
 today when the authorization server is down, until the tunnel is back.
 
-One limit: the identity host cannot be told the gateway host's SSH key in advance,
+Two limits. The pieces pass through AWS, so the AWS user that makes the stack
+could put others in their place; that user already makes both hosts and writes
+what they run. And the identity host cannot be told the gateway host's SSH key in advance,
 because it is made first. It accepts the key it meets at first contact and refuses
 any other afterwards. A machine that got in first at that address would be offered
 the authorization server's port, which gives tokens only to a registered client

@@ -1,9 +1,9 @@
 # The laptop side on Windows
 
 The broker and Claude Code run natively on Windows 11, from PowerShell, with the
-lab's servers on [one AWS host](servers-on-aws.md). This page shows what is the
+lab's servers [on AWS](servers-on-aws.md). This page shows what is the
 same as on a Mac and what Windows does its own way. The commands are in
-[A Windows laptop joining the AWS host](../../deploy/aws/README-windows.md).
+[A Windows laptop joining the AWS hosts](../../deploy/aws/README-windows.md).
 
 Nothing on the server side knows which kind of laptop is calling. The tokens, the
 DPoP proofs, the checks at both gateways and the boundary around Claude Code are

@@ -61,8 +61,10 @@ component directories that are importable.
   the calls for a file private to the user), chosen where `sys.platform` is
   `win32`. No server component runs on Windows.
 - `deploy/aws` — a CloudFormation template and a host set-up script that run the
-  whole server side on one short-lived AWS host, reached from the Mac by SSH
-  tunnels. No component code differs. The owner runs every `aws` command.
+  whole server side on two short-lived AWS hosts, an identity host and a gateway
+  host, reached from the Mac by SSH tunnels. The stack hands the identity host's
+  two public pieces to the gateway host. Not yet run on AWS with two hosts. No
+  component code differs. The owner runs every `aws` command.
 - `components/oauth-lab/lab_addresses.py` — the one place the six service addresses
   are written. It reads `--addresses FILE` as a program starts; every address in a
   token, a check or a listener's port is built from it.
@@ -405,7 +407,10 @@ joined by dashes and share one name; decision records are
 - In the host rehearsal, `refuse` passes when a command fails for any reason, so
   a script that did the wrong thing and then failed passes too. For "this call is
   refused at its words", use `usage_only`, and keep a check after it that nothing
-  was made. Both faults of `aws-script-arguments` would have passed `refuse`.
+  was made. Both faults of `aws-script-arguments` would have passed `refuse`. The same holds
+  for a wrong input that a later check also refuses: ask for the refusal's own
+  words, or removing the first check changes nothing. Three checks of
+  `two-host-stack` could be removed unnoticed until then.
 - Two things started together have not been shown to overlap. A run meant to replace
   tokens while requests were in flight replaced them after every proof was made, and
   passed. Put the change at the moment in question, or record the order and check

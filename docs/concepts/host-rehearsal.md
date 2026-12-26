@@ -26,7 +26,7 @@ flowchart TD
     T --> R1
     T --> R2
     T --> R3I
-    R3I -->|"two public pieces"| R3G
+    R3I -->|"one message with<br/>two public pieces"| R3G
     R3G --> R3T
     classDef one fill:#1e3a5f,stroke:#60a5fa,color:#fff
     classDef two fill:#14532d,stroke:#4ade80,color:#fff
@@ -150,5 +150,9 @@ fail. The table of what was weakened and what caught it is in
 - **The parts of the script a container cannot run are read as text**, for a few
   fixed lines: the order in which the firewall rule and Keycloak start, for one.
   That is weaker than running them.
-- **How the two public pieces travel on AWS.** The rehearsal carries them from
-  one container to the other itself. Whether a stack can do it has not been tried.
+- **How the two public pieces travel on AWS.** The rehearsal builds the identity
+  host's message with the same line the stack's template has, and hands it to
+  the gateway container in the form the stack uses. The stack itself carrying
+  it was tried on AWS on 2026-12-26 with two bare hosts
+  ([record](../../workflow/releases/0.20.0/two-host-stack/trial/README.md#result)),
+  not yet with the lab's own.
