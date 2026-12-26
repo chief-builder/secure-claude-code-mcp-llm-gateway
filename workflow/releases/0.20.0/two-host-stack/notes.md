@@ -32,6 +32,5 @@ Read in AWS's pages on 2026-12-25, not tried:
 
 ## Next action
 
-`plan.md` is written and waits for the owner's approval; nothing is built
-before it. Also ask the owner to confirm that the trial's stack is deleted and
-the three checks printed nothing. After approval, start at the plan's unit 2.
+The plan was approved on 2026-12-26 and the trial's stack is deleted. Build the
+plan's unit 2.

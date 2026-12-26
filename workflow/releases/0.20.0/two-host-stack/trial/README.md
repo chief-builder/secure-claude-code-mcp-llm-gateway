@@ -126,7 +126,8 @@ the live run's ([two-host-live-run](../../../../ROADMAP.md)).
 
 Run by the owner on 2026-12-26 in `us-east-1`, as the lab's AWS user, with the
 operator policy as it is on `main`. The stack was created at the first attempt
-and nothing was refused.
+and nothing was refused. Afterwards the stack was deleted and the three checks
+printed nothing.
 
 | Question | Answer | What showed it |
 |---|---|---|

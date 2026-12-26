@@ -1,8 +1,7 @@
 # Plan: two-host-stack
 
 Consumes: [spec.md](spec.md) · [the trial's result](trial/README.md#result)
-Status: draft — needs the owner's approval before any build, because it settles
-how trust passes between the hosts
+Status: **approved** by the owner on 2026-12-26
 
 ## Design summary
 
