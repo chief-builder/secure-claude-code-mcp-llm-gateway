@@ -1,0 +1,189 @@
+# A trial for the task two-host-stack, not part of the lab. It makes two bare
+# hosts and nothing of the lab on them, to answer on AWS what the real template
+# will rely on. See README.md here for the questions and the commands.
+#
+# The first host makes a throwaway SSH key and a throwaway certificate, of the
+# kinds and sizes the identity host hands over, and signals their public halves
+# to the stack. The stack writes them into the second host's start-up data.
+#
+# Written without CloudFormation's short tags, like deploy/aws/template.yaml.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Secure Claude Code lab - trial of one host handing public pieces to the next through the stack
+
+Parameters:
+  ImageId:
+    Type: AWS::EC2::Image::Id
+    Description: The current Amazon Linux 2023 image for x86_64
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: A default subnet, which gives a host a public address
+  SecondAddress:
+    Type: String
+    Description: The private IPv4 address the second host is given, inside that subnet
+    AllowedPattern: '^([0-9]{1,3}\.){3}[0-9]{1,3}$'
+
+Resources:
+  # Nothing may connect to the first host.
+  FirstGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Secure Claude Code lab trial - first host, no way in
+      Tags:
+        - Key: project
+          Value: secure-claude-lab
+
+  # The second host accepts SSH connections from the first host only.
+  SecondGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Secure Claude Code lab trial - second host, SSH from the first host only
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          SourceSecurityGroupId:
+            Fn::GetAtt: [FirstGroup, GroupId]
+      Tags:
+        - Key: project
+          Value: secure-claude-lab
+
+  PiecesHandle:
+    Type: AWS::CloudFormation::WaitConditionHandle
+  SecondHandle:
+    Type: AWS::CloudFormation::WaitConditionHandle
+  ReachHandle:
+    Type: AWS::CloudFormation::WaitConditionHandle
+
+  First:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId:
+        Ref: ImageId
+      InstanceType: t3.medium
+      SubnetId:
+        Ref: SubnetId
+      SecurityGroupIds:
+        - Fn::GetAtt: [FirstGroup, GroupId]
+      PropagateTagsToVolumeOnCreation: true
+      Tags:
+        - Key: project
+          Value: secure-claude-lab
+        - Key: Name
+          Value: secure-claude-lab-trial-first
+      UserData:
+        Fn::Base64:
+          Fn::Sub: |
+            #!/bin/bash
+            set -uo pipefail
+            shutdown -h +30
+            dnf install -y -q aws-cfn-bootstrap
+            work="$(mktemp -d)"
+            ssh-keygen -q -t ed25519 -N '' -C lab-link -f "$work/link"
+            openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=trial" \
+              -keyout "$work/ca.key" -out "$work/ca.pem" 2>/dev/null
+            pieces="$(cat "$work/link.pub")|$(base64 -w 0 "$work/ca.pem")"
+            rm -rf "$work"
+            sent="sent $(printf '%s' "$pieces" | wc -c) characters, sha256 $(printf '%s' "$pieces" | sha256sum | cut -d' ' -f1)"
+            /opt/aws/bin/cfn-signal --id pieces --data "$pieces" '${PiecesHandle}'
+            reached="second host's SSH port not reached in 60 attempts"
+            for attempt in $(seq 1 60); do
+              banner="$(timeout 5 bash -c 'exec 3<>"/dev/tcp/$0/22"; head -c 4 <&3' '${SecondAddress}' 2>/dev/null)"
+              if [ "$banner" = "SSH-" ]; then
+                reached="second host's SSH port reached at its private address on attempt $attempt"
+                break
+              fi
+              sleep 5
+            done
+            /opt/aws/bin/cfn-signal --id first --data "$sent; $reached" '${ReachHandle}'
+
+  # Complete when the first host has signalled its pieces. Its Data attribute is
+  # what the second host is given.
+  Pieces:
+    Type: AWS::CloudFormation::WaitCondition
+    DependsOn: First
+    Properties:
+      Handle:
+        Ref: PiecesHandle
+      Timeout: "600"
+      Count: 1
+
+  Second:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId:
+        Ref: ImageId
+      InstanceType: t3.medium
+      SubnetId:
+        Ref: SubnetId
+      PrivateIpAddress:
+        Ref: SecondAddress
+      SecurityGroupIds:
+        - Fn::GetAtt: [SecondGroup, GroupId]
+      PropagateTagsToVolumeOnCreation: true
+      Tags:
+        - Key: project
+          Value: secure-claude-lab
+        - Key: Name
+          Value: secure-claude-lab-trial-second
+      # What the first host signalled reaches this script as base64, made by the
+      # stack, so that no character of it can end a quotation and run as a command.
+      UserData:
+        Fn::Base64:
+          Fn::Sub:
+            - |
+              #!/bin/bash
+              set -uo pipefail
+              shutdown -h +30
+              dnf install -y -q aws-cfn-bootstrap
+              got="$(printf '%s' '${PiecesBase64}' | base64 --decode | python3 -c '
+              import hashlib, json, sys
+              given = json.loads(sys.stdin.read())
+              value = given["pieces"]
+              key, _, ca = value.partition("|")
+              print("names", ",".join(sorted(given)), "- got", len(value), "characters, sha256",
+                    hashlib.sha256(value.encode()).hexdigest(), "- key starts", key[:11],
+                    "- certificate", len(ca), "characters", end="")
+              ')"
+              token="$(curl -s -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' http://169.254.169.254/latest/api/token)"
+              private="$(curl -s -f -H "X-aws-ec2-metadata-token: $token" http://169.254.169.254/latest/meta-data/local-ipv4 || echo none)"
+              if curl -s -f -o /dev/null -H "X-aws-ec2-metadata-token: $token" http://169.254.169.254/latest/meta-data/public-ipv4; then
+                public="has a public address"
+              else
+                public="has no public address"
+              fi
+              /opt/aws/bin/cfn-signal --id second --data "$got; private address $private, asked for ${SecondAddress}; $public" '${SecondHandle}'
+            - PiecesBase64:
+                Fn::Base64:
+                  Fn::GetAtt: [Pieces, Data]
+
+  SecondReport:
+    Type: AWS::CloudFormation::WaitCondition
+    DependsOn: Second
+    Properties:
+      Handle:
+        Ref: SecondHandle
+      Timeout: "600"
+      Count: 1
+
+  Reach:
+    Type: AWS::CloudFormation::WaitCondition
+    DependsOn: Second
+    Properties:
+      Handle:
+        Ref: ReachHandle
+      Timeout: "900"
+      Count: 1
+
+Outputs:
+  Carried:
+    Description: What the stack holds of the first host's signal. Public halves of throwaway keys
+    Value:
+      Fn::GetAtt: [Pieces, Data]
+  FirstSays:
+    Description: What the first host sent, and whether it reached the second host's SSH port
+    Value:
+      Fn::GetAtt: [Reach, Data]
+  SecondSays:
+    Description: What the second host was given, and its addresses
+    Value:
+      Fn::GetAtt: [SecondReport, Data]

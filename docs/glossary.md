@@ -315,6 +315,14 @@ ceiling and its own policy allow. The lab's AWS user may create a role only unde
 one, so it cannot grant itself more. See
 [the AWS procedure](../deploy/aws/lab-user.md).
 
+### Wait condition
+
+A place in an AWS CloudFormation stack that waits for a message from a machine
+and keeps what the message says. Sending needs no AWS credentials, only a long
+web address the stack makes for it. The lab's identity host uses one to hand
+its two public pieces to the stack, which gives them to the gateway host. See
+[the two roles](../deploy/aws/README.md#the-two-roles-of-the-set-up-script).
+
 ### Loopback
 
 The address `127.0.0.1`, reachable only from the same machine. Every
@@ -324,7 +332,8 @@ lab service listens there and nowhere else.
 
 An encrypted SSH connection that carries a port on one machine to a port on
 another. With the servers on AWS, the laptop's loopback ports are carried to the
-host's, so the broker uses the same addresses as in the local lab.
+two hosts', so the broker uses the same addresses as in the local lab. A second
+tunnel, between the hosts, carries the gateways' fetch of the public keys.
 [The lab on AWS](concepts/servers-on-aws.md)
 
 ### Addresses file

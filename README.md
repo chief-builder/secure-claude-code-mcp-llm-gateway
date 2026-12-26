@@ -169,11 +169,12 @@ Each component's README, linked in the table above, says how to run and test
 that part. Only the two mocks run on their own; the others use the lab folder
 the quickstart makes, so start with the quickstart.
 
-**On AWS**, you use a Mac to [set up one temporary server](deploy/aws/README.md)
-for all six services. Laptops connect through encrypted SSH tunnels.
+**On AWS**, you use a Mac to [set up two temporary servers](deploy/aws/README.md)
+for the six services. With two servers this has not been run on AWS yet; the guide
+links the one-server steps that have. Laptops connect through encrypted SSH tunnels.
 One more laptop, a second Mac or a [Windows 11 laptop running PowerShell](deploy/aws/README-windows.md),
-can join. **AWS charges apply.** The guide estimates about 5 cents an hour
-for the running host. The host turns itself off after 3 hours, but its disk
+can join. **AWS charges apply.** The guide estimates about 10 cents an hour
+for the two running hosts. Each turns itself off after 3 hours, but its disk
 costs a few cents a day until you delete the stack, the guide's last step.
 Bedrock calls cost extra. For Bedrock, start the broker with
 `--text-only --model lab-claude-text`. `--text-only` caps the length of replies

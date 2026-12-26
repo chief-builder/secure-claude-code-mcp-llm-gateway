@@ -80,7 +80,7 @@ holds only Claude Code, the broker and the signing helper. Decisions:
 - The image's two unused ways in from AWS, EC2 Instance Connect and the Systems Manager agent, removed from the host — done
 - Two synthetic users on two Macs using one deployment at the same time — done
 - Addresses as configuration: the six service addresses come from one file, in Python and in the Swift signer; listeners stay on loopback — done
-- Identity services and the gateway on separate hosts, made by one stack and joined by one SSH tunnel that carries the gateways' fetch of the public keys; listeners stay on loopback and no component code changes — in progress: the set-up script makes either host and the two are rehearsed together in containers since 2026-12-23; the stack and a live run are planned (decision 0007)
+- Identity services and the gateway on separate hosts, made by one stack and joined by one SSH tunnel that carries the gateways' fetch of the public keys; listeners stay on loopback and no component code changes — in progress: the set-up script makes either host and the two are rehearsed together in containers since 2026-12-23; the stack makes both since 2026-12-26, after a trial on AWS of how it carries the identity host's public pieces; a live run is planned (decision 0007)
 - An always-on deployment with real host names, for people without tunnel access — idea
 
 ### Windows laptops

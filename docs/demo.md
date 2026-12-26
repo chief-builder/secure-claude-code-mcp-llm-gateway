@@ -10,10 +10,10 @@ by the broker and can last an hour, so there is no need to hurry.
 
 ## Before you record
 
-1. Create the host and open the tunnels:
+1. Create the hosts and open the tunnels:
    [the AWS README](../deploy/aws/README.md), steps 1 to 4. In step 1 also make the
    administrator's key: the switch to Bedrock and the closing shot need it.
-2. Switch the host to Bedrock with tool use:
+2. Switch the gateway host to Bedrock with tool use:
    [A real model on Amazon Bedrock](../deploy/aws/bedrock.md)
    and [A tool call by a real model](../deploy/aws/bedrock.md#a-tool-call-by-a-real-model),
    up to and including the `--tool-check` run.
@@ -113,14 +113,14 @@ Code is stopped and the broker says the session is over.
 
 ## Optional closing shot: the host's own record
 
-On the host, the MCP gateway's log has one `tool_called` line for each call,
+On the gateway host, the MCP gateway's log has one `tool_called` line for each call,
 naming the user and the tool, and the gateway's log has a `bedrock
 event=response` line for each model request:
-[Look at the host](../deploy/aws/README.md#look-at-the-host).
+[Look at a host](../deploy/aws/README.md#look-at-a-host).
 
 ## Afterwards
 
-Delete the host: [the AWS README](../deploy/aws/README.md), the step that
+Delete the hosts: [the AWS README](../deploy/aws/README.md), the step that
 deletes the stack and checks nothing is left.
 
 ## What not to type

@@ -62,7 +62,12 @@ The rest are in five groups, the ones about security first.
 
 ## What a server or a host is trusted with
 
-- **On AWS, one host holds everything.** With [`deploy/aws`](../deploy/aws/README.md)
+- **On AWS, one host holds everything.** This describes every run on AWS so
+  far, and the steps up to release 0.19.0. Since 0.20.0 the steps make two
+  hosts, an identity host and a gateway host, which have not run on AWS yet;
+  this entry is rewritten when they have
+  ([what two hosts change](../deploy/aws/README.md#what-this-does-and-does-not-protect)).
+  With [`deploy/aws`](../deploy/aws/README.md) as it was,
   the token signing key, the sign-in service and the AWS role share one host. In
   the first live Bedrock run the signing key stayed on the Mac and only the
   gateway, with the role, was on AWS. Each service

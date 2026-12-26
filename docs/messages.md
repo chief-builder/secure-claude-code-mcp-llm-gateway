@@ -17,7 +17,7 @@ the log of the service that refused, and the two share an ID.
 | Where the lab runs | Where a service's lines are |
 |---|---|
 | On one Mac | In the terminal the service was started in. Nothing keeps them |
-| On the AWS host | In the host's journal, one unit for each service: `lab-as` (authorization server), `lab-gateway` (model gateway), `lab-mcp` (MCP gateway), `lab-model` (mock model), `lab-tools` (mock tool server). Keycloak is not in the journal. [Look at the host](../deploy/aws/README.md#look-at-the-host) has the command |
+| On the AWS hosts | In each host's journal, one unit for each service. On the identity host: `lab-as` (authorization server). On the gateway host: `lab-gateway` (model gateway), `lab-mcp` (MCP gateway), `lab-model` (mock model), `lab-tools` (mock tool server). Keycloak is not in the journal. [Look at a host](../deploy/aws/README.md#look-at-a-host) has the command |
 
 A line looks like this, with the level in front:
 

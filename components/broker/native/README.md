@@ -76,7 +76,7 @@ uv run python native\build_signer.py -o .env.native\secure-signer.exe
 
 Give the broker `--secure-signer "$PWD\.env.native\secure-signer.exe"`; the whole
 procedure is in
-[A Windows laptop joining the AWS host](../../../deploy/aws/README-windows.md#the-key-in-the-tpm).
+[A Windows laptop joining the AWS hosts](../../../deploy/aws/README-windows.md#the-key-in-the-tpm).
 For a lab on other addresses, add `--addresses FILE` to the build, as on a Mac.
 
 At start the helper makes a P-256 key and checks three things before it answers

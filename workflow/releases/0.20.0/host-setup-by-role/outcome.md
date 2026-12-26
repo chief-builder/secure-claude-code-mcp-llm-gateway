@@ -1,6 +1,6 @@
 # Outcome: host-setup-by-role
 
-Status: built and verified on 2026-12-23; waiting for the owner's word to merge.
+Status: merged on 2026-12-23 (pull request 165).
 
 [Intent](intent.md) · [spec](spec.md) · [plan](plan.md)
 

@@ -1,6 +1,6 @@
 # A user made for the lab
 
-Part of [the lab's servers on one AWS host](README.md): done once, before its step 1.
+Part of [the lab's servers on AWS](README.md): done once, before its step 1.
 
 An administrator can run every step of the guide, but a user made for the lab is cleaner
 and is removed afterwards. Its permissions are written so that its access key is

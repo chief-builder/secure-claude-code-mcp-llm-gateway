@@ -1,25 +1,27 @@
-# A Windows laptop joining the AWS host
+# A Windows laptop joining the AWS hosts
 
 A Windows 11 laptop can be the lab's second machine: the broker and Claude Code
 run on it, natively, from PowerShell, and everything else is on
-[the AWS host](README.md) that a Mac created. This page is the Windows form of
+[the two AWS hosts](README.md) that a Mac created. This page is the Windows form of
 [A second Mac](second-mac.md); the owner's side of it is unchanged.
 [The laptop side on Windows](../../docs/concepts/windows-laptop.md) shows what is
 the same as on a Mac and what differs.
 
 The laptop needs no AWS access and runs no `aws` command. Nothing secret leaves
 it or arrives on it: it sends two public keys and its public address, and is
-given the host's address and a fingerprint.
+given each host's address and fingerprint.
 
 Last run on 2026-12-13, with the key in the TPM, the mock model and then a real
 model on Bedrock
 ([record](../../workflow/releases/0.15.0/windows-tpm-helper/live-run.md)).
+That was with one AWS host. Steps 3 and 4 below are for two, as the stack makes
+them since release 0.20.0, and have not been tried on Windows.
 
-The host turns itself off 3 hours after the owner created it and is not
+Each host turns itself off 3 hours after the owner created it and is not
 started again: do every step here in one sitting with the owner.
 
 What Windows does not do: any server component, and creating or deleting the
-host ([limits](../../docs/limitations.md)). The DPoP key can be kept in the
+hosts ([limits](../../docs/limitations.md)). The DPoP key can be kept in the
 laptop's Trusted Platform Module (TPM): see
 [the key in the TPM](#the-key-in-the-tpm) below.
 
@@ -88,38 +90,59 @@ echo "Give the owner the folder $work\for-the-owner"
 Carry the folder to the owner by a means you trust, and tell them the line
 starting `256 SHA256:` separately. The owner then follows
 [A second Mac](second-mac.md) from "On the owner's Mac", creates the
-host, and gives you the host's address and its `SHA256:` fingerprint.
+hosts, and gives you two addresses, the identity host's and the gateway host's,
+each with its `SHA256:` fingerprint.
 
-## 3. Check the host's identity
+## 3. Check the hosts' identities
 
-Put the address the owner gave you in place of `HOST-ADDRESS`:
+Put the two addresses the owner gave you in place of `IDENTITY-HOST-ADDRESS`
+and `GATEWAY-HOST-ADDRESS`:
 
 ```powershell
-$hostAddress = "HOST-ADDRESS"
-Set-Content -Encoding ascii "$HOME\secure-claude-lab\aws-host.txt" $hostAddress
-ssh-keyscan -t ed25519 $hostAddress 2>$null | Out-File -Encoding ascii "$work\known_hosts"
+$identityHost = "IDENTITY-HOST-ADDRESS"
+$gatewayHost = "GATEWAY-HOST-ADDRESS"
+Set-Content -Encoding ascii "$HOME\secure-claude-lab\aws-identity-host.txt" $identityHost
+Set-Content -Encoding ascii "$HOME\secure-claude-lab\aws-gateway-host.txt" $gatewayHost
+ssh-keyscan -t ed25519 $identityHost $gatewayHost 2>$null | Out-File -Encoding ascii "$work\known_hosts"
 ssh-keygen -l -f "$work\known_hosts"
 ```
 
-The `SHA256:` value must be the one the owner gave you. If it is not, stop.
+It prints one line for each host, with the host's address in it. Each line's
+`SHA256:` value must be the one the owner gave you for that host. If one is not,
+stop.
 
 ## 4. Open the tunnels
 
-In a PowerShell window of its own, after loading the paths. It prints nothing and
-stays in the foreground; stop it with Ctrl-C when you are done.
+Two tunnels, one to each host, each in a PowerShell window of its own, after
+loading the paths. Each prints nothing and stays in the foreground; stop it with
+Ctrl-C when you are done.
+
+To the identity host, for Keycloak, the authorization server and that host's
+public files:
 
 ```powershell
-$hostAddress = Get-Content "$HOME\secure-claude-lab\aws-host.txt"
-ssh -N -i "$work\tunnel" -o IdentitiesOnly=yes -o "UserKnownHostsFile=$work\known_hosts" -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 127.0.0.1:8080:127.0.0.1:8080 -L 127.0.0.1:8081:127.0.0.1:8081 -L 127.0.0.1:8082:127.0.0.1:8082 -L 127.0.0.1:8083:127.0.0.1:8083 -L 127.0.0.1:8090:127.0.0.1:8090 "lab-tunnel@$hostAddress"
+$identityHost = Get-Content "$HOME\secure-claude-lab\aws-identity-host.txt"
+ssh -N -i "$work\tunnel" -o IdentitiesOnly=yes -o "UserKnownHostsFile=$work\known_hosts" -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 127.0.0.1:8080:127.0.0.1:8080 -L 127.0.0.1:8081:127.0.0.1:8081 -L 127.0.0.1:8090:127.0.0.1:8090 "lab-tunnel@$identityHost"
 ```
 
-In another window, after loading the paths, fetch the four public
-certificate-authority files through the tunnel and ask each service whether it is
+To the gateway host, for the two gateways and that host's public files, which
+the laptop reaches at its port 8091:
+
+```powershell
+$gatewayHost = Get-Content "$HOME\secure-claude-lab\aws-gateway-host.txt"
+ssh -N -i "$work\tunnel" -o IdentitiesOnly=yes -o "UserKnownHostsFile=$work\known_hosts" -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 127.0.0.1:8082:127.0.0.1:8082 -L 127.0.0.1:8083:127.0.0.1:8083 -L 127.0.0.1:8091:127.0.0.1:8090 "lab-tunnel@$gatewayHost"
+```
+
+In a third window, after loading the paths, fetch the four public
+certificate-authority files through the tunnels and ask each service whether it is
 up:
 
 ```powershell
-foreach ($name in "keycloak", "as", "gateway", "mcp") {
+foreach ($name in "keycloak", "as") {
   curl.exe --fail --silent --output "$work\ca\$name-ca.pem" "http://127.0.0.1:8090/$name-ca.pem"
+}
+foreach ($name in "gateway", "mcp") {
+  curl.exe --fail --silent --output "$work\ca\$name-ca.pem" "http://127.0.0.1:8091/$name-ca.pem"
 }
 Get-ChildItem "$work\ca" -Name
 curl.exe --fail --silent --output NUL --ssl-no-revoke --cacert "$work\ca\keycloak-ca.pem" https://127.0.0.1:8080/realms/claude-security-lab/.well-known/openid-configuration
@@ -206,7 +229,7 @@ When the owner has deleted the host:
 
 ```powershell
 Remove-Item -Recurse -Force $work
-Remove-Item "$HOME\secure-claude-lab\aws-repo.txt", "$HOME\secure-claude-lab\aws-work.txt", "$HOME\secure-claude-lab\aws-host.txt"
+Remove-Item "$HOME\secure-claude-lab\aws-repo.txt", "$HOME\secure-claude-lab\aws-work.txt", "$HOME\secure-claude-lab\aws-identity-host.txt", "$HOME\secure-claude-lab\aws-gateway-host.txt"
 ```
 
 ## If something fails

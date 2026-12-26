@@ -51,7 +51,9 @@ What it holds:
 - **Refusals.** A client key file holding a private key, and bad input to the
   switch to Bedrock, stop the scripts before anything is made.
 - **The two roles.** What an identity host and a gateway host each have and do
-  not have; the gateway address, the link key and the certificate authority each
+  not have; the identity host's message handed over as the stack hands it, and
+  refused in any other form; the gateway address, the link key and the
+  certificate authority each
   refused in a wrong form before anything is made; the key for the tunnel
   between the hosts probed like a laptop's key, with each limit alone and with
   neither; nothing secret of the identity host on the gateway host; and the
@@ -61,6 +63,6 @@ What it holds:
 What it cannot show is what only a live host has: Keycloak starting, the
 authorization server starting on one host (it does start in the third run),
 `systemd` running the units and starting the tunnel again, the role's credentials really being
-refused, the stack's success signal, and Bedrock. Those parts of the script are
+refused, the stack's signals and the message it carries, and Bedrock. Those parts of the script are
 read as text for a few fixed lines, which is weaker. A change to them still needs
 a live run.
